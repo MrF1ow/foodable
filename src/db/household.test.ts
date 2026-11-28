@@ -462,7 +462,7 @@ describeDb(pgAvailable !== null, "household db", (getCtx) => {
         `;
         await transferHouseholdOwnership(householdId, ownerId, memberId);
         expect(await getHouseholdMembership(ownerId)).toMatchObject({
-            role: "member",
+            role: "admin",
         });
         expect(await getHouseholdMembership(memberId)).toMatchObject({
             role: "owner",

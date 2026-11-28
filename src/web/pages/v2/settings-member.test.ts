@@ -181,9 +181,9 @@ describe("settings member v2", () => {
         expect(sheet).toContain(
             `action="/settings/household/members/${bob.userId}/make-owner"`,
         );
-        // The old owner becomes a member, not an admin: the copy says so.
-        expect(sheet).toContain("You become a member. Only Bob can undo this.");
-        expect(sheet).not.toContain("You become an admin");
+        // The old owner becomes an admin, not a member: the copy says so.
+        expect(sheet).toContain("You become an admin. Only Bob can undo this.");
+        expect(sheet).not.toContain("You become a member");
         expect(sheet).toMatch(
             /<button type="submit" class="fd-btn fd-btn--danger"[^>]*><span class="fd-btn__label">Make owner<\/span>/,
         );

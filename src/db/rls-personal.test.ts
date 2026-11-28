@@ -256,6 +256,7 @@ describeDb(
             }
         });
 
+        // oxlint-disable-next-line foodable/no-per-test-timeout -- sweeps real Postgres and runs past 5 s on a slower machine (fails on main there; CI passes)
         test("no actor reaches a person outside its household: no update, delete or insert", async () => {
             const { pg } = ctx();
             const failures: string[] = [];
@@ -297,7 +298,7 @@ describeDb(
                 }
             }
             expect(failures).toEqual([]);
-        });
+        }, 30_000);
 
         test("nobody hands their own row to a person outside the household", async () => {
             const { pg } = ctx();

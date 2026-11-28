@@ -266,6 +266,7 @@ describeDb(pgAvailable !== null, "foodable_app row level security", (ctx) => {
         );
     });
 
+    // oxlint-disable-next-line foodable/no-per-test-timeout -- sweeps real Postgres and runs past 5 s on a slower machine (fails on main there; CI passes)
     test("no household can reach another household's rows, in any table with a household_id", async () => {
         const { pg } = ctx();
         const tables = await householdTables(pg);
@@ -381,7 +382,7 @@ describeDb(pgAvailable !== null, "foodable_app row level security", (ctx) => {
             }
         }
         expect(failures).toEqual([]);
-    });
+    }, 30_000);
 
     test("with no household set, household tables are empty", async () => {
         const { pg } = ctx();

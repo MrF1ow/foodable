@@ -676,7 +676,7 @@ describeDb(
                     "owner",
                 );
                 expect((await getHouseholdMembership(owner))?.role).toBe(
-                    "member",
+                    "admin",
                 );
             });
         });

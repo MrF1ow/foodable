@@ -101,7 +101,7 @@ function makeOwnerSheet(member: HouseholdMember, open: boolean): string {
         body: sheetSection({
             kind: "custom",
             content: raw(
-                `<form id="${formId}" method="post" action="${esc(memberPath(member))}/make-owner"><p class="fd-sheet__text">You become a member. Only ${esc(member.displayName)} can undo this.</p></form>`,
+                `<form id="${formId}" method="post" action="${esc(memberPath(member))}/make-owner"><p class="fd-sheet__text">You become an admin. Only ${esc(member.displayName)} can undo this.</p></form>`,
             ),
         }),
         actions: {
