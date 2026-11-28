@@ -777,12 +777,22 @@ mock.module("./db/household.js", () => ({
         return structuredClone(db.household);
     },
     getHouseholdOwnerProfile: async () => db.profile,
-    updateHouseholdConfig: async (
+    // The tool saves through the locked path; the plain write is left to the
+    // db tests, so a call to it fails here.
+    updateHouseholdConfig: async () => {
+        throw new Error(
+            "Save household config through updateHouseholdConfigLocked.",
+        );
+    },
+    updateHouseholdConfigLocked: async (
         _householdId: string,
-        config: HouseholdConfig,
+        change: (current: HouseholdConfig) => HouseholdConfig,
     ) => {
+        if (db.household == null) {
+            throw new Error("Failed to load household config");
+        }
         db.householdConfigWrites += 1;
-        db.household = structuredClone(config);
+        db.household = structuredClone(change(structuredClone(db.household)));
         return structuredClone(db.household);
     },
     getPluralsSameFood: async () => db.pluralsSameFood,

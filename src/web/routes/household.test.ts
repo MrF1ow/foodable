@@ -222,12 +222,19 @@ mock.module("../../db/household.js", () => ({
     householdExists: async () => db.household != null,
     getHouseholdConfig: async () => structuredClone(db.household),
     getHouseholdOwnerProfile: async () => db.profile,
-    updateHouseholdConfig: async (
+    // Every config writer saves through the locked path; the plain write is
+    // left to the db tests, so a route that calls it fails here.
+    updateHouseholdConfig: async () => {
+        throw new Error(
+            "Save household config through updateHouseholdConfigLocked.",
+        );
+    },
+    updateHouseholdConfigLocked: async (
         _householdId: string,
-        config: HouseholdConfig,
+        change: (current: HouseholdConfig) => HouseholdConfig,
     ) => {
         db.configWrites += 1;
-        db.household = structuredClone(config);
+        db.household = structuredClone(change(structuredClone(db.household)));
         return structuredClone(db.household);
     },
     updateSocialReaderEnabled: async (
@@ -4100,6 +4107,29 @@ describe("household settings sub-pages", () => {
             const html = await r.text();
             expect(html).toContain("That person is not in this household.");
             expect(html).toContain("fd-settings-hh-card");
+        });
+
+        test("a rename saves through the locked config save and leaves the rest of the config", async () => {
+            db.household.preferences.restock = {
+                ...DEFAULT_RESTOCK,
+                enabled: true,
+                weekday: 3,
+                time: "18:15",
+            };
+            const before = db.configWrites;
+            const r = await post(
+                "/settings/household/name",
+                ALICE,
+                "name=New%20name",
+            );
+            expect(r.status).toBe(303);
+            expect(db.household.name).toBe("New name");
+            expect(db.household.preferences.restock).toMatchObject({
+                enabled: true,
+                weekday: 3,
+                time: "18:15",
+            });
+            expect(db.configWrites).toBe(before + 1);
         });
 
         test("no success toast: the household routes answer 303 without a flash cookie", async () => {

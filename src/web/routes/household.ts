@@ -55,14 +55,13 @@ import {
 } from "../../domain/settings.js";
 import {
     addHouseholdMemberForHousehold,
-    getHouseholdConfig,
     getHouseholdMembership,
     rotateHouseholdMcpToken,
     setHouseholdMemberRole,
     transferHouseholdOwnership,
     removeHouseholdMemberAccount,
     setPluralsSameFood,
-    updateHouseholdConfig,
+    updateHouseholdConfigLocked,
     updateSocialReaderEnabled,
 } from "../../db/household.js";
 import { liveNotifier } from "../../db/notify.js";
@@ -250,9 +249,7 @@ async function saveHouseholdSettingsForm(
         parseHouseholdSettingsForm(householdFormFields(body, keys)),
     );
     if (!patch.ok) return patch;
-    const config = await getHouseholdConfig(householdId);
-    await updateHouseholdConfig(
-        householdId,
+    await updateHouseholdConfigLocked(householdId, (config) =>
         mergeHouseholdConfig(config, patch.value),
     );
     return { ok: true };
@@ -712,8 +709,10 @@ householdRoutes.post("/settings/household/name", requireManager, async (c) => {
         });
         return c.html(page.html, 400);
     }
-    const config = await getHouseholdConfig(manager.householdId);
-    await updateHouseholdConfig(manager.householdId, { ...config, name });
+    await updateHouseholdConfigLocked(manager.householdId, (config) => ({
+        ...config,
+        name,
+    }));
     // toast: none
     return c.redirect("/settings/household", 303);
 });

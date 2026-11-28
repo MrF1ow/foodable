@@ -1,7 +1,7 @@
 ---
 name: foodable-test
 description: Run, start, verify, test, preview or screenshot Foodable safely - isolated local stack, which verification tool fits which change, and what never to touch. Use before running the server, tests, check:nav, previews, the widget harness or e2e.
-updated: "06fe0cb01f4fb21c3f547e380acda7d6dba63f45"
+updated: "9a67c9448b9fc0ed5f41c18dfe6df2929d9c3e8a"
 watches:
     - package.json#scripts
     - docker-compose.yml
