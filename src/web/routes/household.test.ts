@@ -4113,5 +4113,95 @@ describe("household settings sub-pages", () => {
                 "toast",
             );
         });
+
+        describe("Add a member with a body the form never sends", () => {
+            const addSheet = (html: string) =>
+                html.match(
+                    /<dialog[^>]*id="fd-household-add-member"[^]*?<\/dialog>/,
+                )![0];
+            const bodies: [string, Record<string, string>, string][] = [
+                [
+                    "JSON, empty object",
+                    { "content-type": "application/json" },
+                    "{}",
+                ],
+                [
+                    "JSON with a role",
+                    { "content-type": "application/json" },
+                    '{"role":"admin"}',
+                ],
+                [
+                    "text/plain",
+                    { "content-type": "text/plain" },
+                    "display_name=Zed&role=admin",
+                ],
+                ["no Content-Type", {}, "display_name=Zed"],
+                [
+                    "malformed multipart",
+                    { "content-type": "multipart/form-data; boundary=x" },
+                    "zzz",
+                ],
+            ];
+
+            for (const as of [ALICE, ADMIN]) {
+                for (const [label, headers, body] of bodies) {
+                    test(`${as === ALICE ? "the owner" : "an admin"} posting ${label} gets 400 with the sheet open and an error`, async () => {
+                        const res = await app().request(
+                            "http://x/settings/household",
+                            {
+                                method: "POST",
+                                headers: { cookie: cookieFor(as), ...headers },
+                                body,
+                            },
+                        );
+                        expect(res.status).toBe(400);
+                        const sheet = addSheet(await res.text());
+                        expect(sheet).toContain("data-sheet-open-on-load");
+                        expect(sheet).toContain("Enter a name.");
+                        expect(db.members).toHaveLength(3);
+                    });
+                }
+            }
+
+            test("a file posted as role is an invalid role, not no role", async () => {
+                const form = new FormData();
+                form.set("display_name", "Zed");
+                form.set("login", "zed@example.com");
+                form.set("password", "correct-horse-battery");
+                form.set("role", new File(["admin"], "role.txt"));
+                const res = await app().request("http://x/settings/household", {
+                    method: "POST",
+                    headers: { cookie: cookieFor(ALICE) },
+                    body: form,
+                });
+                expect(res.status).toBe(400);
+                expect(addSheet(await res.text())).toContain(
+                    "Choose admin or member.",
+                );
+                expect(db.members).toHaveLength(3);
+            });
+
+            test("a repeated display_name keeps the last value, not a comma-joined one", async () => {
+                const long = "n".repeat(300);
+                const res = await post(
+                    "/settings/household",
+                    ALICE,
+                    `display_name=Zed&display_name=${long}&login=zed%40example.com&password=correct-horse-battery`,
+                );
+                expect(res.status).toBe(400);
+                const html = await res.text();
+                // Only the last value is read (Hono's plain parseBody): it is
+                // the long one. A comma-joined "Zed,nnn…" would fail the same
+                // way, so the short-last order is pinned too.
+                expect(addSheet(html)).toContain("Name must be at most");
+                const blank = await post(
+                    "/settings/household",
+                    ALICE,
+                    `display_name=Zed&display_name=&login=zed%40example.com&password=correct-horse-battery`,
+                );
+                expect(blank.status).toBe(400);
+                expect(addSheet(await blank.text())).toContain("Enter a name.");
+            });
+        });
     });
 });

@@ -321,6 +321,18 @@ describeDb(
                 expect(await roleOf("Eli")).toBe("member");
             });
 
+            test("a repeated display_name is added under its last value, not a comma-joined name", async () => {
+                const res = await requestRaw(
+                    owner,
+                    "/settings/household",
+                    `display_name=Gus&display_name=Gwen&login=gwen%40example.com&password=${PASSWORD}`,
+                );
+                expect(res.status).toBe(303);
+                expect(await roleOf("Gwen")).toBe("member");
+                expect(await roleOf("Gus")).toBeNull();
+                expect(await roleOf("Gus,Gwen")).toBeNull();
+            });
+
             test("the owner posting a role that is neither is refused and adds nobody", async () => {
                 const before = await count();
                 const res = await add(owner, "Fay", { role: "owner" });
