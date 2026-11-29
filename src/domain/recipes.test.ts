@@ -960,6 +960,85 @@ test("macrosForPerson incomplete mirrors recipe gap notices", async () => {
     }
 });
 
+test("macrosForPerson uses the exact per-portion amount for a high-yield recipe in cups", async () => {
+    const foods = createMemoryFoodsStore();
+    const oil = await findOrCreateManualFood(foods, HH, "food", "Oil");
+    await updateFood(foods, HH, oil.id, {
+        calories: 884,
+        proteinG: 0,
+        carbsG: 0,
+        fatG: 100,
+        gramsPerMl: 0.92,
+        nutritionSource: "manual",
+    });
+    const mix = await findOrCreateManualFood(foods, HH, "food", "Mix");
+    await updateFood(foods, HH, mix.id, {
+        calories: 400,
+        proteinG: 10,
+        carbsG: 80,
+        fatG: 10,
+        gramsPerMl: 0.5,
+        nutritionSource: "manual",
+    });
+    const list = [
+        sampleIngredient({
+            id: "ing-oil",
+            displayName: "Oil",
+            foodId: oil.id,
+            amount: 0.5,
+            unit: "cup",
+        }),
+        sampleIngredient({
+            id: "ing-mix",
+            displayName: "Mix",
+            foodId: mix.id,
+            amount: 2,
+            unit: "cup",
+        }),
+    ];
+    const cat = await effectiveFoodsByIds(foods, HH, [oil.id, mix.id]);
+    // Yield 16, one portion, 1 cup = 240 ml. Oil: 0.5 cup / 16 = 0.03125 cup
+    // = 7.5 ml = 6.9 g -> 61.0 kcal, 6.9 g fat. Mix: 0.125 cup = 30 ml = 15 g
+    // -> 60 kcal, 1.5 g fat. Rounding the portion to 0.1 cup first gave
+    // 0 g oil and 12 g mix.
+    const macros = macrosForPerson(list, 16, 1, cat);
+    expect(macros.incomplete).toBe(false);
+    expect(macros.calories).toBe(121);
+    expect(macros.fat_g).toBe(8.4);
+    expect(macros.protein_g).toBe(1.5);
+    expect(macros.carbs_g).toBe(12);
+});
+
+test("macrosForPerson rounds once per total, not per ingredient", async () => {
+    const foods = createMemoryFoodsStore();
+    const ids: string[] = [];
+    for (const name of ["A", "B", "C"]) {
+        const food = await findOrCreateManualFood(foods, HH, "food", name);
+        await updateFood(foods, HH, food.id, {
+            calories: 100,
+            proteinG: 0.04,
+            carbsG: 0,
+            fatG: 0,
+            nutritionSource: "manual",
+        });
+        ids.push(food.id);
+    }
+    const list = ids.map((foodId, i) =>
+        sampleIngredient({
+            id: `ing-${i}`,
+            displayName: `F${i}`,
+            foodId,
+            amount: 100,
+            unit: "g",
+        }),
+    );
+    const cat = await effectiveFoodsByIds(foods, HH, ids);
+    // 3 x 0.04 g protein = 0.12 g -> 0.1; each 0.04 alone would round to 0.
+    const macros = macrosForPerson(list, 1, 1, cat);
+    expect(macros.protein_g).toBe(0.1);
+    expect(macros.calories).toBe(300);
+});
+
 test("recipeIngredientGaps reports every reason in order", async () => {
     const foods = createMemoryFoodsStore();
     const plain = await findOrCreateManualFood(

@@ -905,12 +905,17 @@ export function gapFromNotice(notice: Notice): RecipeGap {
     };
 }
 
-function scaleNutrient(value: number | null, factor: number): number | null {
-    if (value == null) return null;
-    return roundAmount(value * factor);
-}
-
 type MacroNutrient = Exclude<keyof RecipeMacros, "incomplete">;
+
+const MACRO_NUTRIENTS: readonly MacroNutrient[] = [
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+];
 
 export function macrosForPerson(
     ingredients: RecipeIngredient[],
@@ -944,11 +949,10 @@ export function macrosForPerson(
         }
         if (ingredient.quantity == null) continue;
         const nutrition = nutritionFromCatalogFood(catalog!)!;
-        const eaten = amountForPortion(
-            ingredient.quantity.amount,
-            yieldPortions,
-            portionCount,
-        );
+        // Exact, not `amountForPortion`: a 0.1 rounding before the gram
+        // conversion zeroes small cup/spoon shares of a high-yield recipe.
+        const eaten =
+            ingredient.quantity.amount * (portionCount / yieldPortions);
         const grams = toGrams(
             { amount: eaten, unit: ingredient.quantity.unit },
             catalog,
@@ -956,9 +960,9 @@ export function macrosForPerson(
         if (grams == null) continue;
         const factor = grams / nutrition.basisAmount;
         const add = (key: MacroNutrient) => {
-            const scaled = scaleNutrient(nutrition[key], factor);
-            if (scaled == null && sum[key] == null) return;
-            sum[key] = roundAmount((sum[key] ?? 0) + (scaled ?? 0));
+            const value = nutrition[key];
+            if (value == null) return;
+            sum[key] = (sum[key] ?? 0) + value * factor;
         };
         add("calories");
         add("protein_g");
@@ -967,6 +971,10 @@ export function macrosForPerson(
         add("fiber_g");
         add("sugar_g");
         add("alcohol_g");
+    }
+    for (const key of MACRO_NUTRIENTS) {
+        const total = sum[key];
+        if (total != null) sum[key] = roundAmount(total);
     }
     sum.incomplete = hasGaps;
     return sum;
