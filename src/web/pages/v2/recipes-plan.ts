@@ -700,25 +700,29 @@ export function planMissingLink(view: WeekPlanView): string {
 }
 
 /**
- * The Recipes page's "Planned this week": a Section header, the planned
- * entries as Mini cards in a row (the weekday over the recipe, each opening
- * its edit sheet), and the missing link under them. Entries are shown as
- * stored, one card each; nothing when nothing is planned.
+ * The Recipes page's "Planned this week": a Section header, one Mini card per
+ * planned day (the weekday over that day's entries, each with its meal and
+ * opening its edit sheet), and the missing link under them. Entries are shown
+ * as stored, never merged; days with nothing planned draw no card. On the
+ * phone the cards scroll in a row; from 1024 px they wrap into a week grid.
  */
 export function renderPlannedWeek(view: WeekPlanView): string {
     if (view.plannedCount === 0) return "";
-    const cards = view.days.flatMap((day) =>
-        day.plans.map((plan) =>
+    const cards = view.days
+        .filter((day) => day.plans.length > 0)
+        .map((day) =>
             String(
                 miniCard({
-                    label: day.weekday,
-                    title: plan.recipeName,
-                    opens: planEditSheetId(plan.id),
+                    label: day.isToday ? "Today" : day.weekday,
+                    entries: day.plans.map((plan) => ({
+                        title: plan.recipeName,
+                        meta: PLAN_SLOT_LABEL[plan.slot],
+                        opens: planEditSheetId(plan.id),
+                    })),
                     className: "fd-plan-card",
                 }),
             ),
-        ),
-    );
+        );
     return `<section class="fd-plan-week fd-plan-planned" aria-label="Planned this week">${String(
         sectionHeader({ label: "Planned this week", rule: false }),
     )}<div class="fd-plan-planned__scroll">${cards.join("")}</div>${planMissingLink(view)}</section>`;
