@@ -39,6 +39,7 @@ export type Action =
     | "grocery.edit"
     | "recipe.edit"
     | "recipe.delete_any" // delete a recipe someone else made
+    | "recipe.edit_person" // someone's own version of a recipe and their portions
     | "food.edit";
 
 export type PermissionActor = { userId: string; role: PermissionRole };
@@ -56,6 +57,7 @@ const EVERYDAY: readonly Action[] = [
     "food.edit",
     "notification.act",
     "rules.edit_person",
+    "recipe.edit_person",
 ];
 
 const MANAGER_ONLY: readonly Action[] = [
@@ -114,6 +116,8 @@ function isManager(role: PermissionRole): boolean {
  *   owner cannot aim them at themselves (there is one owner).
  * - `rules.edit_person`: anyone edits their own; someone else's needs an owner
  *   or admin.
+ * - `recipe.edit_person`: anyone edits their own version of a recipe and
+ *   their portions; someone else's needs the owner.
  * - `notification.act`: only the notification's own person. */
 export function can(
     actor: PermissionActor,
@@ -159,6 +163,18 @@ export function can(
                 return {
                     ok: false,
                     reason: "You can only edit your own rules.",
+                };
+            }
+            break;
+        case "recipe.edit_person":
+            if (
+                target?.userId !== undefined &&
+                !self &&
+                !held.includes("household.owner_only")
+            ) {
+                return {
+                    ok: false,
+                    reason: "Only the household owner can change someone else's version of a recipe or their portions.",
                 };
             }
             break;

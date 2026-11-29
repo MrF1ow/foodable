@@ -726,6 +726,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
         callerHouseholdId,
         requireHouseholdMemberId,
         requireActingMemberId,
+        requireRecipePersonId,
         callerActor,
         analytics,
         runDestructive,
@@ -1266,7 +1267,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
         {
             title: "Set Recipe Portion",
             description:
-                "Set how many portions you eat of a recipe: the person you act for (on a household token, the owner). Another member's portion is refused; they or their agent set it.",
+                "Set how many portions a member eats of a recipe: the person you act for (on a household token, the owner), or anyone when you act for the owner.",
             annotations: {
                 readOnlyHint: false,
                 destructiveHint: false,
@@ -1284,7 +1285,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
                 "set_recipe_portion",
                 async () => {
                     const householdId = await callerHouseholdId();
-                    const memberId = await requireActingMemberId(
+                    const memberId = await requireRecipePersonId(
                         args.member_id,
                     );
                     const portion = await setPersonPortion(liveRecipesStore(), {
@@ -1311,7 +1312,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
         {
             title: "Set Recipe Version",
             description:
-                "Change your own version of a recipe, one ingredient at a time; the base stays as it is. Only the person you act for (on a household token, the owner): another member's is refused. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces your change. Cook, groceries, the week plan and logged meals use your version for your portions.",
+                "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
             annotations: {
                 readOnlyHint: false,
                 destructiveHint: false,
@@ -1333,7 +1334,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
                 "set_recipe_variant",
                 async () => {
                     const householdId = await callerHouseholdId();
-                    const memberId = await requireActingMemberId(
+                    const memberId = await requireRecipePersonId(
                         args.member_id,
                     );
                     try {
@@ -1364,7 +1365,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
                             content: [
                                 {
                                     type: "text",
-                                    text: `Your version ${what}.${row.ingredientId ? idTag(row.ingredientId, "ingredient_id") : ""}${idTag(row.id, "override_id")}`,
+                                    text: `${memberId === (await callerActor()).userId ? "Your version" : `The version of ${memberId}`} ${what}.${row.ingredientId ? idTag(row.ingredientId, "ingredient_id") : ""}${idTag(row.id, "override_id")}`,
                                 },
                             ],
                         };
@@ -1384,7 +1385,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
         {
             title: "Clear Recipe Version",
             description:
-                "Take back your own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only the person you act for; another member's is refused. Can be undone for 24 hours.",
+                "Take back a member's own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only yours, or anyone's when you act for the owner. Can be undone for 24 hours.",
             annotations: {
                 readOnlyHint: false,
                 destructiveHint: true,
@@ -1401,7 +1402,7 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
             withAnalytics(
                 "clear_recipe_variant",
                 async () => {
-                    const memberId = await requireActingMemberId(
+                    const memberId = await requireRecipePersonId(
                         args.member_id,
                     );
                     // A blank id names nothing: it is not "everything".
@@ -1460,7 +1461,10 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
                                 changed: cleared > 0,
                             };
                         },
-                        { target: memberId },
+                        {
+                            target: memberId,
+                            othersAction: "recipe.edit_person",
+                        },
                     );
                     if (run.refused) return run.result;
                     return {
@@ -1468,9 +1472,13 @@ export function registerRecipesTools(server: McpServer, ctx: ToolContext) {
                             {
                                 type: "text" as const,
                                 text: withUndo(
-                                    run.value.cleared > 0
-                                        ? `Cleared ${run.value.cleared} change${run.value.cleared === 1 ? "" : "s"}: your version of the recipe is the base again.`
-                                        : "You had no changes to take back.",
+                                    memberId === (await callerActor()).userId
+                                        ? run.value.cleared > 0
+                                            ? `Cleared ${run.value.cleared} change${run.value.cleared === 1 ? "" : "s"}: your version of the recipe is the base again.`
+                                            : "You had no changes to take back."
+                                        : run.value.cleared > 0
+                                          ? `Cleared ${run.value.cleared} change${run.value.cleared === 1 ? "" : "s"}: the version of ${memberId} is the base again.`
+                                          : `${memberId} had no changes to take back.`,
                                     run.undo,
                                 ),
                             },
