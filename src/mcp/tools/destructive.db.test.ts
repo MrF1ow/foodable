@@ -4799,10 +4799,19 @@ describeDb(pgAvailable !== null, "destructive agent tools (db)", (getCtx) => {
                 expect(await mealsOf(b)).toBe(0);
             });
 
-            test("set_recipe_portion sets only the portion of the person the agent acts for", async () => {
+            test("set_recipe_portion sets the acting person's portion, and the owner's agent sets anyone's", async () => {
+                const admin = await seedMember(getCtx().sql, householdId, {
+                    role: "admin",
+                    displayName: "Cy",
+                });
+                const asAdmin: Who = {
+                    kind: "user",
+                    userId: admin,
+                    client: "Claude",
+                };
                 const before = await fingerprint();
                 for (const era of ERAS) {
-                    for (const who of [asA, token]) {
+                    for (const who of [asA, asAdmin]) {
                         const refused = await call(
                             "set_recipe_portion",
                             {
@@ -4844,16 +4853,42 @@ describeDb(pgAvailable !== null, "destructive agent tools (db)", (getCtx) => {
                     token,
                 );
                 expect(viaToken.isError).toBeFalsy();
+                // The owner's agent, on the household token or their own
+                // login, sets another member's portion.
+                for (const [who, count] of [
+                    [token, 3],
+                    [
+                        {
+                            kind: "user",
+                            userId: ownerId,
+                            client: "Claude",
+                        } as Who,
+                        4,
+                    ],
+                ] as const) {
+                    const forBea = await call(
+                        "set_recipe_portion",
+                        {
+                            recipe_id: recipeId,
+                            member_id: b.toUpperCase(),
+                            portion_count: count,
+                        },
+                        "legacy",
+                        who,
+                    );
+                    expect(forBea.isError).toBeFalsy();
+                }
                 const stored = await rows(
                     "select user_id, portion_count::float as portion_count from public.recipe_portions order by portion_count",
                 );
                 expect(stored).toEqual([
                     { user_id: ownerId, portion_count: 1 },
                     { user_id: a, portion_count: 2 },
+                    { user_id: b, portion_count: 4 },
                 ]);
             });
 
-            test("set_recipe_variant and clear_recipe_variant touch only the version of the person the agent acts for", async () => {
+            test("set_recipe_variant and clear_recipe_variant touch the acting person's version, and the owner's agent anyone's", async () => {
                 const [line] = await rows(
                     "select id from public.recipe_ingredients where recipe_id = $1",
                     recipeId,
@@ -4872,9 +4907,19 @@ describeDb(pgAvailable !== null, "destructive agent tools (db)", (getCtx) => {
                     asB,
                 );
                 expect(bea.isError).toBeFalsy();
+                const admin = await seedMember(getCtx().sql, householdId, {
+                    role: "admin",
+                    agentsCanDelete: true,
+                    displayName: "Cy",
+                });
+                const asAdmin: Who = {
+                    kind: "user",
+                    userId: admin,
+                    client: "Claude",
+                };
                 const before = await fingerprint();
                 for (const era of ERAS) {
-                    for (const who of [asA, token]) {
+                    for (const who of [asA, asAdmin]) {
                         for (const [tool, args] of [
                             [
                                 "set_recipe_variant",
@@ -4937,6 +4982,49 @@ describeDb(pgAvailable !== null, "destructive agent tools (db)", (getCtx) => {
                 });
                 expect((await undo(entry!.id)).status).toBe("undone");
                 expect(await count("recipe_variant_overrides")).toBe(2);
+
+                // The household token acts as the owner: it changes Bea's
+                // version and clears it, and the clear can be undone.
+                const forBea = await call(
+                    "set_recipe_variant",
+                    {
+                        recipe_id: recipeId,
+                        member_id: b,
+                        action: "amount",
+                        ingredient_id: ingredient,
+                        amount: 30,
+                        unit: "g",
+                    },
+                    "legacy",
+                    token,
+                );
+                expect(forBea.isError).toBeFalsy();
+                expect(text(forBea)).toContain(`The version of ${b}`);
+                const beaRows = async () =>
+                    rows(
+                        "select action, amount::float as amount from public.recipe_variant_overrides where user_id = $1",
+                        b,
+                    );
+                expect(await beaRows()).toEqual([
+                    { action: "amount", amount: 30 },
+                ]);
+                const clearedBea = await call(
+                    "clear_recipe_variant",
+                    { recipe_id: recipeId, member_id: b },
+                    "legacy",
+                    token,
+                );
+                expect(clearedBea.isError).toBeFalsy();
+                expect(text(clearedBea)).toContain(UNDO_SENTENCE);
+                expect(await beaRows()).toEqual([]);
+                const beaEntry = (await actions()).at(-1);
+                expect(beaEntry).toMatchObject({
+                    tool: "clear_recipe_variant",
+                });
+                expect((await undo(beaEntry!.id)).status).toBe("undone");
+                expect(await beaRows()).toEqual([
+                    { action: "amount", amount: 30 },
+                ]);
             });
 
             test("a cook sizes the stock by every listed member's version and logs only the acting person's meal", async () => {

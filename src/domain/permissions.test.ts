@@ -48,6 +48,7 @@ const GRANTS: Record<Action, readonly PermissionRole[]> = {
     "grocery.edit": EVERYONE,
     "recipe.edit": EVERYONE,
     "recipe.delete_any": OWNER,
+    "recipe.edit_person": EVERYONE,
     "food.edit": EVERYONE,
 };
 
@@ -151,6 +152,25 @@ describe("can: target rules", () => {
             true,
         );
         expect(can(actor("owner"), "rules.edit_person", elsewhere).ok).toBe(
+            true,
+        );
+    });
+
+    test("anyone edits their own recipe version and portions; someone else's needs the owner", () => {
+        for (const role of PERMISSION_ROLES) {
+            expect(
+                can(actor(role), "recipe.edit_person", { userId: ME }).ok,
+            ).toBe(true);
+            expect(can(actor(role), "recipe.edit_person").ok).toBe(true);
+        }
+        const elsewhere = { userId: OTHER };
+        for (const role of ["member", "admin"] as const) {
+            expect(can(actor(role), "recipe.edit_person", elsewhere)).toEqual({
+                ok: false,
+                reason: "Only the household owner can change someone else's version of a recipe or their portions.",
+            });
+        }
+        expect(can(actor("owner"), "recipe.edit_person", elsewhere).ok).toBe(
             true,
         );
     });

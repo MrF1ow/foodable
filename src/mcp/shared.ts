@@ -1604,6 +1604,13 @@ export type ToolContext = {
      */
     requireActingMemberId: (memberId: string) => Promise<string>;
     /**
+     * A household member named by a recipe version or portion write: the
+     * person the agent acts for, or, when that person is the household owner,
+     * any member (`recipe.edit_person`). Anyone else is refused with nothing
+     * written, and a stranger is not a household member.
+     */
+    requireRecipePersonId: (memberId: string) => Promise<string>;
+    /**
      * Asks `can()` whether the person the agent acts for may take `action`,
      * aimed at a household member when `memberId` is given. Throws the
      * permission's own refusal text, so nothing is written.
@@ -1653,8 +1660,12 @@ export type ToolContext = {
  * calls concurrently against one context: a sibling call must not be able to
  * change who another call's guard compares against. A tool that touches
  * household data and no person's entries passes nothing.
+ *
+ * `othersAction` lets a target other than the acting person through when
+ * `can()` grants that action aimed at them (the owner and someone's version
+ * of a recipe), so the guard and the tool agree on who may be reached.
  */
-export type DestructiveOptions = { target?: string };
+export type DestructiveOptions = { target?: string; othersAction?: Action };
 
 /** What the household's setting and a person's own are called, as a person sees them. */
 export { AGENT_DESTRUCTIVE_SETTING, AGENT_PERSONAL_SETTING };
@@ -1992,6 +2003,34 @@ export function createToolContext(
     async function requireActingMemberId(memberId: string): Promise<string> {
         return ownPersonId(memberId);
     }
+    async function requireRecipePersonId(memberId: string): Promise<string> {
+        const person = await actingPerson();
+        if (memberId.toLowerCase() === person.userId.toLowerCase()) {
+            return person.userId;
+        }
+        const member = await getHouseholdMembership(
+            memberId,
+            person.householdId,
+        );
+        const check = requireMemberOfHousehold(member, person.householdId);
+        if (!check.ok) {
+            throw new Error("not a household member");
+        }
+        if (check.member.userId === person.userId) return person.userId;
+        if (
+            !can(person, "recipe.edit_person", {
+                userId: check.member.userId,
+            }).ok
+        ) {
+            throw new Error(
+                otherPersonRefusalText(
+                    check.member.displayName,
+                    auth.kind === "household",
+                ),
+            );
+        }
+        return check.member.userId;
+    }
     async function requireCan(
         action: Action,
         memberId?: string,
@@ -2088,12 +2127,16 @@ export function createToolContext(
     ): Promise<DestructiveRun<T>> {
         const person = await actingPerson();
         const householdId = person.householdId;
-        const { target } = options;
+        const { target, othersAction } = options;
         // Ids reach here in whatever letter case the caller typed; Postgres
         // compares uuids case-insensitively, so this does too.
         if (
             target != null &&
-            target.toLowerCase() !== person.userId.toLowerCase()
+            target.toLowerCase() !== person.userId.toLowerCase() &&
+            !(
+                othersAction != null &&
+                can(person, othersAction, { userId: target }).ok
+            )
         ) {
             const other = await getHouseholdMembership(target, householdId);
             return {
@@ -2213,6 +2256,7 @@ export function createToolContext(
         writeUserId,
         requireHouseholdMemberId,
         requireActingMemberId,
+        requireRecipePersonId,
         requireCan,
         callerActor,
         analytics,

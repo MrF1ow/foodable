@@ -13023,8 +13023,8 @@ describe("update_recipe_ingredient changes which food a line is, over HTTP", () 
 });
 
 describe("a person's own version of a recipe over HTTP", () => {
-    const REFUSAL =
-        "An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask U2 to do it, or their agent.";
+    const OWNER_REFUSAL =
+        "An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask U1 to do it, or their agent.";
     type Call = (
         name: string,
         args?: Record<string, unknown>,
@@ -13171,7 +13171,7 @@ describe("a person's own version of a recipe over HTTP", () => {
     );
 
     test.each(ERAS)(
-        "set_recipe_variant and clear_recipe_variant act only for the caller: another member's is refused (%p)",
+        "set_recipe_variant and clear_recipe_variant: a member's agent acts only for them, the owner's for anyone (%p)",
         async (era) => {
             await withHttpClient("u1", era, async (client) => {
                 const call: Call = async (name, args = {}) =>
@@ -13180,14 +13180,58 @@ describe("a person's own version of a recipe over HTTP", () => {
                         arguments: args,
                     })) as ToolResult;
                 const { recipeId, lines } = await mealPrep(call);
-                const refused = await call("set_recipe_variant", {
+
+                // A member's agent may not touch the owner's version.
+                await withHttpClient("u2", era, async (memberClient) => {
+                    for (const [name, args] of [
+                        [
+                            "set_recipe_variant",
+                            {
+                                recipe_id: recipeId,
+                                member_id: "u1",
+                                action: "remove",
+                                ingredient_id: lines["Beans"],
+                            },
+                        ],
+                        [
+                            "clear_recipe_variant",
+                            { recipe_id: recipeId, member_id: "u1" },
+                        ],
+                    ] as const) {
+                        const refused = (await memberClient.callTool({
+                            name,
+                            arguments: args,
+                        })) as ToolResult;
+                        expect(refused.isError).toBe(true);
+                        expect(textOf(refused)).toContain(OWNER_REFUSAL);
+                    }
+                });
+                expect(
+                    await db.variantsStore.listOverrides("hh-1", recipeId),
+                ).toEqual([]);
+
+                // The owner's agent sets and clears another member's.
+                const forU2 = await call("set_recipe_variant", {
                     recipe_id: recipeId,
                     member_id: "u2",
                     action: "remove",
                     ingredient_id: lines["Beans"],
                 });
-                expect(refused.isError).toBe(true);
-                expect(textOf(refused)).toContain(REFUSAL);
+                expect(forU2.isError).toBeFalsy();
+                expect(textOf(forU2)).toContain("The version of u2");
+                expect(
+                    (
+                        await db.variantsStore.listOverrides("hh-1", recipeId)
+                    ).map((row) => row.userId),
+                ).toEqual(["u2"]);
+                const clearedU2 = await call("clear_recipe_variant", {
+                    recipe_id: recipeId,
+                    member_id: "u2",
+                });
+                expect(clearedU2.isError).toBeFalsy();
+                expect(textOf(clearedU2)).toContain(
+                    "the version of u2 is the base again",
+                );
                 expect(
                     await db.variantsStore.listOverrides("hh-1", recipeId),
                 ).toEqual([]);
@@ -13199,16 +13243,6 @@ describe("a person's own version of a recipe over HTTP", () => {
                     ingredientId: lines["Beans"]!,
                     action: "remove",
                 });
-                const cleared = await call("clear_recipe_variant", {
-                    recipe_id: recipeId,
-                    member_id: "u2",
-                });
-                expect(cleared.isError).toBe(true);
-                expect(textOf(cleared)).toContain(REFUSAL);
-                expect(
-                    await db.variantsStore.listOverrides("hh-1", recipeId),
-                ).toHaveLength(1);
-
                 // Your own goes through, and takes only your rows.
                 await call("set_recipe_variant", {
                     recipe_id: recipeId,
