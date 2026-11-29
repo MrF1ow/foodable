@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
-import { getHouseholdMembership } from "../../db/household.js";
+import {
+    getHouseholdMembership,
+    rotateHouseholdMcpToken,
+} from "../../db/household.js";
 import { listHouseholdInvites } from "../../db/invites.js";
 import { setSqlForTests } from "../../db/sql.js";
 import { describeDb } from "../../db/testing/pg.js";
@@ -321,6 +324,18 @@ describeDb(
                 expect(await roleOf("Eli")).toBe("member");
             });
 
+            test("a repeated display_name is added under its last value, not a comma-joined name", async () => {
+                const res = await requestRaw(
+                    owner,
+                    "/settings/household",
+                    `display_name=Gus&display_name=Gwen&login=gwen%40example.com&password=${PASSWORD}`,
+                );
+                expect(res.status).toBe(303);
+                expect(await roleOf("Gwen")).toBe("member");
+                expect(await roleOf("Gus")).toBeNull();
+                expect(await roleOf("Gus,Gwen")).toBeNull();
+            });
+
             test("the owner posting a role that is neither is refused and adds nobody", async () => {
                 const before = await count();
                 const res = await add(owner, "Fay", { role: "owner" });
@@ -509,6 +524,54 @@ describeDb(
                 }
                 expect(await tokenRows()).toBe(0);
             });
+
+            test("a GET to the token path rotates nothing for the owner, an admin or a member", async () => {
+                const { sql } = getCtx();
+                await rotateHouseholdMcpToken({
+                    householdId,
+                    tokenHashHex: "ab".repeat(32),
+                    issuedBy: owner,
+                });
+                const rows = async () =>
+                    (
+                        await sql`
+                            select household_id::text as household_id,
+                                encode(token_hash, 'hex') as token_hash,
+                                issued_at::text as issued_at,
+                                issued_by::text as issued_by
+                            from public.household_mcp_tokens
+                        `
+                    ).map((r: Record<string, unknown>) => ({ ...r }));
+                const seeded = await rows();
+                expect(seeded).toHaveLength(1);
+                expect(seeded[0]?.token_hash).toBe("ab".repeat(32));
+
+                const statuses: Record<string, number> = {};
+                for (const [role, who] of [
+                    ["owner", owner],
+                    ["admin", admin],
+                    ["member", member],
+                ] as const) {
+                    const res = await request(
+                        who,
+                        "/settings/household/rotate-token",
+                    );
+                    statuses[role] = res.status;
+                    expect(res.status).toBeGreaterThanOrEqual(300);
+                    expect(res.headers.get("cache-control")).not.toBe(
+                        "no-store",
+                    );
+                    expect(await res.text()).not.toContain(
+                        HOUSEHOLD_TOKEN_PREFIX,
+                    );
+                    expect(await rows()).toEqual(seeded);
+                }
+                expect(statuses).toEqual({
+                    owner: 303,
+                    admin: 403,
+                    member: 403,
+                });
+            });
         });
 
         describe("a member's page and the actions on it", () => {
@@ -676,7 +739,7 @@ describeDb(
                     "owner",
                 );
                 expect((await getHouseholdMembership(owner))?.role).toBe(
-                    "member",
+                    "admin",
                 );
             });
         });

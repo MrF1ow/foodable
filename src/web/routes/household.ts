@@ -55,14 +55,13 @@ import {
 } from "../../domain/settings.js";
 import {
     addHouseholdMemberForHousehold,
-    getHouseholdConfig,
     getHouseholdMembership,
     rotateHouseholdMcpToken,
     setHouseholdMemberRole,
     transferHouseholdOwnership,
     removeHouseholdMemberAccount,
     setPluralsSameFood,
-    updateHouseholdConfig,
+    updateHouseholdConfigLocked,
     updateSocialReaderEnabled,
 } from "../../db/household.js";
 import { liveNotifier } from "../../db/notify.js";
@@ -250,9 +249,7 @@ async function saveHouseholdSettingsForm(
         parseHouseholdSettingsForm(householdFormFields(body, keys)),
     );
     if (!patch.ok) return patch;
-    const config = await getHouseholdConfig(householdId);
-    await updateHouseholdConfig(
-        householdId,
+    await updateHouseholdConfigLocked(householdId, (config) =>
         mergeHouseholdConfig(config, patch.value),
     );
     return { ok: true };
@@ -608,13 +605,29 @@ householdRoutes.post(
 householdRoutes.post("/settings/household", requireManager, async (c) => {
     const userId = c.get("userId");
     const manager = siteMember(c);
-    const body = await c.req.parseBody();
+    // A body that is not a form (JSON, text, none, malformed multipart) reads
+    // as no fields, so `parseMemberInput` answers 400 with the sheet open
+    // instead of the parse failing as a 500.
+    let body: Record<string, unknown> = {};
+    let allFields: Record<string, unknown> = {};
+    try {
+        // Hono caches the parsed body, so both reads share one request.
+        // Member fields come from the plain read (a repeated field keeps its
+        // last value); `all: true` joins repeats into an array.
+        body = await c.req.parseBody();
+        allFields = await c.req.parseBody({ all: true });
+    } catch {
+        body = {};
+        allFields = {};
+    }
     // Only the owner chooses a role. A role an admin posts is refused, so a
     // forged form cannot make an admin; the sheet an admin sees has no Role.
     // Every submitted value counts (`role` repeated, or `role[]`), not just
     // the last one: a forged `role=admin&role=` must not read as no role.
-    const form = await c.req.formData();
-    const roles = [...form.getAll("role"), ...form.getAll("role[]")]
+    // A file or any other non-string value counts as an invalid role.
+    const roles = [allFields.role, allFields["role[]"]]
+        .flatMap((value) => (Array.isArray(value) ? value : [value]))
+        .filter((value) => value !== undefined)
         .map((value) => (typeof value === "string" ? value.trim() : "x"))
         .filter((value) => value !== "");
     const isOwner = can(manager, "household.owner_only").ok;
@@ -696,8 +709,10 @@ householdRoutes.post("/settings/household/name", requireManager, async (c) => {
         });
         return c.html(page.html, 400);
     }
-    const config = await getHouseholdConfig(manager.householdId);
-    await updateHouseholdConfig(manager.householdId, { ...config, name });
+    await updateHouseholdConfigLocked(manager.householdId, (config) => ({
+        ...config,
+        name,
+    }));
     // toast: none
     return c.redirect("/settings/household", 303);
 });

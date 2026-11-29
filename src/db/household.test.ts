@@ -1,3 +1,4 @@
+import { SQL } from "bun";
 import {
     afterEach,
     beforeAll,
@@ -9,6 +10,7 @@ import {
 import {
     EMPTY_HOUSEHOLD_PREFERENCES,
     HouseholdAlreadyExistsError,
+    mergeHouseholdConfig,
 } from "../household.js";
 import {
     addHouseholdMemberForHousehold,
@@ -25,10 +27,13 @@ import {
     setPluralsSameFood,
     transferHouseholdOwnership,
     updateHouseholdConfig,
+    updateHouseholdConfigLocked,
     updateMemberDisplayName,
+    updateSocialReaderEnabled,
 } from "./household.js";
 import { runAsSystem } from "./actor.js";
 import { describeDb } from "./testing/pg.js";
+import { raceOnRowLock, waitForLockWaiters } from "./testing/lock-race.js";
 import { asUser, seedHousehold, seedMember } from "./testing/fixtures.js";
 import { findPgBin } from "./testing/pg-temp.js";
 import { setSqlForTests } from "./sql.js";
@@ -388,6 +393,187 @@ describeDb(pgAvailable !== null, "household db", (getCtx) => {
         expect(updated.name).toBe("Renamed");
     });
 
+    describe("updateHouseholdConfigLocked", () => {
+        /** Two saves at once, each on its own connection, both queued behind a held lock on the household row. */
+        function raceSaves(
+            writers: [() => Promise<unknown>, () => Promise<unknown>],
+        ) {
+            const { sql, pg } = getCtx();
+            let next = 0;
+            return raceOnRowLock({
+                url: pg.url,
+                restoreSql: sql,
+                lockRow: async (tx) => {
+                    await tx`
+                        select 1 from public.households
+                        where id = ${householdId}
+                        for update
+                    `;
+                },
+                run: () => writers[next++]!(),
+            });
+        }
+
+        test("a weekday change and a time change at once both land", async () => {
+            await raceSaves([
+                () =>
+                    updateHouseholdConfigLocked(householdId, (config) =>
+                        mergeHouseholdConfig(config, {
+                            preferences: { restock: { weekday: 2 } },
+                        }),
+                    ),
+                () =>
+                    updateHouseholdConfigLocked(householdId, (config) =>
+                        mergeHouseholdConfig(config, {
+                            preferences: { restock: { time: "08:30" } },
+                        }),
+                    ),
+            ]);
+            const saved = await getHouseholdConfig(householdId);
+            expect(saved.preferences.restock).toMatchObject({
+                weekday: 2,
+                time: "08:30",
+            });
+        });
+
+        test("a save does not wait behind an open insert into a table that references the household", async () => {
+            // Inserting a child row takes a key-share lock on the household;
+            // `for update` would wait for it, `for no key update` does not.
+            const { sql, pg } = getCtx();
+            const holder = new SQL(pg.url, { prepare: false, max: 1 });
+            const writer = new SQL(pg.url, { prepare: false, max: 1 });
+            let release!: () => void;
+            const released = new Promise<void>((r) => (release = r));
+            let taken!: () => void;
+            const held = new Promise<void>((r) => (taken = r));
+            const holding = holder.begin(async (tx) => {
+                await tx`
+                    insert into public.fridge_locations (household_id, name)
+                    values (${householdId}, ${"Back shelf"})
+                `;
+                taken();
+                await released;
+            });
+            try {
+                await held;
+                setSqlForTests(writer);
+                const save = updateHouseholdConfigLocked(householdId, (c) => ({
+                    ...c,
+                    name: "Renamed",
+                }));
+                setSqlForTests(sql);
+                // Saved first, or seen waiting on a lock: whichever happens.
+                const seenWaiting = waitForLockWaiters(sql, 1).then(
+                    () => "waiting",
+                    () => "saved",
+                );
+                const outcome = await Promise.race([
+                    save.then(() => "saved"),
+                    seenWaiting,
+                ]);
+                release();
+                await save;
+                await seenWaiting;
+                expect(outcome).toBe("saved");
+            } finally {
+                release();
+                setSqlForTests(sql);
+                await holding;
+                await Promise.all([holder.close(), writer.close()]);
+            }
+            expect((await getHouseholdConfig(householdId)).name).toBe(
+                "Renamed",
+            );
+        });
+
+        test("a link-reader switch and a rename at once both land", async () => {
+            await raceSaves([
+                () => updateSocialReaderEnabled(householdId, "tiktok", true),
+                () =>
+                    updateHouseholdConfigLocked(householdId, (config) => ({
+                        ...config,
+                        name: "Renamed",
+                    })),
+            ]);
+            const saved = await getHouseholdConfig(householdId);
+            expect(saved.name).toBe("Renamed");
+            expect(saved.preferences.socialReaders).toEqual({
+                tiktok: true,
+                facebook: false,
+            });
+        });
+
+        test("a save keeps the restock run marker and the grocery, score and agents keys", async () => {
+            const { sql } = getCtx();
+            const stored = {
+                restock: {
+                    enabled: false,
+                    weekday: 6,
+                    time: "07:00",
+                    lastRunOn: "2026-06-11",
+                    lastRunAdded: 3,
+                },
+                "grocery.default_store_id": crypto.randomUUID(),
+                "grocery.use_usual_store": true,
+                "score.default": { preset: "custom", weights: { protein: 3 } },
+                "agents.destructive_allowed": false,
+            };
+            await sql`
+                update public.households
+                set household_preferences = household_preferences
+                    || ${sql.json(stored)}
+                where id = ${householdId}
+            `;
+            const saved = await updateHouseholdConfigLocked(
+                householdId,
+                (config) =>
+                    mergeHouseholdConfig(config, {
+                        preferences: {
+                            restock: { enabled: true, weekday: 2 },
+                        },
+                    }),
+            );
+            expect(saved.preferences.restock).toMatchObject({
+                enabled: true,
+                weekday: 2,
+                lastRunOn: "2026-06-11",
+                lastRunAdded: 3,
+            });
+            const [row] = await sql`
+                select household_preferences as prefs
+                from public.households
+                where id = ${householdId}
+            `;
+            const prefs = row.prefs as Record<string, unknown>;
+            expect(prefs["grocery.default_store_id"]).toBe(
+                stored["grocery.default_store_id"],
+            );
+            expect(prefs["grocery.use_usual_store"]).toBe(true);
+            expect(prefs["score.default"]).toEqual(stored["score.default"]);
+            expect(prefs["agents.destructive_allowed"]).toBe(false);
+            expect(prefs.restock).toMatchObject({
+                lastRunOn: "2026-06-11",
+                lastRunAdded: 3,
+            });
+        });
+
+        test("what the change returns is what is saved, and a throw saves nothing", async () => {
+            const before = await getHouseholdConfig(householdId);
+            await expect(
+                updateHouseholdConfigLocked(householdId, () => {
+                    throw new Error("bad change");
+                }),
+            ).rejects.toThrow("bad change");
+            expect(await getHouseholdConfig(householdId)).toEqual(before);
+            const saved = await updateHouseholdConfigLocked(
+                householdId,
+                (config) => ({ ...config, name: "Kept" }),
+            );
+            expect(saved.name).toBe("Kept");
+            expect(await getHouseholdConfig(householdId)).toEqual(saved);
+        });
+    });
+
     test("a household whose stored preferences still carry the retired recipe expiry key reads without it, and a save drops it", async () => {
         const { sql } = getCtx();
         await sql`
@@ -462,7 +648,7 @@ describeDb(pgAvailable !== null, "household db", (getCtx) => {
         `;
         await transferHouseholdOwnership(householdId, ownerId, memberId);
         expect(await getHouseholdMembership(ownerId)).toMatchObject({
-            role: "member",
+            role: "admin",
         });
         expect(await getHouseholdMembership(memberId)).toMatchObject({
             role: "owner",

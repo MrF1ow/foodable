@@ -16,7 +16,7 @@ import {
     getHouseholdOwnerProfile,
     getPluralsSameFood,
     setPluralsSameFood,
-    updateHouseholdConfig,
+    updateHouseholdConfigLocked,
 } from "../../db/household.js";
 import {
     DELETED_ACCOUNT_ANALYTICS_ID,
@@ -248,13 +248,13 @@ export function registerHouseholdTools(server: McpServer, ctx: ToolContext) {
                     const parsed = parseHouseholdConfigPatch(args);
                     if (!parsed.ok) throw new Error(parsed.error);
                     const householdId = await callerManagerHouseholdId();
-                    const current = await getHouseholdConfig(householdId);
                     const updated = patchTouchesStoredConfig(parsed.value)
-                        ? await updateHouseholdConfig(
+                        ? await updateHouseholdConfigLocked(
                               householdId,
-                              mergeHouseholdConfig(current, parsed.value),
+                              (current) =>
+                                  mergeHouseholdConfig(current, parsed.value),
                           )
-                        : current;
+                        : await getHouseholdConfig(householdId);
                     let pluralsSameFood: boolean | undefined;
                     if (parsed.value.pluralsSameFood !== undefined) {
                         pluralsSameFood = await setPluralsSameFood(

@@ -1357,6 +1357,7 @@ describeDb(pgAvailable !== null, "ids in every tool's text (db)", (getCtx) => {
                 const tool = toolOf(key);
                 const spec: CallSpec =
                     typeof row === "function" ? { args: row } : row;
+                // oxlint-disable-next-line foodable/no-per-test-timeout -- sweeps real Postgres and runs past 5 s on a slower machine (fails on main there; CI passes)
                 test(`${key}: every id in structuredContent is in the text`, async () => {
                     const { sql } = getCtx();
                     const make: Make = async (name, input = {}) => {
@@ -1448,7 +1449,7 @@ describeDb(pgAvailable !== null, "ids in every tool's text (db)", (getCtx) => {
                             `${tool} says noIds (${spec.noIds}) but carries ids`,
                         ).toBe(0);
                     }
-                });
+                }, 30_000);
             }
         });
     }

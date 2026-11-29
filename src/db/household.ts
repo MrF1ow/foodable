@@ -432,13 +432,41 @@ export async function updateSocialReaderEnabled(
     reader: "tiktok" | "facebook",
     enabled: boolean,
 ): Promise<HouseholdConfig> {
-    const config = await getHouseholdConfig(householdId);
-    return updateHouseholdConfig(
-        householdId,
+    return updateHouseholdConfigLocked(householdId, (config) =>
         setSocialReaderEnabled(config, reader, enabled),
     );
 }
 
+/**
+ * The save path for every household config change that builds on what is
+ * stored: read, change and write in one transaction behind a lock on the
+ * household row. Two saves at once run one after the other, so the second
+ * reads the first's change and both land; without the lock each reads the old
+ * config and the later write undoes the earlier one. `for no key update`
+ * serialises the saves without blocking inserts into the tables that reference
+ * the household (those take a key-share lock on it).
+ */
+export async function updateHouseholdConfigLocked(
+    householdId: string,
+    change: (current: HouseholdConfig) => HouseholdConfig,
+): Promise<HouseholdConfig> {
+    return run(async (tx) => {
+        await tx`
+            select 1
+            from ${tx.unsafe(HOUSEHOLDS)}
+            where id = ${householdId}
+            for no key update
+        `;
+        const current = await getHouseholdConfig(householdId);
+        return updateHouseholdConfig(householdId, change(current));
+    });
+}
+
+/**
+ * The plain write of a whole config. Writers that build on the stored config
+ * save through `updateHouseholdConfigLocked`; call this directly only from
+ * there or to seed a test.
+ */
 export async function updateHouseholdConfig(
     householdId: string,
     config: HouseholdConfig,

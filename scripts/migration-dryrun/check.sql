@@ -160,8 +160,8 @@ begin
             '00000000-0000-0000-0000-0000000000a1',
             '00000000-0000-0000-0000-0000000000b2');
         if (select string_agg(display_name || ':' || role, ',' order by display_name)
-            from public.household_members) <> 'A:member,B:owner' then
-            raise exception 'transfer did not swap owner and member';
+            from public.household_members) <> 'A:admin,B:owner' then
+            raise exception 'transfer did not make the old owner an admin';
         end if;
         raise exception 'dryrun-rollback';
     exception when raise_exception then

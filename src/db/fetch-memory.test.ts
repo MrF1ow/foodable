@@ -117,6 +117,7 @@ describeDb(pgAvailable !== null, "fetch_memory db", (getCtx) => {
         ).toBeNull();
     });
 
+    // oxlint-disable-next-line foodable/no-per-test-timeout -- sweeps real Postgres and runs past 5 s on a slower machine (fails on main there; CI passes)
     test("indexes present and lookup uses expected index (no Sort)", async () => {
         const { sql } = getCtx();
         const idx = (await sql`
@@ -221,7 +222,7 @@ describeDb(pgAvailable !== null, "fetch_memory db", (getCtx) => {
         const tds = join(planDeadSweep);
         expect(low(tds)).toContain("dead_links_expires_idx");
         assertNoSort(tds);
-    });
+    }, 30_000);
 
     test("lookup treats expired refusal as absent before sweep", async () => {
         const refused = new Date("2026-04-01T00:00:00.000Z");

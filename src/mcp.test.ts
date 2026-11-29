@@ -777,12 +777,22 @@ mock.module("./db/household.js", () => ({
         return structuredClone(db.household);
     },
     getHouseholdOwnerProfile: async () => db.profile,
-    updateHouseholdConfig: async (
+    // The tool saves through the locked path; the plain write is left to the
+    // db tests, so a call to it fails here.
+    updateHouseholdConfig: async () => {
+        throw new Error(
+            "Save household config through updateHouseholdConfigLocked.",
+        );
+    },
+    updateHouseholdConfigLocked: async (
         _householdId: string,
-        config: HouseholdConfig,
+        change: (current: HouseholdConfig) => HouseholdConfig,
     ) => {
+        if (db.household == null) {
+            throw new Error("Failed to load household config");
+        }
         db.householdConfigWrites += 1;
-        db.household = structuredClone(config);
+        db.household = structuredClone(change(structuredClone(db.household)));
         return structuredClone(db.household);
     },
     getPluralsSameFood: async () => db.pluralsSameFood,
@@ -801,7 +811,7 @@ mock.module("./db/household.js", () => ({
             member.householdId !== householdId
                 ? member
                 : member.userId === fromUserId
-                  ? { ...member, role: "member" }
+                  ? { ...member, role: "admin" }
                   : member.userId === toUserId
                     ? { ...member, role: "owner" }
                     : member,
@@ -9826,6 +9836,9 @@ describe("/mcp destructive tools are guarded", () => {
         expect(SERVER_INSTRUCTIONS).toContain(
             "The household owner's Any agent can delete switch",
         );
+        expect(SERVER_INSTRUCTIONS).toContain(
+            "changing a member's role, handing over ownership, removing a person and rotating the household bot token (owner only) happen in the web app under Settings › Household",
+        );
         for (const text of [
             AGENT_ACTIONS_OFF_TEXT,
             AGENT_PERSON_OFF_TEXT,
@@ -17667,7 +17680,7 @@ describe("authenticated dashboard HTTP", () => {
         expect(db.ownershipTransfers).toEqual([{ from: alice, to: bob }]);
         expect(
             db.members.map((m) => `${m.displayName}:${m.role}`).sort(),
-        ).toEqual(["Alice:member", "Bob:owner"]);
+        ).toEqual(["Alice:admin", "Bob:owner"]);
     });
 
     test("a manager-only page refuses a member with Not allowed and a way back", async () => {
