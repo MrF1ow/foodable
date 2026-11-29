@@ -80,10 +80,11 @@
     scroll-padding-inline: var(--space-gutter);
     scrollbar-width: none;
 }
-/* The design's planned cards: 150 wide, 92 tall. */
+/* One card per planned day: 150 wide on the phone, at least 92 tall. */
 .fd-plan-planned .fd-plan-card {
     --fd-mini-card-w: 150px;
     min-height: 92px;
+    gap: var(--space-sm);
 }
 .fd-plan-planned__scroll::-webkit-scrollbar {
     display: none;
@@ -166,10 +167,38 @@
     .fd-recipes-search {
         max-width: 360px;
     }
+    /* A week list: one row per planned day, the weekday at the left and
+       that day's entries side by side, so a busy week reads top to bottom. */
     .fd-plan-planned__scroll {
+        flex-direction: column;
+        gap: var(--space-sm);
         margin: 0;
         padding: 0;
-        flex-wrap: wrap;
+        overflow: visible;
+    }
+    .fd-plan-planned .fd-plan-card {
+        flex-direction: row;
+        align-items: flex-start;
+        gap: var(--space-md);
+        width: auto;
+        min-height: 0;
+    }
+    .fd-plan-planned .fd-plan-card > .fd-mini-card__label {
+        flex: none;
+        width: 48px;
+        padding-top: var(--space-2xs);
+    }
+    .fd-plan-planned .fd-mini-card__entry,
+    .fd-plan-planned .fd-mini-card__label + .fd-mini-card__entry {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 0 0 var(--space-md);
+        border-top: 0;
+        border-left: 1px solid var(--line);
+    }
+    .fd-plan-planned .fd-mini-card__label + .fd-mini-card__entry {
+        padding-left: 0;
+        border-left: 0;
     }
 }
 

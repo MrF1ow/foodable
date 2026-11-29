@@ -151,14 +151,22 @@ function sampleView() {
 }
 
 describe("week renderers", () => {
-    test("the planned week is one Mini card per planned entry, opening its edit sheet, and the missing link", () => {
+    test("the planned week is one Mini card per planned day, each entry opening its edit sheet, and the missing link", () => {
         const html = renderPlannedWeek(sampleView());
         expect(html).toContain("Planned this week");
-        expect(html.match(/<button[^>]*class="fd-mini-card/g)?.length).toBe(2);
+        expect(
+            html.match(/class="fd-mini-card fd-mini-card--entries/g)?.length,
+        ).toBe(2);
+        expect(
+            html.match(/<button[^>]*class="fd-mini-card__entry/g)?.length,
+        ).toBe(2);
         expect(html).toContain(`commandfor="${planEditSheetId("p1")}"`);
         expect(html).toContain(`commandfor="${planEditSheetId("p2")}"`);
-        expect(html).toContain(">Thu<");
+        // Today says so; the other days are their weekday. Each entry names its meal.
+        expect(html).toContain(">Today<");
         expect(html).toContain(">Sat<");
+        expect(html).toContain(">Dinner<");
+        expect(html).toContain(">Lunch<");
         expect(html).toContain(`commandfor="${PLAN_MISSING_SHEET_ID}"`);
         expect(html).toContain("2 ingredients missing");
         // Empty days are not tiles: nothing to plan from here.
@@ -193,7 +201,7 @@ describe("week renderers", () => {
         expect(html).not.toContain("missing");
     });
 
-    test("two identical entries show as two cards: nothing is merged or summed", () => {
+    test("a day with several entries is one card holding each entry: nothing is merged or summed", () => {
         const view = buildWeekPlanView({
             today: TODAY,
             plans: [
@@ -205,7 +213,12 @@ describe("week renderers", () => {
             foodsById: new Map(),
         });
         const html = renderPlannedWeek(view);
-        expect(html.match(/<button[^>]*class="fd-mini-card/g)?.length).toBe(2);
+        expect(
+            html.match(/class="fd-mini-card fd-mini-card--entries/g)?.length,
+        ).toBe(1);
+        expect(
+            html.match(/<button[^>]*class="fd-mini-card__entry/g)?.length,
+        ).toBe(2);
     });
 
     test("edit sheets move or remove a plan and carry the page to return to", () => {

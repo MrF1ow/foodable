@@ -2484,9 +2484,9 @@ describe("This week on the pages", () => {
         });
         const page = await renderRecipesListPage(ALICE, {});
         expect(page.html).toContain("fd-plan-planned");
-        // One card per planned entry; the days with nothing planned draw none.
+        // One card per planned day; the days with nothing planned draw none.
         expect(
-            page.html.match(/<button[^>]*class="fd-mini-card/g),
+            page.html.match(/<button[^>]*class="fd-mini-card__entry/g),
         ).toHaveLength(1);
         const strip = page.html.match(
             /<div class="fd-plan-planned__scroll">[\s\S]*?<\/div><button|<div class="fd-plan-planned__scroll">[\s\S]*?<\/div><\/section>/,
@@ -2522,9 +2522,9 @@ describe("This week on the pages", () => {
             expect(page.html).toContain(`/recipes/plan/${id}/remove`);
             expect(page.html).toContain(`/recipes/plan/${id}/move`);
         }
-        expect(strip.match(/<button[^>]*class="fd-mini-card/g)).toHaveLength(
-            weekdays.length,
-        );
+        expect(
+            strip.match(/<button[^>]*class="fd-mini-card__entry/g),
+        ).toHaveLength(weekdays.length);
     });
 
     test("the week starts on the household's calendar day, not UTC's", async () => {

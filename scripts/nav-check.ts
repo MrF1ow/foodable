@@ -1285,7 +1285,7 @@ try {
             rows: document.querySelectorAll(".fd-recipes-row").length,
             stars: document.querySelectorAll(".fd-recipes-row .fd-star").length,
             rowMenus: document.querySelectorAll(".fd-recipes-row [data-fd-menu-trigger]").length,
-            cards: document.querySelectorAll(".fd-plan-planned .fd-mini-card").length,
+            cards: document.querySelectorAll(".fd-plan-planned .fd-mini-card__entry").length,
             missing: document.querySelector(".fd-plan-planned > .fd-btn")?.textContent?.trim() ?? null,
             fits: document.documentElement.scrollWidth <= ${width} + 1,
             chips: document.querySelectorAll(".fd-recipes-page .fd-chip").length,
