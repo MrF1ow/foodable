@@ -1009,6 +1009,99 @@ test("macrosForPerson uses the exact per-portion amount for a high-yield recipe 
     expect(macros.carbs_g).toBe(12);
 });
 
+async function perHundredMlOil(
+    foods: ReturnType<typeof createMemoryFoodsStore>,
+    gramsPerMl: number | null,
+) {
+    const oil = await findOrCreateManualFood(foods, HH, "food", "Oil");
+    const saved = await updateFood(foods, HH, oil.id, {
+        calories: 884,
+        proteinG: 0,
+        carbsG: 0,
+        fatG: 100,
+        gramsPerMl,
+        nutritionSource: "manual",
+    });
+    // The columns are per 100 ml (updateFood has no basis field).
+    return (await foods.updateFoodRow({ ...saved, nutritionBasis: "100ml" }))!;
+}
+
+test("macrosForPerson scales a per-100 ml food by ml, not by its density", async () => {
+    const foods = createMemoryFoodsStore();
+    const oil = await perHundredMlOil(foods, 0.92);
+    const cat = await effectiveFoodsByIds(foods, HH, [oil.id]);
+    const list = [
+        sampleIngredient({
+            displayName: "Oil",
+            foodId: oil.id,
+            amount: 100,
+            unit: "ml",
+        }),
+    ];
+    // 100 ml of a per-100 ml food is exactly its columns, not 92 g of them.
+    const macros = macrosForPerson(list, 1, 1, cat);
+    expect(macros.incomplete).toBe(false);
+    expect(macros.calories).toBe(884);
+    expect(macros.fat_g).toBe(100);
+});
+
+test("macrosForPerson counts a per-100 ml food in ml with no grams per ml", async () => {
+    const foods = createMemoryFoodsStore();
+    const oil = await perHundredMlOil(foods, null);
+    const cat = await effectiveFoodsByIds(foods, HH, [oil.id]);
+    const list = [
+        sampleIngredient({
+            displayName: "Oil",
+            foodId: oil.id,
+            amount: 0.5,
+            unit: "cup",
+        }),
+    ];
+    expect(recipeIngredientGaps(list[0]!, cat.get(oil.id))).toEqual([]);
+    // Half a cup is 120 ml.
+    const macros = macrosForPerson(list, 1, 1, cat);
+    expect(macros.incomplete).toBe(false);
+    expect(macros.calories).toBe(1060.8);
+    expect(macros.fat_g).toBe(120);
+});
+
+test("macrosForPerson turns grams of a per-100 ml food into ml through its density", async () => {
+    const foods = createMemoryFoodsStore();
+    const oil = await perHundredMlOil(foods, 0.92);
+    const cat = await effectiveFoodsByIds(foods, HH, [oil.id]);
+    const list = [
+        sampleIngredient({
+            displayName: "Oil",
+            foodId: oil.id,
+            amount: 92,
+            unit: "g",
+        }),
+    ];
+    // 92 g at 0.92 g/ml is 100 ml.
+    const macros = macrosForPerson(list, 1, 1, cat);
+    expect(macros.incomplete).toBe(false);
+    expect(macros.calories).toBe(884);
+    expect(macros.fat_g).toBe(100);
+});
+
+test("a per-100 ml food in grams with no grams per ml is a gap", async () => {
+    const foods = createMemoryFoodsStore();
+    const oil = await perHundredMlOil(foods, null);
+    const cat = await effectiveFoodsByIds(foods, HH, [oil.id]);
+    const ingredient = sampleIngredient({
+        displayName: "Oil",
+        foodId: oil.id,
+        amount: 92,
+        unit: "g",
+    });
+    expect(
+        recipeIngredientGaps(ingredient, cat.get(oil.id)).map((g) => g.reason),
+    ).toEqual(["missing_grams_per_ml"]);
+    const macros = macrosForPerson([ingredient], 1, 1, cat);
+    expect(macros.incomplete).toBe(true);
+    expect(macros.calories).toBeNull();
+});
+
 test("macrosForPerson rounds once per total, not per ingredient", async () => {
     const foods = createMemoryFoodsStore();
     const ids: string[] = [];
