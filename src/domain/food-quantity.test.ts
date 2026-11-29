@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 import {
     fromGrams,
     missingGramsReason,
+    missingNutritionScaleGap,
     nutritionScaleAmount,
     storedFoodUnit,
     toGrams,
@@ -108,4 +109,64 @@ test("per-100 ml scaling never assumes 1 g = 1 ml", () => {
             { gramsPerMl: null, gramsPerEach: 50, nutritionBasis: "100g" },
         ),
     ).toBe(150);
+});
+
+const perMl100 = (gramsPerMl: number | null, gramsPerEach: number | null) => ({
+    nutritionBasis: "100ml" as const,
+    gramsPerMl,
+    gramsPerEach,
+});
+
+test("missingNutritionScaleGap is missingGramsGap for a per-100 g food", () => {
+    expect(missingNutritionScaleGap("Honey", { unit: "ml" }, egg)).toEqual({
+        reason: "missing_grams_per_ml",
+        message: "Honey: set grams per millilitre",
+    });
+    expect(missingNutritionScaleGap("Milk", { unit: "ml" }, milk)).toBeNull();
+});
+
+test("missingNutritionScaleGap needs no density to measure a per-100 ml food in ml", () => {
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "ml" }, perMl100(null, null)),
+    ).toBeNull();
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "cup" }, perMl100(null, null)),
+    ).toBeNull();
+});
+
+test("missingNutritionScaleGap asks for a density when a per-100 ml food is in grams or each", () => {
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "g" }, perMl100(null, null)),
+    ).toEqual({
+        reason: "missing_grams_per_ml",
+        message: "Oil: set grams per millilitre",
+    });
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "g" }, perMl100(0.92, null)),
+    ).toBeNull();
+    // Each needs both factors; with grams per each but no density it is the density missing.
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "each" }, perMl100(null, 20)),
+    ).toEqual({
+        reason: "missing_grams_per_ml",
+        message: "Oil: set grams per millilitre",
+    });
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "each" }, perMl100(0.92, 20)),
+    ).toBeNull();
+});
+
+test("missingNutritionScaleGap reports a missing grams per each for a per-100 ml food", () => {
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "each" }, perMl100(0.92, null)),
+    ).toEqual({
+        reason: "missing_grams_per_each",
+        message: "Oil: set grams per each",
+    });
+});
+
+test("missingNutritionScaleGap flags an unknown unit", () => {
+    expect(
+        missingNutritionScaleGap("Oil", { unit: "dash" }, perMl100(0.92, 20)),
+    ).toEqual({ reason: "unknown_unit", message: "Oil: unknown unit" });
 });

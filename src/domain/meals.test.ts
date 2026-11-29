@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import {
+    addRecipeIngredientById,
     addRecipeIngredientByBarcode,
     createMemoryRecipesStore,
     createRecipe,
@@ -189,6 +190,41 @@ test("recipe items snapshot macrosForPerson for the requested portions", async (
     expect(result.built.items[0]!.portions).toBe(1);
     expect(result.built.totals.calories).toBe(98);
     expect(result.built.totals.protein_g).toBe(11);
+});
+
+test("a recipe portion scales a per-100 ml food's caffeine by ml", async () => {
+    const foods = createMemoryFoodsStore();
+    const recipes = createMemoryRecipesStore();
+    const cola = await catalogFood(foods, "Cola", {
+        calories: 42,
+        caffeineMg: 10,
+        gramsPerMl: 1.04,
+    });
+    const perMlCola = await foods.updateFoodRow({
+        ...cola,
+        nutritionBasis: "100ml",
+    });
+    const recipe = await createRecipe(recipes, {
+        householdId: HH,
+        creatorId: "alice",
+        name: "Float",
+        yieldPortions: 1,
+    });
+    await addRecipeIngredientById(recipes, foods, {
+        householdId: HH,
+        recipeId: recipe.id,
+        foodId: perMlCola!.id,
+        amount: 250,
+        unit: "ml",
+    });
+    const result = await resolveAndBuildMeal({
+        householdId: HH,
+        foods,
+        recipes,
+        items: [{ recipeId: recipe.id, portions: 1 }],
+    });
+    // 250 ml at 10 mg per 100 ml is 25 mg, not 260 g worth (26 mg).
+    expect(result.built.totals.caffeine_mg).toBe(25);
 });
 
 test("a portion of a draft is refused: it is a draft until it is saved", async () => {

@@ -274,12 +274,12 @@ function recipeCaffeine(
         if (!food || food.caffeineMg == null) continue;
         if (ingredient.quantity == null) continue;
         const eaten = ingredient.quantity.amount * (portions / yieldPortions);
-        const grams = toGrams(
+        const scale = nutritionScaleAmount(
             { amount: eaten, unit: ingredient.quantity.unit },
             food,
         );
-        if (grams == null) continue;
-        const scaled = scaleFrom100g(food.caffeineMg, grams);
+        if (scale == null) continue;
+        const scaled = scaleFrom100g(food.caffeineMg, scale);
         if (scaled == null) continue;
         total = roundAmount((total ?? 0) + scaled);
     }

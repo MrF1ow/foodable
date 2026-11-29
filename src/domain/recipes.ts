@@ -26,10 +26,10 @@ import { applyFilters, matchesRecipeQuery } from "./recipe-filters.js";
 import { canonicalUnitText } from "./quantity.js";
 import { isNotMeasuredNote } from "./not-measured.js";
 import {
-    missingGramsGap,
+    missingNutritionScaleGap,
     placeholderAmountUnit,
     storedFoodUnit,
-    toGrams,
+    nutritionScaleAmount,
 } from "./food-quantity.js";
 import {
     resolveGrocerySectionId,
@@ -802,7 +802,7 @@ export function recipeIngredientGaps(
             message: `${ingredient.displayName}: missing ${formatMissingNutrientList(missing)}`,
         });
     }
-    const gramsGap = missingGramsGap(
+    const gramsGap = missingNutritionScaleGap(
         ingredient.displayName,
         ingredient.quantity,
         food,
@@ -953,12 +953,13 @@ export function macrosForPerson(
         // conversion zeroes small cup/spoon shares of a high-yield recipe.
         const eaten =
             ingredient.quantity.amount * (portionCount / yieldPortions);
-        const grams = toGrams(
+        // Per-100 g foods scale by grams, per-100 ml foods by millilitres.
+        const scale = nutritionScaleAmount(
             { amount: eaten, unit: ingredient.quantity.unit },
             catalog,
         );
-        if (grams == null) continue;
-        const factor = grams / nutrition.basisAmount;
+        if (scale == null) continue;
+        const factor = scale / nutrition.basisAmount;
         const add = (key: MacroNutrient) => {
             const value = nutrition[key];
             if (value == null) return;

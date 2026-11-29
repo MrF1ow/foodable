@@ -130,6 +130,42 @@ export function missingGramsGap(
     };
 }
 
+/**
+ * The gap that stops a food's per-100 nutrition from scaling by `quantity`.
+ * A per-100 g food scales by grams, so it is `missingGramsGap`. A per-100 ml
+ * food scales by millilitres (`nutritionScaleAmount`): a volume needs no
+ * density, a mass or count needs the food's own `gramsPerMl`.
+ */
+export function missingNutritionScaleGap(
+    displayName: string,
+    quantity: { unit: string },
+    food:
+        | (FoodQuantityFactors & { nutritionBasis?: "100g" | "100ml" | null })
+        | null
+        | undefined,
+): { reason: GramsGapReason; message: string } | null {
+    if (food?.nutritionBasis !== "100ml") {
+        return missingGramsGap(displayName, quantity, food);
+    }
+    if (!isQuantityUnit(quantity.unit)) {
+        return {
+            reason: "unknown_unit",
+            message: `${displayName}: unknown unit`,
+        };
+    }
+    if (
+        nutritionScaleAmount({ amount: 1, unit: quantity.unit }, food) != null
+    ) {
+        return null;
+    }
+    return (
+        missingGramsGap(displayName, quantity, food) ?? {
+            reason: "missing_grams_per_ml",
+            message: `${displayName}: set grams per millilitre`,
+        }
+    );
+}
+
 export function missingGramsReason(
     displayName: string,
     quantity: { unit: string },
