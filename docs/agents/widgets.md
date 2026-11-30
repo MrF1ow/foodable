@@ -1,14 +1,14 @@
 # Chat widgets (MCP Apps)
 
-Read this before touching `public/widgets/`, `src/widgets.ts`, `scripts/widget-harness.ts` or a tool's `_meta.ui` / `outputSchema`. `public/widgets/STYLE_GUIDE.md` is the spec for the shared partials.
+Read this before touching `apps/server/public/widgets/`, `apps/server/src/widgets.ts`, `apps/server/scripts/widget-harness.ts` or a tool's `_meta.ui` / `outputSchema`. `apps/server/public/widgets/STYLE_GUIDE.md` is the spec for the shared partials.
 
 In-chat UI uses **MCP Apps** (the official 2026-01-26 MCP extension), which renders across Claude, ChatGPT, VS Code, Goose and MCP Inspector from one implementation.
 
 ## Assembly
 
-Widgets are **assembled from source partials at server startup**, not committed as built files. Sources live in `public/widgets/src/`: `shared/` and `shared/v2/` partials plus one `templates/v2/*.html` per widget. `src/widgets.ts` inlines the partials (resolving `/*@include shared/…@*/` markers) into one self-contained HTML string per widget, cached and warmed at boot (`warmWidgets()` in `src/index.ts`). The tool modules in `src/mcp/tools/` serve each via `getWidgetHtml(key)`. `bun test src/widgets.test.ts` guards assembly: no unresolved markers, valid inline JS, every partial inlined in full.
+Widgets are **assembled from source partials at server startup**, not committed as built files. Sources live in `apps/server/public/widgets/src/`: `shared/` and `shared/v2/` partials plus one `templates/v2/*.html` per widget. `apps/server/src/widgets.ts` inlines the partials (resolving `/*@include shared/…@*/` markers) into one self-contained HTML string per widget, cached and warmed at boot (`warmWidgets()` in `apps/server/src/index.ts`). The tool modules in `apps/server/src/mcp/tools/` serve each via `getWidgetHtml(key)`. `bun run test apps/server/src/widgets.test.ts` guards assembly: no unresolved markers, valid inline JS, every partial inlined in full.
 
-A second marker, `/*@inlinets src/domain/csv.ts@*/`, transpiles a TypeScript module from `src/` into the widget as plain JS. It lets a widget run **tested** server-side code instead of a hand-copied twin. It only works for modules with no runtime imports, and it strips module syntax because a bare `export` in a `<script>` is a syntax error.
+A second marker, `/*@inlinets src/domain/csv.ts@*/`, transpiles a TypeScript module from `apps/server/src/` into the widget as plain JS. It lets a widget run **tested** server-side code instead of a hand-copied twin. It only works for modules with no runtime imports, and it strips module syntax because a bare `export` in a `<script>` is a syntax error.
 
 ## The card and the widget list
 
@@ -33,7 +33,7 @@ Two texts are deliberately not UI copy: `import-meals`'s `diagnosticsBlock()` du
 
 ## The harness
 
-**`bun run harness`** is the local host simulator (`scripts/widget-harness.ts`). It mimics a strict host: it validates the `ui/initialize` shape, withholds the tool result until `ui/notifications/initialized`, starts the iframe at 130px, and applies the sandbox CSP. It also answers app-initiated `tools/call`, sends host→app requests, and executes the real `bulk_import_meals` against an in-memory store. Query flags reproduce hosts: `?serverTools=0`, `?tools=0`, `?delay=3000`, `?maxHeight=600`, `?fail=1`.
+**`bun run harness`** is the local host simulator (`apps/server/scripts/widget-harness.ts`). It mimics a strict host: it validates the `ui/initialize` shape, withholds the tool result until `ui/notifications/initialized`, starts the iframe at 130px, and applies the sandbox CSP. It also answers app-initiated `tools/call`, sends host→app requests, and executes the real `bulk_import_meals` against an in-memory store. Query flags reproduce hosts: `?serverTools=0`, `?tools=0`, `?delay=3000`, `?maxHeight=600`, `?fail=1`.
 
 ## Patterns
 
@@ -41,9 +41,9 @@ Two texts are deliberately not UI copy: `import-meals`'s `diagnosticsBlock()` du
 
 **One widget can back several tools.** `meal-logged.html` is linked by **both** `log_meal` and `update_meal`: both declare `outputSchema: MEAL_PROGRESS_OUTPUT_SCHEMA` and build their `structuredContent` through the shared `buildMealProgress()` helper; the `action` field (`"logged"` / `"updated"`) only changes the widget's header. To reuse a widget, point each tool's `_meta.ui.resourceUri` at the same `ui://` URI and keep their structuredContent shapes identical.
 
-## Server wiring (`src/mcp/tools/<domain>.ts`)
+## Server wiring (`apps/server/src/mcp/tools/<domain>.ts`)
 
-- Register the widget HTML as a resource with a `ui://` URI and mimeType **`text/html;profile=mcp-app`** (see the `SUMMARY_WIDGET_URI` / `APP_UI_MIME_TYPE` constants). Serve it via `getWidgetHtml("<key>")` (from `src/widgets.ts`), which returns the assembled, fully-inlined document. To add a widget: create `public/widgets/src/templates/<key>.html` (reuse `@include shared/…` partials and call `initWidget({…})`), add the key to `WIDGET_TEMPLATES` in `src/widgets.ts`, and register the resource here.
+- Register the widget HTML as a resource with a `ui://` URI and mimeType **`text/html;profile=mcp-app`** (see the `SUMMARY_WIDGET_URI` / `APP_UI_MIME_TYPE` constants). Serve it via `getWidgetHtml("<key>")` (from `apps/server/src/widgets.ts`), which returns the assembled, fully-inlined document. To add a widget: create `apps/server/public/widgets/src/templates/<key>.html` (reuse `@include shared/…` partials and call `initWidget({…})`), add the key to `WIDGET_TEMPLATES` in `apps/server/src/widgets.ts`, and register the resource here.
 - Link it on the tool config: `_meta: { ui: { resourceUri: "ui://..." } }`. The SDK supports `_meta` and `outputSchema` on `registerTool`.
 - The tool must return `structuredContent`: declare an `outputSchema` and return it on **every** path. This then emits structuredContent for all clients, not just UI ones. The widget renders from `structuredContent`; `content` remains the model-facing text.
 
@@ -57,11 +57,11 @@ With external scripts and stylesheets out, reuse happens inline at build time (t
 
 ## Styling
 
-Reuse the shared design language. Widget partials live under `public/widgets/src/shared/v2/`, starting with the generated Theme tokens (`shared/v2/tokens.css` from `src/tokens.ts`, system font, host `data-theme`). No widget loads web fonts.
+Reuse the shared design language. Widget partials live under `apps/server/public/widgets/src/shared/v2/`, starting with the generated Theme tokens (`shared/v2/tokens.css` from `packages/tokens/src/tokens.ts`, system font, host `data-theme`). No widget loads web fonts.
 
 Layout inside the strip is driven by each `MACROS` entry's `role` in `shared/macros.js` (`cal` / `macro` / `limit` / `bar`), never by a hardcoded key list, so a new nutrient appears exactly where its role says and nowhere else.
 
-The tokens and component CSS live as source partials in `public/widgets/src/shared/` and are inlined via `@include`; **`public/widgets/STYLE_GUIDE.md`** is the spec for those partials. Edit a partial once and every widget picks it up on next assembly. Never re-inline or fork a shared block into a template.
+The tokens and component CSS live as source partials in `apps/server/public/widgets/src/shared/` and are inlined via `@include`; **`apps/server/public/widgets/STYLE_GUIDE.md`** is the spec for those partials. Edit a partial once and every widget picks it up on next assembly. Never re-inline or fork a shared block into a template.
 
 ## The host bridge
 

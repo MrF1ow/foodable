@@ -1,11 +1,12 @@
-node_modules
-.env
-.env.*
+**/node_modules
+**/.env
+**/.env.*
 .git
 .gitignore
 .idea
 .DS_Store
 tmp/
+apps/server/tmp/
 .claude/
 *.md
 LICENSE

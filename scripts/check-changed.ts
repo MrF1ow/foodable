@@ -72,17 +72,19 @@ export const DEFAULT_BASE = "origin/main";
 //               failing.
 //   typecheck   any .ts/.tsx/.js/.mjs/.cjs/.json (dot-dirs excluded), tsconfig,
 //               package.json, bun.lock.
-//   test        one `bun test <files>` for the union of:
+//   test        one `bun run test <files>` (scripts/test.ts runs each file
+//               from its own workspace) for the union of:
 //                 - each changed *.test.ts;
 //                 - every test that imports a changed file, directly or
 //                   transitively (the `imports` graph), plus its sibling
 //                   (foo.ts → foo.test.ts) for files the graph does not know;
 //                 - the tests TEST_RULES name for it (things imports cannot
 //                   see: assets read from disk, docs, generated files).
-//               The whole suite (`bun test`) instead when FULL_SUITE matches a
-//               path; when a changed non-test file under src/ or public/ has no
-//               test mapped to it (we cannot say what it affects); or when the
-//               selection is more than FULL_SUITE_RATIO of all tests.
+//               The whole suite (`bun run test`) instead when FULL_SUITE matches
+//               a path; when a changed non-test file under apps/server/src,
+//               apps/server/public or packages/tokens/src has no test mapped
+//               to it (we cannot say what it affects); or when the selection is
+//               more than FULL_SUITE_RATIO of all tests.
 //               scripts/conventions/conventions.test.ts rides along on every
 //               non-docs change: it fails on any tracked file that
 //               conventions.ts does not map, and it takes milliseconds.
@@ -96,14 +98,18 @@ export const DEFAULT_BASE = "origin/main";
 
 /** A change under any of these can break any test: run the whole suite. */
 const FULL_SUITE: RegExp[] = [
-    /^src\/db\//,
+    /^apps\/server\/src\/db\//,
     /^scripts\/conventions\//,
+    /^scripts\/test\.ts$/,
+    // The root and every workspace's manifest, tsconfig and bunfig: scripts,
+    // dependencies, preload and compiler options reach every test.
+    /^(apps|packages)\/[^/]+\/(package\.json|tsconfig\.json|bunfig\.toml)$/,
     /^package\.json$/,
     /^bun\.lock$/,
     /^tsconfig[^/]*\.json$/,
     /^bunfig\.toml$/,
-    /^public\/widgets\/src\/shared\//,
-    /^src\/mcp\/tools-list\.snapshot\.json$/,
+    /^apps\/server\/public\/widgets\/src\/shared\//,
+    /^apps\/server\/src\/mcp\/tools-list\.snapshot\.json$/,
     // Every describeDb test migrates its temp database from db/ (through
     // src/db/testing/pg.ts), and nothing imports a .sql file, so the import
     // graph cannot see these edges.
@@ -142,121 +148,135 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^(CLAUDE\.md|AGENTS\.md|\.claude\/skills\/|\.agents\/skills)/,
             tests: /^scripts\/conventions\/skills\.test\.ts$/,
         },
+        // naming.test.ts checks every tracked path, so any change can break it.
+        {
+            when: /./,
+            tests: /^scripts\/conventions\/naming\.test\.ts$/,
+            incidental: true,
+        },
+        // monorepo.test.ts reads the configs a move of the app can leave
+        // pointing at nothing: the linter's overrides, .gitignore, the flags
+        // workflow, the testing skill's watches, each workspace's manifest,
+        // tsconfig and bunfig, and the app's version and tool-list snapshot.
+        {
+            when: /^(\.oxlintrc\.json|\.gitignore|\.github\/workflows\/flags\.yml|\.claude\/skills\/foodable-test\/SKILL\.md|(apps|packages)\/[^/]+\/(package\.json|tsconfig\.json|bunfig\.toml)|apps\/server\/src\/(version\.ts|mcp\/tools-list\.snapshot\.json))$/,
+            tests: /^scripts\/conventions\/monorepo\.test\.ts$/,
+        },
         // docs-drift.test.ts reads docs/agents/app-styling.md, the shipped app CSS, .env.example
         // and the flag table.
         {
-            when: /^(docs\/agents\/app-styling\.md|\.env\.example|public\/app\/.+\.css|src\/flags\.ts)$/,
-            tests: /^src\/docs-drift\.test\.ts$/,
+            when: /^(docs\/agents\/app-styling\.md|\.env\.example|apps\/server\/public\/app\/.+\.css|apps\/server\/src\/flags\.ts)$/,
+            tests: /^apps\/server\/src\/docs-drift\.test\.ts$/,
         },
         {
             when: /^flags\/rollout\.yml$/,
-            tests: /^src\/flags-rollout\.test\.ts$/,
+            tests: /^apps\/server\/src\/flags-rollout\.test\.ts$/,
         },
         {
             when: /^docs\/fetcher\.md$/,
-            tests: /^src\/fetch-safe\.test\.ts$/,
+            tests: /^apps\/server\/src\/fetch-safe\.test\.ts$/,
         },
         // preview-diff.test.ts runs real git in a temporary repository and
         // builds shot folders in temporary directories.
         {
-            when: /^scripts\/preview-diff\.ts$/,
-            tests: /^scripts\/preview-diff\.test\.ts$/,
+            when: /^apps\/server\/scripts\/preview-diff\.ts$/,
+            tests: /^apps\/server\/scripts\/preview-diff\.test\.ts$/,
         },
         // ---- scanners that read every source file
         {
-            when: /^(src|scripts)\/.+\.(ts|js)$/,
-            tests: /^src\/(flags|web\/route-map)\.test\.ts$/,
+            when: /^(apps\/server\/(src|scripts)|scripts)\/.+\.(ts|js)$/,
+            tests: /^apps\/server\/src\/(flags|web\/route-map)\.test\.ts$/,
             incidental: true,
         },
         {
-            when: /^src\/web\/.+\.ts$/,
-            tests: /^src\/copy\/notices-inline-guard\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/.+\.ts$/,
+            tests: /^apps\/server\/src\/copy\/notices-inline-guard\.test\.ts$/,
             incidental: true,
         },
         // permissions.test.ts scans src/mcp/tools for every runDestructive
         // call, so TOOL_ACTIONS stays in step with the guarded tools.
         {
-            when: /^src\/mcp\/tools\/.+\.ts$/,
-            tests: /^src\/domain\/permissions\.test\.ts$/,
+            when: /^apps\/server\/src\/mcp\/tools\/.+\.ts$/,
+            tests: /^apps\/server\/src\/domain\/permissions\.test\.ts$/,
             incidental: true,
         },
         // field.test.ts globs src/web/**/*.ts for hand-written labels;
         // turbo-forms.test.ts reads pages/v2/settings-household-token.ts
         // and shell.ts.
         {
-            when: /^src\/web\/.+\.ts$/,
-            tests: /^src\/web\/(components\/field|turbo-forms)\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/.+\.ts$/,
+            tests: /^apps\/server\/src\/web\/(components\/field|turbo-forms)\.test\.ts$/,
             incidental: true,
         },
         // actor-allowlist.test.ts scans src/**/*.ts for runAsSystem callers.
         {
-            when: /^src\/.+\.ts$/,
-            tests: /^src\/db\/actor-allowlist\.test\.ts$/,
+            when: /^apps\/server\/src\/.+\.ts$/,
+            tests: /^apps\/server\/src\/db\/actor-allowlist\.test\.ts$/,
             incidental: true,
         },
         // no-raw-role-check.test.ts scans src/**/*.ts from disk for raw role comparisons.
         {
-            when: /^src\/.+\.ts$/,
-            tests: /^src\/domain\/no-raw-role-check\.test\.ts$/,
+            when: /^apps\/server\/src\/.+\.ts$/,
+            tests: /^apps\/server\/src\/domain\/no-raw-role-check\.test\.ts$/,
             incidental: true,
         },
         // notices.test.ts globs src/**/*.ts for hand-built allergen and expiry markup.
         {
-            when: /^src\/.+\.ts$/,
-            tests: /^src\/web\/components\/notices\.test\.ts$/,
+            when: /^apps\/server\/src\/.+\.ts$/,
+            tests: /^apps\/server\/src\/web\/components\/notices\.test\.ts$/,
             incidental: true,
         },
         // toast.test.ts reads every route module, toast-flash.ts and client/toast.js.
         {
-            when: /^src\/web\/(routes\/.+\.ts|components\/toast-flash\.ts|client\/toast\.js)$/,
-            tests: /^src\/web\/components\/toast\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/(routes\/.+\.ts|components\/toast-flash\.ts|client\/toast\.js)$/,
+            tests: /^apps\/server\/src\/web\/components\/toast\.test\.ts$/,
             incidental: true,
         },
         // ui.test.ts asserts no page module imports the retired ui.ts or the old icon functions.
         {
-            when: /^src\/web\/(pages\/.+|loaders)\.ts$/,
-            tests: /^src\/web\/components\/ui\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/(pages\/.+|loaders)\.ts$/,
+            tests: /^apps\/server\/src\/web\/components\/ui\.test\.ts$/,
             incidental: true,
         },
         // shell.test.ts evaluates client/shell.js, which sits outside its import graph.
         {
-            when: /^src\/web\/client\/shell\.js$/,
-            tests: /^src\/web\/shell\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/client\/shell\.js$/,
+            tests: /^apps\/server\/src\/web\/shell\.test\.ts$/,
         },
         {
-            when: /^src\/domain\/csv\.ts$/,
-            tests: /^src\/domain\/geometry\.test\.ts$/,
+            when: /^apps\/server\/src\/domain\/csv\.ts$/,
+            tests: /^apps\/server\/src\/domain\/geometry\.test\.ts$/,
         },
         // ---- fixtures read from disk
         // household.test.ts runs the backfill statement of this migration from the file.
         {
             when: /^db\/migrations\/20261121230000_member_agent_delete\.sql$/,
-            tests: /^src\/db\/household\.test\.ts$/,
+            tests: /^apps\/server\/src\/db\/household\.test\.ts$/,
         },
         {
-            when: /^src\/domain\/fixtures\//,
-            tests: /^src\/(domain\/(recipe-text|recipe-import|recipe-jsonld|recipe-mentions|social-readers)|db\/recipes|mcp)\.test\.ts$/,
+            when: /^apps\/server\/src\/domain\/fixtures\//,
+            tests: /^apps\/server\/src\/(domain\/(recipe-text|recipe-import|recipe-jsonld|recipe-mentions|social-readers)|db\/recipes|mcp)\.test\.ts$/,
         },
         {
-            when: /^src\/domain\/__fixtures__\/off\//,
-            tests: /^src\/domain\/product-score\.test\.ts$/,
+            when: /^apps\/server\/src\/domain\/__fixtures__\/off\//,
+            tests: /^apps\/server\/src\/domain\/product-score\.test\.ts$/,
         },
         {
-            when: /^src\/web\/fixtures\//,
-            tests: /^src\/web\/shell(-v2)?\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/fixtures\//,
+            tests: /^apps\/server\/src\/web\/shell(-v2)?\.test\.ts$/,
         },
         // ---- assets
         // Widget templates are assembled by src/widgets.ts and driven by the
         // browser-side tests next to them.
         {
-            when: /^public\/widgets\/src\/templates\//,
-            tests: /^(src\/(widgets|widget-frames)|public\/widgets\/[^/]+)\.test\.ts$/,
+            when: /^apps\/server\/public\/widgets\/src\/templates\//,
+            tests: /^apps\/server\/(src\/(widgets|widget-frames)|public\/widgets\/[^/]+)\.test\.ts$/,
         },
         // The app stylesheet layer is asserted by the app-* tests and framed by the
         // widget tests; the token tests read its generated sheets.
         {
-            when: /^public\/app\//,
-            tests: /^src\/(app-[^/]+|widgets|widget-frames|tokens|tokens-v2)\.test\.ts$/,
+            when: /^apps\/server\/public\/app\//,
+            tests: /^(apps\/server\/src\/(app-[^/]+|widgets|widget-frames)|packages\/tokens\/src\/(tokens|tokens-v2))\.test\.ts$/,
         },
         // Tests that read the app stylesheets from disk: field.test.ts reads
         // app.css, the v2 tests read public/app/v2/*.css, recipes.test.ts reads
@@ -269,42 +289,42 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         // recipes-page-ingredients.test.ts reads recipes.css for the warning icon
         // and trends.test.ts reads trends.css for the Calories by day bars.
         {
-            when: /^public\/app\//,
-            tests: /^src\/web\/(avatar-sites|components\/field|components\/v2\/[^/]+|pages\/recipes|pages\/v2\/(select-mode|notifications|settings-notifications|kitchen-usuals|recipes-list|recipes-page-ingredients|trends))\.test\.ts$/,
+            when: /^apps\/server\/public\/app\//,
+            tests: /^apps\/server\/src\/web\/(avatar-sites|components\/field|components\/v2\/[^/]+|pages\/recipes|pages\/v2\/(select-mode|notifications|settings-notifications|kitchen-usuals|recipes-list|recipes-page-ingredients|trends))\.test\.ts$/,
         },
         // turbo-forms.test.ts reads the generated login page.
         {
-            when: /^public\/login\.html$/,
-            tests: /^src\/web\/turbo-forms\.test\.ts$/,
+            when: /^apps\/server\/public\/login\.html$/,
+            tests: /^apps\/server\/src\/web\/turbo-forms\.test\.ts$/,
             incidental: true,
         },
         {
-            when: /^src\/web\/client\//,
-            tests: /^src\/app-(js|assets)\.test\.ts$|^src\/web\/client\/.+\.test\.ts$/,
+            when: /^apps\/server\/src\/web\/client\//,
+            tests: /^apps\/server\/src\/app-(js|assets)\.test\.ts$|^apps\/server\/src\/web\/client\/.+\.test\.ts$/,
         },
         // Tokens generate the CSS the app and widgets ship.
         {
-            when: /^(src\/tokens\.ts|scripts\/gen-tokens\.ts)$/,
-            tests: /^src\/(tokens|tokens-v2|app-brand|app-css|widgets|public-site)\.test\.ts$/,
+            when: /^packages\/tokens\/(src\/tokens\.ts|gen-tokens\.ts)$/,
+            tests: /^(packages\/tokens\/src\/(tokens|tokens-v2)|apps\/server\/src\/(app-brand|app-css|widgets|public-site))\.test\.ts$/,
         },
         // Brand geometry and the generated icons / static assets.
         {
-            when: /^(src\/brand\.ts|scripts\/gen-icons\.ts|public\/(brand\/|fonts\/|favicon|apple-touch-icon|icon-))/,
-            tests: /^src\/(brand|app-assets|web\/manifest)\.test\.ts$/,
+            when: /^(packages\/tokens\/(src\/brand\.ts|gen-icons\.ts)|apps\/server\/public\/(brand\/|fonts\/|favicon|apple-touch-icon|icon-))/,
+            tests: /^(packages\/tokens\/src\/brand|apps\/server\/src\/(app-assets|web\/manifest))\.test\.ts$/,
         },
         // The generated login page and its inputs.
         {
-            when: /^(public\/login\.html|public\/robots\.txt|scripts\/gen-login\.ts|scripts\/site-partials\.ts)$/,
-            tests: /^src\/(public-site|oauth)\.test\.ts$/,
+            when: /^apps\/server\/(public\/login\.html|public\/robots\.txt|scripts\/gen-login\.ts|scripts\/site-partials\.ts)$/,
+            tests: /^apps\/server\/src\/(public-site|oauth)\.test\.ts$/,
         },
         // Tool copy and the agent surface are pinned by the MCP tests.
         {
-            when: /^src\/copy\//,
-            tests: /^src\/(mcp|mcp\.format)\.test\.ts$|^src\/copy\/[^/]+\.test\.ts$/,
+            when: /^apps\/server\/src\/copy\//,
+            tests: /^apps\/server\/src\/(mcp|mcp\.format)\.test\.ts$|^apps\/server\/src\/copy\/[^/]+\.test\.ts$/,
         },
         {
-            when: /^src\/mcp(\/|\.ts$)/,
-            tests: /^src\/(mcp|mcp\.format)\.test\.ts$|^src\/mcp\/[^/]+\.test\.ts$/,
+            when: /^apps\/server\/src\/mcp(\/|\.ts$)/,
+            tests: /^apps\/server\/src\/(mcp|mcp\.format)\.test\.ts$|^apps\/server\/src\/mcp\/[^/]+\.test\.ts$/,
         },
         // The rule test runs oxlint over the fixtures (nothing imports them) and
         // must also run when a rule file is deleted; check-suppressions.test.ts
@@ -315,8 +335,8 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         },
         // food-merge-job.test.ts spawns the script instead of importing it.
         {
-            when: /^scripts\/merge-duplicate-foods\.ts$/,
-            tests: /^src\/domain\/food-merge-job\.test\.ts$/,
+            when: /^apps\/server\/scripts\/merge-duplicate-foods\.ts$/,
+            tests: /^apps\/server\/src\/domain\/food-merge-job\.test\.ts$/,
         },
         {
             when: /^scripts\/migration-safety(\/|\.ts$)/,
@@ -340,7 +360,9 @@ const affectsTypecheck = (p: string) =>
  * Code and assets whose behaviour tests pin: any non-test file under src/ or
  * public/. If no test maps to one, run them all.
  */
-const isAppSource = (p: string) => /^(src|public)\//.test(p) && !isTest(p);
+const isAppSource = (p: string) =>
+    /^(apps\/server\/(src|public)|packages\/tokens\/src)\//.test(p) &&
+    !isTest(p);
 
 /**
  * The single place the linter (oxlint, `bun run lint`) joins the checks. Runs
@@ -402,7 +424,7 @@ const TYPECHECK: Check = {
 const TEST_ALL: Check = {
     id: "test",
     label: "test: full suite",
-    cmd: ["bun", "test"],
+    cmd: ["bun", "run", "test"],
 };
 
 export function changedChecks(
@@ -568,7 +590,10 @@ function testCheck(
     return {
         id: "test",
         label: `test: ${list.length} file${list.length === 1 ? "" : "s"}`,
-        cmd: ["bun", "test", ...list],
+        // `bun run test` (scripts/test.ts) runs each file with its own
+        // workspace's working directory and bunfig; a bare `bun test` at the
+        // root would not.
+        cmd: ["bun", "run", "test", ...list],
     };
 }
 
@@ -676,14 +701,19 @@ const CODE_FILE = /\.(ts|tsx|js|mjs)$/;
  * Resolve a relative import specifier from `from` to a file in `fileSet`, or
  * null. The repo writes `./x.js` for `x.ts`, so a `.js` specifier also tries
  * the TypeScript sources; extensionless ones try the usual suffixes and an
- * index file. A bare specifier (a package) is not in the graph.
+ * index file. A bare specifier is in the graph only when it is a workspace
+ * package named in `aliases` (see `workspaceAliases`); any other package is not.
  */
 export function resolveImport(
     from: string,
     specifier: string,
     fileSet: ReadonlySet<string>,
+    aliases: Readonly<Record<string, string>> = {},
 ): string | null {
-    if (!specifier.startsWith(".")) return null;
+    if (!specifier.startsWith(".")) {
+        const hit = aliases[specifier];
+        return hit !== undefined && fileSet.has(hit) ? hit : null;
+    }
     const dir = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
     const parts: string[] = dir === "" ? [] : dir.split("/");
     for (const seg of specifier.split("/")) {
@@ -711,6 +741,42 @@ export function resolveImport(
 }
 
 /**
+ * Bare import specifier → repo file, for the workspace packages under
+ * `packages/` (`@foodable/tokens` → `packages/tokens/src/tokens.ts`), read from
+ * their package.json `exports`. Without it a change to a package would select
+ * none of the tests of the apps that import it.
+ */
+export async function workspaceAliases(
+    files: readonly string[],
+): Promise<Record<string, string>> {
+    const aliases: Record<string, string> = {};
+    for (const file of files) {
+        const dir = /^(packages\/[^/]+)\/package\.json$/.exec(file)?.[1];
+        if (!dir) continue;
+        let pkg: { name?: string; exports?: unknown };
+        try {
+            pkg = JSON.parse(await Bun.file(file).text());
+        } catch {
+            continue;
+        }
+        if (typeof pkg.name !== "string") continue;
+        const exp = pkg.exports;
+        const entries: [string, unknown][] =
+            typeof exp === "string"
+                ? [[".", exp]]
+                : exp && typeof exp === "object"
+                  ? Object.entries(exp)
+                  : [];
+        for (const [key, target] of entries) {
+            if (typeof target !== "string") continue;
+            const name = key === "." ? pkg.name : `${pkg.name}/${key.slice(2)}`;
+            aliases[name] = `${dir}/${target.replace(/^\.\//, "")}`;
+        }
+    }
+    return aliases;
+}
+
+/**
  * file → repo files it imports, for every code file in `files`. Uses Bun's
  * transpiler to list the specifiers (static, dynamic and re-exports; type-only
  * imports are erased, which is right: they are not a runtime dependency).
@@ -718,6 +784,7 @@ export function resolveImport(
  */
 export async function buildImportGraph(
     files: readonly string[],
+    aliases: Readonly<Record<string, string>> = {},
 ): Promise<Record<string, string[]>> {
     const fileSet = new Set(files);
     const transpilers = {
@@ -745,7 +812,7 @@ export async function buildImportGraph(
                 }
                 const deps = new Set<string>();
                 for (const { path } of found) {
-                    const hit = resolveImport(file, path, fileSet);
+                    const hit = resolveImport(file, path, fileSet, aliases);
                     if (hit && hit !== file) deps.add(hit);
                 }
                 graph[file] = [...deps].sort();
@@ -805,7 +872,9 @@ async function main() {
         all: cli.all,
         files,
         imports:
-            cli.all || paths.length === 0 ? {} : await buildImportGraph(files),
+            cli.all || paths.length === 0
+                ? {}
+                : await buildImportGraph(files, await workspaceAliases(files)),
     });
 
     if (cli.json) {

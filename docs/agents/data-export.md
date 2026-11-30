@@ -1,6 +1,6 @@
 # Data export
 
-Read this before touching `export_all_data`, `src/zip.ts`, the CSV builders, `GET /exports/:token`, `export_archives` or the `getAll*` readers.
+Read this before touching `export_all_data`, `apps/server/src/zip.ts`, the CSV builders, `GET /exports/:token`, `export_archives` or the `getAll*` readers.
 
 **One tool, `export_all_data`, is the only way out.** It builds a ZIP — `meals.csv`, `meal_items.csv`, `water.csv`, `weight.csv`, `goals.csv`, `goal_days.csv`, `profile.csv` and a `README.txt` — upserts it into `public.export_archives` (one row per user, so each export overwrites the last), and returns a 60-minute link to `GET /exports/:token`.
 
@@ -11,7 +11,7 @@ Read this before touching `export_all_data`, `src/zip.ts`, the CSV builders, `GE
 
 ## The ZIP writer
 
-`src/zip.ts` is a hand-rolled store-only (method 0) ZIP writer. Bun has gzip and zstd but no archive builder, and seven small CSVs do not justify a dependency. Two things in it are load-bearing:
+`apps/server/src/zip.ts` is a hand-rolled store-only (method 0) ZIP writer. Bun has gzip and zstd but no archive builder, and seven small CSVs do not justify a dependency. Two things in it are load-bearing:
 
 - Every size and offset is a **byte** length from `TextEncoder`. A multi-byte character in a meal description otherwise desyncs every following offset.
 - The DOS date/time is read in **UTC**, or the same `Date` emits different bytes on different machines and the determinism the tests rest on evaporates.

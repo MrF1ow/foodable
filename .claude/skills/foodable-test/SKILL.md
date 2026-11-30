@@ -4,29 +4,28 @@ description: Run, start, verify, test, preview or screenshot Foodable safely - i
 updated: "9a67c9448b9fc0ed5f41c18dfe6df2929d9c3e8a"
 watches:
     - package.json#scripts
+    - apps/server/package.json#scripts
+    - packages/tokens/package.json#scripts
     - docker-compose.yml
     - Dockerfile
     - .env.example
-    - scripts/dev-db.ts
-    - scripts/e2e-agent.ts
-    - scripts/nav-check*.ts
-    - scripts/app-preview.ts
-    - scripts/widget-harness.ts
-    - src/index.ts
-    - src/db/testing/**
+    - apps/server/scripts/{dev-db,e2e-agent,app-preview,widget-harness}.ts
+    - apps/server/scripts/nav-check*.ts
+    - apps/server/src/index.ts
+    - apps/server/src/db/testing/**
 ---
 
 # Foodable: run and verify safely
 
 ## Rules first
 
-- Bun loads `.env` itself and a real one can hold production secrets. Pass every variable the process needs on the command line (it beats `.env`) and start the server with `bun --no-env-file`. `bun --no-env-file run <script>` does **not** reach the inner `bun`: use it only on `bun <file>` or `bun test`.
-- `bun run db:dev` defaults to the user's own dev database (~/.local/share/foodable/pg, port 54330, run by `foodable-db.service`). `db:dev stop` would stop it and `init` would migrate it, with no force flag guarding either. **Always** set `FOODABLE_PG_DIR` and `FOODABLE_PG_PORT` first (below), or run only `status` or `url`. `db:dev` reads only those two (plus `PG_BIN`), never `DATABASE_URL`, so safe under `bun run`.
+- Bun loads `.env` itself and a real one can hold production secrets. Pass every variable the process needs on the command line (it beats `.env`) and start the server with `bun --no-env-file`. `bun --no-env-file run <script>` does **not** reach the inner `bun`: use it only on `bun <file>`.
+- `bun run db:dev` defaults to the user's own dev database (~/.local/share/foodable/pg, run by `foodable-db.service`). `db:dev stop` would stop it and `init` would migrate it, unguarded. **Always** set `FOODABLE_PG_DIR` and `FOODABLE_PG_PORT` first (below), or run only `status` or `url`. `db:dev` reads only those two (plus `PG_BIN`), never `DATABASE_URL`, so safe under `bun run`.
 - Never use port 8080 or 54330: the user's dev server and database live there.
 
 ## Isolated stack
 
-Shell variables do not survive tool calls: begin **every** block with `STACK=<path from the first block>; . "$STACK/env"`. `init` makes the cluster and database, starts and migrates it.
+Shell variables do not survive tool calls: begin **every** block with `STACK=<path from the first block>; . "$STACK/env"`. `init` makes, starts and migrates the cluster.
 
 ```bash
 free_port() { bun -e 'const s=Bun.listen({hostname:"127.0.0.1",port:0,socket:{open(){},data(){}}});console.log(s.port);s.stop(true)'; }
@@ -38,10 +37,10 @@ STACK=$(mktemp -d); echo "STACK=$STACK"
 bun run db:dev init        # needs initdb on PATH, or PG_BIN=<postgres bin dir>
 ```
 
-Start the server (repo root). It needs `DATABASE_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and `OFF_USER_AGENT`; `SESSION_SECRET` (32+ chars) falls back to `OAUTH_CLIENT_SECRET` with a warning, but pass it. `db:dev url` echoes a `$ bun run …` line first (`| tail -1`):
+Start the server from `apps/server` (it reads `./src`, `./public`). It needs `DATABASE_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and `OFF_USER_AGENT`; `SESSION_SECRET` (32+ chars) falls back to `OAUTH_CLIENT_SECRET` with a warning, but pass it. `db:dev url` echoes a `$ bun run …` line first (`| tail -1`):
 
 ```bash
-. "$STACK/env"
+. "$STACK/env"; cd apps/server
 DATABASE_URL="$(bun run db:dev url | tail -1)" PORT="$APP_PORT" \
 OAUTH_CLIENT_ID=test-client OAUTH_CLIENT_SECRET=test-secret \
 SESSION_SECRET=throwaway-session-secret-0123456789abcdef \
@@ -68,22 +67,22 @@ bun run db:dev status   # "stopped", exit 1
 
 ## Which tool fits which change
 
-- **Domain / pure logic:** `bun --no-env-file test <file>`.
-- **SQL, db adapters:** `bun --no-env-file test <file>` (`describeDb`). One Postgres a run, in `~/.cache/foodable/pg-test` (`FOODABLE_PG_TEST_DIR`), not `db:dev`; each file gets a migrated copy as `foodable_app`. Needs `initdb` (PATH or `PG_BIN`), else skipped. Fixtures: `seedHousehold` (owner agent switch On), `seedMember` (Off). Page loads sync `notifications`; db-less route tests log `sync failed`.
-- **Web pages, nav, Turbo, theme chrome:** `bun run check:nav`. Needs `CHROME_BIN`. Ports :4791, :9223 ("harness crashed" = port held). No DB: `scripts/nav-check-fixture.ts` keys pages by path, query, flags on, POSTs 303 back. Recipe: `?member=base|u-mia`, `?role=member`; draft: `/recipes/r-draft`, `?imported=1` after import; plan edit `pl1`/`pl2`. Public: `/login-test?state=invite|connect|error`, `/create-household`, `/gate-*`, `/s/{recipe,list}-test` (`?share=off`: 404). Swipe, Saved's select mode, Top bar focus: touch.
-- **Flicker:** `bun scripts/flicker-check.ts --base http://<tailscale ip -4>:$APP_PORT` on an isolated stack: remote browserless Chromium, 390 px, both themes.
-- **App look:** `bun run preview:app --shots [--only=<name prefix>]`: `-390.png`/`-1440.png` per page in tmp/app-preview. Without it: serves :4787 (`PREVIEW_PORT`), pages `/<name>-<light|dark>.html`; clock, caret pinned.
-- **No visual change:** `flock ~/.cache/foodable/shots.lock nice -n 10 bun scripts/preview-diff.ts` (`--base`, `--reuse-base`, `--no-cache`); exit 1 on diff. Cache: `~/.cache/foodable/preview-diff` (`rm -rf` old); magick spill: `~/.cache/foodable/magick-tmp`.
+- **Domain / pure logic:** `bun run test <repo path>`, never bare `bun test` (wrong cwd).
+- **SQL, db adapters:** `bun run test <file>` (`describeDb`). One Postgres a run, in `~/.cache/foodable/pg-test` (`FOODABLE_PG_TEST_DIR`), not `db:dev`; each file gets a migrated copy as `foodable_app`. Needs `initdb` (PATH or `PG_BIN`), else skipped. Fixtures: `seedHousehold` (owner agent switch On), `seedMember` (Off). Page loads sync `notifications`; db-less route tests log `sync failed`.
+- **Web pages, nav, Turbo, theme chrome:** `bun run check:nav`. Needs `CHROME_BIN`. Ports :4791, :9223 ("harness crashed" = port held). No DB: `apps/server/scripts/nav-check-fixture.ts` keys pages by path, query, flags on, POSTs 303 back. Recipe: `?member=base|u-mia`, `?role=member`; draft: `/recipes/r-draft`, `?imported=1` after import; plan edit `pl1`/`pl2`. Public: `/login-test?state=invite|connect|error`, `/create-household`, `/gate-*`, `/s/{recipe,list}-test` (`?share=off`: 404). Swipe, Saved's select mode, Top bar focus: touch.
+- **Flicker:** `bun apps/server/scripts/flicker-check.ts --base http://<tailscale ip -4>:$APP_PORT` on an isolated stack: remote browserless Chromium, 390 px, both themes.
+- **App look:** `bun run preview:app --shots [--only=<name prefix>]`: `-390.png`/`-1440.png` per page in apps/server/tmp/app-preview. Without it: serves :4787 (`PREVIEW_PORT`), pages `/<name>-<light|dark>.html`; clock, caret pinned.
+- **No visual change:** `flock ~/.cache/foodable/shots.lock nice -n 10 bun apps/server/scripts/preview-diff.ts` (`--base`, `--reuse-base`, `--no-cache`); exit 1 on diff. Cache: `~/.cache/foodable/preview-diff` (`rm -rf` old); magick spill: `~/.cache/foodable/magick-tmp`.
 - **WebKit:** WPE `MiniBrowser` needs a wrapper exporting `WEBKIT_EXEC_PATH`, `WEBKIT_INJECTED_BUNDLE_PATH`, `WEBKIT_INSPECTOR_RESOURCES_PATH`, `WEBKIT_FORCE_COMPLEX_TEXT=1` and `LD_LIBRARY_PATH` (its `lib`, `sys/lib`, ICU 74).
 - **Barcode scans** hit live Open Food Facts (tests stub it); `barcode-camera` off: check:nav fixture pages take `?camera=off`, a real server `FOODABLE_FLAGS=barcode-camera:off`; `*-camera-off` previews.
-- **A flag for one run:** an isolated stack has every temporary flag off; `FOODABLE_FLAGS=<flag>:all` turns one on, `<flag>:off` off (`internal`, lists).
+- **A flag for one run:** an isolated stack has every flag off; `FOODABLE_FLAGS=<flag>:all` turns one on, `<flag>:off` off (`internal`, lists).
 - **Chat widgets:** background `bun run harness` (:8787, or `HARNESS_PORT`); `/host?widget=<key>&theme=dark`, plus `&state=` for product-score `full|partial|none`, restock-nudge `costco|stores|onlist|empty`, week-plan `design|busy|future|empty`; `attention` paints a populated inbox. CDP eval inside the widget iframe needs Chromium `--disable-site-isolation-trials`.
-- **App-wide middleware (body limit, CORS):** import `app` from `src/index.ts` (`src/index.test.ts`).
-- **MCP tools and both protocol eras:** `bun --no-env-file test src/mcp.test.ts`; `-t "/mcp"` drives both eras in-process.
+- **App-wide middleware (body limit, CORS):** import `app` from `apps/server/src/index.ts`.
+- **MCP tools and both protocol eras:** `bun run test -t "/mcp" apps/server/src/mcp.test.ts` drives both eras in-process.
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.
-- **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`). `bun run db:rehearse` (production copy via `railway ssh`): only when asked.
+- **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`). `bun run db:rehearse` (production copy): only when asked.
 - **Flag rollout:** `bun run flags:apply --dry-run` only (applying mutates Railway).
-- **Types, lint, format:** `bun run typecheck`, `lint`, `format[:check]`. `bun fmt` needs Bun ≥ 1.4.4 (image, CI: 1.4.5); local: `$(mise where bun@1.4.4)/bin` first on PATH.
+- **Types, lint, format:** `bun run typecheck`, `lint`, `format[:check]`. `bun fmt` needs Bun ≥ 1.4.4 (CI: 1.4.5); local: `$(mise where bun@1.4.4)/bin` first on PATH.
 
 `e2e:agent` drives the Grok CLI against a live server and snapshots, then **restores over**, the database. It refuses to run without `E2E_DB_URL` (no `.env` fallback): **set `E2E_DB_URL=<isolated URL>` and `E2E_SERVER=http://127.0.0.1:$APP_PORT`** (default: the user's `:8080`). Grok must be signed into an MCP server named `foodable` (`E2E_MCP_NAME`) at that URL; if that is the user's server, stop and ask. The scenarios need two members: sign up the owner, create the household, add a member in Settings › Household, sign Grok in. Snapshots need `pg_dump`, `psql` (`PG_BIN`).
 
@@ -92,9 +91,9 @@ bun run db:dev status   # "stopped", exit 1
 - Production data: Railway Postgres is internal-only; `bun run db:rehearse` only when asked, no `railway ssh` of your own.
 - `.env`, and any value in it (never print, copy or commit; use throwaway secrets). Not `docker-compose.yml` (loads `.env`).
 - The design file `Foodable Design.figcraft`: read-only, never edit or save it.
-- The user's dev server, `foodable*.service` units, `foodable-db.service`, and anything on :8080 or :54330: never kill, restart, reuse.
+- The user's dev server and `foodable*.service` units: never kill, restart, reuse.
 - `main` and the rulesets.
 
 ## When this skill is out of date
 
-`watches:` lists the files this skill describes: change one and update this skill in the same PR, or **skill-drift** fails (`bun scripts/conventions/skill-drift.ts`). Skills and CLAUDE.md have a size cap (`bun scripts/conventions/context-budget.ts`); more needs the `agent-context-increase` label.
+Change a watched file and update this skill in the same PR, or **skill-drift** fails (`bun scripts/conventions/skill-drift.ts`). Skills and CLAUDE.md have a size cap (`bun scripts/conventions/context-budget.ts`); more needs the `agent-context-increase` label.

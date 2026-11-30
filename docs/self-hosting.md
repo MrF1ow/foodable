@@ -11,7 +11,7 @@ bun install
 cp .env.example .env
 bun run generate-oauth-creds   # paste into .env
 bun run db:migrate             # needs DATABASE_URL in .env
-bun src/index.ts               # http://localhost:8080
+bun run start                  # http://localhost:8080
 ```
 
 `GET /health` returns `ok` when the process is up.
@@ -72,7 +72,7 @@ bun run db:migrate          # apply every pending file
 bun run db:migrate --list   # show applied and pending, change nothing
 ```
 
-The runner (`src/db/migrate.ts`) does this, in order:
+The runner (`apps/server/src/db/migrate.ts`) does this, in order:
 
 1. If the `auth` schema is missing, it runs `db/bootstrap.sql` first. The early migrations were written for Supabase and expect the `anon`, `authenticated` and `service_role` roles, a stub `auth.users`, `auth.uid()`, and a `storage` schema. The bootstrap creates only what is missing, so it is a no-op on a database that already has them.
 2. It reads the applied versions from `foodable_migrations.schema_migrations`. A database first migrated by the Supabase CLI, or by this runner before the rename, has that table under `supabase_migrations`; the first real migrate renames the schema in place, so those versions are not applied again. `--list` reads whichever one exists and renames nothing.
@@ -130,7 +130,7 @@ For day-to-day development, use a persistent local cluster:
 ```bash
 bun run db:dev init          # creates ~/.local/share/foodable/pg, migrates, prints DATABASE_URL
 # paste DATABASE_URL into .env (default port 54330, database foodable)
-bun --watch src/index.ts
+bun run dev
 ```
 
 Override paths with `FOODABLE_PG_DIR` and `FOODABLE_PG_PORT` (default **54330**, clear of the Supabase CLI's **54321–54324** in case an old local stack is still around; the migration dry run picks a free port unless you set `PG_DRYRUN_PORT`). Logs live in `postgres.log` inside the data directory. Other commands: `start`, `stop`, `status`, `url`, `migrate`. Set `PG_BIN` when `initdb` is not on your `PATH`.
@@ -229,7 +229,7 @@ railway ssh -p <project-id> -s Postgres -e production -- \
 
 Slow statements appear in the Postgres service's logs as `duration: … ms  statement: …` (Railway dashboard, or `railway logs -s Postgres`). `select pg_stat_statements_reset()` starts the totals over, for example after a fix ships.
 
-The reads the household pages depend on (fridge, grocery, recipes, food catalog) have plan tests in `src/db/indexes.test.ts`: a change that makes one of them stop using its index fails CI.
+The reads the household pages depend on (fridge, grocery, recipes, food catalog) have plan tests in `apps/server/src/db/indexes.test.ts`: a change that makes one of them stop using its index fails CI.
 
 ## Environment variables
 
@@ -248,7 +248,7 @@ The reads the household pages depend on (fridge, grocery, recipes, food catalog)
 | `RAILWAY_TOKEN`         | no           | Railway project token for feature flags (see [Feature flags](#feature-flags) below)                                         |
 | `FOODABLE_FLAGS`        | no           | Self-hosted flag overrides when `RAILWAY_TOKEN` is unset (see [Feature flags](#feature-flags))                              |
 
-`PUBLIC_ORIGIN` is how the server stays host-agnostic. When it is set, `getBaseUrl` in `src/url.ts` returns that origin and **ignores** `X-Forwarded-Host` / `X-Forwarded-Proto`. OAuth metadata (`/.well-known/oauth-authorization-server`), the `/authorize` URLs inside it, the 401 `resource_metadata` challenge, and the MCP icon URL all stay on your origin even if a client sends a different forwarded host.
+`PUBLIC_ORIGIN` is how the server stays host-agnostic. When it is set, `getBaseUrl` in `apps/server/src/url.ts` returns that origin and **ignores** `X-Forwarded-Host` / `X-Forwarded-Proto`. OAuth metadata (`/.well-known/oauth-authorization-server`), the `/authorize` URLs inside it, the 401 `resource_metadata` challenge, and the MCP icon URL all stay on your origin even if a client sends a different forwarded host.
 
 Leave `PUBLIC_ORIGIN` unset on a laptop. Then the request `Host` and `X-Forwarded-*` still win, which is what local dev and a trusted reverse proxy in front of localhost need.
 
@@ -319,7 +319,7 @@ server {
 }
 ```
 
-With `PUBLIC_ORIGIN=https://foodable.example.com` the advertised OAuth `/authorize` base URL stays that origin even if a request forges `X-Forwarded-Host`. Docker is `Dockerfile` in the repo root (`bun --smol src/index.ts` on port 8080).
+With `PUBLIC_ORIGIN=https://foodable.example.com` the advertised OAuth `/authorize` base URL stays that origin even if a request forges `X-Forwarded-Host`. Docker is `Dockerfile` in the repo root (`bun --smol src/index.ts` from `apps/server`, on port 8080).
 
 ### Which AI clients can connect
 

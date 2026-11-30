@@ -1,0 +1,15 @@
+{
+    "name": "@foodable/tokens",
+    "description": "The design tokens and the brand geometry: the one source of the CSS and icons the app and the chat widgets ship.",
+    "type": "module",
+    "private": true,
+    "exports": {
+        ".": "./src/tokens.ts",
+        "./brand": "./src/brand.ts"
+    },
+    "scripts": {
+        "gen:tokens": "bun --no-env-file gen-tokens.ts",
+        "gen:icons": "bun --no-env-file gen-icons.ts",
+        "test": "bun test"
+    }
+}

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Foodable is a self-hosted MCP platform for one household, built with Bun and TypeScript. Entry point: `src/index.ts`. It is a fork of `akutishevsky/nutrition-mcp`; the GitHub repo remains https://github.com/MrF1ow/foodable. It is not a public hosted service. The version lives only in `package.json` (`src/version.ts` re-exports it for the MCP `serverInfo`); releases are a version-bump PR opened by `bun run release`, which `.github/workflows/release.yml` tags `v<version>` on main with notes grouped by PR label (`.github/release.yml`); see "Releases" in `CONTRIBUTING.md`.
+Foodable is a self-hosted MCP platform for one household, built with Bun and TypeScript. Entry point: `apps/server/src/index.ts`; `src/` and `public/` paths below are relative to `apps/server/` (a Bun workspace with `packages/tokens/`; `scripts/`, `db/` and `docs/` are the repo's). It is a fork of `akutishevsky/nutrition-mcp`; the GitHub repo remains https://github.com/MrF1ow/foodable. It is not a public hosted service. The version lives only in the root `package.json` (`src/version.ts` re-exports it for the MCP `serverInfo`); releases are a version-bump PR opened by `bun run release`, which `.github/workflows/release.yml` tags `v<version>` on main with notes grouped by PR label (`.github/release.yml`); see "Releases" in `CONTRIBUTING.md`.
 
 **The MCP server.** `/mcp` runs on MCP TypeScript SDK **v2** (`@modelcontextprotocol/server`; the v1 `@modelcontextprotocol/sdk` is gone) with Zod 4, and serves both the `2026-07-28` and `2025-11-25` protocol eras from one stateless server factory (`src/mcp/server.ts`). Every `inputSchema` / `outputSchema` is a schema object, never a raw shape. `src/mcp/server.ts` calls one `registerXTools(server, ctx)` per domain module in `src/mcp/tools/`; `src/mcp/shared.ts` holds `withAnalytics`, actor resolution and the shared schemas. There are 107 tools, as many as `src/mcp/tools-list.snapshot.json` has names. Declare a flag-gated tool with `gatedTool` in `src/mcp/gated.ts`. **Before touching `src/mcp/`, `src/mcp.test.ts`, the SDK dependencies or the db mocks in tests, read `docs/agents/mcp-server.md`** (era handling, the auth and origin plumbing, why the HTTP tests live in `mcp.test.ts`, the lint rules on `mock.module`).
 
@@ -22,11 +22,11 @@ Follow these for every change.
 
 Layout: `src/db/` is one Postgres adapter per domain (`Bun.sql` via `src/db/sql.ts`), `src/domain/` the pure modules, `src/mcp/` the agent surface, and `src/web/` the household app (`shell.ts` for the head, theme and `renderBarePage`, `shell-v2.ts` for the shell itself, `loaders.ts`, `routes/` one Hono sub-app per area, `pages/` and `pages/v2/`, `components/v2/` for the `fd-` components, `client/` plain browser JS concatenated as `/app.js` and `client/v2/` as `/app-v2.js`, `middleware.ts` for the site actor, `form.ts` for form parsing). `src/app/` is gone. Auth, OAuth, rate limiting and analytics still sit at the top of `src/`.
 
-Host-agnostic config: optional `PUBLIC_ORIGIN` (see `.env.example` and `docs/self-hosting.md`). Docker keeps `--smol`. English only; do not restore locale switchers, `set_language`, or `src/copy/*.<locale>.ts`. There is one accent, the logo green `#28cf8b` (`BRAND_GREEN` in `src/brand.ts`, `--accent` in `public/widgets/src/shared/tokens.css`), the same in both themes, on the app, the login page, the widgets and the icons alike. Text on an accent fill uses `--on-accent`, never `--bg` or white. The brand icons are generated from `src/brand.ts` (`bun run gen:icons`); do not hand-edit them.
+Host-agnostic config: optional `PUBLIC_ORIGIN` (see `.env.example` and `docs/self-hosting.md`). Docker keeps `--smol`. English only; do not restore locale switchers, `set_language`, or `src/copy/*.<locale>.ts`. There is one accent, the logo green `#28cf8b` (`BRAND_GREEN` in `packages/tokens/src/brand.ts`, `--accent` in `public/widgets/src/shared/tokens.css`), the same in both themes, on the app, the login page, the widgets and the icons alike. Text on an accent fill uses `--on-accent`, never `--bg` or white. The brand icons are generated from `packages/tokens/src/brand.ts` (`bun run gen:icons`); do not hand-edit them.
 
 ## Conventions and skills
 
-PR titles, blast radius, branch naming, and migration lint live in [`scripts/conventions/`](scripts/conventions/) and [`CONTRIBUTING.md`](CONTRIBUTING.md). Repo-specific agent workflows are in [`.claude/skills/`](.claude/skills/).
+PR titles, blast radius, branch naming, file naming and migration lint live in [`scripts/conventions/`](scripts/conventions/) and [`CONTRIBUTING.md`](CONTRIBUTING.md) ("Naming"). Repo-specific agent workflows are in [`.claude/skills/`](.claude/skills/).
 
 **Design source of truth.** `~/Projects/designs/Foodable/Foodable Design.figcraft` (fonts in `~/Projects/designs/Foodable/fonts/`), open in the FigCraft app, holds every screen, the chat widgets and the design tokens. It is **read-only**: read it with the FigCraft MCP tools (`inspect_document`, `get_node`, `screenshot`, read-only `run_command`s such as `variable.list`), and never edit or save it. When the code and the design disagree, change the code or ask the design owner.
 
@@ -64,7 +64,7 @@ Read the doc before you change its area. Each one keeps invariants that were rea
 - **Bulk meal import.** `start_meal_import` (widget, parses in the browser) and `bulk_import_meals` (model and widget) share one write path in `src/domain/import.ts`, and every meal write resolves `logged_at` through `parseLoggedAt`. Before touching either tool, `src/domain/import.ts`, `src/domain/csv.ts`, `src/domain/tz.ts` or a write path's timestamp handling, read `docs/agents/meal-import.md`.
 - **Data export.** `export_all_data` is the only way out: a ZIP of CSVs behind a 60-minute HMAC link. Before touching the export tool, `src/zip.ts`, the CSV builders, `/exports/:token` or the `getAll*` readers, read `docs/agents/data-export.md`.
 - **Login, routes and Turbo.** Canonical paths are `APP_PATHS` in `src/web/route-map.ts`; the only generated public HTML is the login template; no marketing routes. Turbo 8 drives in-app navigation (303 on POST success, 4xx in place, 401 for expired-session POSTs) with a few deliberate opt-outs. Before touching routes, the login page, static assets, `shell.js` or any `data-turbo` opt-out, read `docs/agents/web-app.md`.
-- **Household app styling.** `/app.css` (base and brand layer) plus `/app-v2.css` (the `fd-` shell); tokens come from `src/tokens.ts` via `bun run gen:tokens`; pages use the `fd-` components and never hand-write them; the brand layer never reaches a widget. Before touching `public/app/`, `src/tokens.ts`, `src/brand.ts`, `src/web/components/` or writing page markup, read `docs/agents/app-styling.md`.
+- **Household app styling.** `/app.css` (base and brand layer) plus `/app-v2.css` (the `fd-` shell); tokens come from `packages/tokens/src/tokens.ts` via `bun run gen:tokens`; pages use the `fd-` components and never hand-write them; the brand layer never reaches a widget. Before touching `public/app/`, `packages/tokens/`, `src/web/components/` or writing page markup, read `docs/agents/app-styling.md`.
 - **Migration runner and dryrun.** Before changing `src/db/migrate.ts`, `db/bootstrap.sql` or `scripts/migration-dryrun*`, or when `db:migrate` / `db:dryrun` / the migrations job fails, read `docs/agents/migrations.md`.
 - **Data model detail.** Before touching foods, stock, food-backed meals, usuals or step mentions, read `docs/agents/data-model.md`.
 
@@ -88,8 +88,8 @@ Once a migration is on main, the migrations job treats it as applied: editing, r
 
 ## Commands
 
-- `bun run src/index.ts` - Run the server (`bun --watch src/index.ts` restarts on file changes)
-- `bun test` - Run all tests; `bun test src/path/to/file.test.ts` runs one file
+- `bun run start` - Run the server (`bun run dev` regenerates tokens and the login page, and restarts on changes)
+- `bun run test` - Run all tests (never bare `bun test`: each workspace runs from its own directory); `bun run test apps/server/src/x.test.ts` runs one file
 - `bun run format` - Format code with `bun fmt` (4-space indentation, config in `bunfig.toml` `[fmt]`). Needs Bun 1.4.4 or newer (CI and the Dockerfile pin 1.4.5); an older Bun fails with the misleading `Script not found "fmt"`
 - `bun run format:check` - Verify the tree is formatted (CI runs this on every PR)
 - `bun run typecheck` - Typecheck the whole project, tests and `scripts/` included (CI runs this on every PR)
@@ -100,7 +100,7 @@ Once a migration is on main, the migrations job treats it as applied: editing, r
 - `bun run db:rehearse` - Dry-run what production has not applied on a copy of its data, through `railway ssh` (see `docs/self-hosting.md`)
 - `bun run db:import-postgres` - Copy the `public` data of a migrated Postgres (`--from`) into an empty one at the same migration version (`--to`, default: `db:dev` URL; `--check-only` checks preconditions)
 - `bun run release [patch|minor|major] [--dry-run]` - Open the release PR (see "Releases" in `CONTRIBUTING.md`)
-- `bun run gen:tokens` - Write the token CSS files from `src/tokens.ts`; `bun run gen:all` also regenerates the login page
+- `bun run gen:tokens` - Write the token CSS files from `packages/tokens/src/tokens.ts`; `bun run gen:all` also regenerates the login page
 
 The committed tree is kept `bun fmt`-clean, so `bun run format` only rewrites files you actually edited. Generated output that must not be formatted goes in `[fmt] ignorePatterns` in `bunfig.toml` (`bun fmt` also skips anything a repo `.gitignore` lists).
 

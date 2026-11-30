@@ -29,7 +29,7 @@ bun install
 bun run db:dev init    # optional: local Postgres on :54330, prints DATABASE_URL
 cp .env.example .env   # fill in DATABASE_URL and OAuth values
 bun run db:migrate     # applies db/migrations/
-bun src/index.ts       # http://localhost:8080
+bun run start                  # http://localhost:8080
 ```
 
 `bun run generate-oauth-creds` prints `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` (site cookie signing). Open Food Facts barcode lookup needs `OFF_USER_AGENT` in the form `Foodable (you@example.com)`.
@@ -53,15 +53,15 @@ On Claude.ai: Customize → Connectors → + → Add custom connector → name i
 The login page is the OAuth screen at `/authorize` (and `/` when you are signed out). There is no public marketing site.
 
 ```bash
-bun run dev             # regenerates login HTML, then watches src/
-bun test                # test suite
+bun run dev             # regenerates login HTML, then watches apps/server/src/
+bun run test                # test suite
 bun run check:changed   # the CI checks for what you changed (--all for everything)
 bun run typecheck       # typecheck the whole project, tests and scripts included
 bun run lint            # oxlint with the repo's own rules
 bun run format          # bun fmt, 4-space indent (needs Bun 1.4.4 or newer)
 ```
 
-Login templates under `public/login.html` are generated. After editing `src/copy/login.ts` or `scripts/site-partials.ts`, run `bun run gen:all`.
+Login templates under `apps/server/public/login.html` are generated. After editing `apps/server/src/copy/login.ts` or `apps/server/scripts/site-partials.ts`, run `bun run gen:all`.
 
 ## Forked from nutrition-mcp
 

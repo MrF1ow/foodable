@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { FLAGS, FLAGS_EPOCH } from "../src/flags.js";
+import { FLAGS, FLAGS_EPOCH } from "../apps/server/src/flags.js";
 import {
     DEFAULT_ROLLOUT_PATH,
     loadRolloutFile,
     validateRolloutFile,
     type RolloutFile,
-} from "../src/flags-rollout.js";
+} from "../apps/server/src/flags-rollout.js";
 
 export const DEFAULT_RAILWAY_PROJECT_ID =
     "5c73bffd-c005-4e7f-8c92-57db06aed483";

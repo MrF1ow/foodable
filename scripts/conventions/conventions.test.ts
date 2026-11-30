@@ -27,9 +27,9 @@ describe("CONTRIBUTING.md", () => {
 describe("blastFloor", () => {
     test("fridge stack is medium areas [fridge]", () => {
         const paths = [
-            "src/domain/fridge.ts",
-            "src/mcp/tools/fridge.ts",
-            "src/web/routes/fridge.ts",
+            "apps/server/src/domain/fridge.ts",
+            "apps/server/src/mcp/tools/fridge.ts",
+            "apps/server/src/web/routes/fridge.ts",
         ];
         const r = blastFloor(paths);
         expect(r.level).toBe("medium");
@@ -38,10 +38,10 @@ describe("blastFloor", () => {
 
     test("fridge plus grocery is high", () => {
         const paths = [
-            "src/domain/fridge.ts",
-            "src/mcp/tools/fridge.ts",
-            "src/web/routes/fridge.ts",
-            "src/domain/grocery.ts",
+            "apps/server/src/domain/fridge.ts",
+            "apps/server/src/mcp/tools/fridge.ts",
+            "apps/server/src/web/routes/fridge.ts",
+            "apps/server/src/domain/grocery.ts",
         ];
         const r = blastFloor(paths);
         expect(r.level).toBe("high");
@@ -62,7 +62,9 @@ describe("blastFloor", () => {
 describe("classifyPath mapped", () => {
     test("the household token page is a settings path", () => {
         expect(
-            classifyPath("src/web/pages/v2/settings-household-token.ts"),
+            classifyPath(
+                "apps/server/src/web/pages/v2/settings-household-token.ts",
+            ),
         ).toMatchObject({ area: "settings", mapped: true });
     });
 
@@ -135,7 +137,7 @@ describe("classifyPath mapped", () => {
             mapped: true,
         });
         expect(classifyPath("scripts/check-changed.test.ts").level).toBe("low");
-        expect(classifyPath("scripts/gen-icons.ts").level).toBe("low");
+        expect(classifyPath("packages/tokens/gen-icons.ts").level).toBe("low");
     });
 
     test("agent skill paths are low", () => {
@@ -203,7 +205,7 @@ describe("lintPr", () => {
                 "## Links",
                 "",
             ].join("\n"),
-            files: ["src/domain/fridge.ts"],
+            files: ["apps/server/src/domain/fridge.ts"],
         });
         expect(r.findings.some((f) => f.rule === "contracts")).toBe(true);
         expect(r.findings.some((f) => f.rule === "migrations")).toBe(false);
@@ -305,7 +307,7 @@ describe("lintPr", () => {
                 "## Links",
                 "",
             ].join("\n"),
-            files: ["src/domain/fridge.ts"],
+            files: ["apps/server/src/domain/fridge.ts"],
         });
         expect(
             r.findings.some(
@@ -335,7 +337,7 @@ describe("lintPr", () => {
                 "## Links",
                 "",
             ].join("\n"),
-            files: ["src/domain/fridge.ts"],
+            files: ["apps/server/src/domain/fridge.ts"],
         });
         expect(r.findings.some((f) => f.rule === "body")).toBe(true);
     });
@@ -391,7 +393,7 @@ describe("POLICY_PATHS", () => {
             "scripts/check-changed.ts",
             "scripts/release.ts",
             ".github/workflows/ci.yml",
-            "src/index.ts",
+            "apps/server/src/index.ts",
             "CLAUDE.md",
         ]) {
             expect(isPolicyPath(path)).toBe(false);

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "bun:test";
-import { FLAGS_EPOCH } from "../src/flags.js";
-import type { RolloutFile } from "../src/flags-rollout.js";
+import { FLAGS_EPOCH } from "../apps/server/src/flags.js";
+import type { RolloutFile } from "../apps/server/src/flags-rollout.js";
 import {
     DEFAULT_RAILWAY_PROJECT_ID,
     checkFails,

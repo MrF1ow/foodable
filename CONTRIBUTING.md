@@ -57,21 +57,37 @@ When every required check is green, a PR merges without a review or a label (the
 
 ## How the code is laid out
 
-[`CLAUDE.md`](CLAUDE.md) is the map of the codebase and its invariants, with subsystem detail in [`docs/agents/`](docs/agents/). It's written for AI coding agents but works just as well for people. The short version:
+[`CLAUDE.md`](CLAUDE.md) is the map of the codebase and its invariants, with subsystem detail in [`docs/agents/`](docs/agents/). It's written for AI coding agents but works just as well for people. The repo is a Bun workspace: the app is `apps/server/` (it runs, and its tests run, with that folder as the working directory, which the root scripts take care of), the design tokens and brand are `packages/tokens/`, and `db/`, `docs/` and the repo tooling in `scripts/` stay at the root. Run tests with `bun run test`, never a bare `bun test`. The short version:
 
-- `src/domain/` holds pure logic with in-memory stores and tests. New behaviour goes here first.
-- `src/db/` has one thin Postgres adapter per domain (`Bun.sql`, every query through `run()` in `src/db/sql.ts`).
-- `src/mcp/` is the agent surface: one `registerXTools` module per domain under `src/mcp/tools/`.
-- `src/web/` is the household web app (Hono routes, server-rendered pages, plain browser JS).
-- `public/widgets/src/` holds the in-chat widget sources, assembled at startup.
+- `apps/server/src/domain/` holds pure logic with in-memory stores and tests. New behaviour goes here first.
+- `apps/server/src/db/` has one thin Postgres adapter per domain (`Bun.sql`, every query through `run()` in `apps/server/src/db/sql.ts`).
+- `apps/server/src/mcp/` is the agent surface: one `registerXTools` module per domain under `apps/server/src/mcp/tools/`.
+- `apps/server/src/web/` is the household web app (Hono routes, server-rendered pages, plain browser JS).
+- `apps/server/public/widgets/src/` holds the in-chat widget sources, assembled at startup.
 
 The rules that come up most in review:
 
-- **Pure functions, thin adapters.** MCP tools and web routes only parse input, call a domain function, and format the result. Put the logic in `src/domain/` with a test next to it.
+- **Pure functions, thin adapters.** MCP tools and web routes only parse input, call a domain function, and format the result. Put the logic in `apps/server/src/domain/` with a test next to it.
 - **Small PRs.** One change per PR. Moving files and changing behaviour go in separate PRs.
-- **Changing MCP tools.** Adding, renaming or removing a tool means updating `src/mcp/tools-list.snapshot.json` and `TOOLS` in `src/copy/tools.ts` in the same PR, or `src/mcp.test.ts` fails. Tools that render a widget must return `structuredContent` on every path.
-- **Generated files are not hand-edited.** `public/login.html`, `public/widgets/src/shared/tokens.css`, `public/app/brand.css` and the brand icons each come from a script. Edit the source and regenerate.
-- **The UI uses shared components.** Pages build their chrome from the `fd-` components in `src/web/components/v2/` (see `docs/agents/app-styling.md`). Don't hand-write sheets, rows or banners.
+- **Changing MCP tools.** Adding, renaming or removing a tool means updating `apps/server/src/mcp/tools-list.snapshot.json` and `TOOLS` in `apps/server/src/copy/tools.ts` in the same PR, or `apps/server/src/mcp.test.ts` fails. Tools that render a widget must return `structuredContent` on every path.
+- **Generated files are not hand-edited.** `apps/server/public/login.html`, `apps/server/public/widgets/src/shared/tokens.css`, `apps/server/public/app/brand.css` and the brand icons each come from a script. Edit the source and regenerate.
+- **The UI uses shared components.** Pages build their chrome from the `fd-` components in `apps/server/src/web/components/v2/` (see `docs/agents/app-styling.md`). Don't hand-write sheets, rows or banners.
+
+## Naming
+
+One convention for every name in the repo. `scripts/conventions/naming.test.ts` enforces the file, folder and test rules on every tracked path, and the rest are checked where they are written (the migration verb by `migration-safety`, API and error names by the api's own tests). Files already on `main` keep their names; the test lists each such exception with its reason.
+
+| What                                                         | Convention                                                                                                                                                                                                                         |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Folders, TypeScript and JavaScript files, widget files, docs | kebab-case. Well-known files keep their names: `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY_MODEL.md`, `SKILL.md`, `Dockerfile*`, `Caddyfile`.                                                                           |
+| TypeScript tests                                             | Beside the file as `<name>.test.ts`, or `<name>.db.test.ts` when it needs a database.                                                                                                                                              |
+| Python packages and files                                    | snake_case. Tests mirror the path as `tests/<path>/test_<name>.py`. A domain package holds only `schemas.py`, `service.py`, `repository.py`, `routes.py`, `tools.py` and `jobs.py`. Names inside the code follow ruff's `N` rules. |
+| Migrations                                                   | `db/migrations/<YYYYMMDDHHMMSS>_<verb>_<object>.sql`, the verb one of `create`, `add`, `backfill`, `drop`, `alter`, `rename`. Files already on `main` keep their names.                                                            |
+| Tables and columns                                           | Tables are plural snake_case. Columns are snake_case: `<thing>_id` for keys, `_at` for timestamps, `is_` or `has_` for booleans.                                                                                                   |
+| API                                                          | Paths are `/api/v1/<domain>/<resources>`, kebab-case and plural. An operationId is `<domain>_<verb>_<resource>`.                                                                                                                   |
+| JSON fields, MCP tool names, error codes                     | snake_case. A tool name is `verb_noun`.                                                                                                                                                                                            |
+| Feature flags, job names                                     | kebab-case.                                                                                                                                                                                                                        |
+| Environment variables                                        | UPPER_SNAKE.                                                                                                                                                                                                                       |
 
 ## Database migrations
 
@@ -145,11 +161,11 @@ Every PR declares how risky the change is. In the **Blast radius** section, set 
 
 The floor comes from path rules (see `scripts/conventions/`). In short:
 
-| Floor      | Examples                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **high**   | `db/`, `.github/workflows/`, `.github/rulesets/`, `.github/CODEOWNERS`, `scripts/conventions/`, `scripts/migration-safety/`, `scripts/migration-dryrun/`, `package.json`, and what decides what green means: `scripts/check-changed.ts`, `scripts/typecheck.ts`, `scripts/lint-rules/`, `.oxlintrc.json`, `.claude/settings.json`, `.flow/profile.yaml`, `.github/agent-context-budget.json` |
-| **medium** | Each product area (`fridge`, `grocery`, `nutrition`, …) spans `src/domain/`, `src/mcp/tools/`, and `src/web/` for that pillar; `bun.lock` counts as `deps`                                                                                                                                                                                                                                   |
-| **low**    | Docs, copy, and other paths not mapped to a pillar                                                                                                                                                                                                                                                                                                                                           |
+| Floor      | Examples                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **high**   | `db/`, `.github/workflows/`, `.github/rulesets/`, `.github/CODEOWNERS`, `scripts/conventions/`, `scripts/migration-safety/`, `scripts/migration-dryrun/`, `package.json` (the root and each workspace's), and what decides what green means: `scripts/check-changed.ts`, `scripts/typecheck.ts`, `scripts/test.ts`, `scripts/lint-rules/`, `.oxlintrc.json`, `.claude/settings.json`, `.flow/profile.yaml`, `.github/agent-context-budget.json` |
+| **medium** | Each product area (`fridge`, `grocery`, `nutrition`, …) spans `apps/server/src/domain/`, `apps/server/src/mcp/tools/`, and `apps/server/src/web/` for that pillar; `bun.lock` counts as `deps`                                                                                                                                                                                                                                                  |
+| **low**    | Docs, copy, and other paths not mapped to a pillar                                                                                                                                                                                                                                                                                                                                                                                              |
 
 If a PR touches two different **medium** areas (for example fridge and grocery), the floor becomes **high** even when no single path is in the high table.
 
@@ -159,15 +175,15 @@ Also set **Rollback** to `revert-safe`, `needs a follow-up migration`, or `needs
 
 Use the template GitHub fills in. Required sections:
 
-| Section          | Notes                                                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Summary**      | What changed and why                                                                                                                            |
-| **Blast radius** | **Level** and **Rollback** (plus **Affects** / **What could break** when helpful)                                                               |
-| **Changes**      | Bullet list                                                                                                                                     |
-| **Migrations**   | Describe migration work, or `None.` Must **not** be `None` when any file under `db/migrations/` changes                                         |
-| **Contracts**    | Breaking changes, snapshot updates, or `None.` Must **not** be `None` when the title contains `!` or `src/mcp/tools-list.snapshot.json` changes |
-| **Testing**      | Commands run and anything checked by hand                                                                                                       |
-| **Links**        | `Closes #…` when applicable                                                                                                                     |
+| Section          | Notes                                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Summary**      | What changed and why                                                                                                                                        |
+| **Blast radius** | **Level** and **Rollback** (plus **Affects** / **What could break** when helpful)                                                                           |
+| **Changes**      | Bullet list                                                                                                                                                 |
+| **Migrations**   | Describe migration work, or `None.` Must **not** be `None` when any file under `db/migrations/` changes                                                     |
+| **Contracts**    | Breaking changes, snapshot updates, or `None.` Must **not** be `None` when the title contains `!` or `apps/server/src/mcp/tools-list.snapshot.json` changes |
+| **Testing**      | Commands run and anything checked by hand                                                                                                                   |
+| **Links**        | `Closes #…` when applicable                                                                                                                                 |
 
 Include screenshots for UI changes (`bun run preview:app --shots` takes them). Link the issue the PR closes when there is one.
 

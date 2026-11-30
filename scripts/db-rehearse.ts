@@ -21,8 +21,8 @@ import {
     binPrefix,
     findPgBin,
     PG_BIN_HINT,
-} from "../src/db/testing/pg-shared.js";
-import { stopClusterSync } from "../src/db/testing/pg-temp.js";
+} from "../apps/server/src/db/testing/pg-shared.js";
+import { stopClusterSync } from "../apps/server/src/db/testing/pg-temp.js";
 
 export const DEFAULTS = {
     project: "5c73bffd-c005-4e7f-8c92-57db06aed483",

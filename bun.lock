@@ -4,7 +4,20 @@
   "workspaces": {
     "": {
       "name": "foodable",
+      "devDependencies": {
+        "@types/bun": "latest",
+        "oxlint": "1.94.0",
+        "railway": "3.17.0",
+        "zod": "^4.6.7",
+      },
+      "peerDependencies": {
+        "typescript": "^5.9.3",
+      },
+    },
+    "apps/server": {
+      "name": "@foodable/server",
       "dependencies": {
+        "@foodable/tokens": "workspace:*",
         "@hotwired/turbo": "8.0.23",
         "@modelcontextprotocol/server": "^2.4.0",
         "hono": "^4.13.19",
@@ -16,15 +29,17 @@
       },
       "devDependencies": {
         "@modelcontextprotocol/client": "^2.4.0",
-        "@types/bun": "latest",
-        "oxlint": "1.94.0",
       },
-      "peerDependencies": {
-        "typescript": "^5.9.3",
-      },
+    },
+    "packages/tokens": {
+      "name": "@foodable/tokens",
     },
   },
   "packages": {
+    "@foodable/server": ["@foodable/server@workspace:apps/server"],
+
+    "@foodable/tokens": ["@foodable/tokens@workspace:packages/tokens"],
+
     "@graphql-typed-document-node/core": ["@graphql-typed-document-node/core@3.2.0", "", { "peerDependencies": { "graphql": "^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0" } }, "sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ=="],
 
     "@hotwired/turbo": ["@hotwired/turbo@8.0.23", "", {}, "sha512-GZ7cijxEZ6Ig71u7rD6LHaRv/wcE/hNsc+nEfiWOkLNqUgLOwo5MNGWOy5ZV9ZUDSiQx1no7YxjTNnT4O6//cQ=="],

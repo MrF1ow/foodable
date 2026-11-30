@@ -1,12 +1,12 @@
 # The migration runner and dryrun
 
-Read this before changing `src/db/migrate.ts`, `db/bootstrap.sql`, `scripts/migration-dryrun.ts` or its fixture, or when `db:migrate` / `db:dryrun` / the migrations job fails. The rules every new migration follows (naming, the contract marker, RLS and grants) stay in `CLAUDE.md` ("Migrations") and the `foodable-migration` skill.
+Read this before changing `apps/server/src/db/migrate.ts`, `db/bootstrap.sql`, `scripts/migration-dryrun.ts` or its fixture, or when `db:migrate` / `db:dryrun` / the migrations job fails. The rules every new migration follows (naming, the contract marker, RLS and grants) stay in `CLAUDE.md` ("Migrations") and the `foodable-migration` skill.
 
 ## `db:migrate`
 
 Schema lives only in `db/migrations/`. Apply it with `bun run db:migrate` (`--list` shows applied and pending without changing anything); Railway runs it as the pre-deploy command.
 
-The runner (`src/db/migrate.ts`):
+The runner (`apps/server/src/db/migrate.ts`):
 
 - runs `db/bootstrap.sql` first when the `auth` schema is missing (the roles, `auth.users`, `auth.uid()` and `storage` stubs the early, Supabase-era migrations expect);
 - applies each pending file in its own transaction, and records it in `foodable_migrations.schema_migrations`.

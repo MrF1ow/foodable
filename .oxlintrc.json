@@ -8,7 +8,7 @@
     "ignorePatterns": [
         "node_modules/**",
         "scripts/lint-rules/fixtures/**",
-        "src/domain/additive-risk.ts"
+        "apps/server/src/domain/additive-risk.ts"
     ],
     "rules": {
         "foodable/no-string-replacement-patterns": "error"
@@ -178,7 +178,7 @@
             }
         },
         {
-            "files": ["src/**/*.ts"],
+            "files": ["apps/server/src/**/*.ts"],
             "rules": {
                 "foodable/no-raw-role-check": "error"
             }
@@ -186,15 +186,15 @@
         {
             "files": [
                 "**/*.test.ts",
-                "src/domain/permissions.ts",
-                "src/household.ts"
+                "apps/server/src/domain/permissions.ts",
+                "apps/server/src/household.ts"
             ],
             "rules": {
                 "foodable/no-raw-role-check": "off"
             }
         },
         {
-            "files": ["src/mcp/**/*.ts"],
+            "files": ["apps/server/src/mcp/**/*.ts"],
             "rules": {
                 "foodable/mcp-schema-object": "error",
                 "foodable/gated-tool": "error"

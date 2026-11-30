@@ -91,7 +91,7 @@ jobs:
 
             - name: Run the tests
               if: github.event_name != 'pull_request'
-              run: bun test
+              run: bun run test
 
             - name: Dry-run the migrations
               if: github.event_name != 'pull_request'

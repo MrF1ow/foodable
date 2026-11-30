@@ -19,7 +19,7 @@
 // Needs initdb, pg_ctl and psql. Set PG_BIN to their directory when they are
 // not on PATH (pg_config --bindir is tried first).
 
-import { startTempPostgres } from "../src/db/testing/pg-temp.js";
+import { startTempPostgres } from "../apps/server/src/db/testing/pg-temp.js";
 
 // The fixture (seed.sql) is written against the schema before this version,
 // and everything from here on, including future migrations, runs on top of it.

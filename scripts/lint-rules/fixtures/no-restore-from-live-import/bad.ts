@@ -1,15 +1,15 @@
 import { afterAll, mock } from "bun:test";
-import * as actualFoods from "../../../../src/foods.js";
-import * as actualTz from "../../../../src/domain/tz.js";
-import * as actualCsv from "../../../../src/domain/csv.js";
+import * as actualFoods from "../../../../apps/server/src/foods.js";
+import * as actualTz from "../../../../apps/server/src/domain/tz.js";
+import * as actualCsv from "../../../../apps/server/src/domain/csv.js";
 
 const aliased = actualCsv;
 
-mock.module("../../../../src/foods.js", () => ({
+mock.module("../../../../apps/server/src/foods.js", () => ({
     ...actualFoods,
     lookupBarcode: async () => null,
 }));
-mock.module("../../../../src/domain/tz.js", () => ({
+mock.module("../../../../apps/server/src/domain/tz.js", () => ({
     ...actualTz,
     todayInTz: () => "2026-11-09",
 }));
@@ -19,11 +19,11 @@ const late = { ...actualTz };
 
 afterAll(() => {
     // Live namespace returned as is.
-    mock.module("../../../../src/foods.js", () => actualFoods);
+    mock.module("../../../../apps/server/src/foods.js", () => actualFoods);
     // Spread of the live namespace is the same thing.
-    mock.module("../../../../src/domain/tz.js", () => ({ ...actualTz }));
+    mock.module("../../../../apps/server/src/domain/tz.js", () => ({ ...actualTz }));
     // An alias is not a copy.
-    mock.module("../../../../src/domain/csv.js", () => aliased);
+    mock.module("../../../../apps/server/src/domain/csv.js", () => aliased);
     // A copy taken after the module was already mocked holds the mock.
-    mock.module("../../../../src/domain/tz.js", () => late);
+    mock.module("../../../../apps/server/src/domain/tz.js", () => late);
 });
