@@ -16,6 +16,29 @@ risk:
     # rigor (high: a council, and db:rehearse for migrations); it never adds a
     # human gate.
     command: "bun run scripts/conventions/blast.ts --base origin/main"
+    # A diff touching one of these is high risk (a council before merge).
+    paths:
+        - "db/migrations/**"
+        - "db/bootstrap.sql"
+        - "src/auth-context.ts"
+        - "src/client-ip.ts"
+        - "src/discovery.ts"
+        - "src/exports-route.ts"
+        - "src/middleware.ts"
+        - "src/oauth*.ts"
+        - "src/rate-limit.ts"
+        - "src/site-session.ts"
+        - "src/db/sql.ts"
+        - "src/domain/permissions.ts"
+        - "src/mcp/tools-list.snapshot.json"
+        - ".github/**"
+        - "Dockerfile"
+        - "docker-compose.yml"
+        - ".railway/**"
+        - "flags/**"
+        - ".flow/**"
+        - "scripts/conventions/**"
+        - "scripts/migration-safety*"
 check_changed: "bun run check:changed"
 testing_skill: .claude/skills/foodable-test/SKILL.md
 design: "~/Projects/designs/Foodable/Foodable Design.figcraft" # read-only FigCraft file the UI checks compare against
@@ -34,3 +57,4 @@ history:
     - "2026-11-08: delivery stack (multi-phase work ships as one gh stack, from postgres-phase-workflow); rules migrated from Claude memories (composer-gate-reports, pr-blocked-unresolved-threads, gate-label-stripped-on-update, dependabot-roundup, prod-db-via-railway-ssh, kaneo-roadmap)"
     - "2026-11-09: one-PR flow (plans/foodable/flow-alignment.md): delivery pr, merge auto (no review or label is required; the user steps in only on full stop), risk/check_changed/testing_skill added; dropped rules now enforced by tooling (unmapped files: conventions test; PR body sections: pr:check and the policy check) or obsolete (the approval label is gone, and pr:check no longer checks the Planner section)"
     - "2026-11-21: design path for flow's UI checks (flow setup)"
+    - "2026-11-30: risk.paths added (flow 1.5.0 requires them): migrations, auth and sessions, permissions, the MCP tool contract, CI, deploy, flags and the conventions scripts"
