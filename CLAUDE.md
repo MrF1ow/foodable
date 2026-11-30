@@ -90,7 +90,7 @@ Once a migration is on main, the migrations job treats it as applied: editing, r
 
 - `bun run src/index.ts` - Run the server (`bun --watch src/index.ts` restarts on file changes)
 - `bun test` - Run all tests; `bun test src/path/to/file.test.ts` runs one file
-- `bun run format` - Format code with `bun fmt` (4-space indentation, config in `bunfig.toml` `[fmt]`). Needs Bun 1.4.4 or newer (CI and the Dockerfile pin 1.4.4); an older Bun fails with the misleading `Script not found "fmt"`
+- `bun run format` - Format code with `bun fmt` (4-space indentation, config in `bunfig.toml` `[fmt]`). Needs Bun 1.4.4 or newer (CI and the Dockerfile pin 1.4.5); an older Bun fails with the misleading `Script not found "fmt"`
 - `bun run format:check` - Verify the tree is formatted (CI runs this on every PR)
 - `bun run typecheck` - Typecheck the whole project, tests and `scripts/` included (CI runs this on every PR)
 - `bun run lint` - oxlint with the repo's own rules (`scripts/lint-rules/`, enabled in `.oxlintrc.json`). A suppression needs a reason: `// oxlint-disable-next-line foodable/<rule> -- <why>`
