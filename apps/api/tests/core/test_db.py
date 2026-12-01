@@ -32,6 +32,14 @@ from foodable_api.core.db import (
     advisory_xact_lock_shared,
     run,
 )
+from tests.core.conftest import (
+    HOUSEHOLD_ID,
+    OTHER_HOUSEHOLD_ID,
+    OTHER_OWNER_ID,
+    OWNER_ID,
+    RealDb,
+    seed_household,
+)
 from tests.support.pg import APP_ROLE, TempPostgres
 
 HOUSEHOLD_A = "00000000-0000-4000-8000-020000000001"
@@ -650,3 +658,95 @@ def test_nothing_outside_core_db_opens_a_connection_or_a_pool() -> None:
 def test_the_scan_sees_the_package() -> None:
     assert len(list(APP_DIR.rglob("*.py"))) > 5
     assert (APP_DIR / "core" / "db.py").is_file()
+
+
+# --- the RLS sweep over the real schema (P5): an app actor reaches its own household
+# only. apps/server/src/db/rls-*.test.ts seeds every table; this checks the shape of
+# every household table and runs the P5 tables and the membership tables for real,
+# through run(), which is the api's only way to a connection.
+
+# Tables with a household_id that deliberately have no foodable_app policy (the
+# system reaches them on the owner connection), as rls-household.test.ts lists them.
+SYSTEM_ONLY_HOUSEHOLD_TABLES = {
+    "flag_assignments",
+    "household_mcp_tokens",
+    "site_sessions",
+}
+
+
+async def test_rls_sweep_every_household_table_is_scoped_or_system_only(
+    real_db: RealDb,
+) -> None:
+    rows = real_db.rows(
+        """
+        select c.relname, c.relrowsecurity,
+               coalesce(string_agg(coalesce(p.qual, '') || ' ' ||
+                   coalesce(p.with_check, ''), ' ')
+                   filter (where 'foodable_app' = any (p.roles)), '') as app_rules
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        join pg_attribute a on a.attrelid = c.oid and a.attname = 'household_id'
+            and not a.attisdropped
+        left join pg_policies p on p.schemaname = 'public' and p.tablename = c.relname
+        where n.nspname = 'public' and c.relkind in ('r', 'p')
+        group by c.relname, c.relrowsecurity
+        order by 1
+        """
+    )
+    assert len(rows) > 20
+    problems: list[str] = []
+    for table, rls_on, rules in rows:
+        if not rls_on:
+            problems.append(f"{table}: row level security is off")
+        elif table in SYSTEM_ONLY_HOUSEHOLD_TABLES:
+            if rules:
+                problems.append(f"{table}: system-only but has a foodable_app policy")
+        elif "app.household_id" not in rules and "auth.uid()" not in rules:
+            problems.append(f"{table}: no foodable_app policy scoped to a household")
+    assert problems == []
+
+
+async def test_rls_sweep_an_app_actor_reaches_only_its_own_household(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    for household, owner in (
+        (HOUSEHOLD_ID, OWNER_ID),
+        (OTHER_HOUSEHOLD_ID, OTHER_OWNER_ID),
+    ):
+        real_db.execute(
+            "insert into public.feature_flag_values (household_id, name, value) "
+            "values (%s, 'mcp-share-links', 'true')",
+            (household,),
+        )
+        real_db.execute(
+            "insert into public.site_sessions (id, user_id, household_id, expires_at) "
+            "values (md5(%s::text), %s, %s, now() + interval '1 day')",
+            (owner, owner, household),
+        )
+    for actor in (UserActor(OWNER_ID, HOUSEHOLD_ID), HouseholdActor(HOUSEHOLD_ID)):
+        async with run(actor) as tx:
+            flags = await tx.fetch(
+                "select household_id::text as h from public.feature_flag_values"
+            )
+            sessions = await tx.fetch("select id from public.site_sessions")
+            members = await tx.fetch(
+                "select distinct household_id::text as h from public.household_members"
+            )
+        assert [r["h"] for r in flags] == [HOUSEHOLD_ID], actor
+        assert sessions == [], actor
+        assert [r["h"] for r in members] == [HOUSEHOLD_ID], actor
+    with pytest.raises(pg_errors.InsufficientPrivilege, match="row-level security"):
+        async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+            await tx.execute(
+                "insert into public.feature_flag_values (household_id, name, value) "
+                "values (%s, 'off-lookups', 'false')",
+                (OTHER_HOUSEHOLD_ID,),
+            )
+    async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+        changed = await tx.fetch(
+            "update public.feature_flag_values set value = 'false' "
+            "where household_id = %s returning 1",
+            (OTHER_HOUSEHOLD_ID,),
+        )
+    assert changed == []

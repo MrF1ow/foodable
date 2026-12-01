@@ -6,13 +6,12 @@ RFC 9457 ``application/problem+json`` body; an MCP tool turns the same error int
 hand, and a new error is one ``Code`` entry plus one ``CODES`` row.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastmcp.tools.base import ToolResult
@@ -41,6 +40,19 @@ class Code(StrEnum):
     shutting_down = "shutting_down"
     not_ready = "not_ready"
     internal = "internal"
+    # Sign-in, sign-up and the viewer (I5, I6). The web names these in
+    # /login?error=<code> and maps no_household to its create-household page.
+    invalid_credentials = "invalid_credentials"
+    sign_in_unavailable = "sign_in_unavailable"
+    invite_required = "invite_required"
+    invalid_invite = "invalid_invite"
+    signup_closed = "signup_closed"
+    weak_password = "weak_password"  # noqa: S105 - an error code
+    invalid_email = "invalid_email"
+    email_taken = "email_taken"
+    login_session_expired = "login_session_expired"
+    no_household = "no_household"
+    unknown_flag = "unknown_flag"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,17 +75,39 @@ CODES: dict[Code, ErrorSpec] = {
     Code.shutting_down: ErrorSpec(503, "The server is shutting down, retry shortly"),
     Code.not_ready: ErrorSpec(503, "The server is not ready"),
     Code.internal: ErrorSpec(500, "Something went wrong on the server"),
+    Code.invalid_credentials: ErrorSpec(401, "Wrong email, username or password"),
+    Code.sign_in_unavailable: ErrorSpec(
+        503, "Signing in is unavailable, retry shortly"
+    ),
+    Code.invite_required: ErrorSpec(403, "An invite code is needed"),
+    Code.invalid_invite: ErrorSpec(403, "That invite code cannot be used"),
+    Code.signup_closed: ErrorSpec(403, "New accounts are not open"),
+    Code.weak_password: ErrorSpec(422, "The password is too weak"),
+    Code.invalid_email: ErrorSpec(422, "The email address is not valid"),
+    Code.email_taken: ErrorSpec(409, "That email already has an account"),
+    Code.login_session_expired: ErrorSpec(400, "The sign-in page expired"),
+    Code.no_household: ErrorSpec(403, "You are not in a household yet"),
+    Code.unknown_flag: ErrorSpec(404, "No flag has that name"),
 }
 
 
 class ApiError(Exception):
     """A typed, reportable failure. ``ext`` members are added to the problem body."""
 
-    def __init__(self, code: Code, detail: str | None = None, **ext: Any) -> None:
+    def __init__(
+        self,
+        code: Code,
+        detail: str | None = None,
+        *,
+        headers: Sequence[tuple[str, str]] = (),
+        **ext: Any,
+    ) -> None:
         super().__init__(detail or CODES[code].title)
         self.code = code
         self.detail = detail
         self.ext = ext
+        # Sent with the answer, repeated names kept (two Set-Cookie lines).
+        self.headers = tuple(headers)
 
     @property
     def spec(self) -> ErrorSpec:
@@ -98,12 +132,15 @@ def problem_body(error: ApiError) -> dict[str, Any]:
 def problem_response(
     error: ApiError, headers: dict[str, str] | None = None
 ) -> JSONResponse:
-    return JSONResponse(
+    response = JSONResponse(
         problem_body(error),
         status_code=error.spec.status,
         media_type=PROBLEM_JSON,
         headers=headers,
     )
+    for name, value in error.headers:
+        response.headers.append(name, value)
+    return response
 
 
 def tool_error(text: str) -> ToolResult:
@@ -205,10 +242,11 @@ def install_error_handlers(app: FastAPI) -> None:
 
     async def on_validation(_: Request, exc: Exception) -> JSONResponse:
         invalid = cast(RequestValidationError, exc)
+        # Only the place and the message: an issue's ``input`` can be raw bytes that
+        # are not UTF-8, which the JSON encoder cannot turn into text.
         return problem_response(
             invalid_input(
-                (_loc_path(tuple(e["loc"])), str(e["msg"]))
-                for e in jsonable_encoder(invalid.errors())
+                (_loc_path(tuple(e["loc"])), str(e["msg"])) for e in invalid.errors()
             )
         )
 
@@ -259,12 +297,15 @@ def problem_responses(*codes: Code) -> dict[int | str, dict[str, Any]]:
     }
 
 
-def install_problem_schema(app: FastAPI) -> None:
+def install_problem_schema(
+    app: FastAPI, extra_schemas: Sequence[type[BaseModel]] = ()
+) -> None:
     """Make the contract say what the wire does: errors are ``application/problem+json``.
 
     FastAPI documents an error model under ``application/json``; the handlers above
     answer with ``application/problem+json``, so the contract is rewritten to match
-    and always carries the ``Problem`` schema the generated client names.
+    and always carries the ``Problem`` schema the generated client names, plus
+    ``extra_schemas``: bodies a route reads raw and names only through a ``$ref``.
     """
     base = app.openapi
 
@@ -276,6 +317,11 @@ def install_problem_schema(app: FastAPI) -> None:
         if "Problem" not in schemas:
             schemas["Problem"] = Problem.model_json_schema(
                 ref_template="#/components/schemas/{model}"
+            )
+        for model in extra_schemas:
+            schemas.setdefault(
+                model.__name__,
+                model.model_json_schema(ref_template="#/components/schemas/{model}"),
             )
         for item in spec.get("paths", {}).values():
             for operation in item.values():

@@ -5,12 +5,28 @@ Rules carried over from the Bun app: ``DATABASE_URL`` is required, a blank
 (32+ characters) or else ``OAUTH_CLIENT_SECRET``, both unstripped, exactly as
 ``src/site-session.ts`` (Q33). A bad value stops the boot with a ``ConfigError`` that
 names the variable and never prints its value.
+
+The client-IP variables (``core/client_ip.py``):
+
+- ``CLIENT_IP_SOURCE``: ``socket`` (default), ``x-real-ip`` (behind Caddy) or
+  ``x-forwarded-for``;
+- ``TRUSTED_PROXY_HOPS``: which ``X-Forwarded-For`` hop is the visitor (default 1);
+- ``CLOUDFLARE_ORIGIN_SECRET``: 32+ characters, set when Cloudflare fronts the deploy;
+- ``TRUSTED_PROXY_CIDRS``: comma-separated CIDR ranges of the peers (the web, Caddy)
+  whose ``X-Foodable-Client-IP`` names the visitor, or ``none``. Unset, the private
+  ranges: 10/8, 172.16/12, 192.168/16, 100.64/10, 127/8, fc00::/7 and ::1.
 """
 
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal, Self
+
+from foodable_api.core.client_ip import (
+    ClientIpConfig,
+    ClientIpConfigError,
+    parse_client_ip_config,
+)
 
 MIN_SESSION_SECRET_LEN = 32
 AppEnv = Literal["production", "local", "test"]
@@ -59,8 +75,18 @@ class Settings:
     client_ip_source: str | None
     trusted_proxy_hops: str | None
     cloudflare_origin_secret: str | None = field(repr=False)
+    trusted_proxy_cidrs: str | None
     off_user_agent: str | None
     signup_policy: str | None
+
+    def client_ip_config(self) -> ClientIpConfig:
+        """How rate limits and bans find the visitor's address (validated at boot)."""
+        return parse_client_ip_config(
+            self.client_ip_source,
+            self.trusted_proxy_hops,
+            self.cloudflare_origin_secret,
+            self.trusted_proxy_cidrs,
+        )
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
@@ -71,7 +97,7 @@ class Settings:
         # Both secrets are read raw, as src/site-session.ts and oauth.ts read them: a
         # stripped copy would sign with a different HMAC key than the Bun server.
         oauth_client_secret = _raw(env, "OAUTH_CLIENT_SECRET")
-        return cls(
+        settings = cls(
             database_url=database_url,
             database_app_url=_text(env, "DATABASE_APP_URL"),
             session_secret=_session_secret(env, oauth_client_secret),
@@ -85,9 +111,15 @@ class Settings:
             client_ip_source=_text(env, "CLIENT_IP_SOURCE"),
             trusted_proxy_hops=_text(env, "TRUSTED_PROXY_HOPS"),
             cloudflare_origin_secret=_text(env, "CLOUDFLARE_ORIGIN_SECRET"),
+            trusted_proxy_cidrs=_text(env, "TRUSTED_PROXY_CIDRS"),
             off_user_agent=_text(env, "OFF_USER_AGENT"),
             signup_policy=_text(env, "FOODABLE_SIGNUP_POLICY"),
         )
+        try:
+            settings.client_ip_config()
+        except ClientIpConfigError as error:
+            raise ConfigError(str(error)) from error
+        return settings
 
 
 def _session_secret(env: Mapping[str, str], oauth_client_secret: str | None) -> str:

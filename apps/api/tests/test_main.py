@@ -1,11 +1,13 @@
 """main.py: create_app wires the pieces and nothing else (I2)."""
 
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
-from fastapi import APIRouter
+from fastapi import APIRouter, FastAPI
 from fastmcp import FastMCP
 
 from foodable_api.core import db
@@ -119,8 +121,9 @@ def caddy_api_paths(text: str | None = None) -> list[str]:
     return found
 
 
-def test_the_registry_is_empty_until_a_domain_lands() -> None:
-    assert DOMAINS == []
+def test_the_registry_lists_the_domains_ported_so_far() -> None:
+    # flags lands in P5; the rest from P7 on, one line each.
+    assert [domain.name for domain in DOMAINS] == ["flags"]
 
 
 async def test_the_lifespan_installs_the_pools_and_takes_them_away() -> None:
@@ -167,15 +170,75 @@ async def test_the_openapi_document_exists_off_production_and_not_in_it() -> Non
             assert res.headers["content-type"] == "application/problem+json"
 
 
-def test_no_api_route_exists_besides_the_health_routes_until_a_domain_lands() -> None:
+# Every documented operation P5 serves: health, sign-in, the viewer and flags.
+P5_OPERATIONS = [
+    "/api/v1/flags",
+    "/api/v1/flags/{name}",
+    "/api/v1/me",
+    "/api/v1/me/sessions/revoke-all",
+    "/auth/login",
+    "/auth/login-sessions",
+    "/auth/login-sessions/{session_id}",
+    "/auth/logout",
+    "/auth/signup",
+    "/healthz",
+    "/readyz",
+]
+
+# The OAuth and discovery routes, at the root and left out of the contract: agents
+# speak OAuth to them, not the generated client (Q37).
+P5_ROOT_ROUTES = [
+    ("POST", "/register"),
+    ("GET", "/authorize"),
+    ("POST", "/approve"),
+    ("POST", "/token"),
+    ("GET", "/.well-known/oauth-protected-resource"),
+    ("GET", "/.well-known/oauth-protected-resource/mcp"),
+    ("GET", "/mcp/.well-known/oauth-protected-resource"),
+    ("GET", "/.well-known/oauth-authorization-server"),
+    ("GET", "/.well-known/oauth-authorization-server/mcp"),
+    ("GET", "/mcp/.well-known/oauth-authorization-server"),
+]
+
+
+def test_the_api_serves_the_p5_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
-    assert sorted(app.openapi()["paths"]) == ["/healthz", "/readyz"]
+    assert sorted(app.openapi()["paths"]) == P5_OPERATIONS
+
+
+def test_the_oauth_and_discovery_routes_sit_at_the_root() -> None:
+    served = {
+        (method, path)
+        for path, methods in served_routes(create_app(make_settings()))
+        for method in methods
+    }
+    assert [r for r in P5_ROOT_ROUTES if r not in served] == []
+
+
+def served_routes(app: FastAPI) -> list[tuple[str, frozenset[str]]]:
+    """Every route the app answers, as ``(path, methods)``, included routers opened.
+
+    FastAPI 0.165 keeps an included router as one entry of ``app.router.routes``
+    (``_IncludedRouter``) and resolves its routes on demand; this reads them the way the
+    router does, through ``effective_route_contexts``.
+    """
+    found: list[tuple[str, frozenset[str]]] = []
+    for route in app.router.routes:
+        contexts = cast(
+            "Callable[[], Iterable[Any]] | None",
+            getattr(route, "effective_route_contexts", None),
+        )
+        entries: list[Any] = [route] if contexts is None else list(contexts())
+        for entry in entries:
+            original: Any = getattr(entry, "original_route", entry)
+            methods: set[str] = set(getattr(original, "methods", None) or ())
+            found.append((str(getattr(entry, "path", "")), frozenset(methods)))
+    return found
 
 
 def unserved_api_paths(patterns: list[str]) -> list[str]:
     """The patterns Caddy sends to the api that the api has no route for."""
-    app = create_app(make_settings())
-    served = [getattr(route, "path", "") for route in app.router.routes]
+    served = [path for path, _ in served_routes(create_app(make_settings()))]
     unserved: list[str] = []
     for pattern in patterns:
         if any(
@@ -193,8 +256,8 @@ def unserved_api_paths(patterns: list[str]) -> list[str]:
 
 def test_caddy_sends_the_api_only_paths_it_serves_now() -> None:
     # The strangler order: a path moves to the api in the phase that ports it and
-    # stays on the web until then. Sending /approve or /.well-known/* here before the
-    # api serves them breaks sign-in on the reference stack.
+    # stays on the web until then. Sending a path here before the api serves it
+    # breaks sign-in on the reference stack.
     patterns = caddy_api_paths()
     assert patterns, "no path reaches the api upstream"
     unserved = unserved_api_paths(patterns)
@@ -206,8 +269,20 @@ def test_caddy_sends_the_api_only_paths_it_serves_now() -> None:
 
 def test_the_caddy_guard_sees_the_paths_it_exists_for() -> None:
     patterns = caddy_api_paths()
-    assert "/mcp" in patterns
-    assert "/api/v1/*" in patterns
+    for path in (
+        "/mcp",
+        "/api/v1/*",
+        "/auth/*",
+        "/register",
+        "/token",
+        "/.well-known/*",
+    ):
+        assert path in patterns, path
+    # The web still posts its sign-in form to /approve and has no /login page for the
+    # api's /authorize to send a person to, so both stay on the web until P15 moves
+    # sign-in to the api. /exports/* moves in P13.
+    for path in ("/authorize", "/approve", "/exports/*"):
+        assert path not in patterns, path
 
 
 SITE = """
@@ -227,9 +302,10 @@ SITE = """
 
 
 def test_the_caddy_guard_finds_a_path_routed_by_its_own_handle_block() -> None:
-    text = SITE % "handle /approve {\n\t\treverse_proxy {$API_UPSTREAM:api:8080}\n\t}"
-    assert caddy_api_paths(text) == ["/approve", "/mcp", "/mcp/*", "/api/v1/*"]
-    assert unserved_api_paths(caddy_api_paths(text)) == ["/approve"]
+    text = SITE % "handle /exports/* {\n\t\treverse_proxy {$API_UPSTREAM:api:8080}\n\t}"
+    assert caddy_api_paths(text) == ["/exports/*", "/mcp", "/mcp/*", "/api/v1/*"]
+    # /exports/* moves to the api in P13; until then the guard refuses to send it.
+    assert unserved_api_paths(caddy_api_paths(text)) == ["/exports/*"]
 
 
 def test_the_caddy_guard_adds_up_every_line_of_a_matcher_and_its_block_form() -> None:

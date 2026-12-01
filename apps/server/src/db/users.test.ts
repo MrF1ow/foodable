@@ -55,6 +55,8 @@ const EXPECTED_USER_FKS: {
     { table: "notifications", column: "snoozed_by", deltype: "n" },
     { table: "notifications", column: "dismissed_by", deltype: "n" },
     { table: "export_archives", column: "user_id", deltype: "c" },
+    // The api's browser sessions (I6): they go with the person.
+    { table: "site_sessions", column: "user_id", deltype: "c" },
     { table: "flag_assignments", column: "user_id", deltype: "c" },
     { table: "flag_beta_members", column: "user_id", deltype: "c" },
     { table: "flag_beta_events", column: "user_id", deltype: "c" },

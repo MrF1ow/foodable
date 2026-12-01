@@ -2,6 +2,7 @@
 
 import pytest
 
+from foodable_api.core.client_ip import ClientIpConfig
 from foodable_api.core.config import ConfigError, Settings
 
 DB = "postgres://owner@db/foodable"
@@ -121,7 +122,7 @@ def test_the_pass_through_variables_are_kept_for_the_phases_that_use_them() -> N
             ALLOWED_REDIRECT_URIS="https://x/cb",
             CLIENT_IP_SOURCE="x-real-ip",
             TRUSTED_PROXY_HOPS="1",
-            CLOUDFLARE_ORIGIN_SECRET="cf",
+            CLOUDFLARE_ORIGIN_SECRET="c" * 32,
             OFF_USER_AGENT="Foodable (ops@example.invalid)",
             FOODABLE_SIGNUP_POLICY="closed",
         )
@@ -144,3 +145,14 @@ def test_the_repr_never_prints_a_secret_or_a_password() -> None:
     text = repr(s)
     for secret in ("hunter2", SECRET, "oauth-secret-value"):
         assert secret not in text
+
+
+def test_a_bad_client_ip_setting_stops_the_boot_without_printing_a_secret() -> None:
+    base = {"DATABASE_URL": "postgresql://x/y", "SESSION_SECRET": "s" * 32}
+    with pytest.raises(ConfigError, match="CLIENT_IP_SOURCE"):
+        Settings.from_env({**base, "CLIENT_IP_SOURCE": "cookie"})
+    with pytest.raises(ConfigError, match="CLOUDFLARE_ORIGIN_SECRET") as caught:
+        Settings.from_env({**base, "CLOUDFLARE_ORIGIN_SECRET": "short-secret"})
+    assert "short-secret" not in str(caught.value)
+    behind_caddy = Settings.from_env({**base, "CLIENT_IP_SOURCE": "x-real-ip"})
+    assert behind_caddy.client_ip_config() == ClientIpConfig(source="x-real-ip")

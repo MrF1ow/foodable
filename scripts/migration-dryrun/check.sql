@@ -1068,7 +1068,8 @@ begin
         stale text;
         exempt text[] := array[
             'flag_assignments',
-            'household_mcp_tokens'
+            'household_mcp_tokens',
+            'site_sessions'
         ];
     begin
         select string_agg(c.relname, ', ' order by c.relname) into missing
@@ -1150,6 +1151,41 @@ begin
             raise exception 'personal tables with no foodable_app policy: %', missing;
         end if;
     end;
+
+    -- The api's sign-in sessions and flag values (I6, I7): both tables exist
+    -- with row level security on; sessions are the system's alone, flag values
+    -- are reached by foodable_app only in its own household. Both start empty:
+    -- nothing is backfilled, so everyone signs in once and every flag keeps
+    -- its fallback until the owner sets it (Q78, Q17).
+    if exists (
+        select 1 from unnest(array['site_sessions', 'feature_flag_values']) as t
+        where not exists (
+            select 1 from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relname = t and c.relrowsecurity
+        )
+    ) then
+        raise exception 'site_sessions or feature_flag_values is missing or has row level security off';
+    end if;
+    if exists (
+        select 1 from pg_policies
+        where schemaname = 'public' and tablename = 'site_sessions'
+          and 'foodable_app' = any (roles)
+    ) then
+        raise exception 'site_sessions has a foodable_app policy; it is the system''s alone';
+    end if;
+    if not exists (
+        select 1 from pg_policies
+        where schemaname = 'public' and tablename = 'feature_flag_values'
+          and policyname = 'feature_flag_values_app_household'
+          and 'foodable_app' = any (roles)
+    ) then
+        raise exception 'feature_flag_values has no foodable_app household policy';
+    end if;
+    if (select count(*) from public.site_sessions) <> 0
+        or (select count(*) from public.feature_flag_values) <> 0 then
+        raise exception 'site_sessions and feature_flag_values must start empty';
+    end if;
 
 end;
 $$;

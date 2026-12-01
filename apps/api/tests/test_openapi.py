@@ -38,10 +38,8 @@ def test_the_spec_is_openapi_3_with_the_contracts_own_version() -> None:
 def test_the_health_routes_are_in_the_contract_under_their_own_tag() -> None:
     spec = build_spec()
     ops = {(p, m): o for p, m, o in operations(spec)}
-    assert ("/healthz", "get") in ops
-    assert ("/readyz", "get") in ops
-    for operation in ops.values():
-        assert operation["tags"] == ["health"]
+    assert ops[("/healthz", "get")]["tags"] == ["health"]
+    assert ops[("/readyz", "get")]["tags"] == ["health"]
 
 
 def test_every_operation_id_is_domain_verb_resource_in_snake_case() -> None:
@@ -122,3 +120,41 @@ def test_the_problem_media_type_has_one_definition_and_the_contract_does_not_cop
         )
     ]
     assert defined == ["core/errors.py"]
+
+
+def test_sign_in_and_sign_up_declare_their_form_and_json_bodies_and_the_303() -> None:
+    # P15's typed client posts these as a browser form or as JSON (Q42); the routes
+    # read the raw request, so the contract says what they read.
+    spec = build_spec()
+    schemas = spec["components"]["schemas"]
+    for path, schema_name, extra in (
+        ("/auth/login", "SignInForm", set[str]()),
+        ("/auth/signup", "SignUpForm", {"invite_code"}),
+    ):
+        operation = spec["paths"][path]["post"]
+        body = operation["requestBody"]
+        assert body["required"] is True
+        assert sorted(body["content"]) == [
+            "application/json",
+            "application/x-www-form-urlencoded",
+        ]
+        for media in body["content"].values():
+            assert media["schema"] == {"$ref": f"#/components/schemas/{schema_name}"}
+        schema = schemas[schema_name]
+        assert sorted(schema["required"]) == ["email", "password"]
+        assert set(schema["properties"]) == {
+            "email",
+            "password",
+            "session_id",
+            "ls",
+            "next",
+            *extra,
+        }
+        see_other = operation["responses"]["303"]
+        assert "content" not in see_other
+        assert see_other["headers"]["Location"]["schema"] == {"type": "string"}
+
+
+def test_logout_declares_the_204_and_the_browser_303() -> None:
+    responses = build_spec()["paths"]["/auth/logout"]["post"]["responses"]
+    assert {"204", "303"} <= set(responses)

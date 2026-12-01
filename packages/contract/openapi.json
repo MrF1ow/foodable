@@ -16,10 +16,320 @@
                     "rate_limited",
                     "shutting_down",
                     "not_ready",
-                    "internal"
+                    "internal",
+                    "invalid_credentials",
+                    "sign_in_unavailable",
+                    "invite_required",
+                    "invalid_invite",
+                    "signup_closed",
+                    "weak_password",
+                    "invalid_email",
+                    "email_taken",
+                    "login_session_expired",
+                    "no_household",
+                    "unknown_flag"
                 ],
                 "title": "Code",
                 "type": "string"
+            },
+            "FlagList": {
+                "properties": {
+                    "flags": {
+                        "items": {
+                            "$ref": "#/components/schemas/FlagState"
+                        },
+                        "title": "Flags",
+                        "type": "array"
+                    }
+                },
+                "required": ["flags"],
+                "title": "FlagList",
+                "type": "object"
+            },
+            "FlagState": {
+                "description": "One flag as the owner sees it.",
+                "properties": {
+                    "fallback": {
+                        "title": "Fallback",
+                        "type": "boolean"
+                    },
+                    "is_set": {
+                        "title": "Is Set",
+                        "type": "boolean"
+                    },
+                    "kind": {
+                        "enum": ["temporary", "kill-switch"],
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "scopes": {
+                        "items": {
+                            "enum": ["ui", "api"],
+                            "type": "string"
+                        },
+                        "title": "Scopes",
+                        "type": "array"
+                    },
+                    "unit": {
+                        "enum": ["user", "household"],
+                        "title": "Unit",
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Updated At"
+                    },
+                    "updated_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Updated By"
+                    },
+                    "value": {
+                        "title": "Value",
+                        "type": "boolean"
+                    },
+                    "why": {
+                        "title": "Why",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "scopes",
+                    "kind",
+                    "unit",
+                    "why",
+                    "fallback",
+                    "value",
+                    "is_set",
+                    "updated_at",
+                    "updated_by"
+                ],
+                "title": "FlagState",
+                "type": "object"
+            },
+            "FlagUpdate": {
+                "properties": {
+                    "value": {
+                        "title": "Value",
+                        "type": "boolean"
+                    }
+                },
+                "required": ["value"],
+                "title": "FlagUpdate",
+                "type": "object"
+            },
+            "LoginSessionCreated": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["id"],
+                "title": "LoginSessionCreated",
+                "type": "object"
+            },
+            "LoginSessionView": {
+                "properties": {
+                    "client_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Client Name"
+                    },
+                    "next": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next"
+                    },
+                    "purpose": {
+                        "enum": ["site", "oauth"],
+                        "title": "Purpose",
+                        "type": "string"
+                    },
+                    "redirect_host": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Redirect Host"
+                    }
+                },
+                "required": ["purpose", "client_name", "redirect_host", "next"],
+                "title": "LoginSessionView",
+                "type": "object"
+            },
+            "Me": {
+                "properties": {
+                    "allowed_actions": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Allowed Actions",
+                        "type": "array"
+                    },
+                    "flags": {
+                        "$ref": "#/components/schemas/MeFlags"
+                    },
+                    "household": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MeHousehold"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "role": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Role"
+                    },
+                    "settings": {
+                        "additionalProperties": true,
+                        "title": "Settings",
+                        "type": "object"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/MeUser"
+                    }
+                },
+                "required": [
+                    "user",
+                    "household",
+                    "role",
+                    "allowed_actions",
+                    "flags",
+                    "settings"
+                ],
+                "title": "Me",
+                "type": "object"
+            },
+            "MeFlags": {
+                "properties": {
+                    "ui": {
+                        "additionalProperties": {
+                            "type": "boolean"
+                        },
+                        "title": "Ui",
+                        "type": "object"
+                    }
+                },
+                "required": ["ui"],
+                "title": "MeFlags",
+                "type": "object"
+            },
+            "MeHousehold": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    }
+                },
+                "required": ["id", "name"],
+                "title": "MeHousehold",
+                "type": "object"
+            },
+            "MeUser": {
+                "properties": {
+                    "display_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Display Name"
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Email"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "email", "display_name"],
+                "title": "MeUser",
+                "type": "object"
+            },
+            "NewLoginSession": {
+                "properties": {
+                    "next": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next"
+                    }
+                },
+                "title": "NewLoginSession",
+                "type": "object"
             },
             "Problem": {
                 "additionalProperties": true,
@@ -100,6 +410,146 @@
                 "required": ["status", "migration"],
                 "title": "Ready",
                 "type": "object"
+            },
+            "SignInForm": {
+                "description": "What ``/auth/login`` reads, as a form post or as JSON (Q42).",
+                "properties": {
+                    "email": {
+                        "description": "An email, or a username",
+                        "title": "Email",
+                        "type": "string"
+                    },
+                    "ls": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Another name for session_id",
+                        "title": "Ls"
+                    },
+                    "next": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Where to go after a sign-in without a login session; only a /share path is kept, anything else returns to /",
+                        "title": "Next"
+                    },
+                    "password": {
+                        "title": "Password",
+                        "type": "string"
+                    },
+                    "session_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "The pending sign-in (login session) to finish",
+                        "title": "Session Id"
+                    }
+                },
+                "required": ["email", "password"],
+                "title": "SignInForm",
+                "type": "object"
+            },
+            "SignInResult": {
+                "properties": {
+                    "redirect_to": {
+                        "title": "Redirect To",
+                        "type": "string"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["user_id", "redirect_to"],
+                "title": "SignInResult",
+                "type": "object"
+            },
+            "SignUpForm": {
+                "description": "What ``/auth/signup`` reads, as a form post or as JSON (Q42).",
+                "properties": {
+                    "email": {
+                        "description": "An email, or a username",
+                        "title": "Email",
+                        "type": "string"
+                    },
+                    "invite_code": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Required when the sign-up policy is invite",
+                        "title": "Invite Code"
+                    },
+                    "ls": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Another name for session_id",
+                        "title": "Ls"
+                    },
+                    "next": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Where to go after a sign-in without a login session; only a /share path is kept, anything else returns to /",
+                        "title": "Next"
+                    },
+                    "password": {
+                        "title": "Password",
+                        "type": "string"
+                    },
+                    "session_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "The pending sign-in (login session) to finish",
+                        "title": "Session Id"
+                    }
+                },
+                "required": ["email", "password"],
+                "title": "SignUpForm",
+                "type": "object"
             }
         }
     },
@@ -109,6 +559,490 @@
     },
     "openapi": "3.1.0",
     "paths": {
+        "/api/v1/flags": {
+            "get": {
+                "operationId": "flags_list_flags",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FlagList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    }
+                },
+                "summary": "Every flag with its value for the household",
+                "tags": ["flags"]
+            }
+        },
+        "/api/v1/flags/{name}": {
+            "put": {
+                "operationId": "flags_set_flag",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "name",
+                        "required": true,
+                        "schema": {
+                            "title": "Name",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FlagUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FlagState"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "No flag has that name"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Switch one flag for the household",
+                "tags": ["flags"]
+            }
+        },
+        "/api/v1/me": {
+            "get": {
+                "operationId": "me_get_viewer",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Who is signed in, their household, role, allowed actions and ui flags",
+                "tags": ["me"]
+            }
+        },
+        "/api/v1/me/sessions/revoke-all": {
+            "post": {
+                "operationId": "me_revoke_sessions",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Sign out everywhere: end every session of the signed-in person",
+                "tags": ["me"]
+            }
+        },
+        "/auth/login": {
+            "post": {
+                "operationId": "auth_create_login",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignInForm"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignInForm"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SignInResult"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "303": {
+                        "description": "A browser form post: on success the return path or the OAuth callback, on failure /login?ls=<id>&error=<code>",
+                        "headers": {
+                            "Location": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The sign-in page expired"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Wrong email, username or password"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    },
+                    "429": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Too many requests, retry shortly"
+                    },
+                    "503": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Signing in is unavailable, retry shortly"
+                    }
+                },
+                "summary": "Sign in with an email (or username) and password",
+                "tags": ["auth"]
+            }
+        },
+        "/auth/login-sessions": {
+            "post": {
+                "operationId": "auth_create_login_session",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewLoginSession"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginSessionCreated"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    },
+                    "429": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Too many requests, retry shortly"
+                    }
+                },
+                "summary": "Start a site sign-in that returns to a safe path",
+                "tags": ["auth"]
+            }
+        },
+        "/auth/login-sessions/{session_id}": {
+            "get": {
+                "operationId": "auth_get_login_session",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "session_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Session Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginSessionView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "What the login page shows for a pending sign-in",
+                "tags": ["auth"]
+            }
+        },
+        "/auth/logout": {
+            "post": {
+                "operationId": "auth_delete_session",
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "303": {
+                        "description": "A browser form post (Accept: text/html): back to /",
+                        "headers": {
+                            "Location": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Sign out this browser",
+                "tags": ["auth"]
+            }
+        },
+        "/auth/signup": {
+            "post": {
+                "operationId": "auth_create_signup",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignUpForm"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignUpForm"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SignInResult"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "303": {
+                        "description": "A browser form post: on success the return path or the OAuth callback, on failure /login?ls=<id>&error=<code>",
+                        "headers": {
+                            "Location": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The sign-in page expired"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Wrong email, username or password"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That invite code cannot be used"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    },
+                    "429": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Too many requests, retry shortly"
+                    }
+                },
+                "summary": "Create a login as the sign-up policy allows, and sign in",
+                "tags": ["auth"]
+            }
+        },
         "/healthz": {
             "get": {
                 "operationId": "health_get_liveness",

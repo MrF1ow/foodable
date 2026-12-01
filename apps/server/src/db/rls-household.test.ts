@@ -31,11 +31,13 @@ const MEAL_B = "bbbbbbbb-2222-4000-8000-000000000006";
 
 // Tables with a household_id that deliberately have no household policy.
 // Reached only by the system (owner connection): the household bot token is
-// read and rotated through security definer functions, and flag assignments
-// through the process-wide flag pin cache.
+// read and rotated through security definer functions, flag assignments
+// through the process-wide flag pin cache, and browser sign-in sessions by the
+// api before anyone is known (the session is how it learns who it is).
 const SYSTEM_ONLY_HOUSEHOLD_TABLES = [
     "flag_assignments",
     "household_mcp_tokens",
+    "site_sessions",
 ];
 // A person's own rows that also carry a household_id. Their policies key on
 // the person (rls-personal.test.ts), so the household checks below stop at
@@ -145,6 +147,10 @@ insert into public.flag_assignments (subject_kind, household_id, flag_name, valu
     values ('household', '${HH_B}', 'probe', 'true', 'test', now() + interval '1 day');
 insert into public.nutrition_goal_days (household_id, user_id, date)
     values ('${HH_B}', '${USER_B}', current_date);
+insert into public.site_sessions (id, user_id, household_id, expires_at)
+    values (repeat('d', 64), '${USER_B}', '${HH_B}', now() + interval '30 days');
+insert into public.feature_flag_values (household_id, name, value, updated_by)
+    values ('${HH_B}', 'mcp-share-links', 'true'::jsonb, '${USER_B}');
 insert into public.meals (id, user_id, description)
     values ('${MEAL_B}', '${USER_B}', 'Omelette');
 insert into public.meal_items (meal_id, user_id, household_id, label)

@@ -1,8 +1,10 @@
 """``create_app``: the api's one entry point (I2).
 
-The FastAPI app owns ``/api/v1`` (domain routers, none yet), the health routes and the
-errors; FastMCP's routes are added to the same root app, not mounted, so ``POST /mcp``
-answers 200 without a redirect (Q37).
+The FastAPI app owns ``/api/v1`` (the registry's domain routers), the health routes,
+the errors, and at the root the sign-in, OAuth and discovery routes and ``/api/v1/me``
+(``core/auth/routes.py``, I5, I6, Q37). FastMCP's routes are added to the same root
+app, not mounted, so ``POST /mcp`` answers 200 without a redirect (Q37); its
+``tools/list`` is decided per bearer token (``core/auth/bearer.py``).
 """
 
 import logging
@@ -16,6 +18,9 @@ from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.middleware import Middleware
 
 from foodable_api.core import db
+from foodable_api.core.auth.bearer import bearer_viewer
+from foodable_api.core.auth.routes import FORM_BODY_MODELS
+from foodable_api.core.auth.routes import router as auth_router
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import install_error_handlers, install_problem_schema
 from foodable_api.core.health import router as health_router
@@ -56,7 +61,7 @@ def create_app(
     # FastMCP's routes go on the root app (not a Mount, which would answer POST /mcp
     # with a redirect). Its lifespan starts the session manager; its request-context
     # middleware makes the request visible to the per-viewer tool middleware.
-    mcp_app = build_mcp(domains, viewer_resolver).http_app(
+    mcp_app = build_mcp(domains, viewer_resolver or bearer_viewer).http_app(
         path="/mcp", stateless_http=True, host_origin_protection=False
     )
     app = FastAPI(
@@ -84,8 +89,9 @@ def create_app(
     app.state.shutdown = gate
     app.state.migrations_dir = migrations_dir or repo_root() / "db" / "migrations"
     install_error_handlers(app)
-    install_problem_schema(app)
+    install_problem_schema(app, FORM_BODY_MODELS)
     app.include_router(health_router)
+    app.include_router(auth_router)
     for domain in domains:
         if domain.router is not None:
             app.include_router(domain.router)
