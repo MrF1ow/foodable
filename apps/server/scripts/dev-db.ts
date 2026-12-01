@@ -3,25 +3,23 @@
  *
  *   bun run db:dev init | start | stop | status | url | migrate
  *
+ * `init` and `migrate` run the Python migration runner (apps/api) against this
+ * database, so they need uv; nothing here reads DATABASE_URL.
+ *
  * Data: FOODABLE_PG_DIR (default ~/.local/share/foodable/pg)
  * Port: FOODABLE_PG_PORT (default 54330; avoids Supabase 54321–54324; dry-run uses a free port unless PG_DRYRUN_PORT is set)
  */
 
-import { SQL } from "bun";
-import { migrate } from "../src/db/migrate.js";
 import { parseDevDbCommand } from "../src/db/testing/dev-db-config.js";
 import { openPersistentPostgres } from "../src/db/testing/pg-persistent.js";
+import { runPythonMigrate } from "../src/db/testing/python-migrate.js";
 
 const cmd = parseDevDbCommand(process.argv);
 const pg = await openPersistentPostgres();
 
 async function runMigrate(): Promise<void> {
-    const sql = new SQL(pg.url, { prepare: false, max: 1 });
-    try {
-        await migrate(sql, { log: (line) => console.log(line) });
-    } finally {
-        await sql.close();
-    }
+    const { code } = await runPythonMigrate(pg.url, [], { inherit: true });
+    if (code !== 0) process.exit(code);
 }
 
 switch (cmd) {

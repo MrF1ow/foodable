@@ -102,7 +102,9 @@ export const DEFAULT_BASE = "origin/main";
 //               regenerate and fail on a diff (`bun run contract:check`).
 //   migrations  db/migrations/ → migration-safety (vs the base) and
 //               db:dryrun, plus the full suite (describeDb tests migrate
-//               from db/). Other db/ files and the dry-run script → db:dryrun.
+//               from db/). Other db/ files, the dry-run script and the Python
+//               runner it applies them with (and the helper that starts it)
+//               → db:dryrun.
 //   lint        see lintCheck(): oxlint on the changed .ts/.tsx/.js/.mjs files,
 //               or the whole tree when .oxlintrc.json, scripts/lint-rules/,
 //               package.json or bun.lock (the oxlint pin) change.
@@ -202,6 +204,12 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         {
             when: /^(scripts\/parity\/|apps\/api\/tests\/(parity|fixtures)\/|apps\/server\/tests\/parity\/(pages\/|assets\.json))/,
             tests: /^apps\/server\/tests\/parity\/.+\.test\.ts$/,
+        },
+        // migrate-python.test.ts runs the Python runner against the Bun one and
+        // compares their ledgers and schemas; nothing imports the Python.
+        {
+            when: /^apps\/api\/foodable_api\/migrate\//,
+            tests: /^apps\/server\/src\/db\/migrate-python\.test\.ts$/,
         },
         // ---- scanners that read every source file
         {
@@ -551,7 +559,11 @@ export function changedChecks(
         checks.push(...migrationChecks(base));
     } else if (
         changed.some(
-            (p) => /^db\//.test(p) || /^scripts\/migration-dryrun/.test(p),
+            (p) =>
+                /^db\//.test(p) ||
+                /^scripts\/migration-dryrun/.test(p) ||
+                /^apps\/api\/foodable_api\/migrate\//.test(p) ||
+                p === "apps/server/src/db/testing/python-migrate.ts",
         )
     ) {
         checks.push(DB_DRYRUN);

@@ -3,12 +3,16 @@
 //   bun run db:dryrun                         fixture mode (seed.sql + check.sql)
 //   bun run db:dryrun --data prod-data.sql    real data from a data-only dump
 //
-// It loads db/bootstrap.sql (the roles, auth.users, auth.uid() and storage
-// stubs the early migrations were written against), applies every migration
-// older than --pending-from as the baseline production already has, loads
-// data, then applies the pending ones one transaction per file in order and
-// stops at the first failure, the way `bun run db:migrate` does. Nothing here
-// connects to a remote database.
+// Every migration goes through the Python runner (`python -m
+// foodable_api.migrate` in apps/api), so a dry run proves that runner and the
+// files together. Until P19, Railway's pre-deploy runs the TS runner from the
+// root image (no advisory lock); from P19 it runs the Python one from the api
+// image. The runner loads db/bootstrap.sql (the roles, auth.users, auth.uid()
+// and storage stubs the early migrations were written against) and applies
+// every migration older than --pending-from as the baseline production already
+// has. Then this loads data, and the runner applies the pending ones one
+// transaction per file, in order, and stops at the first failure, as
+// `bun run db:migrate` does. Nothing here connects to a remote database.
 //
 // Real data: take a data-only dump of the public schema with plain pg_dump,
 //   pg_dump "$DATABASE_URL" --data-only --schema=public -f prod-data.sql
@@ -16,10 +20,19 @@
 // auth.users (not in the dump) are not checked. Pass --pending-from with the
 // first migration that database has not applied.
 //
-// Needs initdb, pg_ctl and psql. Set PG_BIN to their directory when they are
-// not on PATH (pg_config --bindir is tried first).
+// Needs initdb, pg_ctl and psql (set PG_BIN to their directory when they are
+// not on PATH; pg_config --bindir is tried first), and uv with the api's
+// dependencies (`uv sync --directory apps/api`).
 
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { startTempPostgres } from "../apps/server/src/db/testing/pg-temp.js";
+import {
+    findUv,
+    runPythonMigrate,
+    UV_HINT,
+} from "../apps/server/src/db/testing/python-migrate.js";
 
 // The fixture (seed.sql) is written against the schema before this version,
 // and everything from here on, including future migrations, runs on top of it.
@@ -41,7 +54,6 @@ const RERUN_BEFORE = "20261031180000_phase8_contract.sql";
 const ROOT = new URL("..", import.meta.url).pathname;
 const MIGRATIONS = `${ROOT}db/migrations`;
 const FIXTURES = `${ROOT}scripts/migration-dryrun`;
-const BOOTSTRAP = `${ROOT}db/bootstrap.sql`;
 const PORT = process.env.PG_DRYRUN_PORT
     ? Number(process.env.PG_DRYRUN_PORT)
     : undefined;
@@ -81,25 +93,46 @@ function countsSql(includeUsers: boolean): string {
 }
 
 let pg: Awaited<ReturnType<typeof startTempPostgres>> | undefined;
+let stage: string | undefined;
+
+// The runner applies a folder. A folder of links to the first migrations is
+// "the database as production has it": it records exactly those files, and a
+// later run on the whole folder finds the rest pending. The links are the real
+// files, so nothing here can edit a migration.
+function folderOf(name: string, names: string[]): string {
+    const dir = join(stage!, name);
+    mkdirSync(dir);
+    for (const file of names)
+        symlinkSync(`${MIGRATIONS}/${file}`, join(dir, file));
+    return dir;
+}
+
+/** Apply a folder with the Python runner; the files it applied, as `ok <label>` lines. */
+async function runMigrations(
+    pgUrl: string,
+    dir: string,
+    what: string,
+): Promise<string[]> {
+    const res = await runPythonMigrate(pgUrl, ["--dir", dir]);
+    if (res.code !== 0) fail(`${what} failed:\n${res.stderr}${res.stdout}`);
+    return res.stdout.split("\n").filter((line) => /^ok \d{14}_/.test(line));
+}
 
 try {
+    if (!findUv()) fail(UV_HINT);
+    stage = mkdtempSync(join(tmpdir(), "foodable-dryrun-"));
     pg = await startTempPostgres({ port: PORT });
-    const { applyFile, psql, scalar } = pg;
+    const { applyFile, psql, scalar, url } = pg;
 
     console.log(`postgres: ${await scalar("show server_version")}`);
-
-    const stub = await applyFile(BOOTSTRAP);
-    if (!stub.ok) fail(`bootstrap.sql failed:\n${stub.out}`);
 
     const files = [...new Bun.Glob("*.sql").scanSync(MIGRATIONS)].sort();
     const baseline = files.filter((f) => f < pendingFrom);
     const pending = files.filter((f) => f >= pendingFrom);
     if (pending.length === 0) fail(`no migrations at or after ${pendingFrom}`);
 
-    for (const file of baseline) {
-        const res = await applyFile(`${MIGRATIONS}/${file}`);
-        if (!res.ok) fail(`baseline ${file} failed:\n${res.out}`);
-    }
+    // The runner loads db/bootstrap.sql itself, since the auth schema is missing.
+    await runMigrations(url, folderOf("baseline", baseline), "the baseline");
     console.log(`baseline: ${baseline.length} migrations`);
 
     if (dataFile) {
@@ -145,19 +178,34 @@ try {
 
     console.log(`pending: ${pending.length} migrations`);
     const applied: string[] = [];
-    for (const file of pending) {
-        if (file === RERUN_BEFORE) {
-            await rerunCheck(
-                applied.filter((f) => f < RERUN_BEFORE),
-                "pre-phase8",
-                false,
-            );
+    const report = (lines: string[]) => {
+        for (const line of lines) {
+            console.log(`  ok   ${line.slice("ok ".length)}.sql`);
         }
-        const res = await applyFile(`${MIGRATIONS}/${file}`);
-        if (!res.ok) fail(`  FAIL ${file}\n${res.out}`);
-        console.log(`  ok   ${file}`);
-        applied.push(file);
+    };
+    // The re-run check needs the schema as it stood just before the contract
+    // migration, so the pending files go in two runs when the contract is among
+    // them: everything before it, the check, then the rest.
+    if (pending.includes(RERUN_BEFORE)) {
+        const before = files.filter((f) => f < RERUN_BEFORE);
+        report(
+            await runMigrations(
+                url,
+                folderOf("before-contract", before),
+                "the pending migrations before the Phase 8 contract",
+            ),
+        );
+        applied.push(...pending.filter((f) => f < RERUN_BEFORE));
+        await rerunCheck(applied, "pre-phase8", false);
     }
+    report(
+        await runMigrations(
+            url,
+            folderOf("all", files),
+            "the pending migrations",
+        ),
+    );
+    applied.push(...pending.filter((f) => !applied.includes(f)));
 
     const counts = JSON.parse(await scalar(countsSql(true)));
     console.log("result:", counts);
@@ -184,4 +232,5 @@ try {
     }
 } finally {
     await pg?.stop({ keep });
+    if (stage) rmSync(stage, { recursive: true, force: true });
 }

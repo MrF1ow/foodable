@@ -806,12 +806,25 @@ describe("the image and the compose file", () => {
         ) as {
             services: Record<
                 string,
-                { build?: unknown; command?: string[]; working_dir?: string }
+                {
+                    build?: string | { dockerfile?: string };
+                    command?: string[];
+                    working_dir?: string;
+                }
             >;
         };
         let checked = 0;
         for (const [name, service] of Object.entries(compose.services)) {
             if (service.build === undefined) continue;
+            // The migrate step runs the Python runner from the api image (P4,
+            // Q56): it starts what that image has, checked below.
+            if (
+                typeof service.build === "object" &&
+                service.build.dockerfile !== undefined &&
+                service.build.dockerfile !== "Dockerfile"
+            ) {
+                continue;
+            }
             expect(service.command, `${name} has no command`).toBeDefined();
             const dir = inRepo(service.working_dir ?? (await imageDir()));
             expect(dir, `${name} runs outside the app's folder`).toBe(
@@ -820,7 +833,29 @@ describe("the image and the compose file", () => {
             await startsFrom(service.command!, dir);
             checked++;
         }
-        expect(checked).toBeGreaterThanOrEqual(2);
+        expect(checked).toBeGreaterThanOrEqual(1);
+    });
+
+    test("every compose file's migrate step runs the Python runner from the api image", async () => {
+        for (const file of ["docker-compose.yml", "deploy/compose.yml"]) {
+            const compose = Bun.YAML.parse(
+                await Bun.file(join(root, file)).text(),
+            ) as {
+                services: Record<
+                    string,
+                    { build?: { dockerfile?: string }; command?: string[] }
+                >;
+            };
+            const migrate = compose.services.migrate!;
+            expect(migrate.build?.dockerfile, file).toBe(
+                "deploy/Dockerfile.api",
+            );
+            expect(migrate.command, file).toEqual([
+                "python",
+                "-m",
+                "foodable_api.migrate",
+            ]);
+        }
     });
 
     test(".dockerignore keeps every workspace's node_modules and the secrets out of the build context", async () => {
@@ -973,5 +1008,70 @@ describe("the api's own wording", () => {
         expect(found, 'write "their" for a visitor, not his or her').toEqual(
             [],
         );
+    });
+});
+
+describe("what the migration docs say about production's runner", () => {
+    // Until P19 Railway's pre-deploy runs the TS runner from the root image, with
+    // no advisory lock. Five places once said it already ran the Python one.
+    const PLACES = [
+        "deploy/compose.yml",
+        ".github/workflows/ci.yml",
+        "docs/agents/migrations.md",
+        "scripts/migration-dryrun.ts",
+        "scripts/db-rehearse.ts",
+    ];
+    /** Comment markers and line breaks gone, so a sentence can be matched whole. */
+    const flat = async (f: string) =>
+        (await Bun.file(join(root, f)).text()).replace(
+            /\s*\n\s*(?:#|\/\/)?\s*/g,
+            " ",
+        );
+
+    test.each(PLACES)(
+        "%s says the TS runner runs in production until P19",
+        async (file) => {
+            const text = await flat(file);
+            expect(text).toMatch(
+                /until P19,? (?:Railway's pre-deploy|that pre-deploy) runs the TS runner from the root image/i,
+            );
+            expect(text).toContain("no advisory lock");
+            expect(text).toMatch(/from P19,? (?:it runs|as Railway's)/);
+        },
+    );
+
+    test.each(PLACES)(
+        "%s does not say production's pre-deploy already runs the Python runner",
+        async (file) => {
+            const text = await flat(file);
+            expect(text).not.toMatch(/production(?:'s pre-deploy)? runs/);
+            expect(text).not.toMatch(
+                /pre-deploy command and as compose's `migrate` service/,
+            );
+        },
+    );
+
+    test("docs/agents/migrations.md records the known differences and the name rule", async () => {
+        const text = await flat("docs/agents/migrations.md");
+        // A non-UTF-8 file is refused where the Bun runner wrote U+FFFD.
+        expect(text).toMatch(
+            /refuses a file that is not valid UTF-8\. This is a known difference from the Bun runner, which replaced the bad bytes with U\+FFFD/,
+        );
+        // One leading BOM is dropped, as the Bun runner does.
+        expect(text).toContain("one leading BOM dropped");
+        // migration-safety judges the verb too, and the message names it.
+        expect(text).toContain("<verb>_<object>");
+        expect(text).toContain("the one message that names both");
+        // The lock wait is unbounded on purpose; a dead holder is dropped by keepalives.
+        expect(text).toContain("The wait is not bounded");
+        expect(text).toContain("tcp_keepalives_idle/interval/count");
+        // A holder that vanished mid-statement is bounded too.
+        expect(text).toContain("`tcp_user_timeout` to 60000 ms");
+        // Two files with one version are refused; the `$$` identifier gap is a known limit.
+        expect(text).toContain(
+            "refuses two files that share a 14-digit version",
+        );
+        expect(text).toContain("rule `duplicate`");
+        expect(text).toContain("an identifier containing `$$`");
     });
 });

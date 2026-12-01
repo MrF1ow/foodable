@@ -19,7 +19,7 @@ watches:
 
 ## Rules first
 
-- Bun loads `.env` itself and a real one can hold production secrets. Pass every variable the process needs on the command line (it beats `.env`) and start the server with `bun --no-env-file`. `bun --no-env-file run <script>` does **not** reach the inner `bun`: use it only on `bun <file>`.
+- Bun loads `.env` itself and a real one can hold production secrets. Pass every variable on the command line (it beats `.env`) and start the server with `bun --no-env-file`. `bun --no-env-file run <script>` does **not** reach the inner `bun`: use it only on `bun <file>`.
 - `bun run db:dev` defaults to the user's own dev database (~/.local/share/foodable/pg, run by `foodable-db.service`). `db:dev stop` would stop it and `init` would migrate it, unguarded. **Always** set `FOODABLE_PG_DIR` and `FOODABLE_PG_PORT` first (below), or run only `status` or `url`. `db:dev` reads only those two (plus `PG_BIN`), never `DATABASE_URL`, so safe under `bun run`.
 
 ## Isolated stack
@@ -33,7 +33,7 @@ STACK=$(mktemp -d); echo "STACK=$STACK"
   echo "export FOODABLE_PG_PORT=$(free_port)"
   echo "export APP_PORT=$(free_port)"; } > "$STACK/env"
 . "$STACK/env"
-bun run db:dev init        # needs initdb on PATH, or PG_BIN=<postgres bin dir>
+bun run db:dev init        # needs initdb (PATH or PG_BIN=<bin dir>) and uv
 ```
 
 Start the server from `apps/server` (it reads `./src`, `./public`). It needs `DATABASE_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and `OFF_USER_AGENT`; `SESSION_SECRET` (32+ chars) falls back to `OAUTH_CLIENT_SECRET` with a warning, but pass it. `db:dev url` echoes a `$ bun run …` line first (`| tail -1`):
@@ -54,7 +54,7 @@ For row level security, set a throwaway `foodable_app` password (`psql`) and add
 
 It binds `0.0.0.0` (LAN): keep runs short. The first sign-up is the owner (`docs/self-hosting.md`).
 
-Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files) and `--watch`; its inner `bun` loads `.env`. Run `gen:all` only in a fresh worktree or after login/token changes.
+Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files: only in a fresh worktree or after login/token changes) and `--watch`; its inner `bun` loads `.env`.
 
 Stop:
 
@@ -71,7 +71,7 @@ bun run db:dev status   # "stopped", exit 1
 - **Web pages, nav, Turbo, theme chrome:** `bun run check:nav`. Needs `CHROME_BIN`. Ports :4791, :9223 ("harness crashed" = port held). No DB: `apps/server/scripts/nav-check-fixture.ts` keys pages by path, query, flags on, POSTs 303 back. Recipe: `?member=base|u-mia`, `?role=member`; draft: `/recipes/r-draft`, `?imported=1` after import; plan edit `pl1`/`pl2`. Public: `/login-test?state=invite|connect|error`, `/create-household`, `/gate-*`, `/s/{recipe,list}-test` (`?share=off`: 404). Swipe, Saved's select mode, Top bar focus: touch.
 - **Flicker:** `bun apps/server/scripts/flicker-check.ts --base http://<tailscale ip -4>:$APP_PORT` on an isolated stack: remote browserless Chromium, 390 px, both themes.
 - **App look:** `bun run preview:app --shots [--only=<name prefix>]`: `-390.png`/`-1440.png` per page in apps/server/tmp/app-preview. Without it: serves :4787 (`PREVIEW_PORT`), pages `/<name>-<light|dark>.html`; clock, caret pinned.
-- **No visual change:** `flock ~/.cache/foodable/shots.lock nice -n 10 bun apps/server/scripts/preview-diff.ts` (`--base`, `--reuse-base`, `--no-cache`); exit 1 on diff. Caches: `~/.cache/foodable/{preview-diff,magick-tmp}` (`rm -rf` old).
+- **No visual change:** `flock ~/.cache/foodable/shots.lock nice -n 10 bun apps/server/scripts/preview-diff.ts` (`--base`, `--reuse-base`, `--no-cache`); exit 1 on diff. Caches in `~/.cache/foodable/{preview-diff,magick-tmp}`.
 - **WebKit:** WPE `MiniBrowser` needs a wrapper exporting `WEBKIT_EXEC_PATH`, `WEBKIT_INJECTED_BUNDLE_PATH`, `WEBKIT_INSPECTOR_RESOURCES_PATH`, `WEBKIT_FORCE_COMPLEX_TEXT=1` and `LD_LIBRARY_PATH` (its `lib`, `sys/lib`, ICU 74).
 - **Barcode scans** hit live Open Food Facts (tests stub it); `barcode-camera` off: check:nav fixture pages take `?camera=off`, a real server `FOODABLE_FLAGS=barcode-camera:off`; `*-camera-off` previews.
 - **A flag for one run:** an isolated stack has every flag off; `FOODABLE_FLAGS=<flag>:all` turns one on, `<flag>:off` off (`internal`, lists).
@@ -80,11 +80,11 @@ bun run db:dev status   # "stopped", exit 1
 - **MCP tools and both protocol eras:** `bun run test -t "/mcp" apps/server/src/mcp.test.ts` drives both eras in-process.
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.
 - **Parity goldens:** `bun run parity:record`, `parity:pages` (`--out "$(mktemp -d)"`, `diff -r` the tree; bare rewrites it); `goldens-fresh.test.ts` makes 5 recordings, ~2 min, in the tests.
-- **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`). `bun run db:rehearse` (production copy): only when asked.
+- **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`, `uv`) applies the files with the Python runner (`apps/api`); `db:dev migrate` runs it on the dev DB. Not `bun run db:migrate`: it reads `.env`'s `DATABASE_URL`.
 - **Flag rollout:** `bun run flags:apply --dry-run` only (apply mutates Railway).
 - **Types, lint, format:** `bun run typecheck`, `lint`, `format[:check]`. `bun fmt` needs Bun ≥ 1.4.4 (CI: 1.4.5); local: `$(mise where bun@1.4.4)/bin` first on PATH.
 
-`e2e:agent` drives the Grok CLI against a live server and snapshots, then **restores over**, the database. It refuses to run without `E2E_DB_URL` (no `.env` fallback): **set `E2E_DB_URL=<isolated URL>` and `E2E_SERVER=http://127.0.0.1:$APP_PORT`** (default: the user's `:8080`). Grok must be signed into an MCP server named `foodable` (`E2E_MCP_NAME`) at that URL; if that is the user's server, stop and ask. The scenarios need two members: sign up the owner, create the household, add a member in Settings › Household, sign Grok in. Snapshots need `pg_dump`, `psql` (`PG_BIN`).
+`e2e:agent` drives the Grok CLI against a live server and snapshots, then **restores over**, the database. It needs `E2E_DB_URL` (no `.env` fallback): **set `E2E_DB_URL=<isolated URL>` and `E2E_SERVER=http://127.0.0.1:$APP_PORT`** (default: the user's `:8080`). Grok must be signed into an MCP server named `foodable` (`E2E_MCP_NAME`) at that URL; if that is the user's server, stop and ask. The scenarios need two members: sign up the owner, create the household, add a member in Settings › Household, sign Grok in. Snapshots need `pg_dump`, `psql` (`PG_BIN`).
 
 ## Never touch
 
@@ -96,4 +96,4 @@ bun run db:dev status   # "stopped", exit 1
 
 ## When this skill is out of date
 
-Change a watched file and update this skill in the same PR, or **skill-drift** fails (`bun scripts/conventions/skill-drift.ts`). Skills and CLAUDE.md have a size cap (`bun scripts/conventions/context-budget.ts`).
+Change a watched file and update this skill in the same PR, or `bun scripts/conventions/skill-drift.ts` fails. Skills and CLAUDE.md have a size cap (`context-budget.ts`, same folder).

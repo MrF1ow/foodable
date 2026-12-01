@@ -1,12 +1,15 @@
 # Plain Postgres + Foodable app for local/self-hosted trials.
 
 services:
+    # The migration runner is Python (apps/api), so this runs from the api image.
+    # It reads only DATABASE_URL, so it is not handed .env.
     migrate:
-        build: .
-        env_file: .env
+        build:
+            context: .
+            dockerfile: deploy/Dockerfile.api
         environment:
             DATABASE_URL: postgres://postgres:postgres@postgres:5432/foodable
-        command: ["bun", "run", "db:migrate"]
+        command: ["python", "-m", "foodable_api.migrate"]
         depends_on:
             postgres:
                 condition: service_healthy

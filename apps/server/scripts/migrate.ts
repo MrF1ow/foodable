@@ -1,3 +1,10 @@
+// Retired for everything but one caller: the pre-deploy of the service built from
+// the root Dockerfile (`preDeploy: "bun run db:migrate"` in .railway/railway.ts,
+// run from /app/apps/server), which is Bun only and has no uv or Python. It lives
+// until that service and its Dockerfile go (P19). Everyone else, the root
+// `bun run db:migrate`, `db:dev migrate`, `db:dryrun`, compose and the api image,
+// runs the Python runner (apps/api, `python -m foodable_api.migrate`), which writes
+// the same ledger. apps/server/src/db/migrate-python.test.ts keeps the two in step.
 import { SQL } from "bun";
 import { migrate } from "../src/db/migrate.js";
 

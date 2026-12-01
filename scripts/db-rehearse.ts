@@ -13,6 +13,12 @@
 // throwaway cluster `db:dryrun` builds from it (FOODABLE_PG_TEST_DIR points
 // there). The directory is removed when the run ends: on success, failure,
 // Ctrl-C or kill.
+//
+// The dry run applies the pending files with the Python runner
+// (`python -m foodable_api.migrate`, through uv), so a rehearsal proves that
+// runner and the files together. Until P19, Railway's pre-deploy runs the TS
+// runner from the root image (no advisory lock); from P19 it runs the Python
+// one from the api image.
 
 import { closeSync, mkdtempSync, openSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -23,6 +29,10 @@ import {
     PG_BIN_HINT,
 } from "../apps/server/src/db/testing/pg-shared.js";
 import { stopClusterSync } from "../apps/server/src/db/testing/pg-temp.js";
+import {
+    findUv,
+    UV_HINT,
+} from "../apps/server/src/db/testing/python-migrate.js";
 
 export const DEFAULTS = {
     project: "5c73bffd-c005-4e7f-8c92-57db06aed483",
@@ -219,6 +229,11 @@ async function main(): Promise<number> {
         return 1;
     }
     const pgBin = binPrefix(pgDir);
+    // Before anything is dumped: the dry run cannot start without the runner.
+    if (!findUv()) {
+        console.error(UV_HINT);
+        return 1;
+    }
 
     process.umask(0o077);
     const dir = mkdtempSync(join(tmpdir(), "foodable-rehearse-"));

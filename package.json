@@ -57,7 +57,7 @@
         "parity:fixtures": "bun --no-env-file scripts/parity/fixtures.ts",
         "db:dryrun": "bun run scripts/migration-dryrun.ts",
         "db:rehearse": "bun run scripts/db-rehearse.ts",
-        "db:migrate": "bun run --cwd apps/server db:migrate",
+        "db:migrate": "bun apps/server/src/db/testing/python-migrate.ts",
         "db:dev": "bun run --cwd apps/server db:dev",
         "db:import-postgres": "bun run --cwd apps/server db:import-postgres",
         "foods:merge-duplicates": "bun run --cwd apps/server foods:merge-duplicates",

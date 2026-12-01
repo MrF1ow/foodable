@@ -63,6 +63,8 @@ const FILES = [
     "apps/api/pyproject.toml",
     "apps/api/uv.lock",
     "apps/api/foodable_api/core/errors.py",
+    "apps/api/foodable_api/migrate/runner.py",
+    "apps/server/src/db/migrate-python.test.ts",
     "apps/api/tests/core/test_errors.py",
     "apps/api/tests/parity/goldens/get_water.json",
     "apps/api/README.md",
@@ -203,6 +205,41 @@ describe("changedChecks", () => {
             "api-test",
             "db-dryrun",
         ]);
+    });
+
+    test("the migration runner and its callers need the dry run, which applies the files through it", () => {
+        for (const path of [
+            "apps/api/foodable_api/migrate/runner.py",
+            "apps/api/foodable_api/migrate/ledger.py",
+            "apps/server/src/db/testing/python-migrate.ts",
+            "scripts/migration-dryrun.ts",
+        ]) {
+            expect(ids(run([path])), path).toContain("db-dryrun");
+        }
+        // A python change in the runner's tests alone cannot change what the dry run does.
+        expect(
+            ids(run(["apps/api/tests/migrate/test_runner.py"])),
+        ).not.toContain("db-dryrun");
+    });
+
+    test("the migration runner's code also runs the test that keeps it in step with the Bun runner", () => {
+        for (const path of [
+            "apps/api/foodable_api/migrate/runner.py",
+            "apps/api/foodable_api/migrate/files.py",
+        ]) {
+            const checks = run([path]);
+            // Not the full suite: only the files that cover this code.
+            const cmd = byId(checks, "test").cmd;
+            expect(cmd.slice(0, 3), path).toEqual(["bun", "run", "test"]);
+            expect(cmd, path).toContain(
+                "apps/server/src/db/migrate-python.test.ts",
+            );
+            expect(ids(checks), path).toContain("api-test");
+        }
+        // Other api code does not need it.
+        expect(
+            byId(run(["apps/api/foodable_api/core/errors.py"]), "test").cmd,
+        ).not.toContain("apps/server/src/db/migrate-python.test.ts");
     });
 
     test("docs-only changes are format only", () => {
@@ -914,6 +951,8 @@ describe("changedChecks: tests that read files are mapped", () => {
             "reads db/migrations/ and db/bootstrap.sql, and src/db/ changes; FULL_SUITE already runs everything for all three",
         "apps/server/src/mcp/tools/ids-in-text.db.test.ts":
             "reads only src/mcp/tools-list.snapshot.json, which is in FULL_SUITE",
+        "apps/server/src/db/testing/python-migrate.test.ts":
+            "reads only whether apps/api/pyproject.toml exists, to check the wrapper finds the api; src/db/ changes already run FULL_SUITE",
         "apps/server/src/db/testing/pg-temp.test.ts":
             "reads only the postmaster.pid of a temp cluster it starts, never a repo file; src/db/ changes already run FULL_SUITE",
     };

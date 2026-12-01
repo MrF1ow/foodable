@@ -1,0 +1,692 @@
+"""migrate/runner.py: the runner against a real Postgres (I12, Q14, Q25).
+
+The cases are ported from ``apps/server/src/db/migrate.test.ts``: its expectations are
+the spec, so a case that passes there must pass here. The extras are what the Python
+runner adds: the whole-run advisory lock, and the ledger bytes the Bun runner wrote.
+"""
+
+import asyncio
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import psycopg
+import pytest
+from psycopg.conninfo import conninfo_to_dict
+
+from foodable_api.core.db import Pool, Pools
+from foodable_api.migrate import runner
+from foodable_api.migrate.errors import MigrationError
+from foodable_api.migrate.files import bootstrap_path, list_migration_files
+from foodable_api.migrate.runner import (
+    LOCK_KEY,
+    list_migrations,
+    migrate,
+    with_client_keepalives,
+)
+from tests.migrate.conftest import execute, rows, scalar
+from tests.support.pg import TempPostgres, find_pg_bin, temp_postgres
+
+LEDGER = "select version, name, statements from foodable_migrations.schema_migrations"
+ROLES = (
+    "select coalesce(string_agg(rolname, ',' order by rolname), '') from pg_roles "
+    "where rolname in ('anon', 'authenticated', 'service_role')"
+)
+# The advisory lock this session holds on the migration key (see LOCK_KEY).
+HOLDS_THE_LOCK = (
+    "exists (select 1 from pg_locks where locktype = 'advisory' and granted "
+    "and pid = pg_backend_pid() "
+    "and ((classid::bigint << 32) | objid::bigint) = hashtextextended('foodable:migrate', 0))"
+)
+
+
+def write(folder: Path, name: str, text: str) -> None:
+    (folder / f"{name}.sql").write_text(text, encoding="utf-8", newline="")
+
+
+async def until(check: Callable[[], bool], what: str, limit_s: float = 15) -> None:
+    deadline = time.monotonic() + limit_s
+    while not check():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what}")
+        await asyncio.sleep(0.05)
+
+
+# ---- the real migrations --------------------------------------------------------
+
+
+async def test_a_fresh_database_applies_every_migration_file(
+    migrated_url: str,
+) -> None:
+    files = list_migration_files()
+    recorded = rows(migrated_url, f"{LEDGER} order by version")
+    assert [(r[0], r[1]) for r in recorded] == [(f.version, f.name) for f in files]
+
+
+async def test_a_second_run_applies_nothing(migrated_url: str) -> None:
+    pools = await Pools.open(migrated_url, None)
+    try:
+        assert await migrate(pools.owner) == []
+        listing = await list_migrations(pools.owner)
+    finally:
+        await pools.close()
+    assert listing.pending == []
+    assert listing.applied == [f.label for f in list_migration_files()]
+
+
+async def test_bootstrap_is_idempotent_after_migrations(migrated_url: str) -> None:
+    bootstrap = bootstrap_path().read_text(encoding="utf-8")
+    uid = "select pg_get_functiondef('auth.uid()'::regprocedure)"
+    roles_before, uid_before = scalar(migrated_url, ROLES), scalar(migrated_url, uid)
+    execute(migrated_url, bootstrap)
+    assert scalar(migrated_url, ROLES) == roles_before
+    assert scalar(migrated_url, uid) == uid_before
+
+
+async def test_bootstrap_creates_the_supabase_roles_a_new_cluster_has_none_of() -> None:
+    # Roles are cluster-wide, so only a cluster of its own shows bootstrap creating
+    # them, the way a first deploy does.
+    pg_bin = find_pg_bin()
+    assert pg_bin is not None
+    with temp_postgres(pg_bin) as cluster:
+        url = cluster.owner_url
+        assert scalar(url, ROLES) == ""
+        pools = await Pools.open(url, None)
+        try:
+            applied = await migrate(pools.owner)
+        finally:
+            await pools.close()
+        assert len(applied) == len(list_migration_files())
+        assert scalar(url, ROLES) == "anon,authenticated,service_role"
+
+
+# ---- failure and refusal --------------------------------------------------------
+
+
+async def test_a_failing_migration_leaves_earlier_files_recorded_and_rolls_back(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_ok", "select 1;")
+    write(
+        migrations,
+        "20260101130000_bad",
+        "create table public.should_roll_back (id int);\n"
+        "select * from table_does_not_exist;",
+    )
+    with pytest.raises(MigrationError, match="20260101130000_bad"):
+        await migrate(pool, directory=migrations)
+    assert [r[0] for r in rows(empty_url, LEDGER)] == ["20260101120000"]
+    assert scalar(empty_url, "select to_regclass('public.should_roll_back') is null")
+
+
+async def test_the_ledger_row_is_inside_the_files_transaction(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    # The file writes the ledger row itself, so the runner's own insert collides with
+    # it: the whole file, table included, must roll back, not just the insert.
+    write(
+        migrations,
+        "20260101120000_collides",
+        "create table public.inside_tx (id int);\n"
+        "insert into foodable_migrations.schema_migrations (version, name)"
+        " values ('20260101120000', 'collides');",
+    )
+    with pytest.raises(MigrationError, match="20260101120000_collides"):
+        await migrate(pool, directory=migrations)
+    assert rows(empty_url, LEDGER) == []
+    assert scalar(empty_url, "select to_regclass('public.inside_tx') is null")
+
+
+async def test_a_recorded_version_with_no_file_refuses_to_run(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_first", "create table public.first_t(id int);")
+    await migrate(pool, directory=migrations)
+    execute(
+        empty_url,
+        "insert into foodable_migrations.schema_migrations "
+        "(version, name, statements) values ('20990101120000', 'ghost', array['select 1'])",
+    )
+    write(migrations, "20260101130000_second", "create table public.second_t(id int);")
+    expected = (
+        "Migration history diverged: recorded version 20990101120000 "
+        "has no file on disk"
+    )
+    with pytest.raises(MigrationError) as applying:
+        await migrate(pool, directory=migrations)
+    assert str(applying.value) == expected
+    with pytest.raises(MigrationError) as listing:
+        await list_migrations(pool, directory=migrations)
+    assert str(listing.value) == expected
+    # Nothing was applied on the way to the refusal.
+    assert scalar(empty_url, "select to_regclass('public.second_t') is null")
+    assert [r[0] for r in rows(empty_url, LEDGER + " order by version")] == [
+        "20260101120000",
+        "20990101120000",
+    ]
+
+
+async def test_listing_changes_nothing_on_an_empty_database(
+    pool: Pool, empty_url: str
+) -> None:
+    listing = await list_migrations(pool)
+    assert listing.applied == []
+    assert len(listing.pending) == len(list_migration_files())
+    schemas = scalar(
+        empty_url,
+        "select count(*) from information_schema.schemata "
+        "where schema_name in ('foodable_migrations', 'auth')",
+    )
+    assert schemas == 0
+
+
+async def test_a_legacy_supabase_history_is_renamed_not_replayed(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(
+        migrations, "20260101120000_first", "create table public.legacy_first(id int);"
+    )
+    write(
+        migrations,
+        "20260101130000_second",
+        "create table public.legacy_second(id int);",
+    )
+    # A database the Supabase CLI migrated: the first file already ran and is
+    # recorded under the old schema name.
+    execute(
+        empty_url,
+        """
+        create schema supabase_migrations;
+        create table supabase_migrations.schema_migrations (
+            version text primary key, statements text[], name text);
+        insert into supabase_migrations.schema_migrations (version, name)
+            values ('20260101120000', 'first');
+        create table public.legacy_first(id int);
+        """,
+    )
+
+    listing = await list_migrations(pool, directory=migrations)
+    assert listing.applied == ["20260101120000_first"]
+    assert listing.pending == ["20260101130000_second"]
+    # Listing never renames.
+    assert scalar(
+        empty_url,
+        "select to_regnamespace('supabase_migrations') is not null "
+        "and to_regnamespace('foodable_migrations') is null",
+    )
+
+    lines: list[str] = []
+    assert await migrate(pool, directory=migrations, log=lines.append) == [
+        "20260101130000_second"
+    ]
+    assert "ok renamed supabase_migrations to foodable_migrations" in lines
+    assert [r[0] for r in rows(empty_url, LEDGER + " order by version")] == [
+        "20260101120000",
+        "20260101130000",
+    ]
+    assert scalar(empty_url, "select to_regnamespace('supabase_migrations') is null")
+    assert await migrate(pool, directory=migrations) == []
+
+
+async def test_it_refuses_to_run_when_both_history_schemas_exist(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    execute(
+        empty_url,
+        "create schema supabase_migrations; create schema foodable_migrations;",
+    )
+    write(migrations, "20260101120000_ok", "select 1;")
+    with pytest.raises(
+        MigrationError, match="Both supabase_migrations and foodable_migrations exist"
+    ):
+        await migrate(pool, directory=migrations)
+
+
+async def test_a_nested_transaction_is_rejected_before_anything_runs(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(
+        migrations,
+        "20260101120000_nested",
+        "begin work;\ncreate table public.work_row(id int);\ncommit work;\n"
+        "select * from missing_relation;",
+    )
+    with pytest.raises(MigrationError, match="nested transactions"):
+        await migrate(pool, directory=migrations)
+    assert scalar(
+        empty_url,
+        "select to_regclass('public.work_row') is null "
+        "and to_regclass('foodable_migrations.schema_migrations') is null "
+        "and to_regnamespace('auth') is null",
+    )
+
+
+async def test_two_pending_files_with_one_version_are_refused_before_anything_runs(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_good", "create table public.good_first(id int);")
+    write(
+        migrations,
+        "29990101000000_create_qa_one",
+        "create table public.qa_one (id int);",
+    )
+    write(
+        migrations,
+        "29990101000000_create_qa_two",
+        "create table if not exists public.qa_two (id int);",
+    )
+    with pytest.raises(MigrationError) as raised:
+        await migrate(pool, directory=migrations)
+    message = str(raised.value)
+    assert "29990101000000_create_qa_one.sql" in message
+    assert "29990101000000_create_qa_two.sql" in message
+    # Nothing ran: no earlier file, no bootstrap, no ledger, and listing refuses too.
+    assert scalar(
+        empty_url,
+        "select to_regclass('public.good_first') is null "
+        "and to_regclass('public.qa_one') is null "
+        "and to_regclass('public.qa_two') is null "
+        "and to_regclass('foodable_migrations.schema_migrations') is null "
+        "and to_regnamespace('auth') is null",
+    )
+    with pytest.raises(MigrationError, match="share version 29990101000000"):
+        await list_migrations(pool, migrations)
+
+
+async def test_a_bad_pending_file_is_rejected_before_any_earlier_one_applies(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_good", "create table public.good_first(id int);")
+    write(
+        migrations,
+        "20260101120100_bad",
+        "create table public.bad_second(id int); commit;",
+    )
+    with pytest.raises(MigrationError, match="nested transactions"):
+        await migrate(pool, directory=migrations)
+    assert scalar(empty_url, "select to_regclass('public.good_first') is null")
+
+
+async def test_begin_and_end_inside_a_dollar_quoted_function_body_are_allowed(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(
+        migrations,
+        "20260101120000_fn",
+        "create or replace function public.tx_guard_probe()\nreturns int\n"
+        "language plpgsql\nas $$\nbegin\n  return 1;\nend;\n$$;",
+    )
+    await migrate(pool, directory=migrations)
+    assert [r[0] for r in rows(empty_url, LEDGER)] == ["20260101120000"]
+    assert scalar(
+        empty_url, "select to_regprocedure('public.tx_guard_probe()') is not null"
+    )
+
+
+# ---- the connection the caller gets back ----------------------------------------
+
+CLEAN = {"search_path": '"$user", public', "row_security": "on"}
+
+
+async def settings_of_the_next_connection(pool: Pool) -> dict[str, str]:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            "select current_setting('search_path') as search_path, "
+            "current_setting('row_security') as row_security, "
+            "(select count(*) from pg_locks where locktype = 'advisory' "
+            " and pid = pg_backend_pid())::text as locks"
+        )
+        row = await cur.fetchone()
+    assert row is not None
+    return {
+        "search_path": row["search_path"],
+        "row_security": row["row_security"],
+        "locks": row["locks"],
+    }
+
+
+async def test_a_run_does_not_leak_session_state_to_the_pool(
+    pool: Pool, migrations: Path
+) -> None:
+    # Session-level settings, like the pg_dump preamble: they outlive the file's
+    # commit, so only a discard at the end clears them.
+    write(
+        migrations,
+        "20260101120000_session",
+        "select set_config('search_path', '', false); set row_security = off;",
+    )
+    await migrate(pool, directory=migrations)
+    after = await settings_of_the_next_connection(pool)
+    assert after == {**CLEAN, "locks": "0"}
+
+
+async def test_a_failing_run_still_leaves_the_pool_connection_clean(
+    pool: Pool, migrations: Path
+) -> None:
+    write(
+        migrations,
+        "20260101120000_ok",
+        "select set_config('search_path', '', false); set row_security = off;",
+    )
+    write(
+        migrations,
+        "20260101130000_bad",
+        "create table public.leak_probe (id int);\nselect * from table_does_not_exist;",
+    )
+    with pytest.raises(MigrationError, match="20260101130000_bad"):
+        await migrate(pool, directory=migrations)
+    after = await settings_of_the_next_connection(pool)
+    assert after == {**CLEAN, "locks": "0"}
+
+
+# ---- what the Python runner adds or must keep --------------------------------------
+
+
+async def test_a_file_runs_as_one_simple_query_with_percent_and_dollar_text(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    # Several statements in one file only run as a simple query, and a ``%`` or ``$1``
+    # inside a literal must not be read as a parameter marker.
+    write(
+        migrations,
+        "20260101120000_simple",
+        "create table public.simple_t (v text);\n"
+        "insert into public.simple_t values ('100% %s %(x)s $1 {braces}');\n"
+        "create index simple_i on public.simple_t (v) where v like 'a%';",
+    )
+    await migrate(pool, directory=migrations)
+    assert (
+        scalar(empty_url, "select v from public.simple_t")
+        == "100% %s %(x)s $1 {braces}"
+    )
+
+
+async def test_the_ledger_holds_the_file_bytes(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    bodies = {
+        "20260101120000_unix": "-- café ✓\ncreate table public.a_t(id int);\n",
+        "20260101130000_dos": "create table public.b_t(id int);\r\n-- end\r\n",
+        "20260101140000_bare": "select 1",
+    }
+    for name, body in bodies.items():
+        (migrations / f"{name}.sql").write_bytes(body.encode("utf-8"))
+    await migrate(pool, directory=migrations)
+    recorded = {r[0]: (r[1], r[2]) for r in rows(empty_url, LEDGER)}
+    assert recorded == {name[:14]: (name[15:], [body]) for name, body in bodies.items()}
+
+
+async def test_the_run_holds_the_advisory_lock_the_whole_time(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    check = (
+        "do $$ begin if not " + HOLDS_THE_LOCK + " then "
+        "raise exception 'the migrate lock is not held'; end if; end $$;"
+    )
+    write(migrations, "20260101120000_first", check)
+    write(migrations, "20260101130000_second", check)
+    await migrate(pool, directory=migrations)
+    assert [r[0] for r in rows(empty_url, LEDGER + " order by version")] == [
+        "20260101120000",
+        "20260101130000",
+    ]
+    # And it is gone afterwards: a held lock would block the next deploy.
+    assert (
+        scalar(empty_url, "select count(*) from pg_locks where locktype = 'advisory'")
+        == 0
+    )
+
+
+def test_the_lock_key_is_the_one_the_plan_names() -> None:
+    assert LOCK_KEY == "foodable:migrate"
+
+
+async def test_a_held_lock_gates_everything_including_bootstrap_and_the_ledger(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_first", "create table public.gated_t(id int);")
+    lines: list[str] = []
+    other = await psycopg.AsyncConnection.connect(empty_url, autocommit=True)
+    try:
+        await other.execute(
+            "select pg_advisory_lock(hashtextextended('foodable:migrate', 0))"
+        )
+        task = asyncio.create_task(
+            migrate(pool, directory=migrations, log=lines.append)
+        )
+        await until(lambda: any("waiting" in line for line in lines), "the wait line")
+        await asyncio.sleep(0.3)
+        assert not task.done()
+        # Nothing at all happened: no bootstrap, no ledger, no rename.
+        assert scalar(
+            empty_url,
+            "select to_regnamespace('auth') is null "
+            "and to_regnamespace('foodable_migrations') is null",
+        )
+        listing = await asyncio.wait_for(list_migrations(pool, directory=migrations), 5)
+        assert listing.pending == ["20260101120000_first"]
+        await other.execute(
+            "select pg_advisory_unlock(hashtextextended('foodable:migrate', 0))"
+        )
+        assert await asyncio.wait_for(task, 30) == ["20260101120000_first"]
+    finally:
+        await other.close()
+
+
+async def drain(tasks: list[asyncio.Task[list[str]]]) -> list[list[str]]:
+    return [await t for t in tasks]
+
+
+async def test_two_runners_race_one_waits_and_one_applies(
+    pg: TempPostgres, empty_url: str, migrations: Path
+) -> None:
+    # Not idempotent on purpose: a second apply would fail on the existing table.
+    write(
+        migrations,
+        "20260101120000_race",
+        "create table public.race_probe (id int);\nselect pg_sleep(1.5);",
+    )
+    lines_a: list[str] = []
+    lines_b: list[str] = []
+    pools_a = await Pools.open(empty_url, None)
+    pools_b = await Pools.open(empty_url, None)
+    try:
+        first = asyncio.create_task(
+            migrate(pools_a.owner, directory=migrations, log=lines_a.append)
+        )
+        await until(
+            lambda: bool(
+                scalar(
+                    empty_url,
+                    "select count(*) from pg_locks where locktype = 'advisory' and granted",
+                )
+            ),
+            "the first runner to take the lock",
+        )
+        second = asyncio.create_task(
+            migrate(pools_b.owner, directory=migrations, log=lines_b.append)
+        )
+        await until(
+            lambda: (
+                scalar(
+                    empty_url,
+                    "select count(*) from pg_locks where locktype = 'advisory' and not granted",
+                )
+                == 1
+            ),
+            "the second runner to queue on the lock",
+        )
+        assert not first.done()
+        assert not second.done()
+        applied_first, applied_second = await drain([first, second])
+    finally:
+        await pools_a.close()
+        await pools_b.close()
+    assert applied_first == ["20260101120000_race"]
+    assert applied_second == []
+    assert not any("waiting" in line for line in lines_a)
+    assert any("waiting" in line for line in lines_b)
+    assert (
+        scalar(empty_url, "select count(*) from foodable_migrations.schema_migrations")
+        == 1
+    )
+
+
+async def test_many_runners_from_a_cold_start_apply_each_file_once(
+    empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_a", "create table public.cold_a (id int);")
+    write(migrations, "20260101130000_b", "create table public.cold_b (id int);")
+    all_pools = [await Pools.open(empty_url, None) for _ in range(4)]
+    try:
+        results = await asyncio.gather(
+            *(migrate(p.owner, directory=migrations) for p in all_pools)
+        )
+    finally:
+        for p in all_pools:
+            await p.close()
+    assert sorted(len(r) for r in results) == [0, 0, 0, 2]
+    assert (
+        scalar(empty_url, "select count(*) from foodable_migrations.schema_migrations")
+        == 2
+    )
+
+
+# ---- Q25: the rollback path -------------------------------------------------------
+
+IDEMPOTENT_A = (
+    "create table if not exists public.rerun_a (id int primary key);\n"
+    "alter table public.rerun_a enable row level security;\n"
+    "do $$ begin\n"
+    "  if not exists (select 1 from pg_policies where tablename = 'rerun_a'"
+    " and policyname = 'rerun_a_all') then\n"
+    "    create policy rerun_a_all on public.rerun_a using (true);\n"
+    "  end if;\nend $$;\n"
+    "grant select on public.rerun_a to service_role;"
+)
+IDEMPOTENT_B = (
+    "create table if not exists public.rerun_b (id int primary key, a int);\n"
+    "grant select on public.rerun_b to service_role;"
+)
+
+
+async def test_after_dropping_two_ledger_rows_a_re_run_re_applies_them_cleanly(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_base", "create table public.base_t (id int);")
+    write(migrations, "20260101130000_create_rerun_a", IDEMPOTENT_A)
+    write(migrations, "20260101140000_create_rerun_b", IDEMPOTENT_B)
+    await migrate(pool, directory=migrations)
+    execute(empty_url, "insert into public.rerun_a values (1)")
+    execute(
+        empty_url,
+        "delete from foodable_migrations.schema_migrations "
+        "where version in ('20260101130000', '20260101140000')",
+    )
+    listing = await list_migrations(pool, directory=migrations)
+    assert listing.pending == [
+        "20260101130000_create_rerun_a",
+        "20260101140000_create_rerun_b",
+    ]
+    assert await migrate(pool, directory=migrations) == listing.pending
+    assert [r[0] for r in rows(empty_url, LEDGER + " order by version")] == [
+        "20260101120000",
+        "20260101130000",
+        "20260101140000",
+    ]
+    # The re-run kept the data, and made neither a second policy nor a second table.
+    assert scalar(empty_url, "select count(*) from public.rerun_a") == 1
+    assert (
+        scalar(
+            empty_url, "select count(*) from pg_policies where tablename = 'rerun_a'"
+        )
+        == 1
+    )
+
+
+# ---- keepalives: a runner that vanished must not hold the lock for hours -----------
+
+SETTINGS_FILE = (
+    "create table public.keepalive_probe as select "
+    "current_setting('tcp_keepalives_idle') as idle, "
+    "current_setting('tcp_keepalives_interval') as every, "
+    "current_setting('tcp_keepalives_count') as count, "
+    "current_setting('tcp_user_timeout') as user_timeout, "
+    "current_setting('client_connection_check_interval') as check_every;"
+)
+
+
+async def test_the_run_asks_the_server_to_probe_its_client(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_probe", SETTINGS_FILE)
+    await migrate(pool, directory=migrations)
+    # tcp_user_timeout is 60000 ms, client_connection_check_interval 2000 ms.
+    assert rows(
+        empty_url,
+        "select idle, every, count, user_timeout, check_every"
+        " from public.keepalive_probe",
+    ) == [("30", "10", "3", "60000", "2s")]
+
+
+async def test_a_setting_the_server_refuses_is_logged_and_the_rest_still_apply(
+    pool: Pool,
+    empty_url: str,
+    migrations: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A server without tcp_user_timeout (before PG 12) refuses it the same way.
+    monkeypatch.setattr(
+        runner,
+        "SERVER_KEEPALIVES",
+        (("tcp_no_such_setting", "1"), *runner.SERVER_KEEPALIVES),
+    )
+    write(migrations, "20260101120000_probe", SETTINGS_FILE)
+    with caplog.at_level("WARNING", logger="foodable.migrate"):
+        assert await migrate(pool, directory=migrations) == ["20260101120000_probe"]
+    assert "tcp_no_such_setting" in caplog.text
+    assert rows(
+        empty_url, "select idle, every, count, user_timeout from public.keepalive_probe"
+    ) == [("30", "10", "3", "60000")]
+
+
+async def test_a_run_does_not_leave_the_keepalives_on_the_pool_connection(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    write(migrations, "20260101120000_probe", SETTINGS_FILE)
+    await migrate(pool, directory=migrations)
+    async with pool.connection() as conn:
+        cur = await conn.execute("select current_setting('tcp_keepalives_idle') as v")
+        row = await cur.fetchone()
+    assert row is not None
+    # What a brand new session gets (the server's default), not the runner's 30.
+    assert row["v"] == scalar(
+        empty_url, "select current_setting('tcp_keepalives_idle')"
+    )
+    assert row["v"] != "30"
+
+
+def test_the_client_side_keepalives_are_added_to_the_url() -> None:
+    info = conninfo_to_dict(with_client_keepalives("postgres://u:p%40ss@h:5433/db"))
+    assert info["keepalives"] == "1"
+    assert info["keepalives_idle"] == "30"
+    assert info["keepalives_interval"] == "10"
+    assert info["keepalives_count"] == "3"
+    # The rest of the URL survives, the password with its special character.
+    assert (info["user"], info["password"], info["host"], info["port"]) == (
+        "u",
+        "p@ss",
+        "h",
+        "5433",
+    )
+    assert info["dbname"] == "db"
+
+
+def test_keepalives_the_url_already_sets_are_kept() -> None:
+    info = conninfo_to_dict(
+        with_client_keepalives("postgres://u@h/db?keepalives_idle=5&sslmode=require")
+    )
+    assert info["keepalives_idle"] == "5"
+    assert info["keepalives_interval"] == "10"
+    assert info["sslmode"] == "require"

@@ -9,9 +9,10 @@
 # OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
 # FOODABLE_PORT is where the one origin listens on this machine (default 8080).
 #
-# Until the web is rewired onto the api (P15-P18) the web is today's whole app and
-# the migrations run from its image with the TypeScript runner; P4 moves them to
-# the api image.
+# Until the web is rewired onto the api (P15-P18) the web is today's whole app. The
+# migrations run from the api image with the Python runner. Until P19, Railway's
+# pre-deploy runs the TS runner from the root image (no advisory lock);
+# from P19 it runs this Python runner from the api image.
 
 # Letters and digits only in DATABASE_PASSWORD: it goes into a connection URL.
 x-database-url: &database_url postgres://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD}@postgres:5432/foodable
@@ -41,10 +42,10 @@ services:
     migrate:
         build:
             context: ..
-            dockerfile: deploy/Dockerfile.web
+            dockerfile: deploy/Dockerfile.api
         environment:
             DATABASE_URL: *database_url
-        command: ["bun", "run", "db:migrate"]
+        command: ["python", "-m", "foodable_api.migrate"]
         depends_on:
             postgres:
                 condition: service_healthy

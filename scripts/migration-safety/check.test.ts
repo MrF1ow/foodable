@@ -113,6 +113,27 @@ describe("checkMigrations", () => {
         expect(findings.map((f) => f.rule)).toEqual(["name"]);
     });
 
+    test.each(["Create_x", "bad_name", "create-x"])(
+        "a misnamed file (%s) gets the message that names the verb rule",
+        (name) => {
+            const findings = checkMigrations({
+                changes: [
+                    {
+                        status: "added",
+                        path: `db/migrations/20261201000000_${name}.sql`,
+                        contents: "select 1;",
+                    },
+                ],
+                newestBaseTimestamp: "20261128120000",
+            });
+            expect(findings.map((f) => f.rule)).toEqual(["name"]);
+            expect(findings[0]?.message).toContain("<verb>_<object>");
+            expect(findings[0]?.message).toContain(
+                "create, add, backfill, drop, alter, rename",
+            );
+        },
+    );
+
     test("bad filename yields name rule", () => {
         const findings = checkMigrations({
             changes: [
@@ -125,6 +146,98 @@ describe("checkMigrations", () => {
             newestBaseTimestamp: "20261017180000",
         });
         expect(findings.some((f) => f.rule === "name")).toBe(true);
+    });
+
+    test.each([
+        "create_site_sessions",
+        "add_meal_servings",
+        "backfill_users",
+        "drop_profile_layout",
+        "alter_meals_servings",
+        "rename_food_kind",
+    ])("a new file named <timestamp>_%s.sql passes the name rule", (name) => {
+        const findings = checkMigrations({
+            changes: [
+                {
+                    status: "added",
+                    path: `db/migrations/20261201000000_${name}.sql`,
+                    contents: "select 1;",
+                },
+            ],
+            newestBaseTimestamp: "20261128120000",
+        });
+        expect(findings).toEqual([]);
+    });
+
+    test.each([
+        "site_sessions",
+        "update_site_sessions",
+        "create",
+        "create_",
+        "createsite_sessions",
+        "create__sessions",
+        "creates_sessions",
+        "fix_the_thing",
+    ])("a new file named <timestamp>_%s.sql fails the name rule", (name) => {
+        const findings = checkMigrations({
+            changes: [
+                {
+                    status: "added",
+                    path: `db/migrations/20261201000000_${name}.sql`,
+                    contents: "select 1;",
+                },
+            ],
+            newestBaseTimestamp: "20261128120000",
+        });
+        expect(findings.map((f) => f.rule)).toEqual(["name"]);
+        expect(findings[0]?.message).toContain("<verb>_<object>");
+        expect(findings[0]?.message).toContain(
+            "create, add, backfill, drop, alter, rename",
+        );
+    });
+
+    test("the name rule judges a renamed file's new name too", () => {
+        const findings = checkMigrations({
+            changes: [
+                {
+                    status: "renamed",
+                    path: "db/migrations/20261201000000_new_name.sql",
+                    previousPath: BASE_MIGRATION,
+                    similarity: 80,
+                    contents: "select 1;",
+                },
+            ],
+            newestBaseTimestamp: "20261128120000",
+        });
+        expect(findings.map((f) => f.rule).sort()).toEqual([
+            "immutable",
+            "name",
+        ]);
+    });
+
+    test("files already on main keep their names: the rule only reads new ones", async () => {
+        const onDisk = [...new Bun.Glob("*.sql").scanSync("db/migrations")];
+        // Most of them predate the rule and would fail it as new files...
+        const verb =
+            /^\d{14}_(create|add|backfill|drop|alter|rename)_[a-z0-9_]+\.sql$/;
+        expect(onDisk.filter((f) => !verb.test(f)).length).toBeGreaterThan(50);
+        // ...so a run over a tree where none changed finds nothing, and one that
+        // touches a grandfathered file reports only that it is immutable.
+        expect(
+            checkMigrations({
+                changes: [],
+                newestBaseTimestamp: "20261128120000",
+            }),
+        ).toEqual([]);
+        for (const file of onDisk) {
+            const findings = checkMigrations({
+                changes: [
+                    { status: "modified", path: `db/migrations/${file}` },
+                ],
+                newestBaseTimestamp: "20261128120000",
+            });
+            expect(findings.map((f) => f.rule)).toEqual(["immutable"]);
+        }
     });
 
     test("timestamp equal to newest base is rejected", () => {
@@ -141,12 +254,78 @@ describe("checkMigrations", () => {
         expect(findings.some((f) => f.rule === "timestamp")).toBe(true);
     });
 
+    test("two new files with one timestamp are refused, naming the first", () => {
+        const findings = checkMigrations({
+            changes: [
+                {
+                    status: "added",
+                    path: "db/migrations/29990101000000_create_qa_two.sql",
+                    contents: "select 2;",
+                },
+                {
+                    status: "added",
+                    path: "db/migrations/29990101000000_create_qa_one.sql",
+                    contents: "select 1;",
+                },
+                {
+                    status: "added",
+                    path: "db/migrations/29990101000100_create_qa_three.sql",
+                    contents: "select 3;",
+                },
+            ],
+            newestBaseTimestamp: "20261017180000",
+        });
+        expect(findings).toHaveLength(1);
+        expect(findings[0]).toMatchObject({
+            rule: "duplicate",
+            path: "db/migrations/29990101000000_create_qa_two.sql",
+        });
+        expect(findings[0]!.message).toContain(
+            "db/migrations/29990101000000_create_qa_one.sql",
+        );
+    });
+
+    test("a renamed file counts with an added one that has its timestamp", () => {
+        const findings = checkMigrations({
+            changes: [
+                {
+                    status: "added",
+                    path: "db/migrations/29990101000000_create_qa_one.sql",
+                    contents: "select 1;",
+                },
+                {
+                    status: "renamed",
+                    previousPath: "db/migrations/20260101000000_create_old.sql",
+                    path: "db/migrations/29990101000000_create_qa_two.sql",
+                    similarity: 90,
+                    contents: "select 2;",
+                },
+            ],
+            newestBaseTimestamp: "20261017180000",
+        });
+        expect(findings.map((f) => f.rule)).toContain("duplicate");
+    });
+
+    test("a new file with the timestamp of one already on main is refused", () => {
+        const findings = checkMigrations({
+            changes: [
+                {
+                    status: "added",
+                    path: "db/migrations/20261017180000_create_other.sql",
+                    contents: "select 1;",
+                },
+            ],
+            newestBaseTimestamp: "20261017180000",
+        });
+        expect(findings.map((f) => f.rule)).toEqual(["timestamp"]);
+    });
+
     test("later clean migration has no findings", () => {
         const findings = checkMigrations({
             changes: [
                 {
                     status: "added",
-                    path: "db/migrations/20261018120000_ok.sql",
+                    path: "db/migrations/20261018120000_add_ok_column.sql",
                     contents: "select 1;",
                 },
             ],
