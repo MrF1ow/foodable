@@ -1,0 +1,145 @@
+"""serve.py: ``python -m foodable_api.serve`` binds ``::`` and ``PORT`` (Q60)."""
+
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Generator
+from pathlib import Path
+
+import httpx
+import pytest
+
+from foodable_api import serve
+from tests.support.app import DEAD_DATABASE, SECRET, make_settings
+from tests.support.pg import free_port
+
+API_DIR = Path(__file__).parent.parent
+
+
+@pytest.fixture
+def dual_stack(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A host with dual-stack sockets, whatever this machine has."""
+    monkeypatch.setattr(socket, "has_ipv6", True)
+    monkeypatch.setattr(socket, "has_dualstack_ipv6", lambda: True)
+
+
+@pytest.mark.usefixtures("dual_stack")
+def test_the_default_port_is_8080_on_every_address() -> None:
+    assert serve.bind_address(make_settings()) == ("::", 8080)
+
+
+@pytest.mark.usefixtures("dual_stack")
+def test_the_port_comes_from_the_environment() -> None:
+    assert serve.bind_address(make_settings(PORT="9123")) == ("::", 9123)
+
+
+def test_a_host_without_dual_stack_sockets_falls_back_to_ipv4(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "has_dualstack_ipv6", lambda: False)
+    assert serve.bind_address(make_settings(PORT="9123")) == ("0.0.0.0", 9123)
+
+
+@pytest.fixture
+def server() -> Generator[tuple[subprocess.Popen[str], int]]:
+    port = free_port()
+    env = {
+        "PATH": os.environ["PATH"],
+        "DATABASE_URL": DEAD_DATABASE,
+        "SESSION_SECRET": SECRET,
+        "APP_ENV": "test",
+        "PORT": str(port),
+    }
+    process = subprocess.Popen(
+        [sys.executable, "-m", "foodable_api.serve"],
+        cwd=API_DIR,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                pytest.fail(f"the server exited early: {process.stdout.read()}")  # type: ignore[union-attr]
+            try:
+                if httpx.get(f"http://127.0.0.1:{port}/healthz").status_code == 200:
+                    break
+            except httpx.TransportError:
+                time.sleep(0.1)
+        else:
+            pytest.fail("the server did not come up in 20 s")
+        yield process, port
+    finally:
+        if process.poll() is None:
+            process.send_signal(signal.SIGTERM)
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        if process.stdout:
+            process.stdout.close()
+
+
+@pytest.mark.skipif(not socket.has_dualstack_ipv6(), reason="no dual-stack sockets")
+def test_the_server_answers_on_the_port_over_ipv4_and_ipv6(
+    server: tuple[subprocess.Popen[str], int],
+) -> None:
+    _, port = server
+    assert httpx.get(f"http://127.0.0.1:{port}/healthz").text == "ok"
+    assert httpx.get(f"http://[::1]:{port}/healthz").text == "ok"
+
+
+def test_post_mcp_answers_200_over_a_real_socket(
+    server: tuple[subprocess.Popen[str], int],
+) -> None:
+    _, port = server
+    res = httpx.post(
+        f"http://127.0.0.1:{port}/mcp",
+        headers={"accept": "application/json, text/event-stream"},
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "pytest", "version": "0"},
+            },
+        },
+    )
+    assert res.status_code == 200
+    assert "location" not in res.headers
+
+
+def test_sigterm_stops_the_server_after_a_clean_shutdown(
+    server: tuple[subprocess.Popen[str], int],
+) -> None:
+    process, _ = server
+    process.send_signal(signal.SIGTERM)
+    # uvicorn finishes its shutdown, then re-raises the signal: exit by SIGTERM.
+    assert process.wait(timeout=15) in (0, -signal.SIGTERM)
+    assert process.stdout is not None
+    output = process.stdout.read()
+    assert "Traceback" not in output
+    assert "Finished server process" in output
+
+
+def test_a_bad_environment_stops_the_boot_naming_the_variable_only() -> None:
+    env = {"PATH": os.environ["PATH"], "DATABASE_URL": "", "SESSION_SECRET": SECRET}
+    run = subprocess.run(
+        [sys.executable, "-m", "foodable_api.serve"],
+        cwd=API_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert run.returncode == 1
+    assert "DATABASE_URL" in run.stderr + run.stdout
+    assert "Traceback" not in run.stderr + run.stdout

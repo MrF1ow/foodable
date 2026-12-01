@@ -32,6 +32,7 @@ export type Workspace = {
 /** Where tests live. Order is the order they run in. */
 export const WORKSPACES: readonly Workspace[] = [
     { dir: "packages/tokens" },
+    { dir: "packages/contract" },
     // The repo-level tooling: root scripts/ (apps/*/scripts belong to the apps).
     { dir: ".", scope: "scripts" },
     { dir: "apps/server" },

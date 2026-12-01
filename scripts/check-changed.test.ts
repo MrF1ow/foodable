@@ -60,6 +60,19 @@ const FILES = [
     "package.json",
     "db/migrations/20261110000000_add_thing.sql",
     "db/bootstrap.sql",
+    "apps/api/pyproject.toml",
+    "apps/api/uv.lock",
+    "apps/api/foodable_api/core/errors.py",
+    "apps/api/tests/core/test_errors.py",
+    "apps/api/tests/parity/goldens/get_water.json",
+    "apps/api/README.md",
+    "packages/contract/package.json",
+    "packages/contract/openapi.json",
+    "packages/contract/src/client.ts",
+    "packages/contract/src/client.test.ts",
+    "packages/contract/src/schema.d.ts",
+    "deploy/Dockerfile.api",
+    "deploy/compose.yml",
 ];
 
 // A small fake import graph (file → files it imports). fridge.ts is imported
@@ -85,6 +98,7 @@ const IMPORTS: Record<string, string[]> = {
     ],
     "apps/server/src/widgets.test.ts": ["apps/server/src/widgets.ts"],
     "packages/tokens/src/brand.test.ts": ["packages/tokens/src/brand.ts"],
+    "packages/contract/src/client.test.ts": ["packages/contract/src/client.ts"],
 };
 
 const run = (
@@ -154,6 +168,7 @@ describe("changedChecks", () => {
         expect(ids(checks)).toEqual([
             "format",
             "test",
+            "api-test",
             "migration-safety",
             "db-dryrun",
         ]);
@@ -181,10 +196,11 @@ describe("changedChecks", () => {
         ]);
     });
 
-    test("other db files only need the dry run", () => {
+    test("other db files need the dry run and the api tests, nothing more", () => {
         expect(ids(run(["db/bootstrap.sql"]))).toEqual([
             "format",
             "test",
+            "api-test",
             "db-dryrun",
         ]);
     });
@@ -350,6 +366,9 @@ describe("changedChecks", () => {
             "bun run lint",
             "bun run typecheck",
             "bun run test",
+            "bun run api:lint",
+            "bun run api:test",
+            "bun run contract:check",
             "bun run scripts/migration-safety.ts --base abc",
             "bun run db:dryrun",
         ]);
@@ -939,5 +958,141 @@ describe("changedChecks: tests that read files are mapped", () => {
                 true,
             );
         }
+    });
+});
+
+describe("changedChecks: the api and its contract", () => {
+    const cmd = (checks: Check[], id: string) => byId(checks, id).cmd;
+
+    test("a Python source file lints and tests the api and checks the contract it generates", () => {
+        const checks = run(["apps/api/foodable_api/core/errors.py"]);
+        expect(ids(checks)).toEqual([
+            "format",
+            "api-lint",
+            "test",
+            "api-test",
+            "contract",
+        ]);
+        expect(cmd(checks, "api-lint")).toEqual(["bun", "run", "api:lint"]);
+        expect(cmd(checks, "api-test")).toEqual(["bun", "run", "api:test"]);
+        expect(cmd(checks, "contract")).toEqual([
+            "bun",
+            "run",
+            "contract:check",
+        ]);
+        // bun fmt skips what it does not know, so .py is safe to hand it
+        expect(cmd(checks, "format").slice(0, 4)).toEqual([
+            "bun",
+            "fmt",
+            "--check",
+            "--ignore-unknown",
+        ]);
+    });
+
+    test("a Python test lints and tests the api; it does not change the contract", () => {
+        const checks = run(["apps/api/tests/core/test_errors.py"]);
+        expect(ids(checks)).toEqual(["format", "api-lint", "test", "api-test"]);
+    });
+
+    test("the recorded goldens run the api tests but are not linted", () => {
+        const checks = run(["apps/api/tests/parity/goldens/get_water.json"]);
+        expect(ids(checks)).toContain("api-test");
+        expect(ids(checks)).not.toContain("api-lint");
+        expect(ids(checks)).not.toContain("contract");
+    });
+
+    test("the api's dependencies change everything the api runs", () => {
+        for (const path of ["apps/api/pyproject.toml", "apps/api/uv.lock"]) {
+            const checks = run([path]);
+            expect(ids(checks), path).toEqual(
+                expect.arrayContaining(["api-lint", "api-test", "contract"]),
+            );
+        }
+    });
+
+    test("the contract's own files check the contract, and the client typechecks", () => {
+        for (const path of [
+            "packages/contract/openapi.json",
+            "packages/contract/src/schema.d.ts",
+        ]) {
+            const checks = run([path]);
+            expect(ids(checks), path).toContain("contract");
+            expect(ids(checks), path).not.toContain("api-lint");
+        }
+        expect(ids(run(["packages/contract/src/client.ts"]))).toContain(
+            "typecheck",
+        );
+    });
+
+    test("a migration or any other db/ file runs the api tests, which read db/", () => {
+        for (const path of [
+            "db/migrations/20261110000000_add_thing.sql",
+            "db/bootstrap.sql",
+        ]) {
+            const checks = run([path]);
+            expect(ids(checks), path).toContain("api-test");
+            expect(ids(checks), path).not.toContain("api-lint");
+            expect(ids(checks), path).not.toContain("contract");
+        }
+    });
+
+    test("the root package.json runs the api tests and the contract check: they are its scripts", () => {
+        const checks = run(["package.json"]);
+        expect(ids(checks)).toContain("api-test");
+        expect(ids(checks)).toContain("contract");
+        expect(ids(checks)).not.toContain("api-lint");
+    });
+
+    test("the contract client runs the contract's own tests", () => {
+        const checks = run(["packages/contract/src/client.ts"]);
+        expect(byId(checks, "test").cmd).toContain(
+            "packages/contract/src/client.test.ts",
+        );
+    });
+
+    test("a docs file in the api folder is format only", () => {
+        expect(ids(run(["apps/api/README.md"]))).toEqual(["format"]);
+    });
+
+    test("the Dockerfiles have no check here: the docker job builds them", () => {
+        const checks = run(["deploy/Dockerfile.api", "deploy/Dockerfile.web"]);
+        expect(ids(checks)).not.toContain("api-lint");
+        expect(ids(checks)).not.toContain("api-test");
+    });
+
+    test("ci.yml and the deploy files run monorepo.test.ts: its uv pin and wording guards read them", () => {
+        // A Dependabot bump of the uv image or of setup-uv touches one of the two
+        // files the pin guard compares, and nothing else.
+        const files = [...FILES, "scripts/conventions/monorepo.test.ts"];
+        for (const path of [
+            ".github/workflows/ci.yml",
+            "deploy/Dockerfile.api",
+            "deploy/Dockerfile.web",
+            "deploy/Caddyfile",
+        ]) {
+            const checks = changedChecks([path], { files, imports: IMPORTS });
+            expect(byId(checks, "test").cmd, path).toContain(
+                "scripts/conventions/monorepo.test.ts",
+            );
+        }
+    });
+
+    test("the Caddyfile and compose.yml run the api tests: the Caddy guard reads them", () => {
+        for (const path of ["deploy/Caddyfile", "deploy/compose.yml"]) {
+            const checks = run([path]);
+            expect(ids(checks), path).toContain("api-test");
+            expect(ids(checks), path).not.toContain("api-lint");
+            expect(ids(checks), path).not.toContain("contract");
+        }
+    });
+
+    test("a deleted Python file is not formatted, but the api is still checked", () => {
+        const checks = changedChecks(["apps/api/foodable_api/gone.py"], {
+            files: FILES,
+            imports: IMPORTS,
+        });
+        expect(ids(checks)).toContain("api-lint");
+        expect(ids(checks)).toContain("api-test");
+        expect(ids(checks)).not.toContain("format");
     });
 });

@@ -1,0 +1,161 @@
+{
+    "components": {
+        "schemas": {
+            "Code": {
+                "description": "Every error the api can report. Codes are snake_case; the value is the name.",
+                "enum": [
+                    "invalid_input",
+                    "bad_request",
+                    "unauthenticated",
+                    "forbidden",
+                    "not_found",
+                    "method_not_allowed",
+                    "conflict",
+                    "payload_too_large",
+                    "unsupported_media_type",
+                    "rate_limited",
+                    "shutting_down",
+                    "not_ready",
+                    "internal"
+                ],
+                "title": "Code",
+                "type": "string"
+            },
+            "Problem": {
+                "additionalProperties": true,
+                "description": "The body of every error answer: RFC 9457 plus our stable ``code``.",
+                "properties": {
+                    "code": {
+                        "$ref": "#/components/schemas/Code"
+                    },
+                    "detail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Detail"
+                    },
+                    "errors": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/ProblemField"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Errors"
+                    },
+                    "status": {
+                        "title": "Status",
+                        "type": "integer"
+                    },
+                    "title": {
+                        "title": "Title",
+                        "type": "string"
+                    },
+                    "type": {
+                        "title": "Type",
+                        "type": "string"
+                    }
+                },
+                "required": ["type", "title", "status", "code"],
+                "title": "Problem",
+                "type": "object"
+            },
+            "ProblemField": {
+                "description": "One field the request got wrong (``invalid_input``).",
+                "properties": {
+                    "message": {
+                        "title": "Message",
+                        "type": "string"
+                    },
+                    "path": {
+                        "title": "Path",
+                        "type": "string"
+                    }
+                },
+                "required": ["path", "message"],
+                "title": "ProblemField",
+                "type": "object"
+            },
+            "Ready": {
+                "properties": {
+                    "migration": {
+                        "title": "Migration",
+                        "type": "string"
+                    },
+                    "status": {
+                        "title": "Status",
+                        "type": "string"
+                    }
+                },
+                "required": ["status", "migration"],
+                "title": "Ready",
+                "type": "object"
+            }
+        }
+    },
+    "info": {
+        "title": "Foodable api",
+        "version": "1"
+    },
+    "openapi": "3.1.0",
+    "paths": {
+        "/healthz": {
+            "get": {
+                "operationId": "health_get_liveness",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    }
+                },
+                "summary": "The process is serving",
+                "tags": ["health"]
+            }
+        },
+        "/readyz": {
+            "get": {
+                "operationId": "health_get_readiness",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Ready"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "503": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The server is not ready"
+                    }
+                },
+                "summary": "The database answers and its migrations are current",
+                "tags": ["health"]
+            }
+        }
+    }
+}

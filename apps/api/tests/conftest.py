@@ -1,0 +1,23 @@
+"""Shared fixtures: a throwaway Postgres for the tests that need a real database."""
+
+from collections.abc import Generator
+
+import pytest
+
+from tests.support.pg import (
+    TempPostgres,
+    find_pg_bin,
+    skip_or_fail_without_postgres,
+    temp_postgres,
+)
+
+
+@pytest.fixture(scope="session")
+def pg() -> Generator[TempPostgres]:
+    pg_bin = find_pg_bin()
+    if pg_bin is None:
+        skip_or_fail_without_postgres(
+            "initdb not found: set PG_BIN to a Postgres bin folder"
+        )
+    with temp_postgres(pg_bin) as cluster:
+        yield cluster

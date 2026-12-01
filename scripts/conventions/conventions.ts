@@ -127,6 +127,13 @@ const HIGH_EXACT = new Set([
     "Dockerfile",
     "docker-compose.yml",
     ".github/CODEOWNERS",
+    // The api's dependencies, its entry points and the contract package's manifest:
+    // a change reaches every route and tool.
+    "apps/api/pyproject.toml",
+    "apps/api/uv.lock",
+    "apps/api/foodable_api/main.py",
+    "apps/api/foodable_api/serve.py",
+    "packages/contract/package.json",
     "apps/server/src/auth-context.ts",
     "apps/server/src/domain/auth.ts",
     "apps/server/src/oauth.ts",
@@ -150,6 +157,10 @@ const HIGH_EXACT = new Set([
 
 const HIGH_PREFIXES = [
     "db/",
+    // The deploy: the images, the proxy in front and the reference compose file.
+    "deploy/",
+    // Config, errors, db access, http and mcp: everything in the api rests on them.
+    "apps/api/foodable_api/core/",
     ".github/workflows/",
     ".github/rulesets/",
     ".railway/",
@@ -605,6 +616,10 @@ const MEDIUM_PREFIXES: Readonly<Array<{ prefix: string; area: string }>> = [
     { prefix: "apps/server/src/copy/", area: "web" },
     { prefix: "apps/server/public/brand/", area: "brand" },
     { prefix: "apps/server/public/widgets/src/templates/v2/", area: "widgets" },
+    // The api outside core/ (registry, version, openapi, and the domains to come)
+    // and the contract generated from it.
+    { prefix: "apps/api/foodable_api/", area: "platform" },
+    { prefix: "packages/contract/", area: "platform" },
 ];
 
 const LOW_REPO_EXACT = new Set([
@@ -615,6 +630,7 @@ const LOW_REPO_EXACT = new Set([
     ".env.example",
     "tsconfig.json",
     "tsconfig.base.json",
+    "apps/api/.python-version",
     "apps/server/tsconfig.json",
     "packages/tokens/tsconfig.json",
     "packages/tokens/gen-tokens.ts",
@@ -663,7 +679,7 @@ export function classifyPath(path: string): ClassifyResult {
             return { level: "high", area: "high", mapped: true };
         }
     }
-    if (path.endsWith(".test.ts")) {
+    if (path.endsWith(".test.ts") || /^apps\/api\/tests\/.+\.py$/.test(path)) {
         return { level: "low", area: "test", mapped: true };
     }
     if (path.endsWith(".md") || path.startsWith("docs/")) {

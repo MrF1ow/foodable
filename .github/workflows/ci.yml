@@ -11,6 +11,11 @@ name: CI
 # formatter-clean (`bun fmt`), which is what makes `bun run format` safe to run: it only ever
 # touches files you actually edited.
 #
+# The api (apps/api, Python) is checked in the same two jobs, so the required
+# check names stay `check` and `docker`: its lint, types and tests run in `check`
+# (through check-changed on a pull request), and `docker` builds the api and the
+# web images beside the root one.
+#
 # The repo's own rules (PR conventions, migration safety, skill drift, the
 # agent context budget) are judged by main's scripts, so a PR cannot loosen
 # the rule it is judged by: see policy.yml, and the `migrations` job below.
@@ -47,6 +52,17 @@ jobs:
 
             - name: Install dependencies
               run: bun install --frozen-lockfile
+
+            - name: Set up uv and Python
+              uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+              with:
+                  version: "0.13.10"
+                  python-version: "3.14"
+                  enable-cache: true
+                  cache-dependency-glob: apps/api/uv.lock
+
+            - name: Install the api's dependencies
+              run: uv sync --frozen --directory apps/api
 
             - name: Generate login templates
               run: bun run gen:all
@@ -97,6 +113,18 @@ jobs:
               if: github.event_name != 'pull_request'
               run: bun run db:dryrun
 
+            - name: Lint and typecheck the api
+              if: github.event_name != 'pull_request'
+              run: bun run api:lint
+
+            - name: Run the api tests
+              if: github.event_name != 'pull_request'
+              run: bun run api:test
+
+            - name: Check the contract is current
+              if: github.event_name != 'pull_request'
+              run: bun run contract:check
+
     docker:
         runs-on: ubuntu-latest
         steps:
@@ -107,6 +135,12 @@ jobs:
 
             - name: Build image
               run: docker build .
+
+            - name: Build the api image
+              run: docker build -f deploy/Dockerfile.api .
+
+            - name: Build the web image
+              run: docker build -f deploy/Dockerfile.web .
 
     migrations:
         runs-on: ubuntu-latest

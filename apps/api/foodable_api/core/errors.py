@@ -1,0 +1,291 @@
+"""One registry of error codes and one problem+json shape, used everywhere (I3, Q21).
+
+A service raises ``ApiError(Code.x, detail)``. The FastAPI handler turns it into an
+RFC 9457 ``application/problem+json`` body; an MCP tool turns the same error into an
+``isError`` result with ``to_tool_result``. A domain never builds an error response by
+hand, and a new error is one ``Code`` entry plus one ``CODES`` row.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, cast
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastmcp.tools.base import ToolResult
+from mcp_types import TextContent
+from pydantic import BaseModel, ConfigDict
+from pydantic import ValidationError as PydanticValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+PROBLEM_JSON = "application/problem+json"
+TYPE_PREFIX = "urn:foodable:error:"
+
+
+class Code(StrEnum):
+    """Every error the api can report. Codes are snake_case; the value is the name."""
+
+    invalid_input = "invalid_input"
+    bad_request = "bad_request"
+    unauthenticated = "unauthenticated"
+    forbidden = "forbidden"
+    not_found = "not_found"
+    method_not_allowed = "method_not_allowed"
+    conflict = "conflict"
+    payload_too_large = "payload_too_large"
+    unsupported_media_type = "unsupported_media_type"
+    rate_limited = "rate_limited"
+    shutting_down = "shutting_down"
+    not_ready = "not_ready"
+    internal = "internal"
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorSpec:
+    status: int
+    title: str
+
+
+CODES: dict[Code, ErrorSpec] = {
+    Code.invalid_input: ErrorSpec(422, "The request is not valid"),
+    Code.bad_request: ErrorSpec(400, "The request could not be understood"),
+    Code.unauthenticated: ErrorSpec(401, "Sign in required"),
+    Code.forbidden: ErrorSpec(403, "Not allowed"),
+    Code.not_found: ErrorSpec(404, "Not found"),
+    Code.method_not_allowed: ErrorSpec(405, "Method not allowed"),
+    Code.conflict: ErrorSpec(409, "The request conflicts with the current state"),
+    Code.payload_too_large: ErrorSpec(413, "The request body is too large"),
+    Code.unsupported_media_type: ErrorSpec(415, "That content type is not supported"),
+    Code.rate_limited: ErrorSpec(429, "Too many requests, retry shortly"),
+    Code.shutting_down: ErrorSpec(503, "The server is shutting down, retry shortly"),
+    Code.not_ready: ErrorSpec(503, "The server is not ready"),
+    Code.internal: ErrorSpec(500, "Something went wrong on the server"),
+}
+
+
+class ApiError(Exception):
+    """A typed, reportable failure. ``ext`` members are added to the problem body."""
+
+    def __init__(self, code: Code, detail: str | None = None, **ext: Any) -> None:
+        super().__init__(detail or CODES[code].title)
+        self.code = code
+        self.detail = detail
+        self.ext = ext
+
+    @property
+    def spec(self) -> ErrorSpec:
+        return CODES[self.code]
+
+
+def problem_body(error: ApiError) -> dict[str, Any]:
+    """The RFC 9457 body of ``error``; ``detail`` and the extras only when present."""
+    spec = error.spec
+    body: dict[str, Any] = {
+        "type": f"{TYPE_PREFIX}{error.code}",
+        "title": spec.title,
+        "status": spec.status,
+    }
+    if error.detail is not None:
+        body["detail"] = error.detail
+    body["code"] = error.code.value
+    body.update(error.ext)
+    return body
+
+
+def problem_response(
+    error: ApiError, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    return JSONResponse(
+        problem_body(error),
+        status_code=error.spec.status,
+        media_type=PROBLEM_JSON,
+        headers=headers,
+    )
+
+
+def tool_error(text: str) -> ToolResult:
+    """An ``isError`` tool result that is text only, as the recorded errors are.
+
+    207 of the 212 errors P2 recorded have no ``structuredContent``; the five that do
+    are ``dismiss_notice`` results the handler builds itself. So nothing here adds a
+    ``code`` or any other structured member: a handler that needs one returns its own
+    ``ToolResult`` and core sends it as it is.
+    """
+    return ToolResult(content=[TextContent(text=text)], is_error=True)
+
+
+def to_tool_result(error: ApiError) -> ToolResult:
+    """An ``ApiError`` a tool raised, as ``withAnalytics`` answers a thrown error.
+
+    ``Error: <message>`` (``apps/server/src/analytics.ts``). The REST problem body keeps
+    its ``detail`` without the prefix: the prefix belongs to the tool text alone.
+    """
+    return tool_error(f"Error: {error.detail or error.spec.title}")
+
+
+def unexpected_tool_result(error: Exception) -> ToolResult:
+    """Anything a tool raised that is not an ``ApiError``: ``Error: <message>``.
+
+    The TypeScript server answers it the same way, whatever the exception, and not as
+    FastMCP's ``Error calling tool '<name>': ...``. The caller logs the traceback.
+    """
+    return tool_error(f"Error: {error}")
+
+
+# The framework's own HTTP errors (an unknown path, a wrong method, and what
+# ``fastapi.security`` and Starlette raise) by status: the answer keeps the status and
+# says it with the registry's code for it.
+_HTTP_STATUS_CODES: dict[int, Code] = {
+    400: Code.bad_request,
+    401: Code.unauthenticated,
+    403: Code.forbidden,
+    404: Code.not_found,
+    405: Code.method_not_allowed,
+    409: Code.conflict,
+    413: Code.payload_too_large,
+    415: Code.unsupported_media_type,
+    422: Code.invalid_input,
+    429: Code.rate_limited,
+}
+
+
+def code_for_http_status(status: int) -> Code:
+    """The registry code for a framework ``HTTPException`` status.
+
+    A status with no code of its own is a bad request when it is the client's
+    (``4xx``) and an internal error when it is ours; a validation error is never what
+    an unmapped status means.
+    """
+    code = _HTTP_STATUS_CODES.get(status)
+    if code is not None:
+        return code
+    return Code.internal if status >= 500 else Code.bad_request
+
+
+def _loc_path(loc: tuple[Any, ...]) -> str:
+    return ".".join(str(part) for part in loc)
+
+
+def invalid_input(errors: Iterable[tuple[str, str]]) -> ApiError:
+    """``invalid_input`` for ``(path, message)`` pairs: REST and MCP report one shape."""
+    listed = [{"path": path, "message": message} for path, message in errors]
+    detail = "; ".join(
+        f"{e['path']}: {e['message']}" if e["path"] else e["message"] for e in listed
+    )
+    return ApiError(Code.invalid_input, detail or None, errors=listed)
+
+
+def pydantic_issues(error: PydanticValidationError) -> list[tuple[str, str]]:
+    """``(path, message)`` for each issue of a pydantic ``ValidationError``."""
+    return [(_loc_path(tuple(e["loc"])), str(e["msg"])) for e in error.errors()]
+
+
+def validation_text(tool: str, errors: Iterable[tuple[str, str]]) -> str:
+    """The text of a refused tool call, as the TypeScript server writes it.
+
+    ``Input validation error: Invalid arguments for tool <name>: <path>: <message>``,
+    several issues joined by ``, `` and an issue with no path just its message (the MCP
+    SDK's own rule). The message wording is the validator's: zod's there, pydantic's
+    here, and the parity check compares tool and paths only (tests/support/parity.py).
+    """
+    issues = ", ".join(
+        f"{path}: {message}" if path else message for path, message in errors
+    )
+    return f"Input validation error: Invalid arguments for tool {tool}: {issues}"
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    """Make every failure of ``app`` a problem+json answer from the registry."""
+
+    async def on_api_error(_: Request, exc: Exception) -> JSONResponse:
+        return problem_response(cast(ApiError, exc))
+
+    async def on_validation(_: Request, exc: Exception) -> JSONResponse:
+        invalid = cast(RequestValidationError, exc)
+        return problem_response(
+            invalid_input(
+                (_loc_path(tuple(e["loc"])), str(e["msg"]))
+                for e in jsonable_encoder(invalid.errors())
+            )
+        )
+
+    async def on_http(_: Request, exc: Exception) -> JSONResponse:
+        http = cast(StarletteHTTPException, exc)
+        headers = dict(http.headers) if http.headers else None
+        return problem_response(
+            ApiError(code_for_http_status(http.status_code)), headers
+        )
+
+    # Normally an unhandled exception is answered inside the middleware stack
+    # (``UnhandledErrorMiddleware``, so it keeps the security and CORS headers); this is
+    # what remains for one raised outside it.
+    async def on_unknown(_: Request, __: Exception) -> JSONResponse:
+        return problem_response(ApiError(Code.internal))
+
+    app.add_exception_handler(ApiError, on_api_error)
+    app.add_exception_handler(RequestValidationError, on_validation)
+    app.add_exception_handler(StarletteHTTPException, on_http)
+    app.add_exception_handler(Exception, on_unknown)
+
+
+class ProblemField(BaseModel):
+    """One field the request got wrong (``invalid_input``)."""
+
+    path: str
+    message: str
+
+
+class Problem(BaseModel):
+    """The body of every error answer: RFC 9457 plus our stable ``code``."""
+
+    model_config = ConfigDict(extra="allow")
+
+    type: str
+    title: str
+    status: int
+    detail: str | None = None
+    code: Code
+    errors: list[ProblemField] | None = None
+
+
+def problem_responses(*codes: Code) -> dict[int | str, dict[str, Any]]:
+    """The ``responses=`` entries a route declares for the errors it can raise."""
+    return {
+        CODES[code].status: {"model": Problem, "description": CODES[code].title}
+        for code in codes
+    }
+
+
+def install_problem_schema(app: FastAPI) -> None:
+    """Make the contract say what the wire does: errors are ``application/problem+json``.
+
+    FastAPI documents an error model under ``application/json``; the handlers above
+    answer with ``application/problem+json``, so the contract is rewritten to match
+    and always carries the ``Problem`` schema the generated client names.
+    """
+    base = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        if app.openapi_schema:
+            return app.openapi_schema
+        spec = base()
+        schemas = spec.setdefault("components", {}).setdefault("schemas", {})
+        if "Problem" not in schemas:
+            schemas["Problem"] = Problem.model_json_schema(
+                ref_template="#/components/schemas/{model}"
+            )
+        for item in spec.get("paths", {}).values():
+            for operation in item.values():
+                for status, response in operation.get("responses", {}).items():
+                    if not status.isdigit() or int(status) < 400:
+                        continue
+                    content = response.get("content", {})
+                    if "application/json" in content:
+                        content[PROBLEM_JSON] = content.pop("application/json")
+        app.openapi_schema = spec
+        return spec
+
+    app.openapi = openapi  # pyright: ignore[reportAttributeAccessIssue]

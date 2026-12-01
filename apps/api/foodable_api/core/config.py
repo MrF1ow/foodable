@@ -1,0 +1,126 @@
+"""The api's environment (I18), read once at boot.
+
+Rules carried over from the Bun app: ``DATABASE_URL`` is required, a blank
+``DATABASE_APP_URL`` means unset, and the signing secret is ``SESSION_SECRET``
+(32+ characters) or else ``OAUTH_CLIENT_SECRET``, both unstripped, exactly as
+``src/site-session.ts`` (Q33). A bad value stops the boot with a ``ConfigError`` that
+names the variable and never prints its value.
+"""
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Literal, Self
+
+MIN_SESSION_SECRET_LEN = 32
+AppEnv = Literal["production", "local", "test"]
+APP_ENVS: dict[str, AppEnv] = {
+    "production": "production",
+    "local": "local",
+    "test": "test",
+}
+
+
+class ConfigError(Exception):
+    """The environment is not usable; the message names the variable."""
+
+
+def _text(env: Mapping[str, str], name: str) -> str | None:
+    value = env.get(name)
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _raw(env: Mapping[str, str], name: str) -> str | None:
+    """The value exactly as set; only an empty one is unset (JavaScript's ``if (value)``)."""
+    return env.get(name) or None
+
+
+def _list(env: Mapping[str, str], name: str) -> tuple[str, ...]:
+    raw = env.get(name) or ""
+    return tuple(part.strip() for part in raw.split(",") if part.strip())
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    database_url: str = field(repr=False)
+    database_app_url: str | None = field(repr=False)
+    session_secret: str = field(repr=False)
+    port: int
+    app_env: AppEnv
+    public_origin: str | None
+    allowed_origins: tuple[str, ...]
+    # Read now, used by the phases that own them (auth, OAuth, client IP, signup, OFF).
+    oauth_client_id: str | None
+    oauth_client_secret: str | None = field(repr=False)
+    allowed_redirect_uris: str | None
+    client_ip_source: str | None
+    trusted_proxy_hops: str | None
+    cloudflare_origin_secret: str | None = field(repr=False)
+    off_user_agent: str | None
+    signup_policy: str | None
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
+        env = os.environ if env is None else env
+        database_url = _text(env, "DATABASE_URL")
+        if database_url is None:
+            raise ConfigError("Missing DATABASE_URL")
+        # Both secrets are read raw, as src/site-session.ts and oauth.ts read them: a
+        # stripped copy would sign with a different HMAC key than the Bun server.
+        oauth_client_secret = _raw(env, "OAUTH_CLIENT_SECRET")
+        return cls(
+            database_url=database_url,
+            database_app_url=_text(env, "DATABASE_APP_URL"),
+            session_secret=_session_secret(env, oauth_client_secret),
+            port=_port(env),
+            app_env=_app_env(env),
+            public_origin=_text(env, "PUBLIC_ORIGIN"),
+            allowed_origins=_list(env, "ALLOWED_ORIGINS"),
+            oauth_client_id=_text(env, "OAUTH_CLIENT_ID"),
+            oauth_client_secret=oauth_client_secret,
+            allowed_redirect_uris=_text(env, "ALLOWED_REDIRECT_URIS"),
+            client_ip_source=_text(env, "CLIENT_IP_SOURCE"),
+            trusted_proxy_hops=_text(env, "TRUSTED_PROXY_HOPS"),
+            cloudflare_origin_secret=_text(env, "CLOUDFLARE_ORIGIN_SECRET"),
+            off_user_agent=_text(env, "OFF_USER_AGENT"),
+            signup_policy=_text(env, "FOODABLE_SIGNUP_POLICY"),
+        )
+
+
+def _session_secret(env: Mapping[str, str], oauth_client_secret: str | None) -> str:
+    session = _raw(env, "SESSION_SECRET")
+    if session:
+        if len(session) < MIN_SESSION_SECRET_LEN:
+            raise ConfigError(
+                f"SESSION_SECRET must be at least {MIN_SESSION_SECRET_LEN} characters"
+            )
+        return session
+    if oauth_client_secret is None:
+        raise ConfigError(
+            "SESSION_SECRET is unset and so is its fallback OAUTH_CLIENT_SECRET"
+        )
+    return oauth_client_secret
+
+
+def _port(env: Mapping[str, str]) -> int:
+    raw = _text(env, "PORT")
+    if raw is None:
+        return 8080
+    # ASCII digits only: ``str.isdigit()`` is also true for "²" and for other scripts'
+    # digits, which ``int()`` either rejects with a bare ValueError or reads as a number.
+    if not (raw.isascii() and raw.isdigit()) or not 1 <= int(raw) <= 65535:
+        raise ConfigError("PORT must be an integer from 1 to 65535")
+    return int(raw)
+
+
+def _app_env(env: Mapping[str, str]) -> AppEnv:
+    raw = _text(env, "APP_ENV")
+    if raw is None:
+        return "local"
+    app_env = APP_ENVS.get(raw)
+    if app_env is None:
+        raise ConfigError(f"APP_ENV must be one of {', '.join(APP_ENVS)}")
+    return app_env

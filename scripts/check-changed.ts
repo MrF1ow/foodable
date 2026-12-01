@@ -22,9 +22,10 @@
 // imports cannot see (files read from disk, generated output, docs) is the rule
 // table below, so extending it means editing data, not control flow.
 //
-// What this mirrors from .github/workflows/ci.yml: format, typecheck, tests and
-// the migrations job. It does not mirror the docker build, CodeQL, dependency
-// review, workflow lint or the policy checks (skill drift, agent
+// What this mirrors from .github/workflows/ci.yml: format, typecheck, tests, the
+// api's lint and tests (`api:lint`, `api:test`), the contract check
+// (`contract:check`) and the migrations job. It does not mirror the docker builds,
+// CodeQL, dependency review, workflow lint or the policy checks (skill drift, agent
 // context budget, conventions): those run only in CI.
 
 export type Check = {
@@ -89,6 +90,16 @@ export const DEFAULT_BASE = "origin/main";
 //               non-docs change: it fails on any tracked file that
 //               conventions.ts does not map, and it takes milliseconds.
 //               Docs-only changes run only the tests that read those docs.
+//   api-lint    a .py file of apps/api, its pyproject.toml or uv.lock: ruff check,
+//               ruff format --check and pyright strict (`bun run api:lint`).
+//   api-test    anything of apps/api that is not a doc (the recorded goldens and
+//               fixtures included), db/ (the runner and the row level security
+//               tests read it) or the root package.json: pytest
+//               (`bun run api:test`).
+//   contract    what the contract is generated from (foodable_api/**.py,
+//               pyproject.toml, uv.lock, the root package.json's contract:gen) or
+//               is (packages/contract's openapi.json, schema.d.ts, package.json):
+//               regenerate and fail on a diff (`bun run contract:check`).
 //   migrations  db/migrations/ → migration-safety (vs the base) and
 //               db:dryrun, plus the full suite (describeDb tests migrate
 //               from db/). Other db/ files and the dry-run script → db:dryrun.
@@ -157,9 +168,12 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         // monorepo.test.ts reads the configs a move of the app can leave
         // pointing at nothing: the linter's overrides, .gitignore, the flags
         // workflow, the testing skill's watches, each workspace's manifest,
-        // tsconfig and bunfig, and the app's version and tool-list snapshot.
+        // tsconfig and bunfig, and the app's version and tool-list snapshot. It
+        // also compares the uv version in ci.yml with the one in
+        // deploy/Dockerfile.api (a Dependabot bump touches only one of them) and
+        // scans every deploy/ file for wording.
         {
-            when: /^(\.oxlintrc\.json|\.gitignore|\.github\/workflows\/flags\.yml|\.claude\/skills\/foodable-test\/SKILL\.md|(apps|packages)\/[^/]+\/(package\.json|tsconfig\.json|bunfig\.toml)|apps\/server\/src\/(version\.ts|mcp\/tools-list\.snapshot\.json))$/,
+            when: /^(\.oxlintrc\.json|\.gitignore|\.github\/workflows\/(flags|ci)\.yml|deploy\/.+|\.claude\/skills\/foodable-test\/SKILL\.md|(apps|packages)\/[^/]+\/(package\.json|tsconfig\.json|bunfig\.toml)|apps\/server\/src\/(version\.ts|mcp\/tools-list\.snapshot\.json))$/,
             tests: /^scripts\/conventions\/monorepo\.test\.ts$/,
         },
         // docs-drift.test.ts reads docs/agents/app-styling.md, the shipped app CSS, .env.example
@@ -359,6 +373,34 @@ const SKILLS_TEST = "scripts/conventions/skills.test.ts";
 const isDoc = (p: string) => /\.md$/.test(p) || p.startsWith("docs/");
 const isTest = (p: string) => /\.test\.ts$/.test(p);
 const isMigration = (p: string) => /^db\/migrations\//.test(p);
+/** The api's Python and the files its tools read (a lint or type error in any). */
+const affectsApiLint = (p: string) =>
+    /^apps\/api\/.+\.py$/.test(p) ||
+    /^apps\/api\/(pyproject\.toml|uv\.lock)$/.test(p);
+/**
+ * Everything in the api but its docs (the tests read the goldens and fixtures too),
+ * the database folder its runner and row level security tests read, the root
+ * package.json whose scripts (`api:test`) run them, and the two deploy files the
+ * Caddy guard in apps/api/tests/test_main.py reads (the rest of deploy/ is built
+ * by the docker job).
+ */
+const affectsApiTests = (p: string) =>
+    (/^(apps\/api|db)\//.test(p) ||
+        p === "package.json" ||
+        p === "deploy/Caddyfile" ||
+        p === "deploy/compose.yml") &&
+    !isDoc(p);
+/**
+ * What openapi.json is generated from, the generated files themselves, and the root
+ * package.json whose `contract:gen` script generates them.
+ */
+const affectsContract = (p: string) =>
+    /^apps\/api\/foodable_api\/.+\.py$/.test(p) ||
+    /^apps\/api\/(pyproject\.toml|uv\.lock)$/.test(p) ||
+    p === "package.json" ||
+    /^packages\/contract\/(openapi\.json|package\.json|src\/schema\.d\.ts)$/.test(
+        p,
+    );
 const affectsTypecheck = (p: string) =>
     /\.(ts|tsx|js|mjs|cjs)$/.test(p) ||
     (/\.json$/.test(p) && !p.startsWith(".")) ||
@@ -428,6 +470,21 @@ const TYPECHECK: Check = {
     label: "typecheck: src, scripts, tests",
     cmd: ["bun", "run", "typecheck"],
 };
+const API_LINT: Check = {
+    id: "api-lint",
+    label: "api: ruff, ruff format and pyright (strict)",
+    cmd: ["bun", "run", "api:lint"],
+};
+const API_TEST: Check = {
+    id: "api-test",
+    label: "api: pytest",
+    cmd: ["bun", "run", "api:test"],
+};
+const CONTRACT: Check = {
+    id: "contract",
+    label: "contract: regenerate openapi.json and the types, no diff",
+    cmd: ["bun", "run", "contract:check"],
+};
 const TEST_ALL: Check = {
     id: "test",
     label: "test: full suite",
@@ -448,7 +505,14 @@ export function changedChecks(
         checks.push(FORMAT_ALL);
         const lint = lintCheck([], true);
         if (lint) checks.push(lint);
-        checks.push(TYPECHECK, TEST_ALL, ...migrationChecks(base));
+        checks.push(
+            TYPECHECK,
+            TEST_ALL,
+            API_LINT,
+            API_TEST,
+            CONTRACT,
+            ...migrationChecks(base),
+        );
         return checks;
     }
     if (changed.length === 0) return checks;
@@ -468,12 +532,19 @@ export function changedChecks(
     const lint = lintCheck(live, false, changed);
     if (lint) checks.push(lint);
 
+    // the api's lint and types
+    if (changed.some(affectsApiLint)) checks.push(API_LINT);
+
     // typecheck
     if (changed.some(affectsTypecheck)) checks.push(TYPECHECK);
 
     // tests
     const test = testCheck(changed, exists, opts.imports ?? {});
     if (test) checks.push(test);
+
+    // the api's tests, and the contract they generate
+    if (changed.some(affectsApiTests)) checks.push(API_TEST);
+    if (changed.some(affectsContract)) checks.push(CONTRACT);
 
     // migrations
     if (changed.some(isMigration)) {

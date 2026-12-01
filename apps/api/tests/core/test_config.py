@@ -1,0 +1,146 @@
+"""core/config.py: the api's environment (I18) and its fail-fast rules (Q33)."""
+
+import pytest
+
+from foodable_api.core.config import ConfigError, Settings
+
+DB = "postgres://owner@db/foodable"
+SECRET = "s" * 32
+
+
+def env(**extra: str) -> dict[str, str]:
+    return {"DATABASE_URL": DB, "SESSION_SECRET": SECRET, **extra}
+
+
+def test_the_minimum_environment_boots_with_the_documented_defaults() -> None:
+    s = Settings.from_env(env())
+    assert s.database_url == DB
+    assert s.database_app_url is None
+    assert s.session_secret == SECRET
+    assert s.port == 8080
+    assert s.app_env == "local"
+    assert s.allowed_origins == ()
+    assert s.public_origin is None
+
+
+def test_database_url_is_required() -> None:
+    with pytest.raises(ConfigError, match="DATABASE_URL"):
+        Settings.from_env({"SESSION_SECRET": SECRET})
+    with pytest.raises(ConfigError, match="DATABASE_URL"):
+        Settings.from_env(env(DATABASE_URL="   "))
+
+
+def test_the_app_url_is_trimmed_and_blank_means_unset() -> None:
+    assert Settings.from_env(env(DATABASE_APP_URL="  ")).database_app_url is None
+    app = "postgres://foodable_app@db/foodable"
+    assert Settings.from_env(env(DATABASE_APP_URL=f" {app} ")).database_app_url == app
+
+
+def test_session_secret_must_be_32_characters_or_boot_fails() -> None:
+    with pytest.raises(ConfigError, match="at least 32"):
+        Settings.from_env(env(SESSION_SECRET="short"))
+
+
+def test_session_secret_falls_back_to_the_oauth_client_secret() -> None:
+    s = Settings.from_env(
+        {"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "short-is-fine-here"}
+    )
+    # Exactly as src/site-session.ts: the fallback is not length-checked.
+    assert s.session_secret == "short-is-fine-here"
+
+
+def test_the_two_secrets_are_read_raw_so_the_hmac_key_matches_the_typescript_server() -> (
+    None
+):
+    # src/site-session.ts uses process.env.* as it is: a trailing newline or space from
+    # a pasted platform variable is part of the key, on both servers.
+    fallback = Settings.from_env(
+        {"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "s3cret\n"}
+    )
+    assert fallback.session_secret == "s3cret\n"
+    assert fallback.oauth_client_secret == "s3cret\n"
+    padded = "k" * 31 + " "
+    assert Settings.from_env(env(SESSION_SECRET=padded)).session_secret == padded
+    # A blank-looking fallback is still a value there (only "" is unset).
+    blank = Settings.from_env({"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "  "})
+    assert blank.session_secret == "  "
+
+
+def test_the_length_check_counts_the_raw_session_secret() -> None:
+    # 31 characters and a newline is 32 raw characters: long enough, as in TS.
+    assert Settings.from_env(env(SESSION_SECRET="k" * 31 + "\n")).session_secret
+    # 31 raw characters stay too short whatever surrounds them.
+    with pytest.raises(ConfigError, match="at least 32"):
+        Settings.from_env(env(SESSION_SECRET="k" * 31))
+    # An empty value is unset, so the fallback applies.
+    s = Settings.from_env(env(SESSION_SECRET="", OAUTH_CLIENT_SECRET="fallback-secret"))
+    assert s.session_secret == "fallback-secret"
+
+
+def test_session_secret_is_required_when_there_is_no_fallback() -> None:
+    with pytest.raises(ConfigError, match="OAUTH_CLIENT_SECRET"):
+        Settings.from_env({"DATABASE_URL": DB})
+
+
+def test_port_is_an_integer_in_range() -> None:
+    assert Settings.from_env(env(PORT="9123")).port == 9123
+    for bad in ("abc", "0", "70000", "-1", "80.5"):
+        with pytest.raises(ConfigError, match="PORT"):
+            Settings.from_env(env(PORT=bad))
+
+
+def test_port_takes_ascii_digits_only() -> None:
+    # str.isdigit() is true for superscript two (int() then raises a bare ValueError)
+    # and for Arabic-Indic and full-width digits (int() reads them as 3 and 123): none
+    # is a port, and the refusal names the variable.
+    for bad in ("\u00b2", "\u0663", "\uff11\uff12\uff13", "8080\u00b2", " \u0663"):
+        with pytest.raises(ConfigError, match="PORT"):
+            Settings.from_env(env(PORT=bad))
+
+
+def test_app_env_is_one_of_three_values() -> None:
+    for value in ("production", "local", "test"):
+        assert Settings.from_env(env(APP_ENV=value)).app_env == value
+    with pytest.raises(ConfigError, match="APP_ENV"):
+        Settings.from_env(env(APP_ENV="staging"))
+
+
+def test_allowed_origins_is_a_trimmed_comma_list() -> None:
+    s = Settings.from_env(
+        env(ALLOWED_ORIGINS=" https://a.example , https://b.example ,, ")
+    )
+    assert s.allowed_origins == ("https://a.example", "https://b.example")
+
+
+def test_the_pass_through_variables_are_kept_for_the_phases_that_use_them() -> None:
+    s = Settings.from_env(
+        env(
+            PUBLIC_ORIGIN="https://food.example",
+            OAUTH_CLIENT_ID="id",
+            OAUTH_CLIENT_SECRET="secret",
+            ALLOWED_REDIRECT_URIS="https://x/cb",
+            CLIENT_IP_SOURCE="x-real-ip",
+            TRUSTED_PROXY_HOPS="1",
+            CLOUDFLARE_ORIGIN_SECRET="cf",
+            OFF_USER_AGENT="Foodable (ops@example.invalid)",
+            FOODABLE_SIGNUP_POLICY="closed",
+        )
+    )
+    assert s.public_origin == "https://food.example"
+    assert s.oauth_client_id == "id"
+    assert s.oauth_client_secret == "secret"
+    assert s.client_ip_source == "x-real-ip"
+    assert s.trusted_proxy_hops == "1"
+    assert s.signup_policy == "closed"
+
+
+def test_the_repr_never_prints_a_secret_or_a_password() -> None:
+    s = Settings.from_env(
+        env(
+            DATABASE_URL="postgres://owner:hunter2@db/foodable",
+            OAUTH_CLIENT_SECRET="oauth-secret-value",
+        )
+    )
+    text = repr(s)
+    for secret in ("hunter2", SECRET, "oauth-secret-value"):
+        assert secret not in text

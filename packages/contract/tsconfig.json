@@ -1,0 +1,4 @@
+{
+    // The typed client and its tests; schema.d.ts is generated (bun run contract:gen).
+    "extends": "../../tsconfig.base.json"
+}

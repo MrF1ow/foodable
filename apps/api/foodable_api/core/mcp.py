@@ -1,0 +1,382 @@
+"""FastMCP wiring: recorded tool schemas, a per-viewer ``tools/list``, hidden tools.
+
+One ``FastMCP("Foodable")`` serves both protocol eras (``2026-07-28`` and
+``2025-11-25``) from one stateless endpoint (Q7). The mechanism built here is what every
+domain's ``tools.py`` uses (I9):
+
+* **Recorded schemas (Q48, Q61, Q69).** A zod schema and a pydantic schema describe the
+  same arguments in different JSON. Each tool therefore advertises the input and output
+  schema *recorded* from the TypeScript server, one per token kind (30 tools differ
+  between the household token and a person's token), and the library's own additions
+  (``_meta.fastmcp``) are left off. The arguments are validated by the tool's pydantic
+  model, and the ``required`` list of the *viewer's* recorded schema is enforced on top
+  of it (C41): 30 tools require ``user_id`` for the household token and not for a
+  person, so one model cannot tell them apart, and the viewer's kind reaches ``run``
+  through ``_viewer_kind``, set by the call middleware.
+* **Argument rules, as zod's ``z.object`` has them (C42).** An unknown argument is
+  ignored (a model must not set ``extra="forbid"``: ``create`` refuses it), so a call
+  that works today still works. Types follow pydantic's default *lax* mode and not
+  ``strict=True``: lax accepts every JSON value zod accepts (a whole float such as
+  ``250.0`` for an integer, which strict mode refuses) and a few it refuses (``"250"``
+  for an integer). Refusing a wrong type that zod refuses is not worth refusing a call
+  that works today. The recorded refusals do not depend on it: none is a wrong type.
+* **Per-viewer list (Q62, Q71).** One server instance, but ``tools/list`` is decided per
+  request by middleware: a flag-gated tool is hidden from a viewer whose flag is off,
+  ``_meta.ui`` is set only for a person with widgets on, and a hidden tool called by name
+  is refused exactly like one that does not exist.
+
+* **Tool errors read as the TypeScript server's did (C31).** All text only, no
+  ``structuredContent``: a refused argument is ``Input validation error: Invalid arguments
+  for tool <name>: <path>: <message>``; a thrown ``ApiError`` and any unexpected
+  exception are ``Error: <message>`` (never FastMCP's ``Error calling tool``); a result a
+  handler returns itself (a guard refusal) is sent as it is. The message of an argument
+  refusal is pydantic's where the recording has zod's, so the parity check compares the
+  tool and the argument paths and not the wording (``tests/support/parity.py``).
+
+Never use per-session state, elicitation or sampling from a tool: on a 2026-07-28
+connection they are lost or raise (plan, Risks "FastMCP gaps"); a test scans for them.
+"""
+
+import json
+import logging
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal, cast
+
+import mcp_types as mt
+from fastmcp import FastMCP
+from fastmcp.server.dependencies import get_http_request
+from fastmcp.server.middleware import Middleware, MiddlewareContext
+from fastmcp.server.middleware.middleware import CallNext
+from fastmcp.tools.base import Tool, ToolResult
+from mcp import MCPError
+from pydantic import BaseModel, Field, PrivateAttr, ValidationError
+from starlette.requests import Request
+
+from foodable_api.core.errors import (
+    ApiError,
+    pydantic_issues,
+    to_tool_result,
+    tool_error,
+    unexpected_tool_result,
+    validation_text,
+)
+from foodable_api.registry import Domain
+from foodable_api.version import version
+
+logger = logging.getLogger("foodable.mcp")
+
+TokenKind = Literal["household", "user"]
+TOKEN_KINDS: tuple[TokenKind, ...] = ("household", "user")
+
+
+@dataclass(frozen=True, slots=True)
+class McpViewer:
+    """Who is asking, as far as ``tools/list`` is concerned.
+
+    ``kind`` is the token kind (the household's bot token or a person's own); ``flags``
+    the names of the flags that are on for them; ``widgets`` and ``goals`` whether the
+    person has chat widgets on and has set goals (``_meta.ui`` depends on both, Q71).
+    """
+
+    kind: TokenKind
+    flags: frozenset[str] = frozenset()
+    widgets: bool = False
+    goals: bool = False
+
+
+# Resolved from the bearer token once auth lands (P5). Until then everybody is this
+# viewer: a person's token kind, no flag on, no widgets, so nothing gated or widget-only
+# is ever revealed by default.
+ANONYMOUS = McpViewer(kind="user")
+
+type ViewerResolver = Callable[[Request], Awaitable[McpViewer]]
+
+# The token kind of the call being served, for ``RecordedTool.run`` (which FastMCP calls
+# with the arguments alone). Set by ``ViewerToolsMiddleware.on_call_tool`` around the
+# call, per task, so concurrent calls of different kinds never see each other's.
+_viewer_kind: ContextVar[TokenKind] = ContextVar(
+    "foodable_mcp_viewer_kind", default="user"
+)
+
+
+async def anonymous_viewer(_: Request) -> McpViewer:
+    return ANONYMOUS
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedSchemas:
+    """The input and output JSON schema the TypeScript server advertised, verbatim."""
+
+    input_schema: dict[str, Any]
+    output_schema: dict[str, Any] | None
+
+
+type ToolHandler[A: BaseModel] = Callable[[A], Awaitable[Any]]
+
+
+def load_tool_schemas(path: Path) -> dict[str, dict[TokenKind, RecordedSchemas]]:
+    """Read a ``tool_schemas.json`` (P2's format): tool name -> schemas per token kind."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        name: {
+            kind: RecordedSchemas(
+                input_schema=per_kind[kind]["inputSchema"],
+                output_schema=per_kind[kind]["outputSchema"],
+            )
+            for kind in TOKEN_KINDS
+        }
+        for name, per_kind in data["tools"].items()
+    }
+
+
+class RecordedTool(Tool):
+    """A tool that advertises recorded schemas and ``_meta``, chosen per viewer."""
+
+    gate: str | None = Field(default=None, exclude=True)
+    recorded: Mapping[TokenKind, RecordedSchemas] = Field(exclude=True)
+    widget_meta: dict[str, Any] | None = Field(default=None, exclude=True)
+    widget_needs_goals: bool = Field(default=False, exclude=True)
+
+    _arguments: type[BaseModel] = PrivateAttr()
+    _handler: ToolHandler[Any] = PrivateAttr()
+
+    @classmethod
+    def create[A: BaseModel](
+        cls,
+        *,
+        name: str,
+        title: str,
+        description: str,
+        annotations: dict[str, Any] | None,
+        recorded: Mapping[TokenKind, RecordedSchemas],
+        arguments: type[A],
+        handler: ToolHandler[A],
+        gate: str | None = None,
+        meta: dict[str, Any] | None = None,
+        widget_meta: dict[str, Any] | None = None,
+        widget_needs_goals: bool = False,
+    ) -> RecordedTool:
+        """``gate`` is a flag name; ``meta`` is always sent; ``widget_meta`` (the
+        ``_meta.ui`` keys) only to a person with widgets on, and with goals too when
+        ``widget_needs_goals``."""
+        if arguments.model_config.get("extra") == "forbid":
+            raise ValueError(
+                f"{name}: the arguments model sets extra='forbid', but the TypeScript "
+                "server ignores unknown arguments (zod's z.object). Leave extra at its "
+                "default so a call that works today still works."
+            )
+        default = recorded["user"]
+        tool = cls(
+            name=name,
+            title=title,
+            description=description,
+            annotations=mt.ToolAnnotations(**annotations) if annotations else None,
+            parameters=default.input_schema,
+            output_schema=default.output_schema,
+            meta=meta,
+            gate=gate,
+            recorded=recorded,
+            widget_meta=widget_meta,
+            widget_needs_goals=widget_needs_goals,
+        )
+        tool._arguments = arguments
+        tool._handler = handler
+        return tool
+
+    def visible_to(self, viewer: McpViewer) -> bool:
+        return self.gate is None or self.gate in viewer.flags
+
+    def for_viewer(self, viewer: McpViewer) -> RecordedTool:
+        """A copy carrying the schemas of the viewer's token kind and its ``_meta``."""
+        schemas = self.recorded[viewer.kind]
+        meta = dict(self.meta) if self.meta else {}
+        widgets_on = viewer.widgets and (viewer.goals or not self.widget_needs_goals)
+        if widgets_on and self.widget_meta:
+            meta.update(self.widget_meta)
+        return self.model_copy(
+            update={
+                "parameters": schemas.input_schema,
+                "output_schema": schemas.output_schema,
+                "meta": meta or None,
+            }
+        )
+
+    def get_meta(self) -> dict[str, Any]:
+        """``_meta`` exactly as recorded: FastMCP's own ``fastmcp`` key is not added."""
+        return dict(self.meta) if self.meta else {}
+
+    def to_mcp_tool(self, **overrides: Any) -> mt.Tool:
+        return super().to_mcp_tool(**{**overrides, "_meta": self.get_meta() or None})
+
+    def refusal(
+        self, arguments: dict[str, Any], kind: TokenKind
+    ) -> tuple[BaseModel | None, list[tuple[str, str]]]:
+        """The parsed arguments, or the issues that refuse them, for a ``kind`` of viewer.
+
+        The model judges the values; the recorded schema of ``kind`` adds the arguments
+        it requires that the model leaves optional (``user_id`` for the household token).
+        Issues come in the recorded schema's argument order, as zod reports them.
+        """
+        issues: list[tuple[str, str]] = []
+        parsed: BaseModel | None = None
+        try:
+            parsed = self._arguments.model_validate(arguments)
+        except ValidationError as error:
+            issues = pydantic_issues(error)
+        schema = self.recorded[kind].input_schema
+        properties = cast("Mapping[str, Any]", schema.get("properties") or {})
+        reported = {path.split(".")[0] for path, _ in issues}
+        for name in cast("Sequence[str]", schema.get("required") or ()):
+            if name in reported:
+                continue
+            message = _missing_message(properties.get(name), arguments, name)
+            if message is not None:
+                issues.append((name, message))
+        if not issues:
+            return parsed, []
+        order = {name: place for place, name in enumerate(properties)}
+        issues.sort(key=lambda issue: order.get(issue[0].split(".")[0], len(order)))
+        return None, issues
+
+    async def run(self, arguments: dict[str, Any]) -> ToolResult:
+        parsed, issues = self.refusal(arguments, _viewer_kind.get())
+        if parsed is None:
+            return tool_error(validation_text(self.name, issues))
+        try:
+            return self.convert_result(await self._handler(parsed))
+        except ApiError as error:
+            return to_tool_result(error)
+        except Exception as error:
+            # Never FastMCP's "Error calling tool '<name>': ...": the same text a thrown
+            # error has, and the traceback to the log (the agent gets the message only).
+            logger.exception("[mcp] %s raised an unexpected error", self.name)
+            return unexpected_tool_result(error)
+
+
+_ABSENT = object()
+
+
+def _missing_message(
+    schema: Any, arguments: Mapping[str, Any], name: str
+) -> str | None:
+    """Why a required argument is refused as given, in zod's words, or ``None``.
+
+    Absent is ``expected string, received undefined``; a JSON ``null`` is ``received
+    null`` unless the recorded schema of the argument allows null.
+    """
+    value = arguments.get(name, _ABSENT)
+    if value is not _ABSENT and (value is not None or _allows_null(schema)):
+        return None
+    received = "undefined" if value is _ABSENT else "null"
+    kind = (
+        cast("Mapping[str, Any]", schema).get("type")
+        if isinstance(schema, dict)
+        else None
+    )
+    if not isinstance(kind, str):
+        return "Invalid input"
+    return f"Invalid input: expected {_ZOD_TYPES.get(kind, kind)}, received {received}"
+
+
+# zod names a number "number" whether or not it must be whole.
+_ZOD_TYPES = {"integer": "number"}
+
+
+def _allows_null(schema: Any) -> bool:
+    """Whether a recorded JSON schema lets ``null`` through (``anyOf`` with a null...)."""
+    if not isinstance(schema, dict):
+        return True
+    node = cast("Mapping[str, Any]", schema)
+    kind = node.get("type")
+    if kind == "null" or (isinstance(kind, list) and "null" in kind):
+        return True
+    if "const" in node and node["const"] is None:
+        return True
+    if None in cast("Sequence[Any]", node.get("enum") or ()):
+        return True
+    return any(
+        _allows_null(branch)
+        for key in ("anyOf", "oneOf")
+        for branch in cast("Sequence[Any]", node.get(key) or ())
+    )
+
+
+def tool_not_found(name: str) -> MCPError:
+    """The JSON-RPC error the TypeScript server answers for a tool it does not list.
+
+    P2 recorded it for a flag-gated tool called with its flag off: ``-32602`` with
+    ``Tool <name> not found``, an error and not a ``tools/call`` result. A hidden tool and
+    an unknown name get this one answer, in both eras.
+    """
+    return MCPError(code=mt.INVALID_PARAMS, message=f"Tool {name} not found")
+
+
+class ViewerToolsMiddleware(Middleware):
+    """Decide ``tools/list`` and ``tools/call`` per request, from the viewer."""
+
+    def __init__(self, resolve: ViewerResolver) -> None:
+        self._resolve = resolve
+
+    async def _viewer(self) -> McpViewer:
+        try:
+            request = get_http_request()
+        except RuntimeError:
+            return ANONYMOUS
+        return await self._resolve(request)
+
+    async def on_list_tools(
+        self,
+        context: MiddlewareContext[mt.ListToolsRequest],
+        call_next: CallNext[mt.ListToolsRequest, Sequence[Tool]],
+    ) -> Sequence[Tool]:
+        tools = await call_next(context)
+        viewer = await self._viewer()
+        shown: list[Tool] = []
+        for tool in tools:
+            if not isinstance(tool, RecordedTool):
+                shown.append(tool)
+            elif tool.visible_to(viewer):
+                shown.append(tool.for_viewer(viewer))
+        return shown
+
+    async def on_call_tool(
+        self,
+        context: MiddlewareContext[mt.CallToolRequestParams],
+        call_next: CallNext[mt.CallToolRequestParams, ToolResult],
+    ) -> ToolResult:
+        fastmcp_context = context.fastmcp_context
+        if fastmcp_context is None:
+            return await call_next(context)
+        name = context.message.name
+        tool = await fastmcp_context.fastmcp.get_tool(name)
+        if tool is None:
+            raise tool_not_found(name)
+        viewer = await self._viewer()
+        if isinstance(tool, RecordedTool) and not tool.visible_to(viewer):
+            # A hidden tool is refused exactly like a name nobody ever registered.
+            raise tool_not_found(name)
+        token = _viewer_kind.set(viewer.kind)
+        try:
+            return await call_next(context)
+        finally:
+            _viewer_kind.reset(token)
+
+
+def build_mcp(
+    domains: Sequence[Domain], resolve_viewer: ViewerResolver | None = None
+) -> FastMCP:
+    """The one server: every domain's tools, behind the per-viewer middleware."""
+    mcp = FastMCP(
+        "Foodable",
+        version=version(),
+        # Keep the recorded schemas as recorded: no $ref inlining.
+        dereference_schemas=False,
+    )
+    mcp.add_middleware(ViewerToolsMiddleware(resolve_viewer or anonymous_viewer))
+    for domain in domains:
+        if domain.register_tools is not None:
+            domain.register_tools(mcp)
+    return mcp

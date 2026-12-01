@@ -1,0 +1,93 @@
+"""``create_app``: the api's one entry point (I2).
+
+The FastAPI app owns ``/api/v1`` (domain routers, none yet), the health routes and the
+errors; FastMCP's routes are added to the same root app, not mounted, so ``POST /mcp``
+answers 200 without a redirect (Q37).
+"""
+
+import logging
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastmcp.server.http import RequestContextMiddleware
+from fastmcp.utilities.lifespan import combine_lifespans
+from starlette.middleware import Middleware
+
+from foodable_api.core import db
+from foodable_api.core.config import Settings
+from foodable_api.core.errors import install_error_handlers, install_problem_schema
+from foodable_api.core.health import router as health_router
+from foodable_api.core.http import ShutdownGate, middleware_stack
+from foodable_api.core.mcp import ViewerResolver, build_mcp
+from foodable_api.registry import DOMAINS, Domain
+from foodable_api.version import repo_root
+
+logger = logging.getLogger("foodable.app")
+
+# The version of the contract (the paths under /api/v1), not of the release: a release
+# bump must not make ``contract:gen`` produce a diff.
+API_VERSION = "1"
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    domains: Sequence[Domain] | None = None,
+    migrations_dir: Path | None = None,
+    viewer_resolver: ViewerResolver | None = None,
+) -> FastAPI:
+    settings = settings or Settings.from_env()
+    domains = DOMAINS if domains is None else domains
+    gate = ShutdownGate()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        pools = await db.Pools.open(settings.database_url, settings.database_app_url)
+        db.install(pools)
+        app.state.pools = pools
+        try:
+            yield
+        finally:
+            db.uninstall()
+            await pools.close()
+
+    # FastMCP's routes go on the root app (not a Mount, which would answer POST /mcp
+    # with a redirect). Its lifespan starts the session manager; its request-context
+    # middleware makes the request visible to the per-viewer tool middleware.
+    mcp_app = build_mcp(domains, viewer_resolver).http_app(
+        path="/mcp", stateless_http=True, host_origin_protection=False
+    )
+    app = FastAPI(
+        title="Foodable api",
+        version=API_VERSION,
+        lifespan=combine_lifespans(lifespan, mcp_app.lifespan),
+        middleware=[
+            *middleware_stack(settings, gate),
+            Middleware(RequestContextMiddleware),
+        ],
+        # The OpenAPI document is for a developer's machine, not the deploy. There is
+        # no docs page: it loads scripts the content security policy forbids.
+        docs_url=None,
+        redoc_url=None,
+        # No slash redirects: they name http:// behind a TLS proxy (the api sees plain
+        # HTTP from Caddy) and turn a POST into a GET on an edge that upgrades them.
+        # The TypeScript app does not match /mcp/ either, so it is a 404 here too.
+        redirect_slashes=False,
+        openapi_url=None
+        if settings.app_env == "production"
+        else "/api/v1/openapi.json",
+    )
+    app.state.settings = settings
+    app.state.transport_type = mcp_app.state.transport_type
+    app.state.shutdown = gate
+    app.state.migrations_dir = migrations_dir or repo_root() / "db" / "migrations"
+    install_error_handlers(app)
+    install_problem_schema(app)
+    app.include_router(health_router)
+    for domain in domains:
+        if domain.router is not None:
+            app.include_router(domain.router)
+    app.router.routes.extend(mcp_app.routes)
+    return app

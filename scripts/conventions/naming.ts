@@ -8,6 +8,54 @@
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** snake_case: the Python side (apps/api) names folders and files the PEP 8 way (I19). */
 const SNAKE = /^[a-z0-9]+(_[a-z0-9]+)*$/;
+/**
+ * A Python file's stem: snake_case with at most one leading underscore (a private
+ * module, PEP 8 and ruff's N rules allow it), or one of the two dunder names Python
+ * itself looks for.
+ */
+const PY_STEM = /^(?:__init__|__main__|_?[a-z0-9]+(?:_[a-z0-9]+)*)$/;
+
+const API = "apps/api/";
+const API_PACKAGE = "apps/api/foodable_api/";
+const API_TESTS = "apps/api/tests/";
+const API_DOMAINS = `${API_PACKAGE}domains/`;
+
+/** The domains of the api (I2): `domains/<name>/` is one of these and nothing else. */
+export const DOMAIN_NAMES = [
+    "profile",
+    "settings",
+    "goals",
+    "water",
+    "weight",
+    "rules",
+    "household",
+    "foods",
+    "kitchen",
+    "recipes",
+    "nutrition",
+    "notices",
+    "agent",
+    "flags",
+] as const;
+
+/** What a domain package may hold (I2): the same five modules everywhere, plus jobs. */
+export const DOMAIN_MODULES = [
+    "__init__.py",
+    "schemas.py",
+    "service.py",
+    "repository.py",
+    "routes.py",
+    "tools.py",
+    "jobs.py",
+] as const;
+
+/**
+ * Test folders that exercise the api from outside (HTTP, the recorded parity), so their
+ * tests are of no one module. An explicit list: a new folder is not exempt.
+ */
+const BLACK_BOX_TEST_DIRS = ["mcp", "parity"] as const;
+/** Test-only helpers: not tests, so not `test_<name>.py`. */
+const TEST_HELPERS = new Set(["conftest.py", "__init__.py"]);
 
 /**
  * What may follow the name's first dot besides a plain lowercase extension
@@ -91,10 +139,41 @@ export function namingViolations(paths: readonly string[]): string[] {
     const problems: string[] = [];
     for (const path of paths) {
         if (GRANDFATHERED[path] !== undefined) continue;
-        const problem = pathProblem(path);
+        const problem =
+            pathProblem(path) ?? pythonTestMirrorProblem(path, paths);
         if (problem) problems.push(`${path}: ${problem}`);
     }
     return problems;
+}
+
+/**
+ * A Python test is `tests/<path>/test_<name>.py` and tests the module
+ * `foodable_api/<path>/<name>.py` (tests/core/test_errors.py tests core/errors.py,
+ * tests/test_main.py tests main.py), or the private `<path>/_<name>.py`, so the module
+ * must exist. The black-box suites
+ * (BLACK_BOX_TEST_DIRS) and the recorded data are exempt. Needs the whole list, so it
+ * is not part of `pathProblem`.
+ */
+function pythonTestMirrorProblem(
+    path: string,
+    paths: readonly string[],
+): string | null {
+    if (!path.startsWith(API_TESTS) || !path.endsWith(".py")) return null;
+    if (isRecorded(path)) return null;
+    const rel = path.slice(API_TESTS.length);
+    if (rel.startsWith("support/")) return null;
+    const file = rel.split("/").pop()!;
+    if (TEST_HELPERS.has(file)) return null;
+    if (BLACK_BOX_TEST_DIRS.some((d) => rel.startsWith(`${d}/`))) return null;
+    const name = /^test_(.+)\.py$/.exec(file)?.[1];
+    // A misnamed test is reported by `pythonProblem`, once.
+    if (name === undefined) return null;
+    const dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/") + 1) : "";
+    const module = `${API_PACKAGE}${dir}${name}.py`;
+    const privateModule = `${API_PACKAGE}${dir}_${name}.py`;
+    return paths.includes(module) || paths.includes(privateModule)
+        ? null
+        : `${file} tests ${module}, which does not exist (a test lives in tests/<path>/test_<name>.py and tests <path>/<name>.py or <path>/_<name>.py of the package)`;
 }
 
 /** Why `path` breaks the convention, or null. Ignores GRANDFATHERED. */
@@ -108,16 +187,23 @@ export const RECORDED_PREFIXES = [
     "apps/server/tests/parity/pages/",
 ] as const;
 
+function isRecorded(path: string): boolean {
+    return RECORDED_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 export function pathProblem(path: string): string | null {
-    if (RECORDED_PREFIXES.some((prefix) => path.startsWith(prefix)))
-        return null;
+    if (isRecorded(path)) return null;
     if (path.startsWith("db/migrations/")) {
         return MIGRATION.test(path)
             ? null
             : "a migration is db/migrations/<14 digits>_<snake_case>.sql";
     }
+    const python = path.startsWith(API);
+    if (python) {
+        const pyProblem = pythonProblem(path);
+        if (pyProblem) return pyProblem;
+    }
     const segments = path.split("/");
-    const python = path.startsWith("apps/api/");
     const name = python ? SNAKE : KEBAB;
     const style = python ? "snake_case" : "kebab-case";
     const file = segments[segments.length - 1]!;
@@ -133,7 +219,8 @@ export function pathProblem(path: string): string | null {
     // The name is everything before the first dot; the rest is the extension
     // chain (`.db.test.ts`, `.d.ts`, `.test.ts.snap`).
     const stem = file.split(".")[0]!;
-    if (!name.test(stem)) return `file "${file}" is not ${style}`;
+    const stemOk = python && file.endsWith(".py") ? PY_STEM : name;
+    if (!stemOk.test(stem)) return `file "${file}" is not ${style}`;
 
     const test = /^(.*)\.test\.ts$/.exec(file)?.[1];
     if (test !== undefined && !/^[a-z0-9-]+(\.db)?$/.test(test)) {
@@ -144,6 +231,37 @@ export function pathProblem(path: string): string | null {
     const chain = file.slice(stem.length + 1);
     if (file !== stem && !EXTENSION_CHAIN.test(chain)) {
         return `file "${file}" has an unknown suffix ".${chain}": allowed are a plain lowercase extension or ${KNOWN_CHAINS.join(", ")}`;
+    }
+    return null;
+}
+
+/** The api's own rules (I2, I19): the test file name and the domain package's shape. */
+function pythonProblem(path: string): string | null {
+    if (path.startsWith(API_TESTS) && path.endsWith(".py")) {
+        const rel = path.slice(API_TESTS.length);
+        const file = rel.split("/").pop()!;
+        const helper = TEST_HELPERS.has(file) || rel.startsWith("support/");
+        if (!helper && !/^test_[a-z0-9]+(_[a-z0-9]+)*\.py$/.test(file)) {
+            return `test "${file}" is not test_<name>.py`;
+        }
+    }
+    if (path.startsWith(API_DOMAINS)) {
+        const parts = path.slice(API_DOMAINS.length).split("/");
+        if (parts.length === 1) {
+            return parts[0] === "__init__.py"
+                ? null
+                : `"${parts[0]}" is directly in domains/: a domain is domains/<name>/`;
+        }
+        const [domain, ...rest] = parts;
+        if (!(DOMAIN_NAMES as readonly string[]).includes(domain!)) {
+            return `"${domain}" is not a domain of the api: ${DOMAIN_NAMES.join(", ")}`;
+        }
+        if (
+            rest.length !== 1 ||
+            !(DOMAIN_MODULES as readonly string[]).includes(rest[0]!)
+        ) {
+            return `a domain package holds only ${DOMAIN_MODULES.filter((m) => m !== "__init__.py").join(", ")}`;
+        }
     }
     return null;
 }

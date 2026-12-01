@@ -1,0 +1,54 @@
+# One origin in front of the api and the web (I15, Q10, Q26, Q35).
+#
+# The api serves /mcp and /api/v1 today; every other path is the web's, including
+# its own /api/foods/search, /api/log/search and /api/log/meal/:id (only
+# /api/v1/* goes to the api), its sign-in (/approve, /auth/*), OAuth and discovery
+# routes and the export downloads. A path moves to the api in the phase that ports
+# it, and not before: P5 adds the auth, OAuth and discovery paths (/auth/*,
+# /register, /authorize, /approve, /token, /.well-known/*) and P13 adds
+# /exports/*. apps/api/tests/test_main.py fails when this file sends the api a path
+# it has no route for. No health path is routed: the platform checks the api and
+# the web directly.
+#
+# API_UPSTREAM and WEB_UPSTREAM default to the compose service names; on
+# Railway they are the services' private addresses. PORT is where Caddy listens.
+#
+# TRUSTED_PROXIES names the proxies allowed to tell Caddy who the visitor is
+# (X-Real-IP, then X-Forwarded-For), as CIDR ranges or private_ranges. Unset,
+# nobody is trusted and the visitor is the peer that connected: that is right
+# when Caddy faces the internet, and also on a laptop, where Docker's bridge
+# would otherwise count as a private-range proxy and let a visitor pick their own
+# address. Behind a platform's edge set it to the edge's range (Railway:
+# private_ranges), or every visitor shares the edge's address.
+{
+	admin off
+	# TLS ends at the platform's edge (or a load balancer in front of Caddy).
+	auto_https off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:}
+		client_ip_headers X-Real-IP X-Forwarded-For
+	}
+}
+
+:{$PORT:8080} {
+	# Everything but /mcp is compressed; an MCP stream must reach the client as it
+	# is written.
+	@compressible not path /mcp /mcp/*
+	encode @compressible zstd gzip
+
+	@api path /mcp /mcp/* /api/v1/*
+	handle @api {
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			flush_interval -1
+			# The api rate-limits on this address (CLIENT_IP_SOURCE=x-real-ip). It is
+			# the visitor Caddy worked out, never a header the visitor sent.
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:8080} {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}

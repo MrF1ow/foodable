@@ -44,7 +44,9 @@ function git(...args: string[]): string[] {
         .filter((p) => p !== "");
 }
 
-const tracked = (): string[] => git("ls-files");
+/** Tracked files plus new ones that are not ignored, so a file the work adds is judged before the commit. */
+const tracked = (): string[] =>
+    git("ls-files", "--cached", "--others", "--exclude-standard");
 const readJson = async (path: string) =>
     JSON.parse(await Bun.file(join(root, path)).text());
 
@@ -301,7 +303,17 @@ describe("the rules that name paths", () => {
                 /^(apps|packages)\/[^/]+\/package\.json$/.test(f),
         );
         expect(manifests.length).toBeGreaterThanOrEqual(3);
-        for (const manifest of manifests) {
+        // The contract package's one script (`gen`) is run through the root's
+        // `contract:gen`, whose manifest is watched. Watching its own manifest is
+        // the docs phase's (P20) edit to the skill: drop this entry with it.
+        const notYetWatched = new Set(["packages/contract/package.json"]);
+        for (const skipped of notYetWatched) {
+            expect(
+                scriptWatches.some((g) => g.match(skipped)),
+                `the skill now watches ${skipped}#scripts: drop it from notYetWatched`,
+            ).toBe(false);
+        }
+        for (const manifest of manifests.filter((m) => !notYetWatched.has(m))) {
             expect(
                 scriptWatches.some((g) => g.match(manifest)),
                 `the skill does not watch ${manifest}#scripts`,
@@ -757,8 +769,24 @@ describe("the image and the compose file", () => {
 
     test("every workspace's manifest is copied before the install", async () => {
         const lines = await dockerfile();
-        const manifests = tracked().filter((f) =>
-            /^(apps|packages)\/[^/]+\/package\.json$/.test(f),
+        // The contract package is the web's client for the api; nothing in the app
+        // imports it until the web is ported (P15), so the root image, which
+        // production keeps building until P19, installs without its manifest.
+        // The skip ends the moment the app depends on it.
+        const notInRootImage = new Set(["packages/contract/package.json"]);
+        const appManifest = await readJson(`${APP}/package.json`);
+        const appDeps = {
+            ...appManifest.dependencies,
+            ...appManifest.devDependencies,
+        };
+        expect(
+            Object.keys(appDeps),
+            `${APP} depends on @foodable/contract: COPY its manifest in the Dockerfile and drop notInRootImage`,
+        ).not.toContain("@foodable/contract");
+        const manifests = tracked().filter(
+            (f) =>
+                /^(apps|packages)\/[^/]+\/package\.json$/.test(f) &&
+                !notInRootImage.has(f),
         );
         expect(manifests.length).toBeGreaterThanOrEqual(2);
         const install = lines.findIndex((l) => l.startsWith("RUN bun install"));
@@ -903,4 +931,47 @@ describe("tests that scan the tree", () => {
             expect(out).toMatch(/scanned no files|the app tests run from/);
         });
     }
+});
+
+describe("the api's toolchain pins", () => {
+    test("CI and the api image run the same uv, an exact version", async () => {
+        const ci = await Bun.file(
+            join(root, ".github/workflows/ci.yml"),
+        ).text();
+        const image = await Bun.file(
+            join(root, "deploy/Dockerfile.api"),
+        ).text();
+        const inCi =
+            /astral-sh\/setup-uv@[^\n]*\n\s+with:\n\s+version: "([^"]+)"/.exec(
+                ci,
+            )?.[1];
+        const inImage = /COPY --from=ghcr\.io\/astral-sh\/uv:(\S+) /.exec(
+            image,
+        )?.[1];
+        expect(inCi, "no setup-uv version in ci.yml").toMatch(
+            /^\d+\.\d+\.\d+$/,
+        );
+        expect(inImage, "no uv image in Dockerfile.api").toMatch(
+            /^\d+\.\d+\.\d+$/,
+        );
+        expect(inImage).toBe(inCi);
+    });
+});
+
+describe("the api's own wording", () => {
+    test("the deploy files, the api and the contract client do not gender the visitor", () => {
+        const files = tracked().filter(
+            (f) =>
+                /^(deploy\/|packages\/contract\/src\/|apps\/api\/foodable_api\/)/.test(
+                    f,
+                ) && !f.endsWith(".d.ts"),
+        );
+        expect(files.length).toBeGreaterThan(10);
+        const found = files.filter((f) =>
+            /\b(his|him|hers)\b/i.test(readFileSync(join(root, f), "utf8")),
+        );
+        expect(found, 'write "their" for a visitor, not his or her').toEqual(
+            [],
+        );
+    });
 });
