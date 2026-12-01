@@ -10,7 +10,7 @@ import {
     hasActiveTarget,
     MAX_GOAL_G,
     MAX_GOAL_MG,
-} from "../../../mcp/shared.js";
+} from "../../../domain/goal-limits.js";
 
 /** The two text fields, then the targets in the order the form shows them. */
 export const GOALS_FORM_FIELDS = [

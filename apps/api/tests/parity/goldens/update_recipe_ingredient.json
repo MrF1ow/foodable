@@ -1,0 +1,356 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 90,
+        "ingredient_id": "{{id:1}}",
+        "recipe_id": "{{id:2}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe_ingredient#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Rolled oats 90 g",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_ingredients": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  80,
+                  90
+                ]
+              },
+              "key": "{{id:1}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 90,
+        "ingredient_id": {
+          "$ref": "ing"
+        },
+        "recipe_id": {
+          "$ref": "recipe"
+        }
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "ingredient_id": "00000000-0000-4000-8000-06000001869f",
+        "recipe_id": "{{id:1}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_recipe_ingredient#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown ingredient.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 1,
+        "ingredient_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "recipe_id": {
+          "$ref": "recipe"
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "update_recipe_ingredient",
+      "title": "Update Recipe Ingredient",
+      "description": "Update a recipe ingredient amount, unit, or note (for example diced or room temp), or swap its food with food_id (the line keeps its place, note and amount unless you send them). Leave amount null for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "food_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "update_recipe_ingredient",
+      "title": "Update Recipe Ingredient",
+      "description": "Update a recipe ingredient amount, unit, or note (for example diced or room temp), or swap its food with food_id (the line keeps its place, note and amount unless you send them). Leave amount null for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "food_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "update_recipe_ingredient",
+      "title": "Update Recipe Ingredient",
+      "description": "Update a recipe ingredient amount, unit, or note (for example diced or room temp), or swap its food with food_id (the line keeps its place, note and amount unless you send them). Leave amount null for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "food_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "update_recipe_ingredient",
+      "title": "Update Recipe Ingredient",
+      "description": "Update a recipe ingredient amount, unit, or note (for example diced or room temp), or swap its food with food_id (the line keeps its place, note and amount unless you send them). Leave amount null for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "food_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "update_recipe_ingredient",
+      "title": "Update Recipe Ingredient",
+      "description": "Update a recipe ingredient amount, unit, or note (for example diced or room temp), or swap its food with food_id (the line keeps its place, note and amount unless you send them). Leave amount null for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "food_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "update_recipe_ingredient"
+}

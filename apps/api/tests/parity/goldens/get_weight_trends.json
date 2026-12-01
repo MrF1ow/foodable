@@ -1,0 +1,659 @@
+{
+  "calls": [
+    {
+      "args": {
+        "days": 30
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_weight_trends#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Weight trend — {{date:-29}} to {{date:+0}} (3 logged days)\n\nLatest: 183 lb (on {{date:-1}})\nChange over range: -2.2 lb (from 185.2 lb on {{date:-14}})\n\nMoving averages (smoothed):\n  7-day: 183 lb\n  14-day: 183.4 lb\n  30-day: 184 lb\n\nRange:\n  Min: 183 lb (on {{date:-1}})\n  Max: 185.2 lb (on {{date:-14}})\n\nGoal:\n  6.6 lb to lose to reach target of 176.4 lb",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:-14}}",
+                "weight": 185.2
+              },
+              {
+                "date": "{{date:-7}}",
+                "weight": 183.9
+              },
+              {
+                "date": "{{date:-1}}",
+                "weight": 183
+              }
+            ],
+            "default_range": 30,
+            "end_date": "{{date:+0}}",
+            "target": 176.4,
+            "unit": "lb"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_weight_trends",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 30
+      }
+    },
+    {
+      "args": {
+        "days": 0
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_weight_trends#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool get_weight_trends: days: Too small: expected number to be >=2",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "days": 0
+      }
+    },
+    {
+      "args": {
+        "days": 30,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_weight_trends#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Weight trend — {{date:-29}} to {{date:+0}} (1 logged day)\n\nLatest: 61 kg (on {{date:-3}})\nChange over range: 0 kg (from 61 kg on {{date:-3}})\n\nMoving averages (smoothed):\n  7-day: 61 kg\n  14-day: 61 kg\n  30-day: 61 kg\n\nRange:\n  Min: 61 kg (on {{date:-3}})\n  Max: 61 kg (on {{date:-3}})\n\n(Tip: set a target weight with set_nutrition_goals to track progress toward a goal.)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:-3}}",
+                "weight": 61
+              }
+            ],
+            "default_range": 30,
+            "end_date": "{{date:+0}}",
+            "target": null,
+            "unit": "kg"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_weight_trends",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 30,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "days": 30,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_weight_trends#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Weight trend — {{date:-29}} to {{date:+0}} (1 logged day)\n\nLatest: 61 kg (on {{date:-3}})\nChange over range: 0 kg (from 61 kg on {{date:-3}})\n\nMoving averages (smoothed):\n  7-day: 61 kg\n  14-day: 61 kg\n  30-day: 61 kg\n\nRange:\n  Min: 61 kg (on {{date:-3}})\n  Max: 61 kg (on {{date:-3}})\n\n(Tip: set a target weight with set_nutrition_goals to track progress toward a goal.)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:-3}}",
+                "weight": 61
+              }
+            ],
+            "default_range": 30,
+            "end_date": "{{date:+0}}",
+            "target": null,
+            "unit": "kg"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_weight_trends",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 30,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "get_weight_trends",
+      "title": "Get Weight Trends",
+      "description": "Weight trend over a window: latest reading, overall change, 7/14/30-day moving averages (to smooth day-to-day noise), min/max, and progress toward the target weight if one is set. Aggregates multiple weigh-ins per day by averaging. Defaults to the last 30 days ending today.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, max 365).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/weight-trends.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/weight-trends.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "default_range": {
+            "type": "number"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "date",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "end_date",
+          "unit",
+          "target",
+          "default_range",
+          "days"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_weight_trends",
+      "title": "Get Weight Trends",
+      "description": "Weight trend over a window: latest reading, overall change, 7/14/30-day moving averages (to smooth day-to-day noise), min/max, and progress toward the target weight if one is set. Aggregates multiple weigh-ins per day by averaging. Defaults to the last 30 days ending today.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, max 365).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/weight-trends.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/weight-trends.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "default_range": {
+            "type": "number"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "date",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "end_date",
+          "unit",
+          "target",
+          "default_range",
+          "days"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_weight_trends",
+      "title": "Get Weight Trends",
+      "description": "Weight trend over a window: latest reading, overall change, 7/14/30-day moving averages (to smooth day-to-day noise), min/max, and progress toward the target weight if one is set. Aggregates multiple weigh-ins per day by averaging. Defaults to the last 30 days ending today.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, max 365).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/weight-trends.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/weight-trends.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "default_range": {
+            "type": "number"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "date",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "end_date",
+          "unit",
+          "target",
+          "default_range",
+          "days"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_weight_trends",
+      "title": "Get Weight Trends",
+      "description": "Weight trend over a window: latest reading, overall change, 7/14/30-day moving averages (to smooth day-to-day noise), min/max, and progress toward the target weight if one is set. Aggregates multiple weigh-ins per day by averaging. Defaults to the last 30 days ending today.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, max 365).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "default_range": {
+            "type": "number"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "date",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "end_date",
+          "unit",
+          "target",
+          "default_range",
+          "days"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_weight_trends",
+      "title": "Get Weight Trends",
+      "description": "Weight trend over a window: latest reading, overall change, 7/14/30-day moving averages (to smooth day-to-day noise), min/max, and progress toward the target weight if one is set. Aggregates multiple weigh-ins per day by averaging. Defaults to the last 30 days ending today.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, max 365).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/weight-trends.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/weight-trends.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "default_range": {
+            "type": "number"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "date",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "end_date",
+          "unit",
+          "target",
+          "default_range",
+          "days"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_weight_trends"
+}

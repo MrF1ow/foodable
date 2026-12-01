@@ -8,6 +8,7 @@
 // plan and logged meals call `recipeNeeds` and `variantFor` instead of reading
 // the base ingredients directly.
 
+import { newId } from "./ids.js";
 import { familyIdOf, type FoodQuantityFactors } from "./food-quantity.js";
 import { findFoodById, FoodsInputError, type FoodsStore } from "./foods.js";
 import { amountInUnit } from "./linking.js";
@@ -330,7 +331,7 @@ export function createMemoryVariantsStore(): RecipeVariantsStore & {
                         : undefined
                     : earlier;
             const saved: RecipeVariantOverride = {
-                id: existing?.id ?? input.id ?? crypto.randomUUID(),
+                id: existing?.id ?? input.id ?? newId(),
                 householdId: input.householdId,
                 recipeId: input.recipeId,
                 userId: input.userId,
@@ -1297,7 +1298,7 @@ export async function alignChange(
                     ? null
                     : { amount: chosen.amount, unit: chosen.unit ?? "g" };
             target = {
-                id: crypto.randomUUID(),
+                id: newId(),
                 householdId: input.householdId,
                 recipeId: recipe.id,
                 kind: "food",

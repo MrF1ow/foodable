@@ -1,0 +1,26 @@
+[
+  {
+    "client_id": "00000000-0000-4000-8000-150000000001",
+    "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "expires_at": "{{ts:+300d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "last_used_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "token": "sha256:152440aade628852",
+    "user_id": "00000000-0000-4000-8000-010000000004"
+  },
+  {
+    "client_id": "00000000-0000-4000-8000-150000000001",
+    "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "expires_at": "{{ts:+300d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "last_used_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "token": "sha256:6f754ba67a077212",
+    "user_id": "00000000-0000-4000-8000-010000000002"
+  },
+  {
+    "client_id": "00000000-0000-4000-8000-150000000001",
+    "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "expires_at": "{{ts:+300d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "last_used_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+    "token": "sha256:d8b415b68e6235cc",
+    "user_id": "00000000-0000-4000-8000-010000000001"
+  }
+]

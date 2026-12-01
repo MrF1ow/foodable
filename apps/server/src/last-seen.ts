@@ -1,3 +1,4 @@
+import { now as clockNow } from "./domain/clock.js";
 import { touchUserSeen } from "./db/users.js";
 import { createUseRecorder } from "./use-recorder.js";
 
@@ -32,6 +33,6 @@ export function createUserSeenRecorder(deps: UserSeenDeps) {
 
 /** The recorder the site middleware uses. */
 export const recordUserSeen = createUserSeenRecorder({
-    now: () => new Date(),
+    now: () => clockNow(),
     touch: touchUserSeen,
 });

@@ -12,6 +12,7 @@
 // Location is logged and kept in history), not a toast cookie, not a log line,
 // not analytics. The response is no-store. A failure answers without it.
 
+import { now } from "../../domain/clock.js";
 import { Hono } from "hono";
 import { getProfile } from "../../db/profiles.js";
 import { liveRecipesStore } from "../../db/recipes.js";
@@ -19,10 +20,10 @@ import { liveShareLinkStore } from "../../db/share-links.js";
 import {
     createShareLink,
     revokeShareLink,
+    shareLinkUrl,
     ShareLinkInputError,
     type ShareLink,
 } from "../../domain/sharing.js";
-import { shareLinkUrl } from "../../mcp/tools/sharing.js";
 import { getBaseUrl } from "../../url.js";
 import { viewerChromeWithAttention } from "../attention.js";
 import { formText } from "../form.js";
@@ -113,7 +114,7 @@ shareLinkManageRoutes.post(
                     createdBy: userId,
                     expiresInDays: expiry.days,
                 },
-                new Date(),
+                now(),
                 recipes,
             );
         } catch (err) {
@@ -160,7 +161,7 @@ shareLinkManageRoutes.post(
                     createdBy: userId,
                     expiresInDays: expiry.days,
                 },
-                new Date(),
+                now(),
                 liveRecipesStore(),
             );
         } catch (err) {
@@ -210,7 +211,7 @@ shareLinkManageRoutes.post(
             liveShareLinkStore(),
             member.householdId,
             c.req.param("id"),
-            new Date(),
+            now(),
         );
         if (!link) {
             const page = await renderSharedLinksRoute(userId, {

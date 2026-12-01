@@ -1,3 +1,5 @@
+import { now as clockNow } from "../domain/clock.js";
+import { newId } from "../domain/ids.js";
 import { peekSiteMembership } from "../db/actor.js";
 import {
     canManageHousehold,
@@ -7,7 +9,7 @@ import {
     type HouseholdMember,
 } from "../household.js";
 import { can } from "../domain/permissions.js";
-import { type AlcoholDisplay } from "../mcp/shared.js";
+import { type AlcoholDisplay } from "../domain/insights.js";
 import {
     alcoholTrackingEnabledFromProfile,
     getProfile,
@@ -1308,7 +1310,7 @@ export async function renderSettingsAiV2Route(
     const isOwner = can(gate.viewer, "agents.household_switch").ok;
     const profile = await getProfile(viewerUserId);
     const timezone = profile?.timezone?.trim() || "UTC";
-    const now = new Date();
+    const now = clockNow();
     const chrome = await viewerChromeWithAttention(profile, gate.viewer);
     const [connections, allowed, canDelete, entries, members] =
         await Promise.all([
@@ -1764,7 +1766,7 @@ export async function renderSharedLinksRoute(
 export async function listAllRefusalHosts(
     memory: FetchMemoryStore,
     householdId: string,
-    now = new Date(),
+    now = clockNow(),
 ): Promise<string[]> {
     const hosts: string[] = [];
     let after: { refusedAt: string; host: string } | undefined;
@@ -2542,7 +2544,7 @@ export async function renderRecipeDetailRoute(
                     ?.displayName ?? "You",
             version: cookVersion,
             places,
-            submitKey: crypto.randomUUID(),
+            submitKey: newId(),
             open,
             error: open ? opts.error : undefined,
         };

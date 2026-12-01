@@ -1,0 +1,732 @@
+{
+  "calls": [
+    {
+      "args": {
+        "date": "{{date:+0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meals#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "[id: 00000000-0000-4000-8000-0c0000000001]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Scrambled eggs and toast\nCalories: 420\nProtein: 28g\nCarbs: 30g\nFat: 22g\nFiber: 2g\nSugar: 3g\nAlcohol: 0 g (0.0 US drinks)\nCaffeine: 0 mg\nItem: Eggs (3 each) — 215 kcal\nItem: Bread (2 each) — 159 kcal\nNotes: Two slices",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        }
+      }
+    },
+    {
+      "args": {
+        "from": "{{date:-3}}",
+        "to": "{{date:+0}}"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meals#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-1}} (1 meal)\n\n[id: 00000000-0000-4000-8000-0c0000000009]\nTime: {{ts:-1d 18:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: Chicken and rice bowl\nCalories: 620\nProtein: 48g\nCarbs: 68g\nFat: 11g\nFiber: 3g\nSugar: 2g\n\n===\n\n## {{date:+0}} (1 meal)\n\n[id: 00000000-0000-4000-8000-0c0000000008]\nTime: {{ts:+0d 07:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Oatmeal with berries\nCalories: 350\nProtein: 12g\nCarbs: 58g\nFat: 8g\nFiber: 8g\nSugar: 12g",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": {
+          "$date": -3
+        },
+        "to": {
+          "$date": 0
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "not-a-date"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_meals#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid date string: not-a-date",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": "not-a-date"
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meals#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "[id: 00000000-0000-4000-8000-0c0000000008]\nTime: {{ts:+0d 07:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Oatmeal with berries\nCalories: 350\nProtein: 12g\nCarbs: 58g\nFat: 8g\nFiber: 8g\nSugar: 12g",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meals#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "[id: 00000000-0000-4000-8000-0c0000000008]\nTime: {{ts:+0d 07:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Oatmeal with berries\nCalories: 350\nProtein: 12g\nCarbs: 58g\nFat: 8g\nFiber: 8g\nSugar: 12g",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meals#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "[id: {{id:1}}]\nTime: {{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Imported toast\nCalories: 150\nProtein: 5g\nCarbs: 25g\nFat: 3g\n\n---\n\n[id: 00000000-0000-4000-8000-0c0000000001]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Scrambled eggs and toast\nCalories: 420\nProtein: 28g\nCarbs: 30g\nFat: 22g\nFiber: 2g\nSugar: 3g\nCaffeine: 0 mg\nItem: Eggs (3 each) — 215 kcal\nItem: Bread (2 each) — 159 kcal\nNotes: Two slices\n\n---\n\n[id: {{id:2}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: with extra honey\n\n---\n\n[id: {{id:3}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 1 portion Chicken fried rice\nCalories: 353\nProtein: 38.5g\nCarbs: 22.2g\nFat: 11g\nFiber: 0.9g\nSugar: 0.3g\nItem: Chicken fried rice (1 portion) — 352.8 kcal\n\n---\n\n[id: {{id:4}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Egg salad\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\n---\n\n[id: {{id:5}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 100 g Pasta\nCalories: 371\nProtein: 13g\nCarbs: 75g\nFat: 1.5g\nFiber: 3.2g\nSugar: 2.7g\nItem: Pasta (100 g) — 371 kcal",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:6}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_meals#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool get_meals: user_id: Invalid input: expected string, received undefined",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "date": {
+          "$date": 0
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000004"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_meals#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_meals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000004"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_meals#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_meals#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+0}}"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meals#11",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "[id: {{id:1}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nNotes: with butter",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 0
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "get_meals",
+      "title": "Get Meals",
+      "description": "Get logged meals. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range. Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "get_meals",
+      "title": "Get Meals",
+      "description": "Get logged meals. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range. Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "get_meals",
+      "title": "Get Meals",
+      "description": "Get logged meals. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range. Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "get_meals",
+      "title": "Get Meals",
+      "description": "Get logged meals. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range. Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "get_meals",
+      "title": "Get Meals",
+      "description": "Get logged meals. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range. Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "get_meals"
+}

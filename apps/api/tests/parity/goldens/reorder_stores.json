@@ -1,0 +1,906 @@
+{
+  "calls": [
+    {
+      "args": {
+        "ordered_ids": [
+          "00000000-0000-4000-8000-030000000002",
+          "00000000-0000-4000-8000-030000000001",
+          "{{id:1}}"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "reorder_stores#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Stores are now in this order: Trader Joe's, Costco, Aldi Nord. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "changed": true,
+            "stores": [
+              {
+                "id": "00000000-0000-4000-8000-030000000002",
+                "name": "Trader Joe's",
+                "position": 1
+              },
+              {
+                "id": "00000000-0000-4000-8000-030000000001",
+                "name": "Costco",
+                "position": 2
+              },
+              {
+                "id": "{{id:1}}",
+                "name": "Aldi Nord",
+                "position": 3
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000001",
+                      "name": "Costco",
+                      "sort_order": 1
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000001",
+                      "name": "Costco",
+                      "sort_order": 0
+                    },
+                    "table": "grocery_stores"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000002",
+                      "name": "Trader Joe's",
+                      "sort_order": 0
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000002",
+                      "name": "Trader Joe's",
+                      "sort_order": 1
+                    },
+                    "table": "grocery_stores"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:1}}",
+                      "name": "Aldi Nord",
+                      "sort_order": 2
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:1}}",
+                      "name": "Aldi Nord",
+                      "sort_order": 2
+                    },
+                    "table": "grocery_stores"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Reordered the stores: Trader Joe's, Costco, Aldi Nord",
+              "tool": "reorder_stores",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_stores": {
+          "updated": [
+            {
+              "changes": {
+                "sort_order": [
+                  0,
+                  1
+                ]
+              },
+              "key": "00000000-0000-4000-8000-030000000001"
+            },
+            {
+              "changes": {
+                "sort_order": [
+                  1,
+                  0
+                ]
+              },
+              "key": "00000000-0000-4000-8000-030000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "reorder_stores",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ordered_ids": [
+          {
+            "$id": [
+              "store",
+              2
+            ]
+          },
+          {
+            "$id": [
+              "store",
+              1
+            ]
+          },
+          {
+            "$ref": "store"
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "ordered_ids": [
+          "00000000-0000-4000-8000-06000001869f"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "reorder_stores#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown store.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "reorder_stores",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ordered_ids": [
+          {
+            "$id": [
+              "food",
+              99999
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "ordered_ids": [
+          "00000000-0000-4000-8000-030000000001",
+          "00000000-0000-4000-8000-030000000002"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "reorder_stores#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "reorder_stores",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ordered_ids": [
+          {
+            "$id": [
+              "store",
+              1
+            ]
+          },
+          {
+            "$id": [
+              "store",
+              2
+            ]
+          }
+        ]
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "ordered_ids": [
+          "00000000-0000-4000-8000-030000000002",
+          "00000000-0000-4000-8000-030000000001"
+        ]
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "reorder_stores#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: only the household owner or an admin may call this",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "reorder_stores",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ordered_ids": [
+          {
+            "$id": [
+              "store",
+              2
+            ]
+          },
+          {
+            "$id": [
+              "store",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "ordered_ids": [
+          "00000000-0000-4000-8000-030000000001",
+          "00000000-0000-4000-8000-030000000002",
+          "{{id:1}}"
+        ]
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "reorder_stores#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Stores are now in this order: Costco, Trader Joe's, Admin Aldi Nord. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "changed": true,
+            "stores": [
+              {
+                "id": "00000000-0000-4000-8000-030000000001",
+                "name": "Costco",
+                "position": 1
+              },
+              {
+                "id": "00000000-0000-4000-8000-030000000002",
+                "name": "Trader Joe's",
+                "position": 2
+              },
+              {
+                "id": "{{id:1}}",
+                "name": "Admin Aldi Nord",
+                "position": 3
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "member_id": "00000000-0000-4000-8000-010000000002",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000002",
+                      "name": "Trader Joe's",
+                      "sort_order": 1
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000002",
+                      "name": "Trader Joe's",
+                      "sort_order": 0
+                    },
+                    "table": "grocery_stores"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000001",
+                      "name": "Costco",
+                      "sort_order": 0
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-030000000001",
+                      "name": "Costco",
+                      "sort_order": 1
+                    },
+                    "table": "grocery_stores"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:1}}",
+                      "name": "Admin Aldi Nord",
+                      "sort_order": 2
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:1}}",
+                      "name": "Admin Aldi Nord",
+                      "sort_order": 2
+                    },
+                    "table": "grocery_stores"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Reordered the stores: Costco, Trader Joe's, Admin Aldi Nord",
+              "tool": "reorder_stores",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_stores": {
+          "updated": [
+            {
+              "changes": {
+                "sort_order": [
+                  0,
+                  1
+                ]
+              },
+              "key": "00000000-0000-4000-8000-030000000002"
+            },
+            {
+              "changes": {
+                "sort_order": [
+                  1,
+                  0
+                ]
+              },
+              "key": "00000000-0000-4000-8000-030000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "reorder_stores",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ordered_ids": [
+          {
+            "$id": [
+              "store",
+              1
+            ]
+          },
+          {
+            "$id": [
+              "store",
+              2
+            ]
+          },
+          {
+            "$ref": "adminStore"
+          }
+        ]
+      },
+      "switches": {
+        "person": "on"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "reorder_stores",
+      "title": "Reorder Stores",
+      "description": "Put the household's stores in a new order. Pass every store id once, in the order they should appear. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ordered_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ordered_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "reorder_stores",
+      "title": "Reorder Stores",
+      "description": "Put the household's stores in a new order. Pass every store id once, in the order they should appear. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ordered_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ordered_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "reorder_stores",
+      "title": "Reorder Stores",
+      "description": "Put the household's stores in a new order. Pass every store id once, in the order they should appear. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ordered_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ordered_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "reorder_stores",
+      "title": "Reorder Stores",
+      "description": "Put the household's stores in a new order. Pass every store id once, in the order they should appear. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ordered_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ordered_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "reorder_stores",
+      "title": "Reorder Stores",
+      "description": "Put the household's stores in a new order. Pass every store id once, in the order they should appear. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ordered_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ordered_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "reorder_stores"
+}

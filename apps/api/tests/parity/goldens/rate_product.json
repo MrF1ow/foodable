@@ -1,0 +1,3890 @@
+{
+  "calls": [
+    {
+      "args": {
+        "food_id": "00000000-0000-4000-8000-06000000000f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "rate_product#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Not enough data to score (not_enough_data), scored on 0 of 4. Checked: Adam Admin (good) [user_id: 00000000-0000-4000-8000-010000000002], Alice Owner (good) [user_id: 00000000-0000-4000-8000-010000000001], Mia Member (good) [user_id: 00000000-0000-4000-8000-010000000003].",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "breakdown": [
+              {
+                "display": null,
+                "known": false,
+                "label": "Nutri-Score",
+                "part": "nutrition",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Processing",
+                "part": "processing",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Additives",
+                "part": "additives",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Green-Score",
+                "part": "environment",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              }
+            ],
+            "checks": [
+              {
+                "name": "Adam Admin",
+                "notices": [],
+                "reason": "No issues found for this product.",
+                "user_id": "00000000-0000-4000-8000-010000000002",
+                "verdict": "good"
+              },
+              {
+                "name": "Alice Owner",
+                "notices": [
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "71.5 calories, 1780 calories left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "71.5 calories, 1780 calories left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000001",
+                        "kind": "member",
+                        "name": "Alice Owner"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "6.3 g protein, 122 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "6.3 g protein, 122 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000001",
+                        "kind": "member",
+                        "name": "Alice Owner"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.4 g carbs, 220 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.4 g carbs, 220 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000001",
+                        "kind": "member",
+                        "name": "Alice Owner"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "4.8 g fat, 48 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "4.8 g fat, 48 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000001",
+                        "kind": "member",
+                        "name": "Alice Owner"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0 g fiber, 28 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0 g fiber, 28 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000001",
+                        "kind": "member",
+                        "name": "Alice Owner"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.2 g sugar, 47 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.2 g sugar, 47 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000001",
+                        "kind": "member",
+                        "name": "Alice Owner"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  }
+                ],
+                "reason": "Fits today · 71.5 cal toward your 1852 cal",
+                "user_id": "00000000-0000-4000-8000-010000000001",
+                "verdict": "good"
+              },
+              {
+                "name": "Mia Member",
+                "notices": [
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "71.5 calories, 1450 calories left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "71.5 calories, 1450 calories left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "6.3 g protein, 78 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "6.3 g protein, 78 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.4 g carbs, 142 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.4 g carbs, 142 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "4.8 g fat, 52 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "4.8 g fat, 52 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0 g fiber, 17 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0 g fiber, 17 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.2 g sugar, 28 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.2 g sugar, 28 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  }
+                ],
+                "reason": "Fits today · 71.5 cal toward your 1522 cal",
+                "user_id": "00000000-0000-4000-8000-010000000003",
+                "verdict": "good"
+              }
+            ],
+            "found": true,
+            "info_rows": [
+              {
+                "kind": "sugars",
+                "level": "low",
+                "per_100g": 0.4,
+                "status": "good"
+              },
+              {
+                "kind": "saturated-fat",
+                "level": null,
+                "per_100g": null,
+                "status": "warn"
+              }
+            ],
+            "label": "not_enough_data",
+            "missing": [
+              "nutrition",
+              "processing",
+              "additives",
+              "environment"
+            ],
+            "parts_total": 4,
+            "parts_used": 0,
+            "preset": "balanced",
+            "preset_label": "Balanced",
+            "product": {
+              "barcode": "0096619000013",
+              "brand": "Kirkland",
+              "food_id": "00000000-0000-4000-8000-06000000000f",
+              "name": "Kirkland Large Eggs"
+            },
+            "score": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "rate_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$id": [
+            "food",
+            15
+          ]
+        }
+      }
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "rate_product#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Pass exactly one of food_id or barcode.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "rate_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "food_id": "00000000-0000-4000-8000-06000000000f",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "rate_product#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Not enough data to score (not_enough_data), scored on 0 of 4. Checked: Mia Member (good) [user_id: 00000000-0000-4000-8000-010000000003].",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "breakdown": [
+              {
+                "display": null,
+                "known": false,
+                "label": "Nutri-Score",
+                "part": "nutrition",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Processing",
+                "part": "processing",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Additives",
+                "part": "additives",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Green-Score",
+                "part": "environment",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              }
+            ],
+            "checks": [
+              {
+                "name": "Mia Member",
+                "notices": [
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "71.5 calories, 1450 calories left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "71.5 calories, 1450 calories left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "6.3 g protein, 78 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "6.3 g protein, 78 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.4 g carbs, 142 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.4 g carbs, 142 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "4.8 g fat, 52 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "4.8 g fat, 52 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0 g fiber, 17 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0 g fiber, 17 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.2 g sugar, 28 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.2 g sugar, 28 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  }
+                ],
+                "reason": "Fits today · 71.5 cal toward your 1522 cal",
+                "user_id": "00000000-0000-4000-8000-010000000003",
+                "verdict": "good"
+              }
+            ],
+            "found": true,
+            "info_rows": [
+              {
+                "kind": "sugars",
+                "level": "low",
+                "per_100g": 0.4,
+                "status": "good"
+              },
+              {
+                "kind": "saturated-fat",
+                "level": null,
+                "per_100g": null,
+                "status": "warn"
+              }
+            ],
+            "label": "not_enough_data",
+            "missing": [
+              "nutrition",
+              "processing",
+              "additives",
+              "environment"
+            ],
+            "parts_total": 4,
+            "parts_used": 0,
+            "preset": "balanced",
+            "preset_label": "Balanced",
+            "product": {
+              "barcode": "0096619000013",
+              "brand": "Kirkland",
+              "food_id": "00000000-0000-4000-8000-06000000000f",
+              "name": "Kirkland Large Eggs"
+            },
+            "score": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "rate_product",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$id": [
+            "food",
+            15
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "food_id": "00000000-0000-4000-8000-06000000000f",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "rate_product#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Not enough data to score (not_enough_data), scored on 0 of 4. Checked: Mia Member (good) [user_id: 00000000-0000-4000-8000-010000000003].",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "breakdown": [
+              {
+                "display": null,
+                "known": false,
+                "label": "Nutri-Score",
+                "part": "nutrition",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Processing",
+                "part": "processing",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Additives",
+                "part": "additives",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              },
+              {
+                "display": null,
+                "known": false,
+                "label": "Green-Score",
+                "part": "environment",
+                "source": null,
+                "status": null,
+                "value": null,
+                "weight": 0
+              }
+            ],
+            "checks": [
+              {
+                "name": "Mia Member",
+                "notices": [
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "71.5 calories, 1450 calories left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "71.5 calories, 1450 calories left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "6.3 g protein, 78 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "6.3 g protein, 78 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.4 g carbs, 142 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.4 g carbs, 142 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "4.8 g fat, 52 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "4.8 g fat, 52 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0 g fiber, 17 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0 g fiber, 17 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  },
+                  {
+                    "action": null,
+                    "can_dismiss": true,
+                    "code": "food.product_goal",
+                    "detail": "0.2 g sugar, 28 g left today",
+                    "detail_tone": null,
+                    "dismiss": {
+                      "code": "food.product_goal",
+                      "related_id": null,
+                      "subject_id": "00000000-0000-4000-8000-06000000000f",
+                      "subject_kind": "food"
+                    },
+                    "dismiss_label": "Dismiss",
+                    "dot_tone": "dim",
+                    "group_key": "product_checks",
+                    "group_label": "Product checks",
+                    "message": "0.2 g sugar, 28 g left today",
+                    "related": [
+                      {
+                        "id": "00000000-0000-4000-8000-010000000003",
+                        "kind": "member",
+                        "name": "Mia Member"
+                      }
+                    ],
+                    "severity": "info",
+                    "subject": {
+                      "id": "00000000-0000-4000-8000-06000000000f",
+                      "kind": "food",
+                      "recipe_id": null
+                    },
+                    "title": "Kirkland Large Eggs"
+                  }
+                ],
+                "reason": "Fits today · 71.5 cal toward your 1522 cal",
+                "user_id": "00000000-0000-4000-8000-010000000003",
+                "verdict": "good"
+              }
+            ],
+            "found": true,
+            "info_rows": [
+              {
+                "kind": "sugars",
+                "level": "low",
+                "per_100g": 0.4,
+                "status": "good"
+              },
+              {
+                "kind": "saturated-fat",
+                "level": null,
+                "per_100g": null,
+                "status": "warn"
+              }
+            ],
+            "label": "not_enough_data",
+            "missing": [
+              "nutrition",
+              "processing",
+              "additives",
+              "environment"
+            ],
+            "parts_total": 4,
+            "parts_used": 0,
+            "preset": "balanced",
+            "preset_label": "Balanced",
+            "product": {
+              "barcode": "0096619000013",
+              "brand": "Kirkland",
+              "food_id": "00000000-0000-4000-8000-06000000000f",
+              "name": "Kirkland Large Eggs"
+            },
+            "score": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "rate_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$id": [
+            "food",
+            15
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "rate_product",
+      "title": "Rate Product",
+      "description": "Score a packaged product for quality (Nutri-Score, NOVA, additives, environment) and list per-member allergen, trace, goal and dislike notices. Pass food_id for a household catalog product or barcode for a lookup (read from Open Food Facts, cached; never adds it to the catalog). Optional user_id limits checks to one member.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "description": "Household catalog food id.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "barcode": {
+            "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/product-score.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/product-score.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "food_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "barcode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "food_id",
+              "barcode",
+              "name",
+              "brand"
+            ],
+            "additionalProperties": false
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "good",
+              "middling",
+              "poor",
+              "not_enough_data"
+            ]
+          },
+          "preset": {
+            "type": "string"
+          },
+          "preset_label": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "nutrition",
+                    "processing",
+                    "additives",
+                    "environment"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warn",
+                        "over"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "part",
+                "value",
+                "weight",
+                "known",
+                "source",
+                "label",
+                "display",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts_used": {
+            "type": "number"
+          },
+          "parts_total": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "nutrition",
+                "processing",
+                "additives",
+                "environment"
+              ]
+            }
+          },
+          "info_rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sugars",
+                    "saturated-fat"
+                  ]
+                },
+                "per_100g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "moderate",
+                        "high"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "warn",
+                    "over"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "per_100g",
+                "level",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "fridge.expired",
+                          "fridge.expiring",
+                          "grocery.allergen",
+                          "recipe.allergen",
+                          "recipe.no_food",
+                          "recipe.no_amount",
+                          "recipe.no_nutrition",
+                          "recipe.partial_nutrition",
+                          "recipe.unknown_unit",
+                          "recipe.missing_grams_per_each",
+                          "recipe.missing_grams_per_ml",
+                          "food.possible_duplicate",
+                          "food.product_allergen",
+                          "food.product_trace",
+                          "food.product_gluten",
+                          "food.product_goal",
+                          "food.product_dislike",
+                          "grocery.restocked",
+                          "grocery.running_low",
+                          "plan.missing_ingredient",
+                          "nutrition.weigh_in_due"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "block",
+                          "warn",
+                          "info"
+                        ],
+                        "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "recipe_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "recipe_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "related": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "message": {
+                        "type": "string",
+                        "description": "Full sentence for the model and UI, from the notice registry."
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group_key": {
+                        "type": "string"
+                      },
+                      "group_label": {
+                        "type": "string"
+                      },
+                      "dot_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "detail_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "can_dismiss": {
+                        "type": "boolean"
+                      },
+                      "dismiss_label": {
+                        "type": "string"
+                      },
+                      "dismiss": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "subject_kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "subject_id": {
+                                "type": "string"
+                              },
+                              "related_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "subject_kind",
+                              "subject_id",
+                              "related_id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "severity",
+                      "subject",
+                      "related",
+                      "message",
+                      "action",
+                      "title",
+                      "detail",
+                      "group_key",
+                      "group_label",
+                      "dot_tone",
+                      "detail_tone",
+                      "can_dismiss",
+                      "dismiss_label",
+                      "dismiss"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "careful",
+                    "avoid"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "name",
+                "notices",
+                "verdict",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "found",
+          "product",
+          "score",
+          "label",
+          "preset",
+          "preset_label",
+          "breakdown",
+          "parts_used",
+          "parts_total",
+          "missing",
+          "info_rows",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "rate_product",
+      "title": "Rate Product",
+      "description": "Score a packaged product for quality (Nutri-Score, NOVA, additives, environment) and list per-member allergen, trace, goal and dislike notices. Pass food_id for a household catalog product or barcode for a lookup (read from Open Food Facts, cached; never adds it to the catalog). Optional user_id limits checks to one member.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "description": "Household catalog food id.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "barcode": {
+            "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/product-score.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/product-score.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "food_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "barcode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "food_id",
+              "barcode",
+              "name",
+              "brand"
+            ],
+            "additionalProperties": false
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "good",
+              "middling",
+              "poor",
+              "not_enough_data"
+            ]
+          },
+          "preset": {
+            "type": "string"
+          },
+          "preset_label": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "nutrition",
+                    "processing",
+                    "additives",
+                    "environment"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warn",
+                        "over"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "part",
+                "value",
+                "weight",
+                "known",
+                "source",
+                "label",
+                "display",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts_used": {
+            "type": "number"
+          },
+          "parts_total": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "nutrition",
+                "processing",
+                "additives",
+                "environment"
+              ]
+            }
+          },
+          "info_rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sugars",
+                    "saturated-fat"
+                  ]
+                },
+                "per_100g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "moderate",
+                        "high"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "warn",
+                    "over"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "per_100g",
+                "level",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "fridge.expired",
+                          "fridge.expiring",
+                          "grocery.allergen",
+                          "recipe.allergen",
+                          "recipe.no_food",
+                          "recipe.no_amount",
+                          "recipe.no_nutrition",
+                          "recipe.partial_nutrition",
+                          "recipe.unknown_unit",
+                          "recipe.missing_grams_per_each",
+                          "recipe.missing_grams_per_ml",
+                          "food.possible_duplicate",
+                          "food.product_allergen",
+                          "food.product_trace",
+                          "food.product_gluten",
+                          "food.product_goal",
+                          "food.product_dislike",
+                          "grocery.restocked",
+                          "grocery.running_low",
+                          "plan.missing_ingredient",
+                          "nutrition.weigh_in_due"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "block",
+                          "warn",
+                          "info"
+                        ],
+                        "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "recipe_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "recipe_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "related": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "message": {
+                        "type": "string",
+                        "description": "Full sentence for the model and UI, from the notice registry."
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group_key": {
+                        "type": "string"
+                      },
+                      "group_label": {
+                        "type": "string"
+                      },
+                      "dot_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "detail_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "can_dismiss": {
+                        "type": "boolean"
+                      },
+                      "dismiss_label": {
+                        "type": "string"
+                      },
+                      "dismiss": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "subject_kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "subject_id": {
+                                "type": "string"
+                              },
+                              "related_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "subject_kind",
+                              "subject_id",
+                              "related_id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "severity",
+                      "subject",
+                      "related",
+                      "message",
+                      "action",
+                      "title",
+                      "detail",
+                      "group_key",
+                      "group_label",
+                      "dot_tone",
+                      "detail_tone",
+                      "can_dismiss",
+                      "dismiss_label",
+                      "dismiss"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "careful",
+                    "avoid"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "name",
+                "notices",
+                "verdict",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "found",
+          "product",
+          "score",
+          "label",
+          "preset",
+          "preset_label",
+          "breakdown",
+          "parts_used",
+          "parts_total",
+          "missing",
+          "info_rows",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "rate_product",
+      "title": "Rate Product",
+      "description": "Score a packaged product for quality (Nutri-Score, NOVA, additives, environment) and list per-member allergen, trace, goal and dislike notices. Pass food_id for a household catalog product or barcode for a lookup (read from Open Food Facts, cached; never adds it to the catalog). Optional user_id limits checks to one member.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "description": "Household catalog food id.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "barcode": {
+            "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/product-score.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/product-score.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "food_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "barcode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "food_id",
+              "barcode",
+              "name",
+              "brand"
+            ],
+            "additionalProperties": false
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "good",
+              "middling",
+              "poor",
+              "not_enough_data"
+            ]
+          },
+          "preset": {
+            "type": "string"
+          },
+          "preset_label": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "nutrition",
+                    "processing",
+                    "additives",
+                    "environment"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warn",
+                        "over"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "part",
+                "value",
+                "weight",
+                "known",
+                "source",
+                "label",
+                "display",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts_used": {
+            "type": "number"
+          },
+          "parts_total": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "nutrition",
+                "processing",
+                "additives",
+                "environment"
+              ]
+            }
+          },
+          "info_rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sugars",
+                    "saturated-fat"
+                  ]
+                },
+                "per_100g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "moderate",
+                        "high"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "warn",
+                    "over"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "per_100g",
+                "level",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "fridge.expired",
+                          "fridge.expiring",
+                          "grocery.allergen",
+                          "recipe.allergen",
+                          "recipe.no_food",
+                          "recipe.no_amount",
+                          "recipe.no_nutrition",
+                          "recipe.partial_nutrition",
+                          "recipe.unknown_unit",
+                          "recipe.missing_grams_per_each",
+                          "recipe.missing_grams_per_ml",
+                          "food.possible_duplicate",
+                          "food.product_allergen",
+                          "food.product_trace",
+                          "food.product_gluten",
+                          "food.product_goal",
+                          "food.product_dislike",
+                          "grocery.restocked",
+                          "grocery.running_low",
+                          "plan.missing_ingredient",
+                          "nutrition.weigh_in_due"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "block",
+                          "warn",
+                          "info"
+                        ],
+                        "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "recipe_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "recipe_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "related": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "message": {
+                        "type": "string",
+                        "description": "Full sentence for the model and UI, from the notice registry."
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group_key": {
+                        "type": "string"
+                      },
+                      "group_label": {
+                        "type": "string"
+                      },
+                      "dot_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "detail_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "can_dismiss": {
+                        "type": "boolean"
+                      },
+                      "dismiss_label": {
+                        "type": "string"
+                      },
+                      "dismiss": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "subject_kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "subject_id": {
+                                "type": "string"
+                              },
+                              "related_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "subject_kind",
+                              "subject_id",
+                              "related_id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "severity",
+                      "subject",
+                      "related",
+                      "message",
+                      "action",
+                      "title",
+                      "detail",
+                      "group_key",
+                      "group_label",
+                      "dot_tone",
+                      "detail_tone",
+                      "can_dismiss",
+                      "dismiss_label",
+                      "dismiss"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "careful",
+                    "avoid"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "name",
+                "notices",
+                "verdict",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "found",
+          "product",
+          "score",
+          "label",
+          "preset",
+          "preset_label",
+          "breakdown",
+          "parts_used",
+          "parts_total",
+          "missing",
+          "info_rows",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "rate_product",
+      "title": "Rate Product",
+      "description": "Score a packaged product for quality (Nutri-Score, NOVA, additives, environment) and list per-member allergen, trace, goal and dislike notices. Pass food_id for a household catalog product or barcode for a lookup (read from Open Food Facts, cached; never adds it to the catalog). Optional user_id limits checks to one member.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "description": "Household catalog food id.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "barcode": {
+            "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "food_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "barcode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "food_id",
+              "barcode",
+              "name",
+              "brand"
+            ],
+            "additionalProperties": false
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "good",
+              "middling",
+              "poor",
+              "not_enough_data"
+            ]
+          },
+          "preset": {
+            "type": "string"
+          },
+          "preset_label": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "nutrition",
+                    "processing",
+                    "additives",
+                    "environment"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warn",
+                        "over"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "part",
+                "value",
+                "weight",
+                "known",
+                "source",
+                "label",
+                "display",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts_used": {
+            "type": "number"
+          },
+          "parts_total": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "nutrition",
+                "processing",
+                "additives",
+                "environment"
+              ]
+            }
+          },
+          "info_rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sugars",
+                    "saturated-fat"
+                  ]
+                },
+                "per_100g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "moderate",
+                        "high"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "warn",
+                    "over"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "per_100g",
+                "level",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "fridge.expired",
+                          "fridge.expiring",
+                          "grocery.allergen",
+                          "recipe.allergen",
+                          "recipe.no_food",
+                          "recipe.no_amount",
+                          "recipe.no_nutrition",
+                          "recipe.partial_nutrition",
+                          "recipe.unknown_unit",
+                          "recipe.missing_grams_per_each",
+                          "recipe.missing_grams_per_ml",
+                          "food.possible_duplicate",
+                          "food.product_allergen",
+                          "food.product_trace",
+                          "food.product_gluten",
+                          "food.product_goal",
+                          "food.product_dislike",
+                          "grocery.restocked",
+                          "grocery.running_low",
+                          "plan.missing_ingredient",
+                          "nutrition.weigh_in_due"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "block",
+                          "warn",
+                          "info"
+                        ],
+                        "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "recipe_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "recipe_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "related": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "message": {
+                        "type": "string",
+                        "description": "Full sentence for the model and UI, from the notice registry."
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group_key": {
+                        "type": "string"
+                      },
+                      "group_label": {
+                        "type": "string"
+                      },
+                      "dot_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "detail_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "can_dismiss": {
+                        "type": "boolean"
+                      },
+                      "dismiss_label": {
+                        "type": "string"
+                      },
+                      "dismiss": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "subject_kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "subject_id": {
+                                "type": "string"
+                              },
+                              "related_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "subject_kind",
+                              "subject_id",
+                              "related_id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "severity",
+                      "subject",
+                      "related",
+                      "message",
+                      "action",
+                      "title",
+                      "detail",
+                      "group_key",
+                      "group_label",
+                      "dot_tone",
+                      "detail_tone",
+                      "can_dismiss",
+                      "dismiss_label",
+                      "dismiss"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "careful",
+                    "avoid"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "name",
+                "notices",
+                "verdict",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "found",
+          "product",
+          "score",
+          "label",
+          "preset",
+          "preset_label",
+          "breakdown",
+          "parts_used",
+          "parts_total",
+          "missing",
+          "info_rows",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "rate_product",
+      "title": "Rate Product",
+      "description": "Score a packaged product for quality (Nutri-Score, NOVA, additives, environment) and list per-member allergen, trace, goal and dislike notices. Pass food_id for a household catalog product or barcode for a lookup (read from Open Food Facts, cached; never adds it to the catalog). Optional user_id limits checks to one member.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "description": "Household catalog food id.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "barcode": {
+            "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/product-score.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/product-score.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "food_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "barcode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "food_id",
+              "barcode",
+              "name",
+              "brand"
+            ],
+            "additionalProperties": false
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "good",
+              "middling",
+              "poor",
+              "not_enough_data"
+            ]
+          },
+          "preset": {
+            "type": "string"
+          },
+          "preset_label": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "nutrition",
+                    "processing",
+                    "additives",
+                    "environment"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warn",
+                        "over"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "part",
+                "value",
+                "weight",
+                "known",
+                "source",
+                "label",
+                "display",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts_used": {
+            "type": "number"
+          },
+          "parts_total": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "nutrition",
+                "processing",
+                "additives",
+                "environment"
+              ]
+            }
+          },
+          "info_rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sugars",
+                    "saturated-fat"
+                  ]
+                },
+                "per_100g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "moderate",
+                        "high"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "warn",
+                    "over"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "per_100g",
+                "level",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "fridge.expired",
+                          "fridge.expiring",
+                          "grocery.allergen",
+                          "recipe.allergen",
+                          "recipe.no_food",
+                          "recipe.no_amount",
+                          "recipe.no_nutrition",
+                          "recipe.partial_nutrition",
+                          "recipe.unknown_unit",
+                          "recipe.missing_grams_per_each",
+                          "recipe.missing_grams_per_ml",
+                          "food.possible_duplicate",
+                          "food.product_allergen",
+                          "food.product_trace",
+                          "food.product_gluten",
+                          "food.product_goal",
+                          "food.product_dislike",
+                          "grocery.restocked",
+                          "grocery.running_low",
+                          "plan.missing_ingredient",
+                          "nutrition.weigh_in_due"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "block",
+                          "warn",
+                          "info"
+                        ],
+                        "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "recipe_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "recipe_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "related": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "message": {
+                        "type": "string",
+                        "description": "Full sentence for the model and UI, from the notice registry."
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group_key": {
+                        "type": "string"
+                      },
+                      "group_label": {
+                        "type": "string"
+                      },
+                      "dot_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "detail_tone": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "warn",
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "can_dismiss": {
+                        "type": "boolean"
+                      },
+                      "dismiss_label": {
+                        "type": "string"
+                      },
+                      "dismiss": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "subject_kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "subject_id": {
+                                "type": "string"
+                              },
+                              "related_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "subject_kind",
+                              "subject_id",
+                              "related_id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "severity",
+                      "subject",
+                      "related",
+                      "message",
+                      "action",
+                      "title",
+                      "detail",
+                      "group_key",
+                      "group_label",
+                      "dot_tone",
+                      "detail_tone",
+                      "can_dismiss",
+                      "dismiss_label",
+                      "dismiss"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "careful",
+                    "avoid"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "name",
+                "notices",
+                "verdict",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "found",
+          "product",
+          "score",
+          "label",
+          "preset",
+          "preset_label",
+          "breakdown",
+          "parts_used",
+          "parts_total",
+          "missing",
+          "info_rows",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "rate_product"
+}

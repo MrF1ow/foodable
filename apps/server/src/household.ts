@@ -1,3 +1,5 @@
+import { now as clockNow } from "./domain/clock.js";
+import { newId } from "./domain/ids.js";
 import type { AuthContext } from "./auth-context.js";
 import { MIN_PASSWORD_LENGTH } from "./domain/auth.js";
 import { can, type Action } from "./domain/permissions.js";
@@ -283,7 +285,7 @@ export function householdTimezone(
 export function householdTodayAt(
     prefs: Pick<HouseholdPreferences, "timezone">,
     ownerProfile: { timezone: string | null } | null | undefined,
-    now: Date = new Date(),
+    now: Date = clockNow(),
 ): string {
     return dateInTz(now, householdTimezone(prefs, ownerProfile));
 }
@@ -546,7 +548,7 @@ export function createHousehold(
     if (store.getHousehold() != null) {
         throw new HouseholdAlreadyExistsError();
     }
-    const householdId = crypto.randomUUID();
+    const householdId = newId();
     store.insertHousehold({
         id: householdId,
         name,

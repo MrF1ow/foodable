@@ -1,3 +1,4 @@
+import { now as clockNow, nowMs } from "../domain/clock.js";
 import {
     combineBearerLookups,
     hashHouseholdToken,
@@ -32,7 +33,7 @@ export async function storeToken(
     clientId: string | null = null,
 ): Promise<void> {
     const expiresAt = new Date(
-        Date.now() + 365 * 24 * 60 * 60 * 1000,
+        nowMs() + 365 * 24 * 60 * 60 * 1000,
     ).toISOString();
 
     const payload = {
@@ -114,7 +115,7 @@ export function oauthTokenLookupQuery(tx: Tx, token: string, now: string) {
 
 async function lookupOauthToken(token: string): Promise<OauthTokenLookup> {
     try {
-        const now = new Date().toISOString();
+        const now = clockNow().toISOString();
         const data = await run(async (tx) => {
             return await maybeOne<{
                 user_id: string;
@@ -187,7 +188,7 @@ export async function storeAuthCode(
     codeChallenge?: string,
     clientId: string | null = null,
 ): Promise<void> {
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const expiresAt = new Date(nowMs() + 10 * 60 * 1000).toISOString();
 
     await run(async (tx) => {
         try {
@@ -227,7 +228,7 @@ export interface AuthCodeData {
 export async function consumeAuthCode(
     code: string,
 ): Promise<AuthCodeData | null> {
-    const now = new Date().toISOString();
+    const now = clockNow().toISOString();
 
     return run(async (tx) => {
         const data = await maybeOne<AuthCodeData>(
@@ -252,7 +253,7 @@ export async function storeRefreshToken(
     clientId: string | null = null,
 ): Promise<void> {
     const expiresAt = new Date(
-        Date.now() + 365 * 24 * 60 * 60 * 1000,
+        nowMs() + 365 * 24 * 60 * 60 * 1000,
     ).toISOString();
 
     await run(async (tx) => {
@@ -276,7 +277,7 @@ export async function storeRefreshToken(
 export async function consumeRefreshToken(
     token: string,
 ): Promise<{ userId: string; clientId: string | null } | null> {
-    const now = new Date().toISOString();
+    const now = clockNow().toISOString();
 
     return run(async (tx) => {
         const data = await maybeOne<{
@@ -325,7 +326,7 @@ async function withLockedOwner<T>(
     value: string,
     exchange: () => Promise<T>,
 ): Promise<T | null> {
-    const now = new Date().toISOString();
+    const now = clockNow().toISOString();
     return runAsSystem(label, () =>
         run(async (tx) => {
             const owner = await maybeOne<{ user_id: string }>(
@@ -515,7 +516,7 @@ export interface AiConnection {
  * clients carry no per-member policy; the user id filter is the scope.
  */
 export async function listConnections(userId: string): Promise<AiConnection[]> {
-    const now = new Date().toISOString();
+    const now = clockNow().toISOString();
     return runAsSystem("list ai connections", () =>
         run(async (tx) => {
             const found = await rows<{

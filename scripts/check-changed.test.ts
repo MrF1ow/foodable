@@ -38,6 +38,8 @@ const FILES = [
     "scripts/conventions/conventions.test.ts",
     "scripts/conventions/skills.test.ts",
     "apps/server/src/fetch-safe.test.ts",
+    "apps/server/tests/parity/goldens.test.ts",
+    "apps/server/tests/parity/pages.test.ts",
     "apps/server/src/flags.test.ts",
     "apps/server/src/web/routes/fridge.test.ts",
     "apps/server/src/web/routes/fridge.ts",
@@ -253,6 +255,21 @@ describe("changedChecks", () => {
         expect(
             ids(run(["apps/server/public/widgets/src/templates/fridge.html"])),
         ).not.toContain("typecheck");
+    });
+
+    test("the parity recordings and their inputs map to the parity tests", () => {
+        for (const path of [
+            "scripts/parity/seed.sql",
+            "scripts/parity/calls.ts",
+            "apps/api/tests/parity/goldens/get_meals.json",
+            "apps/api/tests/fixtures/passwords.json",
+            "apps/server/tests/parity/pages/index.owner.html",
+            "apps/server/tests/parity/assets.json",
+        ]) {
+            const cmd = byId(run([path]), "test").cmd;
+            expect(cmd).toContain("apps/server/tests/parity/goldens.test.ts");
+            expect(cmd).toContain("apps/server/tests/parity/pages.test.ts");
+        }
     });
 
     test("src/tokens.ts and src/brand.ts map to their tests", () => {

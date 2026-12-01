@@ -43,6 +43,7 @@ import * as actualLoadersToday from "../loaders-today.js";
 import { buildPreviewTodayView } from "../pages/v2/today.js";
 import { createMemoryPlansStore } from "../../domain/plan.js";
 import { addPlanDays } from "../../domain/plan-week.js";
+import { PARITY_NOW_ENV } from "../../domain/clock.js";
 import { dateInTz } from "../../domain/tz.js";
 import { createGroceryStore } from "../../domain/settings.js";
 import { PLAN_UNKNOWN_LINE_NOTE, TOASTS } from "../../copy/toasts.js";
@@ -3924,12 +3925,24 @@ describe("drafts in the app", () => {
 
     test("a draft's expiry is the household's local day, on its page and in the list", async () => {
         db.ownerTimezone = "America/New_York";
-        const id = await draftOf({ expiresAt: "2026-12-01T02:00:00.000Z" });
-        const page = (await renderRecipeDetailRoute(ALICE, id)).html;
-        expect(page).toContain("deleted on Mon 30 Nov");
-        expect(page).not.toContain("2026-12-01");
-        const list = (await renderRecipesListPage(ALICE, {})).html;
-        expect(list).toContain("deleted Mon 30 Nov unless saved");
+        // The page lists days from today on, and the draft's UTC expiry is the
+        // string it must not show. Run on 2026-11-30 (New York) or 2026-12-01
+        // (UTC) the page itself names 2026-12-01, so the test passed on every
+        // day but those. Pin today, through the clock seam, to a day well
+        // before the expiry.
+        const was = process.env[PARITY_NOW_ENV];
+        process.env[PARITY_NOW_ENV] = "2026-11-20T15:00:00.000Z";
+        try {
+            const id = await draftOf({ expiresAt: "2026-12-01T02:00:00.000Z" });
+            const page = (await renderRecipeDetailRoute(ALICE, id)).html;
+            expect(page).toContain("deleted on Mon 30 Nov");
+            expect(page).not.toContain("2026-12-01");
+            const list = (await renderRecipesListPage(ALICE, {})).html;
+            expect(list).toContain("deleted Mon 30 Nov unless saved");
+        } finally {
+            if (was === undefined) delete process.env[PARITY_NOW_ENV];
+            else process.env[PARITY_NOW_ENV] = was;
+        }
     });
 
     test("with only drafts, the list does not say there are no recipes", async () => {

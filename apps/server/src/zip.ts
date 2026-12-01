@@ -1,3 +1,4 @@
+import { now } from "./domain/clock.js";
 /**
  * A minimal, dependency-free ZIP writer.
  *
@@ -121,7 +122,7 @@ interface PreparedEntry {
  */
 export function buildZip(
     entries: ZipEntry[],
-    modifiedAt: Date = new Date(),
+    modifiedAt: Date = now(),
 ): Uint8Array {
     const { time: dosTime, date: dosDate } = dosDateTime(modifiedAt);
 

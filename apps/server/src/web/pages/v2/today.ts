@@ -1,3 +1,4 @@
+import { newId } from "../../../domain/ids.js";
 import type { NutritionGoals } from "../../../db/nutrition.js";
 import type { Meal } from "../../../db/nutrition.js";
 import { activeCalorieGoal } from "../../../domain/insights.js";
@@ -340,7 +341,7 @@ function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
                         {
                             kind: "post",
                             label: "Again",
-                            ...again(crypto.randomUUID()),
+                            ...again(newId()),
                         },
                         { kind: "opens", label: "Edit", sheetId },
                         { kind: "destructive", label: "Delete", ...del },
@@ -349,7 +350,7 @@ function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
             },
             swipe: {
                 left: { label: "Delete", form: del },
-                right: { label: "Again", form: again(crypto.randomUUID()) },
+                right: { label: "Again", form: again(newId()) },
             },
         }),
     );

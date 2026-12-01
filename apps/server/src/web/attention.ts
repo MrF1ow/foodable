@@ -1,3 +1,4 @@
+import { now as clockNow } from "../domain/clock.js";
 import { householdClock, householdToday } from "../db/restock.js";
 import {
     liveNoticesForDeps,
@@ -231,7 +232,7 @@ export async function loadInbox(
 export async function loadNotificationsUnread(
     viewer: Pick<HouseholdMember, "householdId" | "userId">,
     deps: InboxReadDeps = liveInboxReadDeps(),
-    now: Date = new Date(),
+    now: Date = clockNow(),
 ): Promise<boolean> {
     try {
         const inbox = await loadInbox(deps, viewer, {

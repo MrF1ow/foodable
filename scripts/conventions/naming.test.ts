@@ -22,6 +22,31 @@ function trackedPaths(): string[] {
 }
 
 describe("namingViolations", () => {
+    test("the Python side (apps/api) is snake_case, and kebab-case there is refused", () => {
+        expect(
+            namingViolations([
+                "apps/api/tests/parity/goldens/add_fridge_item.json",
+                "apps/api/tests/parity/test_parity.py",
+                "apps/api/foodable_api/domains/kitchen/service.py",
+            ]),
+        ).toEqual([]);
+        expect(
+            pathProblem("apps/api/foodable_api/core/rate-limit.py"),
+        ).toContain("snake_case");
+        // Recorded parity data mirrors tool names, URL paths and viewer ids.
+        expect(
+            pathProblem(
+                "apps/server/tests/parity/pages/api/foods/search/milk.owner.html",
+            ),
+        ).toBeNull();
+        expect(
+            pathProblem("apps/api/tests/parity/goldens/oauth/token-use.json"),
+        ).toBeNull();
+        expect(
+            pathProblem("apps/server/src/domain/add_fridge_item.ts"),
+        ).toContain("kebab-case");
+    });
+
     test("accepts kebab-case folders and files, dotted test names and the well-known files", () => {
         expect(
             namingViolations([

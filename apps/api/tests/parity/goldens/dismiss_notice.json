@@ -1,0 +1,838 @@
+{
+  "calls": [
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-0e0000000001",
+        "scope": "me"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "dismiss_notice#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Dismissed for you.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "dismissed": true
+          }
+        }
+      },
+      "rows": {
+        "notifications": {
+          "updated": [
+            {
+              "changes": {
+                "dismissed_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ],
+                "dismissed_by": [
+                  null,
+                  "00000000-0000-4000-8000-010000000001"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0e0000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "notification",
+            1
+          ]
+        },
+        "scope": "me"
+      }
+    },
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "dismiss_notice#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No such notification.",
+              "type": "text"
+            }
+          ],
+          "isError": true,
+          "structuredContent": {
+            "dismissed": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-0e0000000005",
+        "scope": "everyone"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "dismiss_notice#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true,
+          "structuredContent": {
+            "dismissed": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "notification",
+            5
+          ]
+        },
+        "scope": "everyone"
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-0e0000000006",
+        "scope": "everyone"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "dismiss_notice#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "An agent can do no more than the person it acts for can in the app. Only the household owner or an admin can do that. Nothing was changed. Tell the person to make this change in the app, or to ask the household owner or an admin.",
+              "type": "text"
+            }
+          ],
+          "isError": true,
+          "structuredContent": {
+            "dismissed": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "notification",
+            6
+          ]
+        },
+        "scope": "everyone"
+      }
+    },
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-0e0000000002"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "dismiss_notice#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "That notification belongs to someone else.",
+              "type": "text"
+            }
+          ],
+          "isError": true,
+          "structuredContent": {
+            "dismissed": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "notification",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-0e0000000006"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "dismiss_notice#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "That notification belongs to someone else.",
+              "type": "text"
+            }
+          ],
+          "isError": true,
+          "structuredContent": {
+            "dismissed": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "notification",
+            6
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "notification_id": "00000000-0000-4000-8000-0e0000000006",
+        "scope": "me"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "dismiss_notice#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Dismissed for you.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "dismissed": true
+          }
+        }
+      },
+      "rows": {
+        "notifications": {
+          "updated": [
+            {
+              "changes": {
+                "dismissed_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ],
+                "dismissed_by": [
+                  null,
+                  "00000000-0000-4000-8000-010000000003"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0e0000000006"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$id": [
+            "notification",
+            6
+          ]
+        },
+        "scope": "me"
+      }
+    },
+    {
+      "args": {
+        "notification_id": "{{id:1}}",
+        "scope": "everyone"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "dismiss_notice#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Dismissed for everyone. The household can undo this for 24 hours in Settings › AI connections, unless someone has changed their copy since.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "dismissed": true
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "member_id": "00000000-0000-4000-8000-010000000002",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "code": "fridge.expiring",
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "dismissed_by": "00000000-0000-4000-8000-010000000002",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:3}}",
+                      "related_key": "",
+                      "subject_id": "00000000-0000-4000-8000-070000000002",
+                      "subject_kind": "fridge_item"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "id": "{{id:3}}"
+                    },
+                    "table": "notice_dismissals"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Dismissed for everyone: Milk 1500 ml expires {{date:+1}}",
+              "tool": "dismiss_notice",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "notice_dismissals": {
+          "inserted": [
+            {
+              "code": "fridge.expiring",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_by": "00000000-0000-4000-8000-010000000002",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:3}}",
+              "related_key": "",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:4}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "notification_id": {
+          "$ref": "adminNote"
+        },
+        "scope": "everyone"
+      },
+      "switches": {
+        "person": "on"
+      }
+    }
+  ],
+  "domain": "notices",
+  "list": {
+    "admin": {
+      "name": "dismiss_notice",
+      "title": "Dismiss Notification",
+      "description": "Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope \"me\" (the default: leaves only your inbox) or \"everyone\" (owner or admin, household ones: leaves every inbox; recorded in Settings › AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or get_week_plan is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "notification_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "me",
+              "everyone"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "recipe",
+              "recipe_ingredient",
+              "fridge_item",
+              "grocery_line",
+              "member"
+            ]
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "related_id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "dismiss_notice",
+      "title": "Dismiss Notification",
+      "description": "Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope \"me\" (the default: leaves only your inbox) or \"everyone\" (owner or admin, household ones: leaves every inbox; recorded in Settings › AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or get_week_plan is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "notification_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "me",
+              "everyone"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "recipe",
+              "recipe_ingredient",
+              "fridge_item",
+              "grocery_line",
+              "member"
+            ]
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "related_id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "dismiss_notice",
+      "title": "Dismiss Notification",
+      "description": "Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope \"me\" (the default: leaves only your inbox) or \"everyone\" (owner or admin, household ones: leaves every inbox; recorded in Settings › AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or get_week_plan is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "notification_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "me",
+              "everyone"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "recipe",
+              "recipe_ingredient",
+              "fridge_item",
+              "grocery_line",
+              "member"
+            ]
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "related_id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "dismiss_notice",
+      "title": "Dismiss Notification",
+      "description": "Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope \"me\" (the default: leaves only your inbox) or \"everyone\" (owner or admin, household ones: leaves every inbox; recorded in Settings › AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or get_week_plan is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "notification_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "me",
+              "everyone"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "recipe",
+              "recipe_ingredient",
+              "fridge_item",
+              "grocery_line",
+              "member"
+            ]
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "related_id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "dismiss_notice",
+      "title": "Dismiss Notification",
+      "description": "Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope \"me\" (the default: leaves only your inbox) or \"everyone\" (owner or admin, household ones: leaves every inbox; recorded in Settings › AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or get_week_plan is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "notification_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "me",
+              "everyone"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "recipe",
+              "recipe_ingredient",
+              "fridge_item",
+              "grocery_line",
+              "member"
+            ]
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "related_id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "dismiss_notice"
+}

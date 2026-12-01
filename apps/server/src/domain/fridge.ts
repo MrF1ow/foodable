@@ -1,3 +1,5 @@
+import { now } from "./clock.js";
+import { newId } from "./ids.js";
 import {
     cleanupDismissalsForFridgeLocation,
     cleanupDismissalsForSubject,
@@ -192,7 +194,7 @@ export function createMemoryFridgeStore(): MemoryFridgeStore {
                 purchasedOn: row.purchasedOn ?? null,
                 openedOn: row.openedOn ?? null,
                 expiresOn: row.expiresOn ?? null,
-                createdAt: new Date().toISOString(),
+                createdAt: now().toISOString(),
             };
             items.push(saved);
             return publicItem(saved);
@@ -271,7 +273,7 @@ export async function addLocation(
     const sortOrder =
         existing.reduce((max, loc) => Math.max(max, loc.sortOrder), -1) + 1;
     return store.insertLocation({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId,
         name: trimmed,
         sortOrder,
@@ -313,7 +315,7 @@ async function insertFromFood(
     input: PreparedFridgeAdd,
 ): Promise<FridgeItem> {
     return store.insertItem({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         locationId: input.locationId,
         kind: input.food.kind,

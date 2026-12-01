@@ -1,3 +1,4 @@
+import { now } from "./clock.js";
 import {
     DEFAULT_SCORE_PRESET,
     parseScoreChoice,
@@ -243,7 +244,7 @@ export function createMemoryScoreSettingsStore(): MemoryScoreSettingsStore {
             return row ? { ...row } : null;
         },
         async putMember(row) {
-            const saved = { ...row, updatedAt: new Date().toISOString() };
+            const saved = { ...row, updatedAt: now().toISOString() };
             members.set(key(row.householdId, row.userId), saved);
             return { ...saved };
         },

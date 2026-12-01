@@ -1,0 +1,515 @@
+{
+  "calls": [
+    {
+      "args": {
+        "enabled": false
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_alcohol_tracking#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Alcohol tracking disabled, effective immediately. Alcohol is no longer shown in meals, goals or progress; anything already logged is kept and reappears if you turn it back on.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "alcohol_tracking_enabled": [
+                  true,
+                  false
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_alcohol_tracking",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "enabled": false
+      }
+    },
+    {
+      "args": {
+        "drink_unit": "uk",
+        "enabled": true
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_alcohol_tracking#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Alcohol tracking enabled, shown in grams alongside UK units (7.9 g each). It appears in meals, goals and daily progress from your next tool call — no need to start a new chat.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "alcohol_tracking_enabled": [
+                  false,
+                  true
+                ],
+                "preferred_drink_unit": [
+                  "us",
+                  "uk"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_alcohol_tracking",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drink_unit": "uk",
+        "enabled": true
+      }
+    },
+    {
+      "args": {
+        "drink_unit": "us",
+        "enabled": true
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_alcohol_tracking#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Alcohol tracking enabled, shown in grams alongside US standard drinks (14 g each). It appears in meals, goals and daily progress from your next tool call — no need to start a new chat.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "preferred_drink_unit": [
+                  "uk",
+                  "us"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_alcohol_tracking",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drink_unit": "us",
+        "enabled": true
+      }
+    },
+    {
+      "args": {
+        "drink_unit": "pint",
+        "enabled": true
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_alcohol_tracking#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool set_alcohol_tracking: drink_unit: Invalid option: expected one of \"us\"|\"uk\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "drink_unit": "pint",
+        "enabled": true
+      }
+    },
+    {
+      "args": {
+        "enabled": true,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_alcohol_tracking#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_alcohol_tracking",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "enabled": true,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "enabled": true,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_alcohol_tracking#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_alcohol_tracking",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "enabled": true,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "profile",
+  "list": {
+    "admin": {
+      "name": "set_alcohol_tracking",
+      "title": "Set Alcohol Tracking",
+      "description": "Turn alcohol tracking on or off for the user, and optionally choose whether drinks are counted in US standard drinks (14 g of ethanol) or UK units (7.9 g). Off by default. Alcohol grams passed to log_meal, update_meal or bulk_import_meals are stored either way — this setting controls whether alcohol is shown in meals, goals and progress. One exception, which matters BEFORE a backfill: the file importer (start_meal_import) skips the file's alcohol column entirely while tracking is off, because it will not write a figure the user was never shown for review — and re-importing the same file later does not backfill it. So if the user wants alcohol from an export, turn this on first. Offer it when the user asks to track drinking; do not enable it on your own initiative, and if they ask to stop seeing alcohol, disable it here rather than deleting their meals. The change is live immediately — the next tool call in this same conversation already honours it, with nothing to reconnect or restart.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+          },
+          "drink_unit": {
+            "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+            "type": "string",
+            "enum": [
+              "us",
+              "uk"
+            ]
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "set_alcohol_tracking",
+      "title": "Set Alcohol Tracking",
+      "description": "Turn alcohol tracking on or off for the user, and optionally choose whether drinks are counted in US standard drinks (14 g of ethanol) or UK units (7.9 g). Off by default. Alcohol grams passed to log_meal, update_meal or bulk_import_meals are stored either way — this setting controls whether alcohol is shown in meals, goals and progress. One exception, which matters BEFORE a backfill: the file importer (start_meal_import) skips the file's alcohol column entirely while tracking is off, because it will not write a figure the user was never shown for review — and re-importing the same file later does not backfill it. So if the user wants alcohol from an export, turn this on first. Offer it when the user asks to track drinking; do not enable it on your own initiative, and if they ask to stop seeing alcohol, disable it here rather than deleting their meals. The change is live immediately — the next tool call in this same conversation already honours it, with nothing to reconnect or restart.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+          },
+          "drink_unit": {
+            "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+            "type": "string",
+            "enum": [
+              "us",
+              "uk"
+            ]
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "set_alcohol_tracking",
+      "title": "Set Alcohol Tracking",
+      "description": "Turn alcohol tracking on or off for the user, and optionally choose whether drinks are counted in US standard drinks (14 g of ethanol) or UK units (7.9 g). Off by default. Alcohol grams passed to log_meal, update_meal or bulk_import_meals are stored either way — this setting controls whether alcohol is shown in meals, goals and progress. One exception, which matters BEFORE a backfill: the file importer (start_meal_import) skips the file's alcohol column entirely while tracking is off, because it will not write a figure the user was never shown for review — and re-importing the same file later does not backfill it. So if the user wants alcohol from an export, turn this on first. Offer it when the user asks to track drinking; do not enable it on your own initiative, and if they ask to stop seeing alcohol, disable it here rather than deleting their meals. The change is live immediately — the next tool call in this same conversation already honours it, with nothing to reconnect or restart.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+          },
+          "drink_unit": {
+            "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+            "type": "string",
+            "enum": [
+              "us",
+              "uk"
+            ]
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "enabled",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "set_alcohol_tracking",
+      "title": "Set Alcohol Tracking",
+      "description": "Turn alcohol tracking on or off for the user, and optionally choose whether drinks are counted in US standard drinks (14 g of ethanol) or UK units (7.9 g). Off by default. Alcohol grams passed to log_meal, update_meal or bulk_import_meals are stored either way — this setting controls whether alcohol is shown in meals, goals and progress. One exception, which matters BEFORE a backfill: the file importer (start_meal_import) skips the file's alcohol column entirely while tracking is off, because it will not write a figure the user was never shown for review — and re-importing the same file later does not backfill it. So if the user wants alcohol from an export, turn this on first. Offer it when the user asks to track drinking; do not enable it on your own initiative, and if they ask to stop seeing alcohol, disable it here rather than deleting their meals. The change is live immediately — the next tool call in this same conversation already honours it, with nothing to reconnect or restart.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+          },
+          "drink_unit": {
+            "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+            "type": "string",
+            "enum": [
+              "us",
+              "uk"
+            ]
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "set_alcohol_tracking",
+      "title": "Set Alcohol Tracking",
+      "description": "Turn alcohol tracking on or off for the user, and optionally choose whether drinks are counted in US standard drinks (14 g of ethanol) or UK units (7.9 g). Off by default. Alcohol grams passed to log_meal, update_meal or bulk_import_meals are stored either way — this setting controls whether alcohol is shown in meals, goals and progress. One exception, which matters BEFORE a backfill: the file importer (start_meal_import) skips the file's alcohol column entirely while tracking is off, because it will not write a figure the user was never shown for review — and re-importing the same file later does not backfill it. So if the user wants alcohol from an export, turn this on first. Offer it when the user asks to track drinking; do not enable it on your own initiative, and if they ask to stop seeing alcohol, disable it here rather than deleting their meals. The change is live immediately — the next tool call in this same conversation already honours it, with nothing to reconnect or restart.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+          },
+          "drink_unit": {
+            "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+            "type": "string",
+            "enum": [
+              "us",
+              "uk"
+            ]
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "set_alcohol_tracking"
+}

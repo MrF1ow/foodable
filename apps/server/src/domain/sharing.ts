@@ -1,4 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
+import { createHash } from "node:crypto";
+import { secretBytes } from "./ids.js";
 import { RECIPE_DRAFT_REFUSAL } from "./recipe-import.js";
 
 /**
@@ -100,7 +103,12 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /** 32 random bytes as base64url: 43 characters, shown to the member once. */
 export function mintShareToken(): string {
-    return randomBytes(32).toString("base64url");
+    return secretBytes(32).toString("base64url");
+}
+
+/** The public address a visitor opens: `<origin>/s/<token>`. */
+export function shareLinkUrl(origin: string, token: string): string {
+    return `${origin.replace(/\/+$/, "")}/s/${token}`;
 }
 
 /** SHA-256 of the token as lowercase hex, the only form that is stored. */
@@ -284,12 +292,12 @@ export function createMemoryShareLinkStore(): ShareLinkStore {
                 throw new Error("duplicate token hash");
             }
             const row: MemoryShareLink = {
-                id: crypto.randomUUID(),
+                id: newId(),
                 householdId: input.householdId,
                 kind: input.kind,
                 targetId: input.targetId,
                 createdBy: input.createdBy,
-                createdAt: new Date().toISOString(),
+                createdAt: clockNow().toISOString(),
                 expiresAt: input.expiresAt,
                 revokedAt: null,
                 tokenHash: input.tokenHash,
@@ -302,7 +310,7 @@ export function createMemoryShareLinkStore(): ShareLinkStore {
             return row ? publicLink(row) : null;
         },
         async listForHousehold(householdId, opts) {
-            const now = opts?.now ?? new Date();
+            const now = opts?.now ?? clockNow();
             return rows
                 .filter((r) => r.householdId === householdId)
                 .filter((r) => opts?.includeInactive || isLive(r, now))

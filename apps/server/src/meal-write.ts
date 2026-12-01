@@ -1,3 +1,4 @@
+import { nowMs } from "./domain/clock.js";
 import { snapshotToMealItemWrite, type MealInput } from "./db/nutrition.js";
 import { getProfile, timezoneFromProfile } from "./db/profiles.js";
 import { liveFoodsStore } from "./db/foods.js";
@@ -30,7 +31,7 @@ export async function resolveWriteTimestamp(
 
     let resolved;
     try {
-        resolved = resolveWriteLoggedAt(raw, tz ?? "UTC", Date.now());
+        resolved = resolveWriteLoggedAt(raw, tz ?? "UTC", nowMs());
     } catch (err) {
         if (
             err instanceof LoggedAtError &&

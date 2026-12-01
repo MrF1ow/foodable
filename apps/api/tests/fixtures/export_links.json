@@ -1,0 +1,69 @@
+{
+  "generated_by": "bun run parity:fixtures",
+  "format": "e1.<user id>.<expiry, epoch seconds>.<hmac sha256 hex over the first three parts, keyed by deriveExportSigningKey(secret)>",
+  "secrets": [
+    {
+      "name": "session-secret",
+      "env": {
+        "SESSION_SECRET": "parity-session-secret-0123456789abcdef"
+      },
+      "resolved_secret": "parity-session-secret-0123456789abcdef"
+    },
+    {
+      "name": "falls-back-to-oauth-secret",
+      "env": {
+        "OAUTH_CLIENT_SECRET": "parity-oauth-client-secret-abcdef0123456789"
+      },
+      "resolved_secret": "parity-oauth-client-secret-abcdef0123456789"
+    },
+    {
+      "name": "session-secret-wins",
+      "env": {
+        "SESSION_SECRET": "parity-session-secret-0123456789abcdef",
+        "OAUTH_CLIENT_SECRET": "parity-oauth-client-secret-abcdef0123456789"
+      },
+      "resolved_secret": "parity-session-secret-0123456789abcdef"
+    }
+  ],
+  "refused_secrets": [
+    {
+      "env": {
+        "SESSION_SECRET": "too-short"
+      },
+      "error": "SESSION_SECRET must be at least 32 characters",
+      "thrown": "SESSION_SECRET must be at least 32 characters"
+    },
+    {
+      "env": {},
+      "error": "OAUTH_CLIENT_SECRET is required for site sessions",
+      "thrown": "OAUTH_CLIENT_SECRET is required for site sessions"
+    }
+  ],
+  "links": [
+    {
+      "secret": "session-secret",
+      "user_id": "00000000-0000-4000-8000-010000000001",
+      "expires_at_ms": 1796137200000,
+      "signing_key": "ed298d85e78bfbe6a51081f791981069cea0ad6fac2ce9ea6dc73787cf7904cf",
+      "token": "e1.00000000-0000-4000-8000-010000000001.1796137200.15ceaef1951896f0184e36bcc81e39ef9000f38311c101315edc4f90e2e0f8cf"
+    },
+    {
+      "secret": "falls-back-to-oauth-secret",
+      "user_id": "00000000-0000-4000-8000-010000000001",
+      "expires_at_ms": 1796137200000,
+      "signing_key": "4313c2a84623f29ed9e26b1dd1df5a2c851899dfafc1278bd00dd6e688f0719f",
+      "token": "e1.00000000-0000-4000-8000-010000000001.1796137200.f5a7953c112437b1f864e376fda5370b4832db39369af204818f5fda98db3f9f"
+    },
+    {
+      "secret": "session-secret-wins",
+      "user_id": "00000000-0000-4000-8000-010000000001",
+      "expires_at_ms": 1796137200000,
+      "signing_key": "ed298d85e78bfbe6a51081f791981069cea0ad6fac2ce9ea6dc73787cf7904cf",
+      "token": "e1.00000000-0000-4000-8000-010000000001.1796137200.15ceaef1951896f0184e36bcc81e39ef9000f38311c101315edc4f90e2e0f8cf"
+    }
+  ],
+  "verify": {
+    "valid_before_ms": 1796137200000,
+    "user_id": "00000000-0000-4000-8000-010000000001"
+  }
+}

@@ -1,0 +1,2978 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_digest#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Household digest — {{date:-6}} to {{date:+0}} (America/New_York)\n\nExpiring soon:\n  Milk (1500 ml) — {{date:+1}} (tomorrow)\n  Eggs (12 each) — {{date:+2}} (in 2 days)\n  Chicken breast (900 g) — {{date:+4}} (in 4 days)\n\nNothing ran out this week.\n\nNutrition by member:\n  Adam Admin: no days logged this week.\n  Alice Owner:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 4/7 days, 7 meals total.\n    Daily averages (per calendar day; 4 of 7 days logged):\n      Calories: 445.7 kcal / 2257.1 kcal target (20%) (daily targets vary; averaged)\n      Protein: 20.8g / 152.9g target (14%) (daily targets vary; averaged)\n      Carbs: 49.4g / 250g target (20%)\n      Fat: 15.7g / 70g target (22%)\n      Fiber: 6.8g / 30g target (23%) — over 4 of 7 days with data\n      Sugar: 13.2g / 50g limit (26%) — over 4 of 7 days with data\n      Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n      Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n      Water: 321.4 ml / 2500 ml target (13%)\n    Best day: {{date:-1}} (1495 kcal, 74.2g P)\n    Roughest day: {{date:-2}} (305 kcal, 8.3g P)\n  Mia Member:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 2/7 days, 2 meals total.\n    Daily averages (per calendar day; 2 of 7 days logged):\n      Calories: 138.6 kcal / 1800 kcal target (8%)\n      Protein: 8.6g / 90g target (10%)\n      Carbs: 18g / 200g target (9%)\n      Fat: 2.7g / 60g target (5%)\n      Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n      Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n      Water: 85.7 ml / 2000 ml target (4%)\n    Best day: {{date:-1}} (620 kcal, 48g P)\n    Roughest day: {{date:+0}} (350 kcal, 12g P)\n\nSuggested grocery lines:\n  Chicken breast — 900 g (restock)\nExpiring: Milk [id: 00000000-0000-4000-8000-070000000002], Eggs [id: 00000000-0000-4000-8000-070000000001], Chicken breast [id: 00000000-0000-4000-8000-070000000003]\nSuggested: Chicken breast [food_id: 00000000-0000-4000-8000-060000000004] [store_id: 00000000-0000-4000-8000-030000000001]\nMembers: Adam Admin [user_id: 00000000-0000-4000-8000-010000000002], Alice Owner [user_id: 00000000-0000-4000-8000-010000000001], Mia Member [user_id: 00000000-0000-4000-8000-010000000003]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "expiring": [
+              {
+                "days_left": 1,
+                "display_name": "Milk",
+                "expires_on": "{{date:+1}}",
+                "fridge_item_id": "00000000-0000-4000-8000-070000000002",
+                "quantity_amount": 1500,
+                "quantity_unit": "ml"
+              },
+              {
+                "days_left": 2,
+                "display_name": "Eggs",
+                "expires_on": "{{date:+2}}",
+                "fridge_item_id": "00000000-0000-4000-8000-070000000001",
+                "quantity_amount": 12,
+                "quantity_unit": "each"
+              },
+              {
+                "days_left": 4,
+                "display_name": "Chicken breast",
+                "expires_on": "{{date:+4}}",
+                "fridge_item_id": "00000000-0000-4000-8000-070000000003",
+                "quantity_amount": 900,
+                "quantity_unit": "g"
+              }
+            ],
+            "members": [
+              {
+                "avg_calories": 0,
+                "avg_protein_g": 0,
+                "best_day": null,
+                "calorie_target": {
+                  "kind": "none"
+                },
+                "days": [
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-6}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-5}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-4}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-3}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-2}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-1}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:+0}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  }
+                ],
+                "days_logged": 0,
+                "display_name": "Adam Admin",
+                "member_id": "00000000-0000-4000-8000-010000000002",
+                "protein_target": {
+                  "kind": "none"
+                },
+                "roughest_day": null,
+                "summary": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 0/7 days, 0 meals total.\n\nDaily averages (per calendar day; 0 of 7 days logged):\n  Calories: 0 kcal\n  Protein: 0g\n  Carbs: 0g\n  Fat: 0g\n  Water: 0 ml\n\n(Tip: call set_nutrition_goals to get target-based coaching in future digests.)",
+                "window_days": 7
+              },
+              {
+                "avg_calories": 445.7,
+                "avg_protein_g": 20.8,
+                "best_day": {
+                  "calorie_goal": 2600,
+                  "calories": 1495,
+                  "date": "{{date:-1}}"
+                },
+                "calorie_target": {
+                  "averaged": true,
+                  "kind": "full",
+                  "value": 2257.1
+                },
+                "days": [
+                  {
+                    "calorie_goal": 2200,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-6}}",
+                    "protein_g": 0,
+                    "protein_goal": 150
+                  },
+                  {
+                    "calorie_goal": 2200,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-5}}",
+                    "protein_g": 0,
+                    "protein_goal": 150
+                  },
+                  {
+                    "calorie_goal": 2200,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-4}}",
+                    "protein_g": 0,
+                    "protein_goal": 150
+                  },
+                  {
+                    "calorie_goal": 2200,
+                    "calorie_grade": "under",
+                    "calories": 900,
+                    "date": "{{date:-3}}",
+                    "protein_g": 35,
+                    "protein_goal": 150
+                  },
+                  {
+                    "calorie_goal": 2200,
+                    "calorie_grade": "under",
+                    "calories": 305,
+                    "date": "{{date:-2}}",
+                    "protein_g": 8.3,
+                    "protein_goal": 150
+                  },
+                  {
+                    "calorie_goal": 2600,
+                    "calorie_grade": "under",
+                    "calories": 1495,
+                    "date": "{{date:-1}}",
+                    "protein_g": 74.2,
+                    "protein_goal": 170
+                  },
+                  {
+                    "calorie_goal": 2200,
+                    "calorie_grade": "under",
+                    "calories": 420,
+                    "date": "{{date:+0}}",
+                    "protein_g": 28,
+                    "protein_goal": 150
+                  }
+                ],
+                "days_logged": 4,
+                "display_name": "Alice Owner",
+                "member_id": "00000000-0000-4000-8000-010000000001",
+                "protein_target": {
+                  "averaged": true,
+                  "kind": "full",
+                  "value": 152.9
+                },
+                "roughest_day": {
+                  "calorie_goal": 2200,
+                  "calories": 305,
+                  "date": "{{date:-2}}"
+                },
+                "summary": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 4/7 days, 7 meals total.\n\nDaily averages (per calendar day; 4 of 7 days logged):\n  Calories: 445.7 kcal / 2257.1 kcal target (20%) (daily targets vary; averaged)\n  Protein: 20.8g / 152.9g target (14%) (daily targets vary; averaged)\n  Carbs: 49.4g / 250g target (20%)\n  Fat: 15.7g / 70g target (22%)\n  Fiber: 6.8g / 30g target (23%) — over 4 of 7 days with data\n  Sugar: 13.2g / 50g limit (26%) — over 4 of 7 days with data\n  Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n  Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n  Water: 321.4 ml / 2500 ml target (13%)\n\nBest day: {{date:-1}} (1495 kcal, 74.2g P)\nRoughest day: {{date:-2}} (305 kcal, 8.3g P)",
+                "window_days": 7
+              },
+              {
+                "avg_calories": 138.6,
+                "avg_protein_g": 8.6,
+                "best_day": {
+                  "calorie_goal": 1800,
+                  "calories": 620,
+                  "date": "{{date:-1}}"
+                },
+                "calorie_target": {
+                  "averaged": false,
+                  "kind": "full",
+                  "value": 1800
+                },
+                "days": [
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-6}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-5}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-4}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-3}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-2}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "under",
+                    "calories": 620,
+                    "date": "{{date:-1}}",
+                    "protein_g": 48,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "under",
+                    "calories": 350,
+                    "date": "{{date:+0}}",
+                    "protein_g": 12,
+                    "protein_goal": 90
+                  }
+                ],
+                "days_logged": 2,
+                "display_name": "Mia Member",
+                "member_id": "00000000-0000-4000-8000-010000000003",
+                "protein_target": {
+                  "averaged": false,
+                  "kind": "full",
+                  "value": 90
+                },
+                "roughest_day": {
+                  "calorie_goal": 1800,
+                  "calories": 350,
+                  "date": "{{date:+0}}"
+                },
+                "summary": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 2/7 days, 2 meals total.\n\nDaily averages (per calendar day; 2 of 7 days logged):\n  Calories: 138.6 kcal / 1800 kcal target (8%)\n  Protein: 8.6g / 90g target (10%)\n  Carbs: 18g / 200g target (9%)\n  Fat: 2.7g / 60g target (5%)\n  Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n  Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n  Water: 85.7 ml / 2000 ml target (4%)\n\nBest day: {{date:-1}} (620 kcal, 48g P)\nRoughest day: {{date:+0}} (350 kcal, 12g P)",
+                "window_days": 7
+              }
+            ],
+            "ran_out": [],
+            "suggestions": [
+              {
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "quantity_amount": 900,
+                "quantity_unit": "g",
+                "source": "restock",
+                "store_id": "00000000-0000-4000-8000-030000000001"
+              }
+            ],
+            "text": "Household digest — {{date:-6}} to {{date:+0}} (America/New_York)\n\nExpiring soon:\n  Milk (1500 ml) — {{date:+1}} (tomorrow)\n  Eggs (12 each) — {{date:+2}} (in 2 days)\n  Chicken breast (900 g) — {{date:+4}} (in 4 days)\n\nNothing ran out this week.\n\nNutrition by member:\n  Adam Admin: no days logged this week.\n  Alice Owner:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 4/7 days, 7 meals total.\n    Daily averages (per calendar day; 4 of 7 days logged):\n      Calories: 445.7 kcal / 2257.1 kcal target (20%) (daily targets vary; averaged)\n      Protein: 20.8g / 152.9g target (14%) (daily targets vary; averaged)\n      Carbs: 49.4g / 250g target (20%)\n      Fat: 15.7g / 70g target (22%)\n      Fiber: 6.8g / 30g target (23%) — over 4 of 7 days with data\n      Sugar: 13.2g / 50g limit (26%) — over 4 of 7 days with data\n      Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n      Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n      Water: 321.4 ml / 2500 ml target (13%)\n    Best day: {{date:-1}} (1495 kcal, 74.2g P)\n    Roughest day: {{date:-2}} (305 kcal, 8.3g P)\n  Mia Member:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 2/7 days, 2 meals total.\n    Daily averages (per calendar day; 2 of 7 days logged):\n      Calories: 138.6 kcal / 1800 kcal target (8%)\n      Protein: 8.6g / 90g target (10%)\n      Carbs: 18g / 200g target (9%)\n      Fat: 2.7g / 60g target (5%)\n      Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n      Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n      Water: 85.7 ml / 2000 ml target (4%)\n    Best day: {{date:-1}} (620 kcal, 48g P)\n    Roughest day: {{date:+0}} (350 kcal, 12g P)\n\nSuggested grocery lines:\n  Chicken breast — 900 g (restock)",
+            "timezone": "America/New_York",
+            "today": "{{date:+0}}",
+            "window": {
+              "from": "{{date:-6}}",
+              "to": "{{date:+0}}"
+            }
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_digest",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "week_of": "last-ish"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_household_digest#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: week_of must be YYYY-MM-DD.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_household_digest",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "week_of": "last-ish"
+      }
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_digest#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Household digest — {{date:-6}} to {{date:+0}} (America/New_York)\n\nExpiring soon:\n  Milk (1500 ml) — {{date:+1}} (tomorrow)\n  Eggs (12 each) — {{date:+2}} (in 2 days)\n  Chicken breast (900 g) — {{date:+4}} (in 4 days)\n\nRan out:\n  Apple — {{date:+0}} (adjust)\n  Spinach — {{date:+0}} (discard)\n\nNutrition by member:\n  Adam Admin: no days logged this week.\n  Alice Owner:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 4/7 days, 12 meals total.\n    Daily averages (per calendar day; 4 of 7 days logged):\n      Calories: 619.6 kcal / 2342.9 kcal target (26%) (daily targets vary; averaged)\n      Protein: 32.8g / 161.4g target (20%) (daily targets vary; averaged)\n      Carbs: 70.4g / 250g target (28%)\n      Fat: 19.9g / 70g target (28%)\n      Fiber: 7.8g / 30g target (26%) — over 4 of 7 days with data\n      Sugar: 19.1g / 50g limit (38%) — over 4 of 7 days with data\n      Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n      Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n      Water: 357.1 ml / 2500 ml target (14%)\n    Best day: {{date:+0}} (1637 kcal, 112.1g P)\n    Roughest day: {{date:-2}} (305 kcal, 8.3g P)\n  Mia Member:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 2/7 days, 2 meals total.\n    Daily averages (per calendar day; 2 of 7 days logged):\n      Calories: 138.6 kcal / 1800 kcal target (8%)\n      Protein: 8.6g / 90g target (10%)\n      Carbs: 18g / 200g target (9%)\n      Fat: 2.7g / 60g target (5%)\n      Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n      Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n      Water: 85.7 ml / 2000 ml target (4%)\n    Best day: {{date:-1}} (620 kcal, 48g P)\n    Roughest day: {{date:+0}} (350 kcal, 12g P)\n\nSuggested grocery lines:\n  Chicken breast — 900 g (restock)\n  Milk — 1000 ml (restock)\nExpiring: Milk [id: 00000000-0000-4000-8000-070000000002], Eggs [id: 00000000-0000-4000-8000-070000000001], Chicken breast [id: 00000000-0000-4000-8000-070000000003]\nRan out: Apple [food_id: 00000000-0000-4000-8000-06000000000c], Spinach [food_id: 00000000-0000-4000-8000-060000000005]\nSuggested: Chicken breast [food_id: 00000000-0000-4000-8000-060000000004] [store_id: 00000000-0000-4000-8000-030000000002], Milk [food_id: 00000000-0000-4000-8000-060000000002] [store_id: 00000000-0000-4000-8000-030000000002]\nMembers: Adam Admin [user_id: 00000000-0000-4000-8000-010000000002], Alice Owner [user_id: 00000000-0000-4000-8000-010000000001], Mia Member [user_id: 00000000-0000-4000-8000-010000000003]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "expiring": [
+              {
+                "days_left": 1,
+                "display_name": "Milk",
+                "expires_on": "{{date:+1}}",
+                "fridge_item_id": "00000000-0000-4000-8000-070000000002",
+                "quantity_amount": 1500,
+                "quantity_unit": "ml"
+              },
+              {
+                "days_left": 2,
+                "display_name": "Eggs",
+                "expires_on": "{{date:+2}}",
+                "fridge_item_id": "00000000-0000-4000-8000-070000000001",
+                "quantity_amount": 12,
+                "quantity_unit": "each"
+              },
+              {
+                "days_left": 4,
+                "display_name": "Chicken breast",
+                "expires_on": "{{date:+4}}",
+                "fridge_item_id": "00000000-0000-4000-8000-070000000003",
+                "quantity_amount": 900,
+                "quantity_unit": "g"
+              }
+            ],
+            "members": [
+              {
+                "avg_calories": 0,
+                "avg_protein_g": 0,
+                "best_day": null,
+                "calorie_target": {
+                  "kind": "none"
+                },
+                "days": [
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-6}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-5}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-4}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-3}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-2}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-1}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  },
+                  {
+                    "calorie_goal": null,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:+0}}",
+                    "protein_g": 0,
+                    "protein_goal": null
+                  }
+                ],
+                "days_logged": 0,
+                "display_name": "Adam Admin",
+                "member_id": "00000000-0000-4000-8000-010000000002",
+                "protein_target": {
+                  "kind": "none"
+                },
+                "roughest_day": null,
+                "summary": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 0/7 days, 0 meals total.\n\nDaily averages (per calendar day; 0 of 7 days logged):\n  Calories: 0 kcal\n  Protein: 0g\n  Carbs: 0g\n  Fat: 0g\n  Water: 0 ml\n\n(Tip: call set_nutrition_goals to get target-based coaching in future digests.)",
+                "window_days": 7
+              },
+              {
+                "avg_calories": 619.6,
+                "avg_protein_g": 32.8,
+                "best_day": {
+                  "calorie_goal": 2300,
+                  "calories": 1637,
+                  "date": "{{date:+0}}"
+                },
+                "calorie_target": {
+                  "averaged": true,
+                  "kind": "full",
+                  "value": 2342.9
+                },
+                "days": [
+                  {
+                    "calorie_goal": 2300,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-6}}",
+                    "protein_g": 0,
+                    "protein_goal": 160
+                  },
+                  {
+                    "calorie_goal": 2300,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-5}}",
+                    "protein_g": 0,
+                    "protein_goal": 160
+                  },
+                  {
+                    "calorie_goal": 2300,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-4}}",
+                    "protein_g": 0,
+                    "protein_goal": 160
+                  },
+                  {
+                    "calorie_goal": 2300,
+                    "calorie_grade": "under",
+                    "calories": 900,
+                    "date": "{{date:-3}}",
+                    "protein_g": 35,
+                    "protein_goal": 160
+                  },
+                  {
+                    "calorie_goal": 2300,
+                    "calorie_grade": "under",
+                    "calories": 305,
+                    "date": "{{date:-2}}",
+                    "protein_g": 8.3,
+                    "protein_goal": 160
+                  },
+                  {
+                    "calorie_goal": 2600,
+                    "calorie_grade": "under",
+                    "calories": 1495,
+                    "date": "{{date:-1}}",
+                    "protein_g": 74.2,
+                    "protein_goal": 170
+                  },
+                  {
+                    "calorie_goal": 2300,
+                    "calorie_grade": "under",
+                    "calories": 1637,
+                    "date": "{{date:+0}}",
+                    "protein_g": 112.1,
+                    "protein_goal": 160
+                  }
+                ],
+                "days_logged": 4,
+                "display_name": "Alice Owner",
+                "member_id": "00000000-0000-4000-8000-010000000001",
+                "protein_target": {
+                  "averaged": true,
+                  "kind": "full",
+                  "value": 161.4
+                },
+                "roughest_day": {
+                  "calorie_goal": 2300,
+                  "calories": 305,
+                  "date": "{{date:-2}}"
+                },
+                "summary": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 4/7 days, 12 meals total.\n\nDaily averages (per calendar day; 4 of 7 days logged):\n  Calories: 619.6 kcal / 2342.9 kcal target (26%) (daily targets vary; averaged)\n  Protein: 32.8g / 161.4g target (20%) (daily targets vary; averaged)\n  Carbs: 70.4g / 250g target (28%)\n  Fat: 19.9g / 70g target (28%)\n  Fiber: 7.8g / 30g target (26%) — over 4 of 7 days with data\n  Sugar: 19.1g / 50g limit (38%) — over 4 of 7 days with data\n  Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n  Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n  Water: 357.1 ml / 2500 ml target (14%)\n\nBest day: {{date:+0}} (1637 kcal, 112.1g P)\nRoughest day: {{date:-2}} (305 kcal, 8.3g P)",
+                "window_days": 7
+              },
+              {
+                "avg_calories": 138.6,
+                "avg_protein_g": 8.6,
+                "best_day": {
+                  "calorie_goal": 1800,
+                  "calories": 620,
+                  "date": "{{date:-1}}"
+                },
+                "calorie_target": {
+                  "averaged": false,
+                  "kind": "full",
+                  "value": 1800
+                },
+                "days": [
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-6}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-5}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-4}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-3}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "no_data",
+                    "calories": 0,
+                    "date": "{{date:-2}}",
+                    "protein_g": 0,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "under",
+                    "calories": 620,
+                    "date": "{{date:-1}}",
+                    "protein_g": 48,
+                    "protein_goal": 90
+                  },
+                  {
+                    "calorie_goal": 1800,
+                    "calorie_grade": "under",
+                    "calories": 350,
+                    "date": "{{date:+0}}",
+                    "protein_g": 12,
+                    "protein_goal": 90
+                  }
+                ],
+                "days_logged": 2,
+                "display_name": "Mia Member",
+                "member_id": "00000000-0000-4000-8000-010000000003",
+                "protein_target": {
+                  "averaged": false,
+                  "kind": "full",
+                  "value": 90
+                },
+                "roughest_day": {
+                  "calorie_goal": 1800,
+                  "calories": 350,
+                  "date": "{{date:+0}}"
+                },
+                "summary": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 2/7 days, 2 meals total.\n\nDaily averages (per calendar day; 2 of 7 days logged):\n  Calories: 138.6 kcal / 1800 kcal target (8%)\n  Protein: 8.6g / 90g target (10%)\n  Carbs: 18g / 200g target (9%)\n  Fat: 2.7g / 60g target (5%)\n  Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n  Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n  Water: 85.7 ml / 2000 ml target (4%)\n\nBest day: {{date:-1}} (620 kcal, 48g P)\nRoughest day: {{date:+0}} (350 kcal, 12g P)",
+                "window_days": 7
+              }
+            ],
+            "ran_out": [
+              {
+                "at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                "display_name": "Apple",
+                "food_id": "00000000-0000-4000-8000-06000000000c",
+                "movement_id": "{{id:1}}",
+                "reason": "adjust"
+              },
+              {
+                "at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "movement_id": "{{id:2}}",
+                "reason": "discard"
+              }
+            ],
+            "suggestions": [
+              {
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "quantity_amount": 900,
+                "quantity_unit": "g",
+                "source": "restock",
+                "store_id": "00000000-0000-4000-8000-030000000002"
+              },
+              {
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "quantity_amount": 1000,
+                "quantity_unit": "ml",
+                "source": "restock",
+                "store_id": "00000000-0000-4000-8000-030000000002"
+              }
+            ],
+            "text": "Household digest — {{date:-6}} to {{date:+0}} (America/New_York)\n\nExpiring soon:\n  Milk (1500 ml) — {{date:+1}} (tomorrow)\n  Eggs (12 each) — {{date:+2}} (in 2 days)\n  Chicken breast (900 g) — {{date:+4}} (in 4 days)\n\nRan out:\n  Apple — {{date:+0}} (adjust)\n  Spinach — {{date:+0}} (discard)\n\nNutrition by member:\n  Adam Admin: no days logged this week.\n  Alice Owner:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 4/7 days, 12 meals total.\n    Daily averages (per calendar day; 4 of 7 days logged):\n      Calories: 619.6 kcal / 2342.9 kcal target (26%) (daily targets vary; averaged)\n      Protein: 32.8g / 161.4g target (20%) (daily targets vary; averaged)\n      Carbs: 70.4g / 250g target (28%)\n      Fat: 19.9g / 70g target (28%)\n      Fiber: 7.8g / 30g target (26%) — over 4 of 7 days with data\n      Sugar: 19.1g / 50g limit (38%) — over 4 of 7 days with data\n      Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n      Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n      Water: 357.1 ml / 2500 ml target (14%)\n    Best day: {{date:+0}} (1637 kcal, 112.1g P)\n    Roughest day: {{date:-2}} (305 kcal, 8.3g P)\n  Mia Member:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 2/7 days, 2 meals total.\n    Daily averages (per calendar day; 2 of 7 days logged):\n      Calories: 138.6 kcal / 1800 kcal target (8%)\n      Protein: 8.6g / 90g target (10%)\n      Carbs: 18g / 200g target (9%)\n      Fat: 2.7g / 60g target (5%)\n      Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n      Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n      Water: 85.7 ml / 2000 ml target (4%)\n    Best day: {{date:-1}} (620 kcal, 48g P)\n    Roughest day: {{date:+0}} (350 kcal, 12g P)\n\nSuggested grocery lines:\n  Chicken breast — 900 g (restock)\n  Milk — 1000 ml (restock)",
+            "timezone": "America/New_York",
+            "today": "{{date:+0}}",
+            "window": {
+              "from": "{{date:-6}}",
+              "to": "{{date:+0}}"
+            }
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_digest",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "get_household_digest",
+      "title": "Get Household Digest",
+      "description": "Weekly household digest: expiring fridge items, what ran out, each visible member's nutrition vs per-day goals, and suggested grocery lines. Optional week_of (YYYY-MM-DD) is the last day of the 7-day window; defaults to today in the household timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "week_of": {
+            "description": "Last day of the 7-day window (YYYY-MM-DD). Defaults to today in the household timezone.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "expiring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fridge_item_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fridge_item_id",
+                "display_name",
+                "expires_on",
+                "quantity_amount",
+                "quantity_unit",
+                "days_left"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ran_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "movement_id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "cook",
+                    "eat",
+                    "discard",
+                    "adjust",
+                    "purchase"
+                  ]
+                }
+              },
+              "required": [
+                "movement_id",
+                "food_id",
+                "display_name",
+                "at",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "days_logged": {
+                  "type": "number"
+                },
+                "window_days": {
+                  "type": "number"
+                },
+                "avg_calories": {
+                  "type": "number"
+                },
+                "calorie_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "avg_protein_g": {
+                  "type": "number"
+                },
+                "protein_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "best_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roughest_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "calories": {
+                        "type": "number"
+                      },
+                      "protein_g": {
+                        "type": "number"
+                      },
+                      "calorie_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "protein_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "calorie_grade": {
+                        "type": "string",
+                        "enum": [
+                          "on_target",
+                          "under",
+                          "over",
+                          "no_goal",
+                          "no_data"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "calories",
+                      "protein_g",
+                      "calorie_goal",
+                      "protein_goal",
+                      "calorie_grade"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "member_id",
+                "display_name",
+                "days_logged",
+                "window_days",
+                "avg_calories",
+                "calorie_target",
+                "avg_protein_g",
+                "protein_target",
+                "best_day",
+                "roughest_day",
+                "summary",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "restock",
+                    "usual"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "store_id",
+                "quantity_amount",
+                "quantity_unit",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "today",
+          "window",
+          "expiring",
+          "ran_out",
+          "members",
+          "suggestions",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_household_digest",
+      "title": "Get Household Digest",
+      "description": "Weekly household digest: expiring fridge items, what ran out, each visible member's nutrition vs per-day goals, and suggested grocery lines. Optional week_of (YYYY-MM-DD) is the last day of the 7-day window; defaults to today in the household timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "week_of": {
+            "description": "Last day of the 7-day window (YYYY-MM-DD). Defaults to today in the household timezone.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "expiring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fridge_item_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fridge_item_id",
+                "display_name",
+                "expires_on",
+                "quantity_amount",
+                "quantity_unit",
+                "days_left"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ran_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "movement_id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "cook",
+                    "eat",
+                    "discard",
+                    "adjust",
+                    "purchase"
+                  ]
+                }
+              },
+              "required": [
+                "movement_id",
+                "food_id",
+                "display_name",
+                "at",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "days_logged": {
+                  "type": "number"
+                },
+                "window_days": {
+                  "type": "number"
+                },
+                "avg_calories": {
+                  "type": "number"
+                },
+                "calorie_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "avg_protein_g": {
+                  "type": "number"
+                },
+                "protein_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "best_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roughest_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "calories": {
+                        "type": "number"
+                      },
+                      "protein_g": {
+                        "type": "number"
+                      },
+                      "calorie_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "protein_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "calorie_grade": {
+                        "type": "string",
+                        "enum": [
+                          "on_target",
+                          "under",
+                          "over",
+                          "no_goal",
+                          "no_data"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "calories",
+                      "protein_g",
+                      "calorie_goal",
+                      "protein_goal",
+                      "calorie_grade"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "member_id",
+                "display_name",
+                "days_logged",
+                "window_days",
+                "avg_calories",
+                "calorie_target",
+                "avg_protein_g",
+                "protein_target",
+                "best_day",
+                "roughest_day",
+                "summary",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "restock",
+                    "usual"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "store_id",
+                "quantity_amount",
+                "quantity_unit",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "today",
+          "window",
+          "expiring",
+          "ran_out",
+          "members",
+          "suggestions",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_household_digest",
+      "title": "Get Household Digest",
+      "description": "Weekly household digest: expiring fridge items, what ran out, each visible member's nutrition vs per-day goals, and suggested grocery lines. Optional week_of (YYYY-MM-DD) is the last day of the 7-day window; defaults to today in the household timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "week_of": {
+            "description": "Last day of the 7-day window (YYYY-MM-DD). Defaults to today in the household timezone.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "expiring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fridge_item_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fridge_item_id",
+                "display_name",
+                "expires_on",
+                "quantity_amount",
+                "quantity_unit",
+                "days_left"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ran_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "movement_id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "cook",
+                    "eat",
+                    "discard",
+                    "adjust",
+                    "purchase"
+                  ]
+                }
+              },
+              "required": [
+                "movement_id",
+                "food_id",
+                "display_name",
+                "at",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "days_logged": {
+                  "type": "number"
+                },
+                "window_days": {
+                  "type": "number"
+                },
+                "avg_calories": {
+                  "type": "number"
+                },
+                "calorie_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "avg_protein_g": {
+                  "type": "number"
+                },
+                "protein_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "best_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roughest_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "calories": {
+                        "type": "number"
+                      },
+                      "protein_g": {
+                        "type": "number"
+                      },
+                      "calorie_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "protein_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "calorie_grade": {
+                        "type": "string",
+                        "enum": [
+                          "on_target",
+                          "under",
+                          "over",
+                          "no_goal",
+                          "no_data"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "calories",
+                      "protein_g",
+                      "calorie_goal",
+                      "protein_goal",
+                      "calorie_grade"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "member_id",
+                "display_name",
+                "days_logged",
+                "window_days",
+                "avg_calories",
+                "calorie_target",
+                "avg_protein_g",
+                "protein_target",
+                "best_day",
+                "roughest_day",
+                "summary",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "restock",
+                    "usual"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "store_id",
+                "quantity_amount",
+                "quantity_unit",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "today",
+          "window",
+          "expiring",
+          "ran_out",
+          "members",
+          "suggestions",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_household_digest",
+      "title": "Get Household Digest",
+      "description": "Weekly household digest: expiring fridge items, what ran out, each visible member's nutrition vs per-day goals, and suggested grocery lines. Optional week_of (YYYY-MM-DD) is the last day of the 7-day window; defaults to today in the household timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "week_of": {
+            "description": "Last day of the 7-day window (YYYY-MM-DD). Defaults to today in the household timezone.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "expiring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fridge_item_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fridge_item_id",
+                "display_name",
+                "expires_on",
+                "quantity_amount",
+                "quantity_unit",
+                "days_left"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ran_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "movement_id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "cook",
+                    "eat",
+                    "discard",
+                    "adjust",
+                    "purchase"
+                  ]
+                }
+              },
+              "required": [
+                "movement_id",
+                "food_id",
+                "display_name",
+                "at",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "days_logged": {
+                  "type": "number"
+                },
+                "window_days": {
+                  "type": "number"
+                },
+                "avg_calories": {
+                  "type": "number"
+                },
+                "calorie_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "avg_protein_g": {
+                  "type": "number"
+                },
+                "protein_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "best_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roughest_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "calories": {
+                        "type": "number"
+                      },
+                      "protein_g": {
+                        "type": "number"
+                      },
+                      "calorie_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "protein_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "calorie_grade": {
+                        "type": "string",
+                        "enum": [
+                          "on_target",
+                          "under",
+                          "over",
+                          "no_goal",
+                          "no_data"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "calories",
+                      "protein_g",
+                      "calorie_goal",
+                      "protein_goal",
+                      "calorie_grade"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "member_id",
+                "display_name",
+                "days_logged",
+                "window_days",
+                "avg_calories",
+                "calorie_target",
+                "avg_protein_g",
+                "protein_target",
+                "best_day",
+                "roughest_day",
+                "summary",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "restock",
+                    "usual"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "store_id",
+                "quantity_amount",
+                "quantity_unit",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "today",
+          "window",
+          "expiring",
+          "ran_out",
+          "members",
+          "suggestions",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_household_digest",
+      "title": "Get Household Digest",
+      "description": "Weekly household digest: expiring fridge items, what ran out, each visible member's nutrition vs per-day goals, and suggested grocery lines. Optional week_of (YYYY-MM-DD) is the last day of the 7-day window; defaults to today in the household timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "week_of": {
+            "description": "Last day of the 7-day window (YYYY-MM-DD). Defaults to today in the household timezone.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "expiring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fridge_item_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fridge_item_id",
+                "display_name",
+                "expires_on",
+                "quantity_amount",
+                "quantity_unit",
+                "days_left"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ran_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "movement_id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "cook",
+                    "eat",
+                    "discard",
+                    "adjust",
+                    "purchase"
+                  ]
+                }
+              },
+              "required": [
+                "movement_id",
+                "food_id",
+                "display_name",
+                "at",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "days_logged": {
+                  "type": "number"
+                },
+                "window_days": {
+                  "type": "number"
+                },
+                "avg_calories": {
+                  "type": "number"
+                },
+                "calorie_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "avg_protein_g": {
+                  "type": "number"
+                },
+                "protein_target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "full"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "averaged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "averaged"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "covered": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "covered",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "none"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "best_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roughest_day": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "calories": {
+                          "type": "number"
+                        },
+                        "calorie_goal": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "calories",
+                        "calorie_goal"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "calories": {
+                        "type": "number"
+                      },
+                      "protein_g": {
+                        "type": "number"
+                      },
+                      "calorie_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "protein_goal": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "calorie_grade": {
+                        "type": "string",
+                        "enum": [
+                          "on_target",
+                          "under",
+                          "over",
+                          "no_goal",
+                          "no_data"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "calories",
+                      "protein_g",
+                      "calorie_goal",
+                      "protein_goal",
+                      "calorie_grade"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "member_id",
+                "display_name",
+                "days_logged",
+                "window_days",
+                "avg_calories",
+                "calorie_target",
+                "avg_protein_g",
+                "protein_target",
+                "best_day",
+                "roughest_day",
+                "summary",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "quantity_amount": {
+                  "type": "number"
+                },
+                "quantity_unit": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "restock",
+                    "usual"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "store_id",
+                "quantity_amount",
+                "quantity_unit",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "today",
+          "window",
+          "expiring",
+          "ran_out",
+          "members",
+          "suggestions",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_household_digest"
+}

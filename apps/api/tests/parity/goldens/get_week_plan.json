@@ -1,0 +1,1878 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_week_plan#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Week plan {{date:+0}} to {{date:+6}}: 4 planned.\n- Monday {{date:+0}} · breakfast: Pancakes (2 portions) [plan_id: 00000000-0000-4000-8000-0b0000000001] [recipe_id: 00000000-0000-4000-8000-090000000003] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Tuesday {{date:+1}} · dinner: Chicken fried rice (2.5 portions) [plan_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Wednesday {{date:+2}} · dinner: Pasta pomodoro (1 portion) [plan_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002] [member_id: 00000000-0000-4000-8000-010000000002]\n- Saturday {{date:+5}} · lunch: Pasta pomodoro (2 servings) [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]\nMissing for the plan:\n- Flour 100 g [food_id: 00000000-0000-4000-8000-060000000009]\n- Olive oil 39.4 ml [food_id: 00000000-0000-4000-8000-060000000008]\n- Canned tomatoes 600 g [food_id: 00000000-0000-4000-8000-060000000007]\nNotices (dismiss_notice takes the fields in brackets):\n- Flour, 100 g, missing for Pancakes, today [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000009] [related_id: 00000000-0000-4000-8000-0b0000000001] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Olive oil, 19.4 ml, missing for Chicken fried rice and 1 more, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000008] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [recipe_id: 00000000-0000-4000-8000-090000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:+0}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 320,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "servings": 2,
+                    "slot": "breakfast"
+                  }
+                ],
+                "weekday": "Monday"
+              },
+              {
+                "date": "{{date:+1}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 2.5,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Tuesday"
+              },
+              {
+                "date": "{{date:+2}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 1,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Wednesday"
+              },
+              {
+                "date": "{{date:+3}}",
+                "plans": [],
+                "weekday": "Thursday"
+              },
+              {
+                "date": "{{date:+4}}",
+                "plans": [],
+                "weekday": "Friday"
+              },
+              {
+                "date": "{{date:+5}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 2,
+                    "slot": "lunch"
+                  }
+                ],
+                "weekday": "Saturday"
+              },
+              {
+                "date": "{{date:+6}}",
+                "plans": [],
+                "weekday": "Sunday"
+              }
+            ],
+            "from": "{{date:+0}}",
+            "missing": [
+              {
+                "amount": 100,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "needed_by": [
+                  {
+                    "date": "{{date:+0}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 39.4,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 600,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              }
+            ],
+            "notices": [
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "today · pancakes",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000001",
+                  "subject_id": "00000000-0000-4000-8000-060000000009",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Flour, 100 g, missing for Pancakes, today",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000003",
+                    "kind": "recipe",
+                    "name": "Pancakes"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000009",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Flour"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice +1",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000008",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Olive oil, 19.4 ml, missing for Chicken fried rice and 1 more, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  },
+                  {
+                    "id": "00000000-0000-4000-8000-090000000002",
+                    "kind": "recipe",
+                    "name": "Pasta pomodoro"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000008",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Olive oil"
+              }
+            ],
+            "planned_count": 4,
+            "today": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "from": "{{date:+3}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_week_plan#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Week plan {{date:+3}} to {{date:+9}}: 2 planned.\n- Saturday {{date:+5}} · lunch: Pasta pomodoro (2 servings) [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Monday {{date:+7}} · breakfast: Pancakes (4 servings, repeats) [plan_id: rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\nMissing for the plan:\n- Canned tomatoes 400 g [food_id: 00000000-0000-4000-8000-060000000007]\n- Olive oil 20 ml [food_id: 00000000-0000-4000-8000-060000000008]\n- Flour 200 g [food_id: 00000000-0000-4000-8000-060000000009]\nNotices (dismiss_notice takes the fields in brackets):\n- Flour, 100 g, missing for Pancakes, today [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000009] [related_id: 00000000-0000-4000-8000-0b0000000001] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Olive oil, 19.4 ml, missing for Chicken fried rice and 1 more, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000008] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [recipe_id: 00000000-0000-4000-8000-090000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:+3}}",
+                "plans": [],
+                "weekday": "Thursday"
+              },
+              {
+                "date": "{{date:+4}}",
+                "plans": [],
+                "weekday": "Friday"
+              },
+              {
+                "date": "{{date:+5}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 2,
+                    "slot": "lunch"
+                  }
+                ],
+                "weekday": "Saturday"
+              },
+              {
+                "date": "{{date:+6}}",
+                "plans": [],
+                "weekday": "Sunday"
+              },
+              {
+                "date": "{{date:+7}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 320,
+                    "plan_id": "rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "breakfast"
+                  }
+                ],
+                "weekday": "Monday"
+              },
+              {
+                "date": "{{date:+8}}",
+                "plans": [],
+                "weekday": "Tuesday"
+              },
+              {
+                "date": "{{date:+9}}",
+                "plans": [],
+                "weekday": "Wednesday"
+              }
+            ],
+            "from": "{{date:+3}}",
+            "missing": [
+              {
+                "amount": 400,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "needed_by": [
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 20,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "needed_by": [
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 200,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "needed_by": [
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              }
+            ],
+            "notices": [
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "today · pancakes",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000001",
+                  "subject_id": "00000000-0000-4000-8000-060000000009",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Flour, 100 g, missing for Pancakes, today",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000003",
+                    "kind": "recipe",
+                    "name": "Pancakes"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000009",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Flour"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice +1",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000008",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Olive oil, 19.4 ml, missing for Chicken fried rice and 1 more, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  },
+                  {
+                    "id": "00000000-0000-4000-8000-090000000002",
+                    "kind": "recipe",
+                    "name": "Pasta pomodoro"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000008",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Olive oil"
+              }
+            ],
+            "planned_count": 2,
+            "today": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": {
+          "$date": 3
+        }
+      }
+    },
+    {
+      "args": {
+        "from": "next-ish"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_week_plan#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: A plan date must be a day like 2026-11-12.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": "next-ish"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "get_week_plan",
+      "title": "Get Week Plan",
+      "description": "Read the household's week plan: seven days from `from` (default the household's today), each with the recipes planned on it by meal slot, what the planned recipes still need that the kitchen does not hold (`missing`), and the plan's open `notices` (dismiss_notice takes each one's `dismiss` fields). Each plan has a plan_id for unplan_recipe (`repeats: true` on a repeating plan's day). To put the missing foods on the grocery list call add_plan_missing_to_groceries.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/week-plan.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/week-plan.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weekday": {
+                  "type": "string"
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      },
+                      "servings": {
+                        "type": "number"
+                      },
+                      "repeats": {
+                        "type": "boolean"
+                      },
+                      "member_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "kcal_per_portion": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "slot",
+                      "servings",
+                      "kcal_per_portion"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "weekday",
+                "plans"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unknown": {
+                  "type": "boolean"
+                },
+                "unmeasured": {
+                  "type": "boolean"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "date",
+                      "slot"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "unknown",
+                "unmeasured",
+                "needed_by"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "const": "food"
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "dismiss"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "today",
+          "from",
+          "planned_count",
+          "days",
+          "missing",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_week_plan",
+      "title": "Get Week Plan",
+      "description": "Read the household's week plan: seven days from `from` (default the household's today), each with the recipes planned on it by meal slot, what the planned recipes still need that the kitchen does not hold (`missing`), and the plan's open `notices` (dismiss_notice takes each one's `dismiss` fields). Each plan has a plan_id for unplan_recipe (`repeats: true` on a repeating plan's day). To put the missing foods on the grocery list call add_plan_missing_to_groceries.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/week-plan.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/week-plan.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weekday": {
+                  "type": "string"
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      },
+                      "servings": {
+                        "type": "number"
+                      },
+                      "repeats": {
+                        "type": "boolean"
+                      },
+                      "member_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "kcal_per_portion": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "slot",
+                      "servings",
+                      "kcal_per_portion"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "weekday",
+                "plans"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unknown": {
+                  "type": "boolean"
+                },
+                "unmeasured": {
+                  "type": "boolean"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "date",
+                      "slot"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "unknown",
+                "unmeasured",
+                "needed_by"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "const": "food"
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "dismiss"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "today",
+          "from",
+          "planned_count",
+          "days",
+          "missing",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_week_plan",
+      "title": "Get Week Plan",
+      "description": "Read the household's week plan: seven days from `from` (default the household's today), each with the recipes planned on it by meal slot, what the planned recipes still need that the kitchen does not hold (`missing`), and the plan's open `notices` (dismiss_notice takes each one's `dismiss` fields). Each plan has a plan_id for unplan_recipe (`repeats: true` on a repeating plan's day). To put the missing foods on the grocery list call add_plan_missing_to_groceries.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/week-plan.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/week-plan.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weekday": {
+                  "type": "string"
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      },
+                      "servings": {
+                        "type": "number"
+                      },
+                      "repeats": {
+                        "type": "boolean"
+                      },
+                      "member_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "kcal_per_portion": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "slot",
+                      "servings",
+                      "kcal_per_portion"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "weekday",
+                "plans"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unknown": {
+                  "type": "boolean"
+                },
+                "unmeasured": {
+                  "type": "boolean"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "date",
+                      "slot"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "unknown",
+                "unmeasured",
+                "needed_by"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "const": "food"
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "dismiss"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "today",
+          "from",
+          "planned_count",
+          "days",
+          "missing",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_week_plan",
+      "title": "Get Week Plan",
+      "description": "Read the household's week plan: seven days from `from` (default the household's today), each with the recipes planned on it by meal slot, what the planned recipes still need that the kitchen does not hold (`missing`), and the plan's open `notices` (dismiss_notice takes each one's `dismiss` fields). Each plan has a plan_id for unplan_recipe (`repeats: true` on a repeating plan's day). To put the missing foods on the grocery list call add_plan_missing_to_groceries.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weekday": {
+                  "type": "string"
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      },
+                      "servings": {
+                        "type": "number"
+                      },
+                      "repeats": {
+                        "type": "boolean"
+                      },
+                      "member_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "kcal_per_portion": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "slot",
+                      "servings",
+                      "kcal_per_portion"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "weekday",
+                "plans"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unknown": {
+                  "type": "boolean"
+                },
+                "unmeasured": {
+                  "type": "boolean"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "date",
+                      "slot"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "unknown",
+                "unmeasured",
+                "needed_by"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "const": "food"
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "dismiss"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "today",
+          "from",
+          "planned_count",
+          "days",
+          "missing",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_week_plan",
+      "title": "Get Week Plan",
+      "description": "Read the household's week plan: seven days from `from` (default the household's today), each with the recipes planned on it by meal slot, what the planned recipes still need that the kitchen does not hold (`missing`), and the plan's open `notices` (dismiss_notice takes each one's `dismiss` fields). Each plan has a plan_id for unplan_recipe (`repeats: true` on a repeating plan's day). To put the missing foods on the grocery list call add_plan_missing_to_groceries.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/week-plan.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/week-plan.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "weekday": {
+                  "type": "string"
+                },
+                "plans": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      },
+                      "servings": {
+                        "type": "number"
+                      },
+                      "repeats": {
+                        "type": "boolean"
+                      },
+                      "member_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "kcal_per_portion": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "slot",
+                      "servings",
+                      "kcal_per_portion"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "weekday",
+                "plans"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unknown": {
+                  "type": "boolean"
+                },
+                "unmeasured": {
+                  "type": "boolean"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "plan_id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": "string"
+                      },
+                      "recipe_name": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "slot": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "plan_id",
+                      "recipe_id",
+                      "recipe_name",
+                      "date",
+                      "slot"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "unknown",
+                "unmeasured",
+                "needed_by"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "const": "food"
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "dismiss"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "today",
+          "from",
+          "planned_count",
+          "days",
+          "missing",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_week_plan"
+}

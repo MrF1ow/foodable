@@ -1,0 +1,470 @@
+{
+  "calls": [
+    {
+      "args": {
+        "enabled": false,
+        "kind": "running_low"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_notification_settings#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Running low is off.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "can_turn_off": true,
+            "enabled": false,
+            "kind": "running_low",
+            "label": "Running low"
+          }
+        }
+      },
+      "rows": {
+        "notification_prefs": {
+          "inserted": [
+            {
+              "enabled": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "kind": "running_low",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_notification_settings",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "enabled": false,
+        "kind": "running_low"
+      }
+    },
+    {
+      "args": {
+        "enabled": false,
+        "kind": "allergens"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_notification_settings#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Allergen notifications can't be turned off.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_notification_settings",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "enabled": false,
+        "kind": "allergens"
+      }
+    }
+  ],
+  "domain": "notices",
+  "list": {
+    "admin": {
+      "name": "set_notification_settings",
+      "title": "Set Notification Settings",
+      "description": "Turn one kind of notification on or off for the acting person, only after they agree. An off kind is hidden from the inbox and, for what other people do, not recorded. Allergens cannot be turned off.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "can_turn_off": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "enabled",
+          "can_turn_off"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "set_notification_settings",
+      "title": "Set Notification Settings",
+      "description": "Turn one kind of notification on or off for the acting person, only after they agree. An off kind is hidden from the inbox and, for what other people do, not recorded. Allergens cannot be turned off.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "can_turn_off": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "enabled",
+          "can_turn_off"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "set_notification_settings",
+      "title": "Set Notification Settings",
+      "description": "Turn one kind of notification on or off for the acting person, only after they agree. An off kind is hidden from the inbox and, for what other people do, not recorded. Allergens cannot be turned off.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "can_turn_off": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "enabled",
+          "can_turn_off"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "set_notification_settings",
+      "title": "Set Notification Settings",
+      "description": "Turn one kind of notification on or off for the acting person, only after they agree. An off kind is hidden from the inbox and, for what other people do, not recorded. Allergens cannot be turned off.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "can_turn_off": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "enabled",
+          "can_turn_off"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "set_notification_settings",
+      "title": "Set Notification Settings",
+      "description": "Turn one kind of notification on or off for the acting person, only after they agree. An off kind is hidden from the inbox and, for what other people do, not recorded. Allergens cannot be turned off.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "allergens",
+              "food_expiring",
+              "running_low",
+              "weigh_in_due",
+              "recipe_changes",
+              "week_plan_changes",
+              "new_usuals"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "can_turn_off": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "enabled",
+          "can_turn_off"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "set_notification_settings"
+}

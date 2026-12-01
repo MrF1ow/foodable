@@ -1,0 +1,24 @@
+{
+    "code": "5449000000996",
+    "status": 1,
+    "status_verbose": "product found",
+    "product": {
+        "code": "5449000000996",
+        "product_name": "Sparkling Cola",
+        "brands": "Parity Beverages",
+        "quantity": "330 ml",
+        "nutriscore_grade": "e",
+        "nova_group": 4,
+        "allergens_tags": [],
+        "nutriments": {
+            "energy-kcal_100g": 42,
+            "proteins_100g": 0,
+            "carbohydrates_100g": 10.6,
+            "sugars_100g": 10.6,
+            "fat_100g": 0,
+            "fiber_100g": 0,
+            "caffeine_100g": 0.01
+        },
+        "serving_size": "330 ml"
+    }
+}

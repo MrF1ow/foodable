@@ -1,3 +1,4 @@
+import { now as clockNow } from "../../../domain/clock.js";
 import type { AppChromeBase } from "../../attention.js";
 import type { HouseholdMember } from "../../../household.js";
 import { lastActiveLabel } from "../../../domain/last-active.js";
@@ -145,7 +146,7 @@ export function renderSettingsMemberV2Body(view: SettingsMemberV2View): string {
                 title: "Last active",
                 value: lastActiveLabel(
                     view.lastSeen,
-                    view.now ?? new Date(),
+                    view.now ?? clockNow(),
                     view.timezone ?? "UTC",
                 ),
             }),

@@ -1,3 +1,5 @@
+import { now as clockNow } from "./clock.js";
+import { newId as freshId } from "./ids.js";
 import { createHash } from "node:crypto";
 import {
     effectiveFoodsByIds,
@@ -457,7 +459,7 @@ async function incrementInto(
     }
 
     const item = await fridge.insertItem({
-        id: crypto.randomUUID(),
+        id: freshId(),
         householdId: input.householdId,
         locationId,
         kind: food.kind,
@@ -744,9 +746,9 @@ export async function applyMovement(
     } catch (err) {
         wrapFoodsError(err);
     }
-    const now = input.now ?? new Date();
+    const now = input.now ?? clockNow();
     const signed = input.delta;
-    const newId = input.newMovementId ?? (() => crypto.randomUUID());
+    const newId = input.newMovementId ?? (() => freshId());
     const movementBase = {
         householdId: input.householdId,
         reason: input.reason,
@@ -852,7 +854,7 @@ export async function applyMovement(
 export type ExpiryLevel = "expired" | "high" | "medium" | "low";
 
 /** UTC calendar date; production expiry/notice "today" uses `householdToday` / `householdTodayAt`. */
-export function utcTodayFromDate(now = new Date()): string {
+export function utcTodayFromDate(now = clockNow()): string {
     return new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
     )

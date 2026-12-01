@@ -1,3 +1,5 @@
+import { newId } from "../domain/ids.js";
+import { now as clockNow } from "../domain/clock.js";
 import {
     shareLinkFromRow,
     type ShareLinkRow,
@@ -29,10 +31,11 @@ export function liveShareLinkStore(): ShareLinkStore {
                         tx,
                         tx`
                             insert into ${tx.unsafe(SHARE_LINKS)} (
-                                household_id, kind, target_id, token_hash,
+                                id, household_id, kind, target_id, token_hash,
                                 created_by, expires_at
                             )
                             values (
+                                ${newId()}::uuid,
                                 ${input.householdId}, ${input.kind},
                                 ${input.targetId}, ${input.tokenHash},
                                 ${input.createdBy},
@@ -73,7 +76,7 @@ export function liveShareLinkStore(): ShareLinkStore {
             );
         },
         async listForHousehold(householdId, opts) {
-            const now = (opts?.now ?? new Date()).toISOString();
+            const now = (opts?.now ?? clockNow()).toISOString();
             const includeInactive = opts?.includeInactive === true;
             return run(async (tx) => {
                 try {

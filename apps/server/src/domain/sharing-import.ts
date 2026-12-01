@@ -1,3 +1,4 @@
+import { newId } from "./ids.js";
 import {
     findManualFood,
     looseFoodKey,
@@ -260,7 +261,7 @@ async function write(
                 ? { amount: line.amount, unit: line.unit }
                 : null;
         await stores.recipes.insertIngredient({
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId,
             recipeId: recipe.id,
             kind: "food",

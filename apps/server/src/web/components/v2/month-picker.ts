@@ -12,6 +12,7 @@
  *
  * Styles: `public/app/v2/month-picker.css`.
  */
+import { now } from "../../../domain/clock.js";
 import { button } from "./button.js";
 import { cls, esc, raw, type Html } from "./html.js";
 import { itemRow } from "./item-row.js";
@@ -128,7 +129,7 @@ export function monthPicker(opts: MonthPickerOptions): {
     picker: Html;
 } {
     const pickerId = `${opts.id}-picker`;
-    const shown = parseDay(opts.value) ?? parseDay(opts.today) ?? new Date();
+    const shown = parseDay(opts.value) ?? parseDay(opts.today) ?? now();
     const year = shown.getUTCFullYear();
     const month = shown.getUTCMonth();
     const label = `${MONTHS[month]} ${year}`;

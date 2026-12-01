@@ -19,6 +19,7 @@
 // onto anyway. There is no CSRF layer to exempt (the page is GET only, with no
 // form), and the Turbo login reload meta only lives on the login template.
 
+import { now as clockNow } from "../../domain/clock.js";
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
 import { rateLimitKeyForIp } from "../../client-ip.js";
@@ -145,7 +146,7 @@ function liveDeps(): ShareLinksDeps {
         load: liveLoad,
         loadDocument: liveLoadDocument,
         enabled: shareLinksEnabledFor,
-        now: () => new Date(),
+        now: () => clockNow(),
         allow: (c) => checkShareRateLimit(rateLimitKeyForIp(clientIp(c))),
     };
 }

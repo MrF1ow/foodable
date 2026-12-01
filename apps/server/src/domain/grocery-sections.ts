@@ -1,3 +1,4 @@
+import { newId } from "./ids.js";
 import type { GroceryLine, GroceryListStore } from "./grocery.js";
 import { findSection } from "./grocery-lines.js";
 import {
@@ -70,7 +71,7 @@ export async function addSection(
         throw new SettingsInputError("That section already exists.");
     }
     const created = await settings.insertSection({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId,
         storeId,
         name: trimmed,

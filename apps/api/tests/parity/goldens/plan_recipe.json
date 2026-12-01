@@ -1,0 +1,772 @@
+{
+  "calls": [
+    {
+      "args": {
+        "date": "{{date:+3}}",
+        "recipe_id": "00000000-0000-4000-8000-090000000003",
+        "servings": 2,
+        "slot": "breakfast"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "plan_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Planned: Pancakes · Thursday {{date:+3}} · breakfast · 2 servings [plan_id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "plan": {
+              "date": "{{date:+3}}",
+              "plan_id": "{{id:1}}",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "recipe_name": "Pancakes",
+              "servings": 2,
+              "slot": "breakfast"
+            }
+          }
+        }
+      },
+      "rows": {
+        "recipe_plans": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "date": "{{date:+3}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "servings": 2,
+              "slot": "breakfast"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "plan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "planned": "plan.plan_id"
+      },
+      "spec": {
+        "date": {
+          "$date": 3
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        },
+        "servings": 2,
+        "slot": "breakfast"
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+3}}",
+        "recipe_id": "00000000-0000-4000-8000-090000000004",
+        "slot": "dinner"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "plan_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Recipe not found.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "plan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 3
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            4
+          ]
+        },
+        "slot": "dinner"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "plan_recipe",
+      "title": "Plan Recipe",
+      "description": "Put a recipe on the household's week plan for a day and meal slot. `date` is YYYY-MM-DD in the household's calendar and must be today or later; `slot` is breakfast, lunch, dinner or snack; `servings` defaults to the recipe's yield. A recipe already on that day and slot (once or by a repeat) comes back unchanged (already_planned true), whatever servings; servings change in the app. Repeats of one recipe and slot may not overlap. `repeat` (default once) plans it from `date` weekly, daily, on weekdays (Mon-Fri) or on `days` (0 = Sunday to 6); plan_id is its first day. `member_ids`: who eats it; the plan is their saved portions added up (`servings` ignored), and the week's needs use each one's own version.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD."
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "member_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "date",
+          "slot"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "plan_recipe",
+      "title": "Plan Recipe",
+      "description": "Put a recipe on the household's week plan for a day and meal slot. `date` is YYYY-MM-DD in the household's calendar and must be today or later; `slot` is breakfast, lunch, dinner or snack; `servings` defaults to the recipe's yield. A recipe already on that day and slot (once or by a repeat) comes back unchanged (already_planned true), whatever servings; servings change in the app. Repeats of one recipe and slot may not overlap. `repeat` (default once) plans it from `date` weekly, daily, on weekdays (Mon-Fri) or on `days` (0 = Sunday to 6); plan_id is its first day. `member_ids`: who eats it; the plan is their saved portions added up (`servings` ignored), and the week's needs use each one's own version.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD."
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "member_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "date",
+          "slot"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "plan_recipe",
+      "title": "Plan Recipe",
+      "description": "Put a recipe on the household's week plan for a day and meal slot. `date` is YYYY-MM-DD in the household's calendar and must be today or later; `slot` is breakfast, lunch, dinner or snack; `servings` defaults to the recipe's yield. A recipe already on that day and slot (once or by a repeat) comes back unchanged (already_planned true), whatever servings; servings change in the app. Repeats of one recipe and slot may not overlap. `repeat` (default once) plans it from `date` weekly, daily, on weekdays (Mon-Fri) or on `days` (0 = Sunday to 6); plan_id is its first day. `member_ids`: who eats it; the plan is their saved portions added up (`servings` ignored), and the week's needs use each one's own version.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD."
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "member_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "date",
+          "slot"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "plan_recipe",
+      "title": "Plan Recipe",
+      "description": "Put a recipe on the household's week plan for a day and meal slot. `date` is YYYY-MM-DD in the household's calendar and must be today or later; `slot` is breakfast, lunch, dinner or snack; `servings` defaults to the recipe's yield. A recipe already on that day and slot (once or by a repeat) comes back unchanged (already_planned true), whatever servings; servings change in the app. Repeats of one recipe and slot may not overlap. `repeat` (default once) plans it from `date` weekly, daily, on weekdays (Mon-Fri) or on `days` (0 = Sunday to 6); plan_id is its first day. `member_ids`: who eats it; the plan is their saved portions added up (`servings` ignored), and the week's needs use each one's own version.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD."
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "member_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "date",
+          "slot"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "plan_recipe",
+      "title": "Plan Recipe",
+      "description": "Put a recipe on the household's week plan for a day and meal slot. `date` is YYYY-MM-DD in the household's calendar and must be today or later; `slot` is breakfast, lunch, dinner or snack; `servings` defaults to the recipe's yield. A recipe already on that day and slot (once or by a repeat) comes back unchanged (already_planned true), whatever servings; servings change in the app. Repeats of one recipe and slot may not overlap. `repeat` (default once) plans it from `date` weekly, daily, on weekdays (Mon-Fri) or on `days` (0 = Sunday to 6); plan_id is its first day. `member_ids`: who eats it; the plan is their saved portions added up (`servings` ignored), and the week's needs use each one's own version.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day, YYYY-MM-DD."
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "member_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "date",
+          "slot"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "plan_recipe"
+}

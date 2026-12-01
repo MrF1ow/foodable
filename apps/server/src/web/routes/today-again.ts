@@ -1,3 +1,4 @@
+import { now } from "../../domain/clock.js";
 import { Hono } from "hono";
 import { getMealById, insertMeal, type Meal } from "../../db/nutrition.js";
 import { getProfile } from "../../db/profiles.js";
@@ -26,10 +27,10 @@ async function loggedAtForAgain(userId: string, day: string): Promise<string> {
         profile?.timezone && validateTz(profile.timezone)
             ? profile.timezone
             : "UTC";
-    const today = dateInTz(new Date(), tz);
+    const today = dateInTz(now(), tz);
     const viewDay = parseTodayDateParam(day, today);
     if (viewDay === today) {
-        return new Date().toISOString();
+        return now().toISOString();
     }
     const { iso } = await resolveWriteTimestamp(userId, viewDay);
     if (!iso) {

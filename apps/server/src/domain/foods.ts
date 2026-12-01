@@ -1,3 +1,5 @@
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
 import { isNamedAllergen, type NamedAllergen } from "./rules.js";
 import {
     normalizeBarcode,
@@ -1313,7 +1315,7 @@ export function createMemoryFoodsStore(): MemoryFoodsStore {
 }
 
 function nowIso(): string {
-    return new Date().toISOString();
+    return clockNow().toISOString();
 }
 
 export function newFood(input: {
@@ -1356,7 +1358,7 @@ export function newFood(input: {
     const name = input.name.trim();
     const stamp = nowIso();
     return {
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         kind: input.kind,
         name,

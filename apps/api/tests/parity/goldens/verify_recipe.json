@@ -1,0 +1,1069 @@
+{
+  "calls": [
+    {
+      "args": {
+        "recipe_id": "{{id:1}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "verify_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Quick guac passed the check.\nDraft: it passes the check and is ready to save. It is deleted on {{date:+7}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "mention_warnings": [],
+            "problems": [],
+            "ready_to_save": true,
+            "recipe_id": "{{id:1}}",
+            "status": "unverified",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "verify_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$ref": "draft"
+        }
+      }
+    },
+    {
+      "args": {
+        "recipe_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "verify_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Unknown recipe.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": false,
+            "draft_expires_at": null,
+            "mention_warnings": [],
+            "problems": [],
+            "ready_to_save": false,
+            "recipe_id": "00000000-0000-4000-8000-06000001869f",
+            "status": "not_found",
+            "verification": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "verify_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "recipe_id": "00000000-0000-4000-8000-090000000004",
+        "resolved_lines": [
+          "4 cloves garlic, minced"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "verify_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Garlic noodles passed the check.\nDraft: it passes the check and is ready to save. It is deleted on {{date:+5}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.\nThe steps mention foods that are not ingredients. This never blocks anything: ask the user whether to add each one, and call add_recipe_ingredient only if they say yes.\n- The steps mention noodle, which isn't an ingredient. (\"Boil the noodles.\")\n- The steps mention garlic, which isn't an ingredient. (\"Toss with garlic butter.\")\n- The steps mention butter, which isn't an ingredient. (\"Toss with garlic butter.\") [food_id: 00000000-0000-4000-8000-06000000000a]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+5d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "mention_warnings": [
+              {
+                "amount": null,
+                "excerpt": "Boil the noodles.",
+                "food": "noodle",
+                "food_id": null,
+                "key": "noodle",
+                "message": "The steps mention noodle, which isn't an ingredient.",
+                "note": null
+              },
+              {
+                "amount": null,
+                "excerpt": "Toss with garlic butter.",
+                "food": "garlic",
+                "food_id": null,
+                "key": "garlic",
+                "message": "The steps mention garlic, which isn't an ingredient.",
+                "note": null
+              },
+              {
+                "amount": null,
+                "excerpt": "Toss with garlic butter.",
+                "food": "butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "key": "butter",
+                "message": "The steps mention butter, which isn't an ingredient.",
+                "note": null
+              }
+            ],
+            "problems": [],
+            "ready_to_save": true,
+            "recipe_id": "00000000-0000-4000-8000-090000000004",
+            "status": "unverified",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "updated": [
+            {
+              "changes": {
+                "unresolved_lines": [
+                  [
+                    "4 cloves garlic, minced"
+                  ],
+                  []
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000004"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "verify_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            4
+          ]
+        },
+        "resolved_lines": [
+          "4 cloves garlic, minced"
+        ]
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "verify_recipe",
+      "title": "Verify Recipe",
+      "description": "Run the deterministic check on a recipe. It never saves a draft (save_recipe does). Use after fixing an imported draft. It also lists mention_warnings (foods the steps use that the ingredients lack), which never affect the result. Pass resolved_lines with the unresolved import lines you have dealt with (added as ingredients, or not needed); they are removed before the check runs, and any other unresolved lines still count.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "resolved_lines": {
+            "description": "Unresolved import lines you have handled, copied exactly from get_recipe.",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "not_found"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "verify_recipe",
+      "title": "Verify Recipe",
+      "description": "Run the deterministic check on a recipe. It never saves a draft (save_recipe does). Use after fixing an imported draft. It also lists mention_warnings (foods the steps use that the ingredients lack), which never affect the result. Pass resolved_lines with the unresolved import lines you have dealt with (added as ingredients, or not needed); they are removed before the check runs, and any other unresolved lines still count.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "resolved_lines": {
+            "description": "Unresolved import lines you have handled, copied exactly from get_recipe.",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "not_found"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "verify_recipe",
+      "title": "Verify Recipe",
+      "description": "Run the deterministic check on a recipe. It never saves a draft (save_recipe does). Use after fixing an imported draft. It also lists mention_warnings (foods the steps use that the ingredients lack), which never affect the result. Pass resolved_lines with the unresolved import lines you have dealt with (added as ingredients, or not needed); they are removed before the check runs, and any other unresolved lines still count.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "resolved_lines": {
+            "description": "Unresolved import lines you have handled, copied exactly from get_recipe.",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "not_found"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "verify_recipe",
+      "title": "Verify Recipe",
+      "description": "Run the deterministic check on a recipe. It never saves a draft (save_recipe does). Use after fixing an imported draft. It also lists mention_warnings (foods the steps use that the ingredients lack), which never affect the result. Pass resolved_lines with the unresolved import lines you have dealt with (added as ingredients, or not needed); they are removed before the check runs, and any other unresolved lines still count.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "resolved_lines": {
+            "description": "Unresolved import lines you have handled, copied exactly from get_recipe.",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "not_found"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "verify_recipe",
+      "title": "Verify Recipe",
+      "description": "Run the deterministic check on a recipe. It never saves a draft (save_recipe does). Use after fixing an imported draft. It also lists mention_warnings (foods the steps use that the ingredients lack), which never affect the result. Pass resolved_lines with the unresolved import lines you have dealt with (added as ingredients, or not needed); they are removed before the check runs, and any other unresolved lines still count.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "resolved_lines": {
+            "description": "Unresolved import lines you have handled, copied exactly from get_recipe.",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "not_found"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "verify_recipe"
+}

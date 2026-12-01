@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { NutritionGoals } from "../../../db/nutrition.js";
 import { MAX_CALORIES } from "../../../domain/import.js";
-import { MAX_GOAL_G, MAX_GOAL_MG } from "../../../mcp/shared.js";
+import { MAX_GOAL_G, MAX_GOAL_MG } from "../../../domain/goal-limits.js";
 import {
     goalsDraftFrom,
     parseGoalsForm,

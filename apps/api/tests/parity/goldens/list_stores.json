@@ -1,0 +1,710 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_stores#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "2 stores. Default store: none. Use a food's usual store first: off.\n1. Costco — 4 lines [store_id: 00000000-0000-4000-8000-030000000001]\n   Sections: Produce [1] [section_id: 00000000-0000-4000-8000-040000000001], Dairy [2] [section_id: 00000000-0000-4000-8000-040000000002], Other [1] [section_id: 00000000-0000-4000-8000-040000000003]\n2. Trader Joe's — 2 lines [store_id: 00000000-0000-4000-8000-030000000002]\n   Sections: Pantry [2] [section_id: 00000000-0000-4000-8000-040000000004], Other [section_id: 00000000-0000-4000-8000-040000000005]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "default_store_id": null,
+            "stores": [
+              {
+                "id": "00000000-0000-4000-8000-030000000001",
+                "is_default": false,
+                "line_count": 4,
+                "name": "Costco",
+                "position": 1,
+                "sections": [
+                  {
+                    "hidden": false,
+                    "id": "00000000-0000-4000-8000-040000000001",
+                    "is_other": false,
+                    "line_count": 1,
+                    "name": "Produce",
+                    "position": 1
+                  },
+                  {
+                    "hidden": false,
+                    "id": "00000000-0000-4000-8000-040000000002",
+                    "is_other": false,
+                    "line_count": 2,
+                    "name": "Dairy",
+                    "position": 2
+                  },
+                  {
+                    "hidden": false,
+                    "id": "00000000-0000-4000-8000-040000000003",
+                    "is_other": true,
+                    "line_count": 1,
+                    "name": "Other",
+                    "position": 3
+                  }
+                ]
+              },
+              {
+                "id": "00000000-0000-4000-8000-030000000002",
+                "is_default": false,
+                "line_count": 2,
+                "name": "Trader Joe's",
+                "position": 2,
+                "sections": [
+                  {
+                    "hidden": false,
+                    "id": "00000000-0000-4000-8000-040000000004",
+                    "is_other": false,
+                    "line_count": 2,
+                    "name": "Pantry",
+                    "position": 1
+                  },
+                  {
+                    "hidden": false,
+                    "id": "00000000-0000-4000-8000-040000000005",
+                    "is_other": true,
+                    "line_count": 0,
+                    "name": "Other",
+                    "position": 2
+                  }
+                ]
+              }
+            ],
+            "use_usual_store": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_stores",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "list_stores#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "list_stores",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "list_stores",
+      "title": "List Stores",
+      "description": "List the household's grocery stores in order, each with its sections (order, hidden, line counts) and how many grocery lines it holds, plus the grocery preferences (default store, use a food's usual store first). Call it before changing stores or sections: the ids come from here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "default_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use_usual_store": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "is_other": {
+                        "type": "boolean"
+                      },
+                      "line_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "position",
+                      "hidden",
+                      "is_other",
+                      "line_count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "is_default",
+                "line_count",
+                "sections"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "default_store_id",
+          "use_usual_store",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "list_stores",
+      "title": "List Stores",
+      "description": "List the household's grocery stores in order, each with its sections (order, hidden, line counts) and how many grocery lines it holds, plus the grocery preferences (default store, use a food's usual store first). Call it before changing stores or sections: the ids come from here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "default_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use_usual_store": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "is_other": {
+                        "type": "boolean"
+                      },
+                      "line_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "position",
+                      "hidden",
+                      "is_other",
+                      "line_count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "is_default",
+                "line_count",
+                "sections"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "default_store_id",
+          "use_usual_store",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "list_stores",
+      "title": "List Stores",
+      "description": "List the household's grocery stores in order, each with its sections (order, hidden, line counts) and how many grocery lines it holds, plus the grocery preferences (default store, use a food's usual store first). Call it before changing stores or sections: the ids come from here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "default_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use_usual_store": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "is_other": {
+                        "type": "boolean"
+                      },
+                      "line_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "position",
+                      "hidden",
+                      "is_other",
+                      "line_count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "is_default",
+                "line_count",
+                "sections"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "default_store_id",
+          "use_usual_store",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "list_stores",
+      "title": "List Stores",
+      "description": "List the household's grocery stores in order, each with its sections (order, hidden, line counts) and how many grocery lines it holds, plus the grocery preferences (default store, use a food's usual store first). Call it before changing stores or sections: the ids come from here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "default_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use_usual_store": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "is_other": {
+                        "type": "boolean"
+                      },
+                      "line_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "position",
+                      "hidden",
+                      "is_other",
+                      "line_count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "is_default",
+                "line_count",
+                "sections"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "default_store_id",
+          "use_usual_store",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "list_stores",
+      "title": "List Stores",
+      "description": "List the household's grocery stores in order, each with its sections (order, hidden, line counts) and how many grocery lines it holds, plus the grocery preferences (default store, use a food's usual store first). Call it before changing stores or sections: the ids come from here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "default_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use_usual_store": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "hidden": {
+                        "type": "boolean"
+                      },
+                      "is_other": {
+                        "type": "boolean"
+                      },
+                      "line_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "position",
+                      "hidden",
+                      "is_other",
+                      "line_count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "is_default",
+                "line_count",
+                "sections"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "default_store_id",
+          "use_usual_store",
+          "stores"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "list_stores"
+}

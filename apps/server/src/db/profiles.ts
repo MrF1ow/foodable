@@ -1,3 +1,4 @@
+import { now as clockNow } from "../domain/clock.js";
 import { isWeightUnit, type WeightUnit } from "../domain/units.js";
 import { isDrinkUnit, type DrinkUnit } from "../alcohol.js";
 import { definedColumns, maybeOne, one, run } from "./sql.js";
@@ -199,7 +200,7 @@ export async function upsertProfile(
 ): Promise<Profile> {
     const payload: Record<string, unknown> = {
         user_id: userId,
-        updated_at: new Date().toISOString(),
+        updated_at: clockNow().toISOString(),
     };
     if (patch.timezone !== undefined) payload.timezone = patch.timezone;
     // null is meaningful here (clears the preference), so only skip `undefined`.

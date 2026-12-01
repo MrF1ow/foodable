@@ -1,3 +1,4 @@
+import { nowMs } from "../domain/clock.js";
 import { currentActor, runAsSystem } from "./actor.js";
 import { maybeOne, run, type Tx } from "./sql.js";
 
@@ -19,7 +20,7 @@ export function liveExportArchiveStore(): ExportArchiveStore {
     return {
         async put(userId, archive, ttlSeconds) {
             const expiresAt = new Date(
-                Date.now() + ttlSeconds * 1000,
+                nowMs() + ttlSeconds * 1000,
             ).toISOString();
             const upsert = async (tx: Tx) => {
                 await tx`
@@ -106,18 +107,18 @@ export function createMemoryExportArchiveStore(): ExportArchiveStore & {
         async put(userId, archive, ttlSeconds) {
             rows.set(userId, {
                 archive,
-                expiresAt: Date.now() + ttlSeconds * 1000,
+                expiresAt: nowMs() + ttlSeconds * 1000,
             });
         },
 
         async read(userId) {
             const entry = rows.get(userId);
-            if (!entry || entry.expiresAt <= Date.now()) return null;
+            if (!entry || entry.expiresAt <= nowMs()) return null;
             return entry.archive;
         },
 
         async sweepExpired() {
-            const now = Date.now();
+            const now = nowMs();
             for (const [userId, entry] of rows) {
                 if (entry.expiresAt <= now) rows.delete(userId);
             }

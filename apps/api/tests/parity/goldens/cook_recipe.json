@@ -1,0 +1,847 @@
+{
+  "calls": [
+    {
+      "args": {
+        "deduct_stock": true,
+        "log_meals": true,
+        "meal_type": "dinner",
+        "recipe_id": "00000000-0000-4000-8000-090000000002",
+        "total_portions": 2
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "cook_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cooked 2 portions. Shortfall: Canned tomatoes 400 g [food_id: 00000000-0000-4000-8000-060000000007]; Olive oil 20 ml [food_id: 00000000-0000-4000-8000-060000000008].",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "meal_ids": [],
+            "shortfalls": [
+              {
+                "amount": 400,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "unit": "g"
+              },
+              {
+                "amount": 20,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "unit": "ml"
+              }
+            ],
+            "total_portions": 2,
+            "unmeasured": []
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  400,
+                  200
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000008"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -200,
+              "food_id": "00000000-0000-4000-8000-060000000006",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000008",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000007",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000008",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:3}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "ml"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:4}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "deduct_stock": true,
+        "log_meals": true,
+        "meal_type": "dinner",
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "total_portions": 2
+      }
+    },
+    {
+      "args": {
+        "recipe_id": "00000000-0000-4000-8000-090000000004",
+        "total_portions": 2
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "cook_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: That recipe is a draft; save it first.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            4
+          ]
+        },
+        "total_portions": 2
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "cook_recipe",
+      "title": "Cook Recipe",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "portions_by_member": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "portions": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "user_id",
+                "portions"
+              ]
+            }
+          },
+          "total_portions": {
+            "type": "number"
+          },
+          "deduct_stock": {
+            "type": "boolean"
+          },
+          "log_meals": {
+            "type": "boolean"
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_portions": {
+            "type": "number"
+          },
+          "shortfalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meal_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total_portions",
+          "shortfalls",
+          "meal_ids",
+          "unmeasured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "cook_recipe",
+      "title": "Cook Recipe",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "portions_by_member": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "portions": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "user_id",
+                "portions"
+              ]
+            }
+          },
+          "total_portions": {
+            "type": "number"
+          },
+          "deduct_stock": {
+            "type": "boolean"
+          },
+          "log_meals": {
+            "type": "boolean"
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_portions": {
+            "type": "number"
+          },
+          "shortfalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meal_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total_portions",
+          "shortfalls",
+          "meal_ids",
+          "unmeasured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "cook_recipe",
+      "title": "Cook Recipe",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "portions_by_member": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "portions": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "user_id",
+                "portions"
+              ]
+            }
+          },
+          "total_portions": {
+            "type": "number"
+          },
+          "deduct_stock": {
+            "type": "boolean"
+          },
+          "log_meals": {
+            "type": "boolean"
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_portions": {
+            "type": "number"
+          },
+          "shortfalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meal_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total_portions",
+          "shortfalls",
+          "meal_ids",
+          "unmeasured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "cook_recipe",
+      "title": "Cook Recipe",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "portions_by_member": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "portions": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "user_id",
+                "portions"
+              ]
+            }
+          },
+          "total_portions": {
+            "type": "number"
+          },
+          "deduct_stock": {
+            "type": "boolean"
+          },
+          "log_meals": {
+            "type": "boolean"
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_portions": {
+            "type": "number"
+          },
+          "shortfalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meal_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total_portions",
+          "shortfalls",
+          "meal_ids",
+          "unmeasured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "cook_recipe",
+      "title": "Cook Recipe",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "portions_by_member": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "portions": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "user_id",
+                "portions"
+              ]
+            }
+          },
+          "total_portions": {
+            "type": "number"
+          },
+          "deduct_stock": {
+            "type": "boolean"
+          },
+          "log_meals": {
+            "type": "boolean"
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total_portions": {
+            "type": "number"
+          },
+          "shortfalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meal_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total_portions",
+          "shortfalls",
+          "meal_ids",
+          "unmeasured"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "cook_recipe"
+}

@@ -1,0 +1,104 @@
+{
+  "food_cache": {
+    "inserted": [
+      {
+        "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+        "payload": {
+          "alcohol_g": null,
+          "barcode": "3017620422003",
+          "brand": "Parity Foods",
+          "calories": 539,
+          "carbs_g": 57.5,
+          "fat_g": 30.9,
+          "fiber_g": null,
+          "name": "Hazelnut Spread",
+          "nova_group": null,
+          "nutrient_levels": null,
+          "nutriscore_grade": "e",
+          "nutrition_basis": "100g",
+          "per_100": {
+            "alcohol_g": null,
+            "calories": 539,
+            "carbs_g": 57.5,
+            "fat_g": 30.9,
+            "fiber_g": null,
+            "protein_g": 6.3,
+            "saturated_fat_g": null,
+            "sugar_g": 56.3
+          },
+          "protein_g": 6.3,
+          "quality": {
+            "additives_tags": null,
+            "allergens_tags": null,
+            "ecoscore_grade": null,
+            "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients_analysis_tags": null,
+            "labels_tags": null,
+            "nova_group": null,
+            "nutriscore_grade": "e",
+            "traces_tags": null
+          },
+          "saturated_fat_g": null,
+          "serving": "100 g",
+          "serving_quantity": null,
+          "serving_quantity_unit": null,
+          "serving_size": null,
+          "source": "off:3017620422003",
+          "source_name": "openfoodfacts",
+          "sugar_g": 56.3
+        },
+        "source": "openfoodfacts",
+        "source_id": "3017620422003"
+      },
+      {
+        "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+        "payload": {
+          "alcohol_g": null,
+          "barcode": "5449000000996",
+          "brand": "Parity Beverages",
+          "calories": 42,
+          "carbs_g": 10.6,
+          "fat_g": 0,
+          "fiber_g": null,
+          "name": "Sparkling Cola",
+          "nova_group": null,
+          "nutrient_levels": null,
+          "nutriscore_grade": "e",
+          "nutrition_basis": "100g",
+          "per_100": {
+            "alcohol_g": null,
+            "calories": 42,
+            "carbs_g": 10.6,
+            "fat_g": 0,
+            "fiber_g": null,
+            "protein_g": 0,
+            "saturated_fat_g": null,
+            "sugar_g": 10.6
+          },
+          "protein_g": 0,
+          "quality": {
+            "additives_tags": null,
+            "allergens_tags": null,
+            "ecoscore_grade": null,
+            "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients_analysis_tags": null,
+            "labels_tags": null,
+            "nova_group": null,
+            "nutriscore_grade": "e",
+            "traces_tags": null
+          },
+          "saturated_fat_g": null,
+          "serving": "100 g",
+          "serving_quantity": null,
+          "serving_quantity_unit": null,
+          "serving_size": null,
+          "source": "off:5449000000996",
+          "source_name": "openfoodfacts",
+          "sugar_g": 10.6
+        },
+        "source": "openfoodfacts",
+        "source_id": "5449000000996"
+      }
+    ]
+  }
+}

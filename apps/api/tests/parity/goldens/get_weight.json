@@ -1,0 +1,394 @@
+{
+  "calls": [
+    {
+      "args": {
+        "from": "{{date:-30}}",
+        "to": "{{date:+0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_weight#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-14}}\n- 185.2 lb at {{ts:-14d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: 00000000-0000-4000-8000-120000000001]\n\n## {{date:-7}}\n- 183.9 lb at {{ts:-7d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: 00000000-0000-4000-8000-120000000002]\n\n## {{date:-1}}\n- 183 lb at {{ts:-1d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} (After run) [id: 00000000-0000-4000-8000-120000000003]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": {
+          "$date": -30
+        },
+        "to": {
+          "$date": 0
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "yesterday-ish"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_weight#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid date string: yesterday-ish",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": "yesterday-ish"
+      }
+    },
+    {
+      "args": {
+        "from": "{{date:-30}}",
+        "to": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_weight#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-3}}\n- 61 kg at {{ts:-3d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: 00000000-0000-4000-8000-120000000004]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_weight",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": {
+          "$date": -30
+        },
+        "to": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "from": "{{date:-30}}",
+        "to": "{{date:+0}}",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_weight#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-3}}\n- 61 kg at {{ts:-3d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: 00000000-0000-4000-8000-120000000004]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": {
+          "$date": -30
+        },
+        "to": {
+          "$date": 0
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "weight",
+  "list": {
+    "admin": {
+      "name": "get_weight",
+      "title": "Get Weight",
+      "description": "Get weight entries in the user's preferred unit. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range (grouped by day with each day's average). Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "get_weight",
+      "title": "Get Weight",
+      "description": "Get weight entries in the user's preferred unit. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range (grouped by day with each day's average). Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "get_weight",
+      "title": "Get Weight",
+      "description": "Get weight entries in the user's preferred unit. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range (grouped by day with each day's average). Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "get_weight",
+      "title": "Get Weight",
+      "description": "Get weight entries in the user's preferred unit. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range (grouped by day with each day's average). Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "get_weight",
+      "title": "Get Weight",
+      "description": "Get weight entries in the user's preferred unit. Omit date/from/to for today; pass date for one local day; pass from and to (inclusive, YYYY-MM-DD) for a range (grouped by day with each day's average). Do not mix date with from/to.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "date": {
+            "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "get_weight"
+}

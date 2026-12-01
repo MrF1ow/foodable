@@ -14,10 +14,10 @@ import {
 import {
     buildDailyBuckets,
     computeWeeklyDigest,
+    gateAlcohol,
     goalsResolver,
     type GoalDayOverride,
 } from "./insights.js";
-import { gateAlcohol } from "../mcp/shared.js";
 import { zonedDayStartUtc } from "./tz.js";
 import { applyMovement, createMemoryStockStore } from "./stock.js";
 import {

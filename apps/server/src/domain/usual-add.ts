@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 import { normalizeBarcode } from "../foods.js";
 import {
     announceNewUsual,
@@ -43,7 +44,7 @@ export class UsualInputError extends FoodsInputError {
 }
 
 function nowIso(): string {
-    return new Date().toISOString();
+    return clockNow().toISOString();
 }
 
 async function liveFood(

@@ -13,6 +13,7 @@ import {
     banRepeatAuthFailures,
 } from "./middleware.js";
 import { handleMcp, closeMcpHandler } from "./mcp.js";
+import { assertParitySeamsAllowed } from "./domain/parity-seams.js";
 import { startExportCleanup } from "./domain/export.js";
 import { startAgentActionPurge } from "./domain/agent-actions.js";
 import { liveAgentActionsStore } from "./db/agent-actions.js";
@@ -502,6 +503,9 @@ const port = parseInt(process.env.PORT || "8080");
 // true for the entrypoint and false under `bun test`.
 if (import.meta.main) {
     try {
+        // First, so a parity variable in the deploy is named before anything
+        // else is checked (domain/parity-seams.ts).
+        assertParitySeamsAllowed();
         requireDatabaseUrl();
         resolveSessionSigningSecret();
         console.log(clientIpConfigBootLine(getClientIpConfig()));

@@ -1,3 +1,4 @@
+import { now as clockNow } from "../../../domain/clock.js";
 import {
     formatLocalDateTime,
     guessMealType,
@@ -167,12 +168,12 @@ function datetimeLocalValue(raw: string): string {
 }
 
 function defaultLoggedAtLocal(tz: string): string {
-    return datetimeLocalValue(formatLocalDateTime(new Date(), tz));
+    return datetimeLocalValue(formatLocalDateTime(clockNow(), tz));
 }
 
 /** "Today 5:10 PM": the When chip that logs at submit time. */
 function todayTimeLabel(tz: string): string {
-    const raw = formatLocalDateTime(new Date(), tz);
+    const raw = formatLocalDateTime(clockNow(), tz);
     const time = raw.slice(11, 16);
     const h = Number(time.slice(0, 2));
     const m = time.slice(3, 5);

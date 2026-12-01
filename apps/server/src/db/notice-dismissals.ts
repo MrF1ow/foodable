@@ -1,3 +1,4 @@
+import { newId } from "../domain/ids.js";
 import {
     type DismissalKey,
     type NoticeDismissal,
@@ -163,7 +164,7 @@ export function liveNoticeDismissalsStore(): NoticeDismissalsStore {
         },
         async insert(row) {
             return run(async (tx) => {
-                const id = row.id ?? crypto.randomUUID();
+                const id = row.id ?? newId();
                 try {
                     const inserted = await maybeOne<Record<string, unknown>>(
                         tx,

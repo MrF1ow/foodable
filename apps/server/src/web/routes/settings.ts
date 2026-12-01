@@ -1,3 +1,4 @@
+import { now as clockNow } from "../../domain/clock.js";
 import { Hono, type Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { parseAppearanceInput } from "../shell.js";
@@ -584,7 +585,7 @@ settingsRoutes.post(
                   householdId: member.householdId,
                   userId: member.userId,
                   actionId: id,
-                  now: new Date(),
+                  now: clockNow(),
               })
             : ({
                   status: "not_found",

@@ -1,3 +1,5 @@
+import { now as clockNow } from "../domain/clock.js";
+import { newId } from "../domain/ids.js";
 import {
     recipeFromRow,
     recipeIngredientFromRow,
@@ -188,7 +190,7 @@ export function liveRecipesStore(): RecipesStore {
                 try {
                     const payload = {
                         ...recipeRowForWrite(tx, recipeToRow(row)),
-                        updated_at: new Date().toISOString(),
+                        updated_at: clockNow().toISOString(),
                     };
                     const { row: patch, keys } = definedColumns(payload);
                     const data = await maybeOne<Record<string, unknown>>(
@@ -898,7 +900,7 @@ export function liveRecipeVariantsStore(): RecipeVariantsStore {
                                 display_name
                             )
                             select
-                                ${row.id ?? crypto.randomUUID()}::uuid,
+                                ${row.id ?? newId()}::uuid,
                                 r.household_id,
                                 r.id,
                                 ${row.userId}::uuid,
@@ -927,7 +929,7 @@ export function liveRecipeVariantsStore(): RecipeVariantsStore {
                                 display_name
                             )
                             select
-                                ${row.id ?? crypto.randomUUID()}::uuid,
+                                ${row.id ?? newId()}::uuid,
                                 r.household_id,
                                 r.id,
                                 ${row.userId}::uuid,

@@ -1,3 +1,5 @@
+import { nowMs } from "../domain/clock.js";
+import { secretBytes } from "../domain/ids.js";
 import crypto from "node:crypto";
 import { AlreadyRegisteredError, signUp } from "../domain/auth.js";
 import { runAsSystem } from "./actor.js";
@@ -21,7 +23,7 @@ export function hashInviteCode(code: string): string {
 }
 
 export function generateInviteCode(): string {
-    return crypto.randomBytes(16).toString("base64url");
+    return secretBytes(16).toString("base64url");
 }
 
 function rowToInvite(row: {
@@ -74,7 +76,7 @@ export async function createHouseholdInvite(
 ): Promise<{ invite: HouseholdInvite; code: string }> {
     const code = generateInviteCode();
     const codeHash = hashInviteCode(code);
-    const expiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
+    const expiresAt = new Date(nowMs() + INVITE_TTL_MS).toISOString();
     return run(async (tx) => {
         const data = await maybeOne(
             tx,

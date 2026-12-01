@@ -1,0 +1,1015 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_plan_missing_to_groceries#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added 3 to the grocery list: Olive oil [id: {{id:1}}] [food_id: 00000000-0000-4000-8000-060000000008] [store_id: 00000000-0000-4000-8000-030000000002], Spinach [id: {{id:2}}] [food_id: 00000000-0000-4000-8000-060000000005] [store_id: 00000000-0000-4000-8000-030000000002], Pasta [id: {{id:3}}] [food_id: 00000000-0000-4000-8000-060000000006] [store_id: 00000000-0000-4000-8000-030000000002].\nAlready on the list: Flour [id: {{id:4}}] [food_id: 00000000-0000-4000-8000-060000000009], Canned tomatoes [id: 00000000-0000-4000-8000-080000000005] [food_id: 00000000-0000-4000-8000-060000000007].",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "added": [
+              {
+                "amount": 19.4,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "line_id": "{{id:1}}",
+                "note": null,
+                "store_id": "00000000-0000-4000-8000-030000000002",
+                "unit": "ml"
+              },
+              {
+                "amount": 37.5,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "line_id": "{{id:2}}",
+                "note": null,
+                "store_id": "00000000-0000-4000-8000-030000000002",
+                "unit": "g"
+              },
+              {
+                "amount": 100,
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "line_id": "{{id:3}}",
+                "note": null,
+                "store_id": "00000000-0000-4000-8000-030000000002",
+                "unit": "g"
+              }
+            ],
+            "on_list": [
+              {
+                "display_name": "Flour",
+                "existing_line_id": "{{id:4}}",
+                "food_id": "00000000-0000-4000-8000-060000000009"
+              },
+              {
+                "display_name": "Canned tomatoes",
+                "existing_line_id": "00000000-0000-4000-8000-080000000005",
+                "food_id": "00000000-0000-4000-8000-060000000007"
+              }
+            ],
+            "skipped": [],
+            "unknown": []
+          }
+        }
+      },
+      "rows": {
+        "grocery_lines": {
+          "inserted": [
+            {
+              "amount": 100,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Pasta",
+              "food_id": "00000000-0000-4000-8000-060000000006",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:3}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000004",
+              "source": "plan",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000002",
+              "unit": "g",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            },
+            {
+              "amount": 19.4,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Olive oil",
+              "food_id": "00000000-0000-4000-8000-060000000008",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000004",
+              "source": "plan",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000002",
+              "unit": "ml",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            },
+            {
+              "amount": 37.5,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Spinach",
+              "food_id": "00000000-0000-4000-8000-060000000005",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000005",
+              "source": "plan",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000002",
+              "unit": "g",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:5}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_plan_missing_to_groceries",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "from": "later"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "add_plan_missing_to_groceries#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: A plan date must be a day like 2026-11-12.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "add_plan_missing_to_groceries",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": "later"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "add_plan_missing_to_groceries",
+      "title": "Add Plan Missing To Groceries",
+      "description": "Put what the week plan still needs, and the kitchen does not hold, on the grocery list: the same lines get_week_plan lists under `missing` for the seven days from `from` (default the household's today; a day before today is refused). A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line in get_week_plan); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
+            "type": "string"
+          },
+          "food_ids": {
+            "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "line_id",
+                "amount",
+                "unit",
+                "store_id",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on_list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "existing_line_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "existing_line_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "notice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "added",
+          "on_list",
+          "unknown",
+          "skipped"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "add_plan_missing_to_groceries",
+      "title": "Add Plan Missing To Groceries",
+      "description": "Put what the week plan still needs, and the kitchen does not hold, on the grocery list: the same lines get_week_plan lists under `missing` for the seven days from `from` (default the household's today; a day before today is refused). A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line in get_week_plan); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
+            "type": "string"
+          },
+          "food_ids": {
+            "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "line_id",
+                "amount",
+                "unit",
+                "store_id",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on_list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "existing_line_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "existing_line_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "notice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "added",
+          "on_list",
+          "unknown",
+          "skipped"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "add_plan_missing_to_groceries",
+      "title": "Add Plan Missing To Groceries",
+      "description": "Put what the week plan still needs, and the kitchen does not hold, on the grocery list: the same lines get_week_plan lists under `missing` for the seven days from `from` (default the household's today; a day before today is refused). A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line in get_week_plan); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
+            "type": "string"
+          },
+          "food_ids": {
+            "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "line_id",
+                "amount",
+                "unit",
+                "store_id",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on_list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "existing_line_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "existing_line_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "notice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "added",
+          "on_list",
+          "unknown",
+          "skipped"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "add_plan_missing_to_groceries",
+      "title": "Add Plan Missing To Groceries",
+      "description": "Put what the week plan still needs, and the kitchen does not hold, on the grocery list: the same lines get_week_plan lists under `missing` for the seven days from `from` (default the household's today; a day before today is refused). A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line in get_week_plan); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
+            "type": "string"
+          },
+          "food_ids": {
+            "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "line_id",
+                "amount",
+                "unit",
+                "store_id",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on_list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "existing_line_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "existing_line_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "notice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "added",
+          "on_list",
+          "unknown",
+          "skipped"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "add_plan_missing_to_groceries",
+      "title": "Add Plan Missing To Groceries",
+      "description": "Put what the week plan still needs, and the kitchen does not hold, on the grocery list: the same lines get_week_plan lists under `missing` for the seven days from `from` (default the household's today; a day before today is refused). A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line in get_week_plan); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
+            "type": "string"
+          },
+          "food_ids": {
+            "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "line_id",
+                "amount",
+                "unit",
+                "store_id",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "on_list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "existing_line_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "existing_line_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "notice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food_id",
+                "display_name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "added",
+          "on_list",
+          "unknown",
+          "skipped"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "add_plan_missing_to_groceries"
+}

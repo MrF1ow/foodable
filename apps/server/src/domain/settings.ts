@@ -1,3 +1,4 @@
+import { newId } from "./ids.js";
 export const DEFAULT_STORE_SECTIONS = [
     "Produce",
     "Dairy",
@@ -318,14 +319,14 @@ export async function createGroceryStore(
     const sortOrder =
         existing.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1;
     const groceryStore = await store.insertStore({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId,
         name: trimmed,
         sortOrder,
     });
     for (const [index, sectionName] of DEFAULT_STORE_SECTIONS.entries()) {
         await store.insertSection({
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId,
             storeId: groceryStore.id,
             name: sectionName,

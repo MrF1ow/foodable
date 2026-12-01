@@ -1,3 +1,4 @@
+import { now as clockNow } from "./domain/clock.js";
 import { touchTokenUse } from "./db/tokens.js";
 import { createUseRecorder } from "./use-recorder.js";
 
@@ -28,6 +29,6 @@ export function createTokenUseRecorder(deps: TokenUseDeps) {
 
 /** The recorder the MCP bearer check uses. */
 export const recordTokenUse = createTokenUseRecorder({
-    now: () => new Date(),
+    now: () => clockNow(),
     touch: touchTokenUse,
 });

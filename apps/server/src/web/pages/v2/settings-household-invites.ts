@@ -1,3 +1,4 @@
+import { now as clockNow } from "../../../domain/clock.js";
 import type { HouseholdInvite } from "../../../db/invites.js";
 import type { HouseholdMember } from "../../../household.js";
 import type { AppChromeBase } from "../../attention.js";
@@ -121,7 +122,7 @@ function inviteRow(
 export function renderHouseholdInvitesPage(
     view: HouseholdInvitesPageView,
 ): string {
-    const now = view.now ?? new Date();
+    const now = view.now ?? clockNow();
     const rows = view.invites.map((invite) =>
         inviteRow(invite, now, view.backHref, view.timezone ?? "UTC"),
     );

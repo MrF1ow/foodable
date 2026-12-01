@@ -1,3 +1,4 @@
+import { newId } from "../domain/ids.js";
 import {
     PLAN_SERVINGS_MAX,
     PlanInputError,
@@ -294,10 +295,11 @@ async function moveRuleDay(
         tx,
         tx`
             insert into ${tx.unsafe(RECIPE_PLANS)} (
-                household_id, recipe_id, date, slot, servings, member_ids,
+                id, household_id, recipe_id, date, slot, servings, member_ids,
                 created_by
             )
             values (
+                ${newId()}::uuid,
                 ${householdId}::uuid,
                 ${rule.recipeId}::uuid,
                 ${date}::date,
@@ -352,7 +354,7 @@ export function liveRecipePlansStore(): PlansStore {
                                 servings, member_ids, created_by
                             )
                             select
-                                ${plan.id ?? crypto.randomUUID()}::uuid,
+                                ${plan.id ?? newId()}::uuid,
                                 r.household_id,
                                 r.id,
                                 ${date}::date,
@@ -645,7 +647,7 @@ export function liveRecipePlansStore(): PlansStore {
                                 ends_on, skipped_on
                             )
                             select
-                                ${rule.id ?? crypto.randomUUID()}::uuid,
+                                ${rule.id ?? newId()}::uuid,
                                 r.household_id,
                                 r.id,
                                 ${slot}::text,

@@ -1,3 +1,4 @@
+import { newId } from "../../../domain/ids.js";
 import type { Meal } from "../../../db/nutrition.js";
 import { resolveMealType } from "../../../domain/today.js";
 import {
@@ -253,7 +254,7 @@ ${String(
 ${mealTypeChoice("meal_type", resolveMealType(meal.meal_type))}
 ${timeChoice(sheetId, meal, opts)}
 </form>
-<form id="${esc(againId)}" class="fd-inline-form" method="post" action="/meals/${esc(meal.id)}/again"><input type="hidden" name="return_to" value="${esc(returnTo)}" /><input type="hidden" name="date" value="${esc(opts.day)}" /><input type="hidden" name="submit_key" value="${esc(crypto.randomUUID())}" /></form>`;
+<form id="${esc(againId)}" class="fd-inline-form" method="post" action="/meals/${esc(meal.id)}/again"><input type="hidden" name="return_to" value="${esc(returnTo)}" /><input type="hidden" name="date" value="${esc(opts.day)}" /><input type="hidden" name="submit_key" value="${esc(newId())}" /></form>`;
     return sheet({
         id: sheetId,
         placement: "side",

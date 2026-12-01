@@ -1,0 +1,313 @@
+{
+  "domain": "weight",
+  "tools": {
+    "delete_weight": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "UUID of the weight entry to delete"
+            },
+            "target_member": {
+              "description": "Only the person you act for; another member is refused.",
+              "type": "string",
+              "minLength": 1
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "id",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "UUID of the weight entry to delete"
+            },
+            "target_member": {
+              "description": "Only the person you act for; another member is refused.",
+              "type": "string",
+              "minLength": 1
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "get_weight": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "date": {
+              "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+              "type": "string"
+            },
+            "from": {
+              "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+              "type": "string"
+            },
+            "to": {
+              "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+              "type": "string"
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "date": {
+              "description": "Single local day (YYYY-MM-DD). Defaults to today.",
+              "type": "string"
+            },
+            "from": {
+              "description": "Range start (YYYY-MM-DD), inclusive. Requires to.",
+              "type": "string"
+            },
+            "to": {
+              "description": "Range end (YYYY-MM-DD), inclusive. Requires from.",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "outputSchema": null
+      }
+    },
+    "log_weight": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "weight": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Body weight value, in `unit` (> 0)."
+            },
+            "unit": {
+              "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+              "type": "string",
+              "enum": [
+                "kg",
+                "lb"
+              ]
+            },
+            "logged_at": {
+              "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+              "type": "string"
+            },
+            "notes": {
+              "description": "Optional notes (e.g. 'morning, fasted', 'after workout').",
+              "type": "string"
+            },
+            "idempotency_key": {
+              "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "target_member": {
+              "description": "Only the person you act for; another member is refused.",
+              "type": "string",
+              "minLength": 1
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "weight",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "weight": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Body weight value, in `unit` (> 0)."
+            },
+            "unit": {
+              "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+              "type": "string",
+              "enum": [
+                "kg",
+                "lb"
+              ]
+            },
+            "logged_at": {
+              "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+              "type": "string"
+            },
+            "notes": {
+              "description": "Optional notes (e.g. 'morning, fasted', 'after workout').",
+              "type": "string"
+            },
+            "idempotency_key": {
+              "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "target_member": {
+              "description": "Only the person you act for; another member is refused.",
+              "type": "string",
+              "minLength": 1
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "weight"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "update_weight": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "UUID of the weight entry to update"
+            },
+            "weight": {
+              "description": "New weight value, in `unit`.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+              "type": "string",
+              "enum": [
+                "kg",
+                "lb"
+              ]
+            },
+            "logged_at": {
+              "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "target_member": {
+              "description": "Only the person you act for; another member is refused.",
+              "type": "string",
+              "minLength": 1
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "id",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "UUID of the weight entry to update"
+            },
+            "weight": {
+              "description": "New weight value, in `unit`.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+              "type": "string",
+              "enum": [
+                "kg",
+                "lb"
+              ]
+            },
+            "logged_at": {
+              "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "target_member": {
+              "description": "Only the person you act for; another member is refused.",
+              "type": "string",
+              "minLength": 1
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    }
+  }
+}

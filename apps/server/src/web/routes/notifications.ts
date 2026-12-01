@@ -6,6 +6,7 @@
  * `setPref`, which ask `can()`. A success answers 303 back to the inbox with no
  * toast; a refusal renders the inbox in place with the reason and a 4xx.
  */
+import { now as clockNow } from "../../domain/clock.js";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { listHouseholdMembers } from "../../db/household.js";
 import { getProfile } from "../../db/profiles.js";
@@ -83,7 +84,7 @@ function liveDeps(): NotificationsRouteDeps {
     return {
         auth: requireMember,
         notifications: liveInboxReadDeps(),
-        now: () => new Date(),
+        now: () => clockNow(),
         timezone: householdZone,
         memberNames: async (viewer) =>
             new Map(

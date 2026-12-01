@@ -1,3 +1,4 @@
+import { nowMs } from "./domain/clock.js";
 import { Hono } from "hono";
 import { runAsSystem } from "./db/actor.js";
 import { verifyExportToken } from "./domain/export-link.js";
@@ -23,7 +24,7 @@ export function createExportsRouter(
     router.get("/exports/:token", rateLimitAuth, async (c) => {
         const userId = verifyExportToken(
             c.req.param("token") ?? "",
-            Date.now(),
+            nowMs(),
             resolveSessionSigningSecret(),
         );
         if (!userId) {

@@ -1,3 +1,5 @@
+import { now } from "./clock.js";
+import { newId } from "./ids.js";
 import type { FoodResult } from "../foods.js";
 import {
     effectiveFoodsByIds,
@@ -169,7 +171,7 @@ export function createMemoryGroceryStore(): MemoryGroceryListStore {
             const saved: MemoryGroceryLine = {
                 ...row,
                 quantity: { ...row.quantity },
-                createdAt: new Date().toISOString(),
+                createdAt: now().toISOString(),
             };
             lines.push(saved);
             return publicLine(saved);
@@ -794,7 +796,7 @@ async function insertFromFood(
         foods,
     );
     const row: GroceryLine = {
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         storeId: input.storeId,
         sectionId,

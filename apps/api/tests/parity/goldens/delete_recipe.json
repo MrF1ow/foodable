@@ -1,0 +1,378 @@
+{
+  "calls": [
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "id": "{{id:1}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "delete_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Deleted recipe {{id:1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "cook_minutes": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "creator_id": "00000000-0000-4000-8000-010000000001",
+                      "draft_expires_at": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:1}}",
+                      "instructions": "Mix and chill.",
+                      "name": "Overnight oats",
+                      "notes": "Use almond milk to make it vegan.",
+                      "prep_minutes": 5,
+                      "source_url": null,
+                      "tags": [
+                        "breakfast"
+                      ],
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "verification": "verified",
+                      "yield_portions": 2
+                    },
+                    "table": "recipes"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "amount": 90,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Rolled oats",
+                      "food_id": "{{id:3}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:4}}",
+                      "kind": "food",
+                      "note": null,
+                      "recipe_id": "{{id:1}}",
+                      "sort_order": 1,
+                      "unit": "g"
+                    },
+                    "table": "recipe_ingredients"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Deleted recipe Overnight oats (favourites are not restored by undo)",
+              "tool": "delete_recipe",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "deleted": [
+            {
+              "amount": 90,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Rolled oats",
+              "food_id": "{{id:3}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:4}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:1}}",
+              "sort_order": 1,
+              "unit": "g"
+            }
+          ]
+        },
+        "recipes": {
+          "deleted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "instructions": "Mix and chill.",
+              "name": "Overnight oats",
+              "notes": "Use almond milk to make it vegan.",
+              "prep_minutes": 5,
+              "source_url": null,
+              "tags": [
+                "breakfast"
+              ],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "verified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:5}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$ref": "recipe"
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "delete_recipe",
+      "title": "Delete Recipe",
+      "description": "Delete a recipe. Only the creator or the household owner may delete.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "delete_recipe",
+      "title": "Delete Recipe",
+      "description": "Delete a recipe. Only the creator or the household owner may delete.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "delete_recipe",
+      "title": "Delete Recipe",
+      "description": "Delete a recipe. Only the creator or the household owner may delete.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "delete_recipe",
+      "title": "Delete Recipe",
+      "description": "Delete a recipe. Only the creator or the household owner may delete.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "delete_recipe",
+      "title": "Delete Recipe",
+      "description": "Delete a recipe. Only the creator or the household owner may delete.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "delete_recipe"
+}

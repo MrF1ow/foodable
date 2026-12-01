@@ -44,6 +44,8 @@
  * report lists the tables), so the household is not told the whole action can
  * be undone when it cannot.
  */
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
 import { FoodsInputError, findFoodById, type FoodsStore } from "./foods.js";
 import {
     TOOL_ACTIONS,
@@ -1060,7 +1062,7 @@ async function collectLedger(
 }
 
 function clock(deps: { now?: () => Date }): Date {
-    return (deps.now ?? (() => new Date()))();
+    return (deps.now ?? (() => clockNow()))();
 }
 
 /**
@@ -1136,7 +1138,7 @@ export async function withAgentAction<T>(
             .trim()
             .slice(0, SUMMARY_MAX);
         const record: AgentActionRecord = {
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId: actor.householdId,
             memberId: actor.memberId,
             connection: actor.connection,
@@ -1870,7 +1872,7 @@ async function compensateLedger(undoer: Undoer): Promise<void> {
                   )
                 : [];
         await deps.stock.insertMovement({
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId: record.householdId,
             foodId: group.foodId,
             fridgeItemId:
@@ -2383,7 +2385,7 @@ export function startAgentActionPurge(
     const sweep = () => {
         if (purgeRunning) return;
         purgeRunning = true;
-        purgeExpiredAgentSnapshots(deps, new Date())
+        purgeExpiredAgentSnapshots(deps, clockNow())
             .catch((err) => {
                 console.error(
                     "[agent-actions] snapshot purge:",

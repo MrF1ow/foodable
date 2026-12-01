@@ -1,3 +1,4 @@
+import { newId } from "./ids.js";
 export type AuthUser = {
     id: string;
     email: string;
@@ -180,7 +181,7 @@ export function createMemoryAuthStore(): AuthStore {
                     );
                 }
             }
-            const id = crypto.randomUUID();
+            const id = newId();
             users.set(id, { id, email, passwordHash });
             return id;
         },

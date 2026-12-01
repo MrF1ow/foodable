@@ -6,6 +6,8 @@
 
 /** kebab-case: lowercase letters and digits, single hyphens between words. */
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** snake_case: the Python side (apps/api) names folders and files the PEP 8 way (I19). */
+const SNAKE = /^[a-z0-9]+(_[a-z0-9]+)*$/;
 
 /**
  * What may follow the name's first dot besides a plain lowercase extension
@@ -96,18 +98,33 @@ export function namingViolations(paths: readonly string[]): string[] {
 }
 
 /** Why `path` breaks the convention, or null. Ignores GRANDFATHERED. */
+/**
+ * Recorded parity data: file names mirror what was recorded (tool names, URL
+ * paths, viewer ids, OFF barcodes), so they cannot follow a naming rule.
+ */
+export const RECORDED_PREFIXES = [
+    "apps/api/tests/parity/goldens/",
+    "apps/api/tests/fixtures/",
+    "apps/server/tests/parity/pages/",
+] as const;
+
 export function pathProblem(path: string): string | null {
+    if (RECORDED_PREFIXES.some((prefix) => path.startsWith(prefix)))
+        return null;
     if (path.startsWith("db/migrations/")) {
         return MIGRATION.test(path)
             ? null
             : "a migration is db/migrations/<14 digits>_<snake_case>.sql";
     }
     const segments = path.split("/");
+    const python = path.startsWith("apps/api/");
+    const name = python ? SNAKE : KEBAB;
+    const style = python ? "snake_case" : "kebab-case";
     const file = segments[segments.length - 1]!;
     for (const dir of segments.slice(0, -1)) {
         // Dot folders (.github, .claude, …) are named by their tools.
         if (dir.startsWith(".") || WELL_KNOWN_DIRS.has(dir)) continue;
-        if (!KEBAB.test(dir)) return `folder "${dir}" is not kebab-case`;
+        if (!name.test(dir)) return `folder "${dir}" is not ${style}`;
     }
     // Dotfiles (.gitignore, .env.example, .oxlintrc.json) are named by their tools.
     if (file.startsWith(".")) return null;
@@ -116,7 +133,7 @@ export function pathProblem(path: string): string | null {
     // The name is everything before the first dot; the rest is the extension
     // chain (`.db.test.ts`, `.d.ts`, `.test.ts.snap`).
     const stem = file.split(".")[0]!;
-    if (!KEBAB.test(stem)) return `file "${file}" is not kebab-case`;
+    if (!name.test(stem)) return `file "${file}" is not ${style}`;
 
     const test = /^(.*)\.test\.ts$/.exec(file)?.[1];
     if (test !== undefined && !/^[a-z0-9-]+(\.db)?$/.test(test)) {

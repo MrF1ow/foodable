@@ -1,3 +1,4 @@
+import { now as clockNow } from "../domain/clock.js";
 import {
     groceryLineToRow,
     type GroceryFamily,
@@ -100,7 +101,7 @@ export async function listRestockEnabledHouseholds(): Promise<
 
 export async function householdToday(
     householdId: string,
-    now = new Date(),
+    now = clockNow(),
 ): Promise<string> {
     return (await householdClock(householdId, now)).today;
 }
@@ -108,7 +109,7 @@ export async function householdToday(
 /** The household's calendar date and the time zone it is counted in. */
 export async function householdClock(
     householdId: string,
-    now = new Date(),
+    now = clockNow(),
 ): Promise<{ today: string; timezone: string }> {
     const [config, owner] = await Promise.all([
         getHouseholdConfig(householdId),

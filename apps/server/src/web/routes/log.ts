@@ -1,3 +1,4 @@
+import { now } from "../../domain/clock.js";
 import { Hono } from "hono";
 import { searchFoodsByName } from "../../food-search.js";
 import type { FoodResult } from "../../foods.js";
@@ -968,7 +969,7 @@ logRoutes.post("/log/copy-yesterday", requireMember, async (c) => {
             member.householdId,
             slotMeals,
             meal_type,
-            new Date().toISOString(),
+            now().toISOString(),
         );
         if (!input) {
             return redirectWithToast(

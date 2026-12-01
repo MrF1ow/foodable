@@ -1,3 +1,5 @@
+import { now } from "./clock.js";
+import { newId } from "./ids.js";
 export const NAMED_ALLERGENS = [
     "peanut",
     "tree_nut",
@@ -152,7 +154,7 @@ export function createMemoryRulesStore(): RulesStore {
         async insertAllergen(row) {
             const saved: StoredAllergen = {
                 ...row,
-                createdAt: new Date().toISOString(),
+                createdAt: now().toISOString(),
             };
             allergens.push(saved);
             return { ...row };
@@ -171,7 +173,7 @@ export function createMemoryRulesStore(): RulesStore {
         async insertDislike(row) {
             const saved: StoredDislike = {
                 ...row,
-                createdAt: new Date().toISOString(),
+                createdAt: now().toISOString(),
             };
             dislikes.push(saved);
             return { ...row };
@@ -240,7 +242,7 @@ export async function addStoreRule(
     const sortOrder =
         existing.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1;
     return store.insertStoreRule({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         storeId: input.storeId,
         body,
@@ -261,7 +263,7 @@ export async function addPersonRule(
     const sortOrder =
         existing.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1;
     return store.insertPersonRule({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         userId: input.userId,
         body,
@@ -298,7 +300,7 @@ export async function addAllergen(
         throw new RulesInputError("That allergen is already listed.");
     }
     return store.insertAllergen({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         userId: input.userId,
         allergen: input.allergen,
@@ -322,7 +324,7 @@ export async function addDislike(
         throw new RulesInputError("That dislike is already listed.");
     }
     return store.insertDislike({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         userId: input.userId,
         displayName,

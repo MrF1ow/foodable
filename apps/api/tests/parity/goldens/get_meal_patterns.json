@@ -1,0 +1,351 @@
+{
+  "calls": [
+    {
+      "args": {
+        "days": 14
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meal_patterns#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Patterns — {{date:-13}} to {{date:+0}} (4 logged days of 14)\n\nMeal-type presence (logged days):\n  breakfast: 2/4 days (50%)\n  lunch: 2/4 days (50%)\n  dinner: 2/4 days (50%)\n  snack: 1/4 days (25%)\n\nBreakfast effect:\n  Days WITH breakfast: 2 — 362.5 kcal, 18.2g P, 250 ml water\n  Days WITHOUT breakfast: 2 — 1197.5 kcal, 54.6g P, 875 ml water\n  Delta: -835 kcal\n\nWeekend vs weekday:\n  Weekday avg: 660 kcal, 31.5g P\n  Weekend avg: 900 kcal, 41.3g P",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meal_patterns",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 14
+      }
+    },
+    {
+      "args": {
+        "days": -1
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_meal_patterns#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool get_meal_patterns: days: Too small: expected number to be >=7",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "days": -1
+      }
+    },
+    {
+      "args": {
+        "days": 14,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meal_patterns#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Patterns — {{date:-13}} to {{date:+0}} (2 logged days of 14)\n\nMeal-type presence (logged days):\n  breakfast: 1/2 days (50%)\n  lunch: 0/2 days (0%)\n  dinner: 1/2 days (50%)\n  snack: 0/2 days (0%)\n\nBreakfast effect:\n  Days WITH breakfast: 1 — 350 kcal, 12g P, 600 ml water\n  Days WITHOUT breakfast: 1 — 620 kcal, 48g P, 0 ml water\n  Delta: -270 kcal\n\nWeekend vs weekday:\n  Weekday avg: 350 kcal, 12g P\n  Weekend avg: 620 kcal, 48g P",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meal_patterns",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 14,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "days": 14,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_meal_patterns#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Patterns — {{date:-13}} to {{date:+0}} (2 logged days of 14)\n\nMeal-type presence (logged days):\n  breakfast: 1/2 days (50%)\n  lunch: 0/2 days (0%)\n  dinner: 1/2 days (50%)\n  snack: 0/2 days (0%)\n\nBreakfast effect:\n  Days WITH breakfast: 1 — 350 kcal, 12g P, 600 ml water\n  Days WITHOUT breakfast: 1 — 620 kcal, 48g P, 0 ml water\n  Delta: -270 kcal\n\nWeekend vs weekday:\n  Weekday avg: 350 kcal, 12g P\n  Weekend avg: 620 kcal, 48g P",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meal_patterns",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 14,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "get_meal_patterns",
+      "title": "Get Meal Patterns",
+      "description": "Pre-aggregated behavioural patterns across the logged window: meal-type presence rates, breakfast effect (days with vs without), high-calorie-lunch effect, late-dinner effect, weekday vs weekend, and outlier days. Narrate findings conversationally to the user. Defaults to the last 30 days. Patterns are descriptive estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, min 7, max 365).",
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "get_meal_patterns",
+      "title": "Get Meal Patterns",
+      "description": "Pre-aggregated behavioural patterns across the logged window: meal-type presence rates, breakfast effect (days with vs without), high-calorie-lunch effect, late-dinner effect, weekday vs weekend, and outlier days. Narrate findings conversationally to the user. Defaults to the last 30 days. Patterns are descriptive estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, min 7, max 365).",
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "get_meal_patterns",
+      "title": "Get Meal Patterns",
+      "description": "Pre-aggregated behavioural patterns across the logged window: meal-type presence rates, breakfast effect (days with vs without), high-calorie-lunch effect, late-dinner effect, weekday vs weekend, and outlier days. Narrate findings conversationally to the user. Defaults to the last 30 days. Patterns are descriptive estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, min 7, max 365).",
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "get_meal_patterns",
+      "title": "Get Meal Patterns",
+      "description": "Pre-aggregated behavioural patterns across the logged window: meal-type presence rates, breakfast effect (days with vs without), high-calorie-lunch effect, late-dinner effect, weekday vs weekend, and outlier days. Narrate findings conversationally to the user. Defaults to the last 30 days. Patterns are descriptive estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, min 7, max 365).",
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "get_meal_patterns",
+      "title": "Get Meal Patterns",
+      "description": "Pre-aggregated behavioural patterns across the logged window: meal-type presence rates, breakfast effect (days with vs without), high-calorie-lunch effect, late-dinner effect, weekday vs weekend, and outlier days. Narrate findings conversationally to the user. Defaults to the last 30 days. Patterns are descriptive estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "description": "Window size in days (default 30, min 7, max 365).",
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "end_date": {
+            "description": "Window end date YYYY-MM-DD (default today).",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "get_meal_patterns"
+}

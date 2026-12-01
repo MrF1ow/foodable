@@ -1,3 +1,4 @@
+import { newId } from "./ids.js";
 import type { FoodsStore } from "./foods.js";
 import type { GroceryLine, GroceryListStore } from "./grocery.js";
 import type { NoticeDismissalsStore } from "./notice-dismissals.js";
@@ -213,7 +214,7 @@ export async function createStoreWithSections(
     const other = wanted.find((row) => sameName(row, "other")) ?? "Other";
     const ordered = [...wanted.filter((row) => !sameName(row, "other")), other];
     const store = await settings.insertStore({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId,
         name: trimmed,
         sortOrder:
@@ -223,7 +224,7 @@ export async function createStoreWithSections(
     for (const [index, sectionName] of ordered.entries()) {
         sections.push(
             await settings.insertSection({
-                id: crypto.randomUUID(),
+                id: newId(),
                 householdId,
                 storeId: store.id,
                 name: sectionName,

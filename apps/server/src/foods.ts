@@ -7,6 +7,7 @@
 // back to LLM estimation, so the lookup is always additive, never a hard
 // dependency for logging a meal.
 
+import { now as clockNow, nowMs } from "./domain/clock.js";
 import {
     selectFoodCacheRow,
     selectFoodCacheRowsBySource,
@@ -362,7 +363,7 @@ export async function fetchProductFromOFF(
     };
     if (!body || body.status === 0 || !body.product) return null;
 
-    const fetchedAt = new Date().toISOString();
+    const fetchedAt = clockNow().toISOString();
     return usableFood(normalizeOFFProduct(body.product, barcode, fetchedAt));
 }
 
@@ -407,7 +408,7 @@ export async function fetchProductsByNameFromOFF(
     for (const product of products) {
         const barcode = barcodeOfSearchProduct(product);
         if (!barcode) continue;
-        const fetchedAt = new Date().toISOString();
+        const fetchedAt = clockNow().toISOString();
         const food = usableFood(
             normalizeOFFProduct(product, barcode, fetchedAt),
         );
@@ -461,7 +462,7 @@ export async function getCachedFood(
     try {
         const data = await selectFoodCacheRow(source, sourceId);
         if (!data) return null;
-        const ageMs = Date.now() - new Date(data.fetched_at).getTime();
+        const ageMs = nowMs() - new Date(data.fetched_at).getTime();
         if (ageMs > ttlMs) return null;
         const food = hydrateCachedPayload(data.payload as FoodResult);
         if (source === SOURCE_OFF && !opts.allowLegacy && !hasPer100(food)) {
@@ -483,7 +484,7 @@ export async function putCachedFood(
             source,
             source_id: sourceId,
             payload,
-            fetched_at: new Date().toISOString(),
+            fetched_at: clockNow().toISOString(),
         });
     } catch {
         // best-effort; ignore
@@ -498,7 +499,7 @@ export async function searchCachedFoodsByName(
     try {
         const data = await selectFoodCacheRowsBySource(SOURCE_OFF);
         if (!data.length) return [];
-        const now = Date.now();
+        const now = nowMs();
         const hits: FoodResult[] = [];
         for (const row of data) {
             const ageMs = now - new Date(row.fetched_at).getTime();

@@ -1,3 +1,5 @@
+import { newId } from "../domain/ids.js";
+import { now as clockNow } from "../domain/clock.js";
 import type { SQL } from "bun";
 import {
     GOAL_DAY_FIELDS,
@@ -323,7 +325,7 @@ export async function insertMeal(
             : { ...input, calories: toStoredInteger(input.calories) };
 
     // Resolve logged_at once so the digest and the persisted row agree.
-    const loggedAt = meal.logged_at ?? new Date().toISOString();
+    const loggedAt = meal.logged_at ?? clockNow().toISOString();
     // Always populate the key: use the client's if given, otherwise derive a
     // stable one from the request content (see mealIdempotencyKey).
     const idempotencyKey =
@@ -351,6 +353,9 @@ export async function insertMeal(
         }
 
         const payload = {
+            // Named here, not by the column default: meals are read in
+            // logged_at, id order, and the id seam makes that order repeatable.
+            id: newId(),
             user_id: userId,
             description: decodeEscapeSequences(meal.description),
             meal_type: meal.meal_type,
@@ -509,6 +514,7 @@ async function replaceMealItemsInTx(
                 tx,
                 MEAL_ITEMS,
                 {
+                    id: newId(),
                     meal_id: mealId,
                     user_id: userId,
                     household_id: item.household_id,
@@ -1262,7 +1268,7 @@ export async function upsertNutritionGoals(
 ): Promise<NutritionGoals> {
     const payload: Record<string, unknown> = {
         user_id: userId,
-        updated_at: new Date().toISOString(),
+        updated_at: clockNow().toISOString(),
     };
     if (input.daily_calories !== undefined) {
         payload.daily_calories =
@@ -1366,10 +1372,11 @@ export async function upsertGoalDays(
         try {
             for (const date of uniqueDates) {
                 const payload: Record<string, unknown> = {
+                    id: newId(),
                     household_id: householdId,
                     user_id: userId,
                     date,
-                    updated_at: new Date().toISOString(),
+                    updated_at: clockNow().toISOString(),
                 };
                 for (const field of provided) {
                     payload[field] = goalDayStoredValue(field, input[field]);
@@ -1600,7 +1607,7 @@ export async function insertWater(
     input: WaterInput,
 ): Promise<WaterInsertResult> {
     // Resolve logged_at once so the digest and the persisted row agree.
-    const loggedAt = input.logged_at ?? new Date().toISOString();
+    const loggedAt = input.logged_at ?? clockNow().toISOString();
     // Always populate the key: use the client's if given, otherwise derive a
     // stable one from the request content (see deriveIdempotencyKey).
     const idempotencyKey =
@@ -1626,6 +1633,8 @@ export async function insertWater(
         if (existing) return { entry: existing, deduplicated: true };
 
         const payload = {
+            // Named here: the export reads these in logged_at, id order.
+            id: newId(),
             user_id: userId,
             amount_ml: input.amount_ml,
             logged_at: loggedAt,
@@ -1833,7 +1842,7 @@ export async function insertWeight(
     input: WeightInput,
 ): Promise<WeightInsertResult> {
     // Resolve logged_at once so the digest and the persisted row agree.
-    const loggedAt = input.logged_at ?? new Date().toISOString();
+    const loggedAt = input.logged_at ?? clockNow().toISOString();
     // Always populate the key: use the client's if given, otherwise derive a
     // stable one from the request content (see deriveIdempotencyKey).
     const idempotencyKey =
@@ -1859,6 +1868,7 @@ export async function insertWeight(
         if (existing) return { entry: existing, deduplicated: true };
 
         const payload = {
+            id: newId(),
             user_id: userId,
             weight_g: input.weight_g,
             logged_at: loggedAt,

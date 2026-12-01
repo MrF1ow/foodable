@@ -7,6 +7,7 @@
  * The list never carries a link's address: only a hash is stored, so a link
  * cannot be shown or copied again, only revoked and made anew.
  */
+import { now as clockNow } from "../../../domain/clock.js";
 import type { AppChromeBase } from "../../attention.js";
 import type { ShareLink } from "../../../domain/sharing.js";
 import { emptyState } from "../../components/v2/empty-state.js";
@@ -115,7 +116,7 @@ export type SharedLinksPageView = {
 };
 
 export function renderSharedLinksPage(view: SharedLinksPageView): string {
-    const now = view.now ?? new Date();
+    const now = view.now ?? clockNow();
     const timezone = view.timezone ?? "UTC";
     const body = join([
         settingsErrorBanner(view.error),

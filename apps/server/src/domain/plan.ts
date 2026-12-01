@@ -2,6 +2,8 @@
 // file is the store seam (types, the input checks both stores share, and an
 // in-memory twin of the Postgres adapter); planning logic builds on it.
 
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
 import type { Notify } from "./foods.js";
 import type { NotificationEvent } from "./notifications.js";
 import type { RecipesStore } from "./recipes.js";
@@ -1696,7 +1698,7 @@ export function createMemoryPlansStore(
         if (there) return { plan: there, alreadyPlanned: true };
         skipDay(rule, entry.date);
         const saved: RecipePlan = {
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId,
             recipeId: rule.recipeId,
             date,
@@ -1704,7 +1706,7 @@ export function createMemoryPlansStore(
             servings: servings ?? entry.servings,
             memberIds: [...(rule.memberIds ?? [])],
             createdBy: rule.createdBy,
-            createdAt: new Date().toISOString().replace("Z", "+00:00"),
+            createdAt: clockNow().toISOString().replace("Z", "+00:00"),
         };
         plans.push(saved);
         return { plan: { ...saved }, alreadyPlanned: false };
@@ -1735,7 +1737,7 @@ export function createMemoryPlansStore(
             );
             if (planned) return planned;
             const saved: RecipePlan = {
-                id: input.id ?? crypto.randomUUID(),
+                id: input.id ?? newId(),
                 householdId: input.householdId,
                 recipeId: input.recipeId,
                 date,
@@ -1743,7 +1745,7 @@ export function createMemoryPlansStore(
                 servings,
                 memberIds: checkPlanMembers(input.memberIds),
                 createdBy: input.createdBy ?? null,
-                createdAt: new Date().toISOString().replace("Z", "+00:00"),
+                createdAt: clockNow().toISOString().replace("Z", "+00:00"),
             };
             plans.push(saved);
             return { ...saved, memberIds: [...(saved.memberIds ?? [])] };
@@ -1862,7 +1864,7 @@ export function createMemoryPlansStore(
                 throw repeatOverlapError(slot, clashing, candidate);
             }
             const saved: PlanRule = {
-                id: input.id ?? crypto.randomUUID(),
+                id: input.id ?? newId(),
                 householdId: input.householdId,
                 recipeId: input.recipeId,
                 slot,
@@ -1874,7 +1876,7 @@ export function createMemoryPlansStore(
                 skippedOn,
                 memberIds: checkPlanMembers(input.memberIds),
                 createdBy: input.createdBy ?? null,
-                createdAt: new Date().toISOString().replace("Z", "+00:00"),
+                createdAt: clockNow().toISOString().replace("Z", "+00:00"),
             };
             rules.push(saved);
             // One-offs already on days the repeat covers hold those days: the

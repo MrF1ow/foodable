@@ -1,0 +1,1064 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 500,
+        "kind": "food",
+        "location_id": "00000000-0000-4000-8000-050000000001",
+        "name": "Greek yogurt",
+        "on_similar": "create",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_fridge_item#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Greek yogurt 500 g [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 500,
+            "display_name": "Greek yogurt",
+            "id": "{{id:1}}",
+            "similar_foods": [],
+            "status": "ok",
+            "unit": "g"
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "inserted": [
+            {
+              "amount": 500,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Greek yogurt",
+              "expires_on": null,
+              "food_id": "{{id:2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "location_id": "00000000-0000-4000-8000-050000000001",
+              "opened_on": null,
+              "purchased_on": null,
+              "unit": "g",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 500,
+              "food_id": "{{id:2}}",
+              "fridge_item_id": "{{id:1}}",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:3}}",
+              "meal_id": null,
+              "reason": "adjust",
+              "recipe_id": null,
+              "unit": "g"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:4}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "item": "id"
+      },
+      "spec": {
+        "amount": 500,
+        "kind": "food",
+        "location_id": {
+          "$id": [
+            "location",
+            1
+          ]
+        },
+        "name": "Greek yogurt",
+        "on_similar": "create",
+        "unit": "g"
+      }
+    },
+    {
+      "args": {
+        "amount": 6,
+        "food_id": "00000000-0000-4000-8000-06000000000c",
+        "kind": "food",
+        "location_id": "00000000-0000-4000-8000-050000000001",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_fridge_item#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Apple 6 each [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 6,
+            "display_name": "Apple",
+            "id": "{{id:1}}",
+            "similar_foods": [],
+            "status": "ok",
+            "unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "inserted": [
+            {
+              "amount": 6,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Apple",
+              "expires_on": null,
+              "food_id": "00000000-0000-4000-8000-06000000000c",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "location_id": "00000000-0000-4000-8000-050000000001",
+              "opened_on": null,
+              "purchased_on": null,
+              "unit": "each",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 6,
+              "food_id": "00000000-0000-4000-8000-06000000000c",
+              "fridge_item_id": "{{id:1}}",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "meal_id": null,
+              "reason": "adjust",
+              "recipe_id": null,
+              "unit": "each"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "item2": "id"
+      },
+      "spec": {
+        "amount": 6,
+        "food_id": {
+          "$id": [
+            "food",
+            12
+          ]
+        },
+        "kind": "food",
+        "location_id": {
+          "$id": [
+            "location",
+            1
+          ]
+        },
+        "unit": "each"
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "kind": "food",
+        "location_id": "00000000-0000-4000-8000-06000001869f",
+        "name": "Ghost"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "add_fridge_item#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown location.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "add_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 1,
+        "kind": "food",
+        "location_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "name": "Ghost"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "add_fridge_item",
+      "title": "Add Fridge Item",
+      "description": "Add a food or supply to a fridge location. Food defaults to the catalog food's default_unit when unit is omitted. Pass a barcode for packaged food, a name for a manual food, and name plus unit for a supply.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "location_id",
+          "kind",
+          "amount"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "display_name",
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "add_fridge_item",
+      "title": "Add Fridge Item",
+      "description": "Add a food or supply to a fridge location. Food defaults to the catalog food's default_unit when unit is omitted. Pass a barcode for packaged food, a name for a manual food, and name plus unit for a supply.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "location_id",
+          "kind",
+          "amount"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "display_name",
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "add_fridge_item",
+      "title": "Add Fridge Item",
+      "description": "Add a food or supply to a fridge location. Food defaults to the catalog food's default_unit when unit is omitted. Pass a barcode for packaged food, a name for a manual food, and name plus unit for a supply.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "location_id",
+          "kind",
+          "amount"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "display_name",
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "add_fridge_item",
+      "title": "Add Fridge Item",
+      "description": "Add a food or supply to a fridge location. Food defaults to the catalog food's default_unit when unit is omitted. Pass a barcode for packaged food, a name for a manual food, and name plus unit for a supply.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "location_id",
+          "kind",
+          "amount"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "display_name",
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "add_fridge_item",
+      "title": "Add Fridge Item",
+      "description": "Add a food or supply to a fridge location. Food defaults to the catalog food's default_unit when unit is omitted. Pass a barcode for packaged food, a name for a manual food, and name plus unit for a supply.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "location_id",
+          "kind",
+          "amount"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "display_name",
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "add_fridge_item"
+}

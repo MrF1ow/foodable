@@ -1,0 +1,509 @@
+{
+  "calls": [
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000003",
+        "recipe_id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "clear_recipe_variant#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cleared 1 change: the version of 00000000-0000-4000-8000-010000000003 is the base again. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "action": "remove",
+                      "amount": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": null,
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:2}}",
+                      "ingredient_id": "00000000-0000-4000-8000-0a000000000c",
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "unit": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "user_id": "00000000-0000-4000-8000-010000000003"
+                    },
+                    "table": "recipe_variant_overrides"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Cleared 1 change to a recipe version",
+              "tool": "clear_recipe_variant",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_variant_overrides": {
+          "deleted": [
+            {
+              "action": "remove",
+              "amount": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "ingredient_id": "00000000-0000-4000-8000-0a000000000c",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "clear_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000003",
+        "recipe_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "clear_recipe_variant#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000003",
+        "recipe_id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "clear_recipe_variant#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000001",
+        "recipe_id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "clear_recipe_variant#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Alice Owner to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000003",
+        "recipe_id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "clear_recipe_variant#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "clear_recipe_variant",
+      "title": "Clear Recipe Version",
+      "description": "Take back a member's own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only yours, or anyone's when you act for the owner. Can be undone for 24 hours.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "member_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "clear_recipe_variant",
+      "title": "Clear Recipe Version",
+      "description": "Take back a member's own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only yours, or anyone's when you act for the owner. Can be undone for 24 hours.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "member_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "clear_recipe_variant",
+      "title": "Clear Recipe Version",
+      "description": "Take back a member's own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only yours, or anyone's when you act for the owner. Can be undone for 24 hours.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "member_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "clear_recipe_variant",
+      "title": "Clear Recipe Version",
+      "description": "Take back a member's own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only yours, or anyone's when you act for the owner. Can be undone for 24 hours.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "member_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "clear_recipe_variant",
+      "title": "Clear Recipe Version",
+      "description": "Take back a member's own changes to a recipe: all of them, or one ingredient's (ingredient_id: the base ingredient, or an added one's override_id). Only yours, or anyone's when you act for the owner. Can be undone for 24 hours.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "ingredient_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id",
+          "member_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "clear_recipe_variant"
+}

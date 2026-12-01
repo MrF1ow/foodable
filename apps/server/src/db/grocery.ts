@@ -1,3 +1,4 @@
+import { now } from "../domain/clock.js";
 import {
     groceryLineFromRow,
     groceryLineToRow,
@@ -109,7 +110,7 @@ export function liveGroceryStore(): GroceryListStore {
                 try {
                     const payload = {
                         ...groceryLineToRow(row),
-                        updated_at: new Date().toISOString(),
+                        updated_at: now().toISOString(),
                     };
                     const { row: patch, keys } = definedColumns(payload);
                     const data = await maybeOne<Record<string, unknown>>(

@@ -1,3 +1,4 @@
+import { now as clockNow } from "../domain/clock.js";
 import type { Notice } from "../domain/notices.js";
 import type { GroceryAllergenMember } from "../domain/grocery.js";
 import { noticesFor, type NoticesForDeps } from "../domain/notices-for.js";
@@ -581,7 +582,7 @@ export async function syncHouseholdNotifications(
             householdId,
             notices,
             members,
-            now: opts?.now ?? new Date(),
+            now: opts?.now ?? clockNow(),
         });
     });
 }
@@ -627,7 +628,7 @@ export function startNotificationSweep(
     const sweep = (): Promise<void> => {
         if (sweepRunning) return Promise.resolve();
         sweepRunning = true;
-        return sweepNotifications({ store }, new Date())
+        return sweepNotifications({ store }, clockNow())
             .then((removed) => {
                 if (removed > 0) log(`[notifications] swept ${removed}`);
             })

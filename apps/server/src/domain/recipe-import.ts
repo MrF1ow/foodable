@@ -1,3 +1,5 @@
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
 import {
     IMPORT_MESSAGES,
     type ImportMessage,
@@ -783,10 +785,10 @@ async function saveImportedRecipe(
                 prepMinutes: prepared.prepMinutes,
                 cookMinutes: prepared.cookMinutes,
                 verification: "unverified",
-                draftExpiresAt: draftExpiryFrom(new Date()),
+                draftExpiresAt: draftExpiryFrom(clockNow()),
             });
 
-            const importedAt = new Date().toISOString();
+            const importedAt = clockNow().toISOString();
             await deps.recipes.upsertImport({
                 recipeId: recipe.id,
                 householdId: input.householdId,
@@ -814,7 +816,7 @@ async function saveImportedRecipe(
                               ),
                           };
                 await deps.recipes.insertIngredient({
-                    id: crypto.randomUUID(),
+                    id: newId(),
                     householdId: input.householdId,
                     recipeId: recipe.id,
                     kind: "food",
@@ -966,7 +968,7 @@ async function trySocialReader(
             ? () => readTikTok(deps.fetcher, input.cleaned)
             : () => readFacebook(deps.fetcher, input.cleaned);
     const result = await read();
-    const now = deps.now?.() ?? new Date();
+    const now = deps.now?.() ?? clockNow();
 
     if (!result.ok) {
         await deps.readerStatus?.recordFailure(
@@ -1050,7 +1052,7 @@ export async function importRecipeFromUrl(
     }
 
     const cleaned = cleanRecipeLink(validated.url);
-    const nowDate = deps.now?.() ?? new Date();
+    const nowDate = deps.now?.() ?? clockNow();
     const rawTrimmed = input.url.trim();
     const duplicate = await deps.recipes.findRecipeBySourceUrl(
         input.householdId,
@@ -1598,7 +1600,7 @@ export function startDraftSweep(
         draftSweepRunning = true;
         loadHouseholdIds()
             .then((householdIds) =>
-                sweepExpiredDrafts({ householdIds, recipes, now: new Date() }),
+                sweepExpiredDrafts({ householdIds, recipes, now: clockNow() }),
             )
             .catch((err) => {
                 console.error(
@@ -1622,7 +1624,7 @@ export function startFetchMemorySweep(memory: FetchMemoryStore): void {
     const sweep = () => {
         if (fetchMemorySweepRunning) return;
         fetchMemorySweepRunning = true;
-        const now = new Date();
+        const now = clockNow();
         memory
             .sweepExpired(now, 500)
             .catch((err) => {

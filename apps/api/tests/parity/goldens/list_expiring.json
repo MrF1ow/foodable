@@ -1,0 +1,972 @@
+{
+  "calls": [
+    {
+      "args": {
+        "days": 7
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_expiring#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Spinach 200 g expires {{date:-1}} [id: 00000000-0000-4000-8000-070000000005]\nMilk 1500 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 12 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]\nChicken breast 900 g expires {{date:+4}} [id: 00000000-0000-4000-8000-070000000003]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "featured": null,
+            "items": [
+              {
+                "amount": 200,
+                "days_left": -1,
+                "display_name": "Spinach",
+                "expires_on": "{{date:-1}}",
+                "id": "00000000-0000-4000-8000-070000000005",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "g"
+              },
+              {
+                "amount": 1500,
+                "days_left": 1,
+                "display_name": "Milk",
+                "expires_on": "{{date:+1}}",
+                "id": "00000000-0000-4000-8000-070000000002",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "ml"
+              },
+              {
+                "amount": 12,
+                "days_left": 2,
+                "display_name": "Eggs",
+                "expires_on": "{{date:+2}}",
+                "id": "00000000-0000-4000-8000-070000000001",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "each"
+              },
+              {
+                "amount": 900,
+                "days_left": 4,
+                "display_name": "Chicken breast",
+                "expires_on": "{{date:+4}}",
+                "id": "00000000-0000-4000-8000-070000000003",
+                "location": "Freezer",
+                "recipe": null,
+                "unit": "g"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_expiring",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 7
+      }
+    },
+    {
+      "args": {
+        "days": 0
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "list_expiring#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Spinach 200 g expires {{date:-1}} [id: 00000000-0000-4000-8000-070000000005]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "featured": null,
+            "items": [
+              {
+                "amount": 200,
+                "days_left": -1,
+                "display_name": "Spinach",
+                "expires_on": "{{date:-1}}",
+                "id": "00000000-0000-4000-8000-070000000005",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "g"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_expiring",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 0
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "list_expiring",
+      "title": "List Expiring",
+      "description": "List fridge items that expire within the given number of days (default 3), including already expired items. Oldest first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/use-soon.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/use-soon.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                },
+                "recipe": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "expires_on",
+                "location",
+                "days_left",
+                "recipe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "number"
+                  },
+                  "minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "uses",
+                  "minutes",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "featured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "list_expiring",
+      "title": "List Expiring",
+      "description": "List fridge items that expire within the given number of days (default 3), including already expired items. Oldest first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/use-soon.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/use-soon.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                },
+                "recipe": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "expires_on",
+                "location",
+                "days_left",
+                "recipe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "number"
+                  },
+                  "minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "uses",
+                  "minutes",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "featured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "list_expiring",
+      "title": "List Expiring",
+      "description": "List fridge items that expire within the given number of days (default 3), including already expired items. Oldest first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/use-soon.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/use-soon.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                },
+                "recipe": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "expires_on",
+                "location",
+                "days_left",
+                "recipe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "number"
+                  },
+                  "minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "uses",
+                  "minutes",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "featured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "list_expiring",
+      "title": "List Expiring",
+      "description": "List fridge items that expire within the given number of days (default 3), including already expired items. Oldest first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                },
+                "recipe": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "expires_on",
+                "location",
+                "days_left",
+                "recipe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "number"
+                  },
+                  "minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "uses",
+                  "minutes",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "featured"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "list_expiring",
+      "title": "List Expiring",
+      "description": "List fridge items that expire within the given number of days (default 3), including already expired items. Oldest first.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/use-soon.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/use-soon.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "expires_on": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "number"
+                },
+                "recipe": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "expires_on",
+                "location",
+                "days_left",
+                "recipe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "number"
+                  },
+                  "minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "uses",
+                  "minutes",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "featured"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "list_expiring"
+}

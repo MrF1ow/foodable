@@ -1,3 +1,5 @@
+import { now as clockNow } from "../../domain/clock.js";
+import { newId } from "../../domain/ids.js";
 import { type McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { withAnalytics } from "../../analytics.js";
@@ -40,6 +42,7 @@ import {
     isNewNotification,
     markRead,
     NotificationActionError,
+    notificationOpenPath,
     resolveSnoozeUntil,
     setPref,
     snooze,
@@ -48,7 +51,6 @@ import {
     type NotificationsStore,
 } from "../../domain/notifications.js";
 import { can } from "../../domain/permissions.js";
-import { APP_PATHS } from "../../web/route-map.js";
 import {
     idTag,
     registerWidgetResource,
@@ -129,45 +131,6 @@ function noticeDeps(): NoticesForDeps {
     };
 }
 
-/** Where the household app shows what a notification is about. */
-function openPath(row: NotificationRow): string {
-    const id = row.subjectId;
-    switch (row.kind) {
-        case "food_expiring":
-            return APP_PATHS.kitchenFridge;
-        case "running_low":
-            // Where the inbox's own row opens.
-            return APP_PATHS.kitchenGroceries;
-        case "weigh_in_due":
-            return APP_PATHS.nutrition;
-        case "allergens":
-            // What the conflict is about: a planned recipe, a fridge item, a
-            // food, or (the default) an open grocery line.
-            switch (row.subjectKind) {
-                case "recipe":
-                    return id
-                        ? `${APP_PATHS.recipes}/${id}`
-                        : APP_PATHS.recipes;
-                case "fridge_item":
-                    return APP_PATHS.kitchenFridge;
-                case "food":
-                    return id
-                        ? `${APP_PATHS.product}/${id}`
-                        : APP_PATHS.kitchenGroceries;
-                default:
-                    return APP_PATHS.kitchenGroceries;
-            }
-        case "recipe_changes":
-            return APP_PATHS.recipes;
-        case "week_plan_changes":
-            // The week strip is on the Recipes page; a recipe's own page does
-            // not show where it is planned.
-            return APP_PATHS.recipes;
-        case "new_usuals":
-            return APP_PATHS.kitchenUsuals;
-    }
-}
-
 /** One stored notification as the tools send it. `agentMayDismiss` is whether
  * the guard would let this person's agent dismiss for everyone now (see
  * `ToolContext.agentMayRun`), so the flag is true only where the call would
@@ -176,7 +139,7 @@ export function notificationToWire(
     row: NotificationRow,
     names: ReadonlyMap<string, string>,
     agentMayDismiss: boolean,
-    now: Date = new Date(),
+    now: Date = clockNow(),
 ): WireNotification {
     // A snooze that has run out no longer holds the row back: it reads as
     // not snoozed, as the inbox treats it.
@@ -202,7 +165,7 @@ export function notificationToWire(
             row.subjectKind && row.subjectId
                 ? { kind: row.subjectKind, id: row.subjectId }
                 : null,
-        open: openPath(row),
+        open: notificationOpenPath(row),
     };
 }
 
@@ -278,7 +241,7 @@ function recordingDismissals(
     return {
         ...dismissals,
         async insert(row) {
-            const id = crypto.randomUUID();
+            const id = newId();
             const inserted = await dismissals.insert({ ...row, id });
             if (inserted.id === id) {
                 rec.inserted("notice_dismissals", [id]);
@@ -369,7 +332,7 @@ export function registerNoticeTools(server: McpServer, ctx: ToolContext) {
                     // An agent may read with no page load before it: bring the
                     // stored rows up to what is true now.
                     await trySyncHouseholdNotifications(deps, householdId);
-                    const now = new Date();
+                    const now = clockNow();
                     const [{ timezone }, rows, prefs, dismissals, members] =
                         await Promise.all([
                             householdClock(householdId),
@@ -465,7 +428,7 @@ export function registerNoticeTools(server: McpServer, ctx: ToolContext) {
                         }
                         const scope = input.scope ?? "me";
                         const deps = liveNotificationSyncDeps();
-                        const now = new Date();
+                        const now = clockNow();
                         try {
                             if (scope === "me") {
                                 const changed = await dismiss(deps, {
@@ -658,7 +621,7 @@ export function registerNoticeTools(server: McpServer, ctx: ToolContext) {
                     const person = await callerActor();
                     const { householdId } = person;
                     const deps = liveNotificationSyncDeps();
-                    const now = new Date();
+                    const now = clockNow();
                     try {
                         const { timezone } = await householdClock(householdId);
                         const until = resolveSnoozeUntil(
@@ -791,7 +754,7 @@ export function registerNoticeTools(server: McpServer, ctx: ToolContext) {
                             householdId,
                             actor: person,
                             ids: input.notification_ids,
-                            now: new Date(),
+                            now: clockNow(),
                         });
                         return {
                             content: [
@@ -894,7 +857,7 @@ export function registerNoticeTools(server: McpServer, ctx: ToolContext) {
                             userId,
                             kind: input.kind as NotificationKind,
                             enabled: input.enabled,
-                            now: new Date(),
+                            now: clockNow(),
                         });
                     } catch (err) {
                         if (err instanceof NotificationActionError) {

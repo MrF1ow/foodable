@@ -1,3 +1,4 @@
+import { nowMs } from "../../domain/clock.js";
 import { type McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
@@ -209,7 +210,7 @@ export function registerNutritionReadTools(
                     // so a plain UTC offset from now is enough (tz is still
                     // used to render dates in the results).
                     const sinceIso = new Date(
-                        Date.now() - windowDays * 24 * 60 * 60 * 1000,
+                        nowMs() - windowDays * 24 * 60 * 60 * 1000,
                     ).toISOString();
                     const meals = await searchMeals(userId, queries, {
                         limit: limit ?? 50,

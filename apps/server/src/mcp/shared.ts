@@ -1,3 +1,4 @@
+import { now as clockNow } from "../domain/clock.js";
 import { z } from "zod";
 import {
     analyticsUserId,
@@ -422,7 +423,10 @@ export const NUTRIENT_COVERAGE = `Fiber, sugar and caffeine are tracked here alo
 - fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records "nobody measured this" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.
 - caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means "measured, and it was none", which turns on a caffeine row for a user who never consumes any.`;
 
-export type AlcoholDisplay = DrinkUnit | null;
+// AlcoholDisplay and gateAlcohol live in domain/insights.ts: the household
+// digest (db/) and the web read them too, and neither may import the MCP layer.
+export { gateAlcohol, type AlcoholDisplay } from "../domain/insights.js";
+import type { AlcoholDisplay } from "../domain/insights.js";
 
 // ---------- Numeric bounds for the write tools ----------
 //
@@ -448,13 +452,15 @@ export type AlcoholDisplay = DrinkUnit | null;
 // duplicated with a test that grepped the other file to catch drift; sharing
 // one declaration removes the drift instead of detecting it.
 // Re-exported from ../domain/import.js at the top of this file.
-// nutrition_goals stores every gram target as numeric(6,2), so anything from
-// 10000 up is a Postgres "numeric field overflow" rather than a saved goal.
-export const MAX_GOAL_G = 9_999.99;
-// daily_caffeine_mg is the one goal column that is numeric(7,2) — milligram
-// figures run three orders larger than the gram targets, so it gets its own
-// ceiling for the same overflow reason.
-export const MAX_GOAL_MG = 99_999.99;
+// MAX_GOAL_G, MAX_GOAL_MG and hasActiveTarget live in domain/goal-limits.ts: the
+// goals form in the web app enforces the same ceilings and may not import the
+// MCP layer.
+export {
+    hasActiveTarget,
+    MAX_GOAL_G,
+    MAX_GOAL_MG,
+} from "../domain/goal-limits.js";
+import { hasActiveTarget, type GoalDirection } from "../domain/goal-limits.js";
 
 export interface DailyTotals {
     calories: number;
@@ -611,24 +617,6 @@ export function loggedDayAverageNote(
 ): string {
     if (loggedDays >= daysInRange) return "";
     return `\n\n(Daily averages are per logged day — ${loggedDays} of the ${daysInRange} days in range. get_trends averages over all ${daysInRange} calendar days instead, so its daily figures will be lower.)`;
-}
-
-// insights.ts is deliberately free of the database, so it cannot know about the
-// per-user opt-in: it renders an alcohol line whenever the data contains any
-// (see hasAnyPositive there). Zeroing the series is how the flag reaches it —
-// both computeTrends and computeWeeklyDigest suppress alcohol on an all-zero
-// series, and neither derives anything else from it. Cheap: the buckets are
-// per-request and at most 365 shallow copies.
-//
-// Alcohol only. The spread copies caffeine_mg through untouched, which is the
-// intent: caffeine has no opt-in flag to reach insights.ts with, and there
-// hasAnyPositive alone decides whether its line is drawn.
-export function gateAlcohol(
-    buckets: DailyBucket[],
-    alcohol: AlcoholDisplay,
-): DailyBucket[] {
-    if (alcohol) return buckets;
-    return buckets.map((b) => ({ ...b, alcohol_g: 0 }));
 }
 
 export function sumWater(entries: WaterEntry[]): number {
@@ -948,23 +936,6 @@ export function trendsDayPayloadOf(
 // alcohol, caffeine). The distinction is not cosmetic: with the floor wording a
 // 40 g sugar target and 0 g eaten reads "40g to go", which congratulates the
 // user for having sugar left to consume.
-type GoalDirection = "floor" | "ceiling";
-
-// Whether a stored target is a target at all. Zero splits by direction: a
-// CEILING of 0 is a real limit — "none at all" is the single most likely
-// alcohol goal anyone sets, and the old `target <= 0` guard let such a goal be
-// stored, echoed back by get_goal_progress, and then silently ignored on
-// every progress line, which is worse than refusing it. A FLOOR of 0 stays
-// "unset": a 0 g protein target is meaningless. Negatives are rejected in both
-// directions, and so is NaN (z.coerce turns "" into NaN).
-export function hasActiveTarget(
-    target: number | null | undefined,
-    direction: GoalDirection = "floor",
-): target is number {
-    if (target == null || Number.isNaN(target)) return false;
-    return direction === "ceiling" ? target >= 0 : target > 0;
-}
-
 // `actualText` overrides how the consumed amount is printed, for values whose
 // natural rendering is not "<number><unit>" — alcohol, which always carries its
 // drinks gloss (see formatAlcohol). Everything else passes it as undefined.
@@ -1301,7 +1272,7 @@ export const LOGGED_AT_OMIT_IF_NOW =
 // offset-less ISO string, which reads as a machine value a caller might echo
 // straight back into logged_at without noticing it has gone stale.
 export function formatClockLine(tz: string): string {
-    const now = new Date();
+    const now = clockNow();
     return `Local time now: ${weekdayInTz(now, tz)} ${formatLocalDateTime(now, tz)} (${tz}). UTC now: ${now.toISOString()}.`;
 }
 

@@ -1,3 +1,5 @@
+import { now } from "./clock.js";
+import { newId } from "./ids.js";
 import type { Notice, NoticeCode, NoticeSubject } from "./notices.js";
 import { NOTICE_SEVERITY } from "./notices.js";
 import {
@@ -182,14 +184,14 @@ export function createMemoryNoticeDismissalsStore(): NoticeDismissalsStore {
             );
             if (existing) return { ...existing };
             const saved: NoticeDismissal = {
-                id: row.id ?? crypto.randomUUID(),
+                id: row.id ?? newId(),
                 householdId: row.householdId,
                 code: row.code,
                 subjectKind: row.subjectKind,
                 subjectId: row.subjectId,
                 relatedKey: row.relatedKey,
                 dismissedBy: row.dismissedBy,
-                createdAt: new Date().toISOString(),
+                createdAt: now().toISOString(),
             };
             rows.push(saved);
             return { ...saved };

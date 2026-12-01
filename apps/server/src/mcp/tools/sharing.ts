@@ -1,3 +1,4 @@
+import { now as clockNow } from "../../domain/clock.js";
 import { type McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { withAnalytics } from "../../analytics.js";
@@ -14,6 +15,7 @@ import {
     MIN_SHARE_EXPIRY_DAYS,
     revokeShareLink,
     SHARE_KINDS,
+    shareLinkUrl,
     ShareLinkInputError,
     type ShareLink,
 } from "../../domain/sharing.js";
@@ -115,11 +117,6 @@ function plural(n: number, one: string, many: string): string {
     return `${n} ${n === 1 ? one : many}`;
 }
 
-/** The public address a visitor opens: `<origin>/s/<token>`. */
-export function shareLinkUrl(origin: string, token: string): string {
-    return `${origin.replace(/\/+$/, "")}/s/${token}`;
-}
-
 const KIND_LABEL: Record<ShareLink["kind"], string> = {
     recipe: "recipe",
     grocery_list: "grocery list",
@@ -188,7 +185,7 @@ export function registerSharingTools(server: McpServer, ctx: ToolContext) {
                                         : auth.userId,
                                 expiresInDays: args.expires_in_days,
                             },
-                            new Date(),
+                            clockNow(),
                             liveRecipesStore(),
                         );
                     } catch (err) {
@@ -339,7 +336,7 @@ export function registerSharingTools(server: McpServer, ctx: ToolContext) {
                         liveShareLinkStore(),
                         householdId,
                         id,
-                        new Date(),
+                        clockNow(),
                     );
                     if (!link || link.revokedAt === null) {
                         throw new Error("Share link not found.");

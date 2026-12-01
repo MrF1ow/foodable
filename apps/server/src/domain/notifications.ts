@@ -1,3 +1,4 @@
+import { newId as freshId } from "./ids.js";
 import {
     dismissalKey,
     dismissalKeyString,
@@ -45,6 +46,59 @@ export type NotificationRow = {
     dismissedBy: string | null;
     resolvedAt: string | null;
 };
+
+/**
+ * The household app's paths a notification can open. They are the wire
+ * contract of the agent tools' `open` field, kept here so the tools never
+ * import the web's route map; `notifications.test.ts` pins each one to
+ * `APP_PATHS`.
+ */
+export const NOTIFICATION_OPEN_PATHS = {
+    nutrition: "/",
+    recipes: "/recipes",
+    product: "/foods",
+    kitchenFridge: "/kitchen/fridge",
+    kitchenGroceries: "/kitchen/groceries",
+    kitchenUsuals: "/kitchen/usuals",
+} as const;
+
+/** Where the household app shows what a notification is about. */
+export function notificationOpenPath(row: NotificationRow): string {
+    const paths = NOTIFICATION_OPEN_PATHS;
+    const id = row.subjectId;
+    switch (row.kind) {
+        case "food_expiring":
+            return paths.kitchenFridge;
+        case "running_low":
+            // Where the inbox's own row opens.
+            return paths.kitchenGroceries;
+        case "weigh_in_due":
+            return paths.nutrition;
+        case "allergens":
+            // What the conflict is about: a planned recipe, a fridge item, a
+            // food, or (the default) an open grocery line.
+            switch (row.subjectKind) {
+                case "recipe":
+                    return id ? `${paths.recipes}/${id}` : paths.recipes;
+                case "fridge_item":
+                    return paths.kitchenFridge;
+                case "food":
+                    return id
+                        ? `${paths.product}/${id}`
+                        : paths.kitchenGroceries;
+                default:
+                    return paths.kitchenGroceries;
+            }
+        case "recipe_changes":
+            return paths.recipes;
+        case "week_plan_changes":
+            // The week strip is on the Recipes page; a recipe's own page does
+            // not show where it is planned.
+            return paths.recipes;
+        case "new_usuals":
+            return paths.kitchenUsuals;
+    }
+}
 
 /** The state fields a store may change on an existing row. */
 export type NotificationPatch = Partial<
@@ -347,7 +401,7 @@ function canonicalJson(value: unknown): string {
  * dismissal (`notice_dismissals`) is not copied onto rows: a row under one
  * starts undismissed and `inboxFor` hides it. */
 export function syncConditions(input: SyncInput): SyncPlan {
-    const newId = input.newId ?? (() => crypto.randomUUID());
+    const newId = input.newId ?? (() => freshId());
     const nowIso = input.now.toISOString();
     const open = new Map<string, NotificationRow>();
     for (const row of input.rows) {
@@ -502,8 +556,8 @@ export function fanOutEvent(input: {
     if (spec.source !== "event") {
         throw new Error(`${input.event.kind} is a condition, not an event`);
     }
-    const newId = input.newId ?? (() => crypto.randomUUID());
-    const noticeKey = `event:${input.event.eventId ?? crypto.randomUUID()}`;
+    const newId = input.newId ?? (() => freshId());
+    const noticeKey = `event:${input.event.eventId ?? freshId()}`;
     return input.members
         .filter((m) => m.userId !== input.actorUserId)
         .filter((m) =>

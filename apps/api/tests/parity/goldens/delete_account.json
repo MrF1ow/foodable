@@ -1,0 +1,1262 @@
+{
+  "calls": [
+    {
+      "args": {
+        "confirm": false
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "delete_account#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Account deletion cancelled. No data was removed.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_account",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "confirm": false
+      }
+    },
+    {
+      "args": {
+        "confirm": true
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "delete_account#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your account and all associated data have been permanently deleted.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "updated": [
+            {
+              "changes": {
+                "member_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "{{id:1}}"
+            },
+            {
+              "changes": {
+                "member_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "{{id:2}}"
+            },
+            {
+              "changes": {
+                "member_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "{{id:3}}"
+            },
+            {
+              "changes": {
+                "member_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "{{id:4}}"
+            },
+            {
+              "changes": {
+                "member_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "{{id:5}}"
+            }
+          ]
+        },
+        "export_archives": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "expires_at": "{{ts:+0d 10:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "files": [
+                {
+                  "name": "meals.csv",
+                  "text": "id,logged_at,timezone,meal_type,description,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,alcohol_g,caffeine_mg,notes\n00000000-0000-4000-8000-0c0000000009,{{date:-1}} 17:30:00,America/Chicago,dinner,Chicken and rice bowl,620,48,68,11,3,2,,,\n00000000-0000-4000-8000-0c0000000008,{{date:+0}} 06:30:00,America/Chicago,breakfast,Oatmeal with berries,350,12,58,8,8,12,,,"
+                },
+                {
+                  "name": "meal_items.csv",
+                  "text": "meal_id,id,logged_at,timezone,food_id,recipe_id,label,amount,unit,grams,portions,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,alcohol_g,caffeine_mg,sort_order"
+                },
+                {
+                  "name": "water.csv",
+                  "text": "id,logged_at,timezone,amount_ml,notes\n00000000-0000-4000-8000-110000000004,{{date:+0}} 08:00:00,America/Chicago,600,"
+                },
+                {
+                  "name": "weight.csv",
+                  "text": "id,logged_at,timezone,weight_g,weight_display,weight_unit,notes\n00000000-0000-4000-8000-120000000004,{{date:-3}} 06:00:00,America/Chicago,61000,61,kg,"
+                },
+                {
+                  "name": "goals.csv",
+                  "text": "daily_calories,daily_protein_g,daily_carbs_g,daily_fat_g,daily_fiber_g,daily_sugar_g,daily_alcohol_g,daily_caffeine_mg,daily_water_ml,target_weight_g,goal_name,goal_note,goals_set_on,updated_at,timezone\n1800,90,200,60,25,40,,,2000,,,,{{date:-20}},{{date:-20}} 08:00:00,America/Chicago"
+                },
+                {
+                  "name": "goal_days.csv",
+                  "text": "date,daily_calories,daily_protein_g,daily_carbs_g,daily_fat_g,daily_fiber_g,daily_sugar_g,daily_alcohol_g,daily_caffeine_mg,daily_water_ml,timezone"
+                },
+                {
+                  "name": "profile.csv",
+                  "text": "timezone,preferred_weight_unit,preferred_drink_unit,alcohol_tracking_enabled,widgets_enabled,created_at,updated_at\nAmerica/Chicago,kg,,false,false,{{date:-40}} 08:00:00,{{date:-40}} 08:00:00"
+                },
+                {
+                  "name": "README.txt",
+                  "text": "Foodable — full data export\n================================\n\nGenerated {{date:+0}} 08:00:00 (America/Chicago).\n\nEvery timestamp in this archive is a local wall clock in America/Chicago, the timezone set on your account. Each file repeats it in a \"timezone\" column so no file has to be read next to this one.\n\nFiles\n-----\nmeals.csv     2 rows — every meal you have logged: time, description, calories and macros.\nmeal_items.csv 0 rows — foods and recipe portions that make up a meal, keyed by meal_id. Empty (header only) when meals were logged as free text. Not re-imported.\nwater.csv     1 row — every water entry, in millilitres.\nweight.csv    1 row — every weigh-in, as stored grams and as kg.\ngoals.csv     your current daily targets — one row, or a header alone if you have never set goals.\ngoal_days.csv 0 rows — per-day goal overrides, one row per calendar day; header only when you have none.\nprofile.csv   your settings: timezone, preferred units, and display toggles — one row, or a header alone if you have no profile yet.\nREADME.txt    this file.\n\nUnits\n-----\nThe unit is part of every column name, because these columns do not all agree:\n  * _g columns are grams; alcohol_g and daily_alcohol_g are grams of pure ethanol, not the volume of the drink.\n  * caffeine_mg and daily_caffeine_mg are MILLIGRAMS, unlike every gram column beside them. A cup of coffee is about 95 mg.\n  * amount_ml and daily_water_ml are millilitres.\n  * weight_g and target_weight_g are grams — the canonical form the server stores. weight.csv also gives weight_display in kg, with weight_unit naming it, so you do not have to divide anything by hand.\n  * calories are kcal.\nAn empty cell means nothing was ever recorded there. It does not mean zero — a meal logged before caffeine tracking existed has an empty caffeine_mg, not a 0.\n\nRe-importing\n------------\nOnly meals.csv can be read back in. Hand it to start_meal_import (which parses it in your browser) or to bulk_import_meals; its column names are exactly the ones the importer expects, and re-importing the same file twice is a no-op rather than a set of duplicates.\nwater.csv, weight.csv, goals.csv, goal_days.csv, profile.csv and meal_items.csv are export-only for now — there is no import path for them, so keep this archive if you want that history back.\n"
+                }
+              ],
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "household_members": {
+          "deleted": [
+            {
+              "agents_can_delete": false,
+              "display_name": "Mia Member",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "role": "member",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "meals": {
+          "deleted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 220,
+              "carbs_g": 40,
+              "description": "Mia's cereal",
+              "fat_g": 4,
+              "fiber_g": null,
+              "id": "{{id:6}}",
+              "idempotency_key": "auto:{{digest}}",
+              "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "breakfast",
+              "notes": null,
+              "protein_g": 6,
+              "servings": null,
+              "sugar_g": null,
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 350,
+              "carbs_g": 58,
+              "description": "Oatmeal with berries",
+              "fat_g": 8,
+              "fiber_g": 8,
+              "id": "00000000-0000-4000-8000-0c0000000008",
+              "idempotency_key": null,
+              "logged_at": "{{ts:+0d 07:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "breakfast",
+              "notes": null,
+              "protein_g": 12,
+              "servings": 1,
+              "sugar_g": 12,
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 620,
+              "carbs_g": 68,
+              "description": "Chicken and rice bowl",
+              "fat_g": 11,
+              "fiber_g": 3,
+              "id": "00000000-0000-4000-8000-0c0000000009",
+              "idempotency_key": null,
+              "logged_at": "{{ts:-1d 18:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "dinner",
+              "notes": null,
+              "protein_g": 48,
+              "servings": 1,
+              "sugar_g": 2,
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "member_allergens": {
+          "deleted": [
+            {
+              "allergen": "peanut",
+              "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-190000000001",
+              "other_label": null,
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "member_dislikes": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Raisins",
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:7}}",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "notifications": {
+          "deleted": [
+            {
+              "actor_user_id": "00000000-0000-4000-8000-010000000002",
+              "bucket": "household",
+              "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_by": "00000000-0000-4000-8000-010000000003",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-0e0000000006",
+              "kind": "recipe_changes",
+              "notice_key": "event:00000000-0000-4000-8000-0e0000000001",
+              "payload": {
+                "code": "recipe.removed",
+                "recipeName": "Pasta pomodoro"
+              },
+              "read_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": "00000000-0000-4000-8000-010000000003",
+              "snoozed_until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "source": "event",
+              "subject_id": "00000000-0000-4000-8000-090000000002",
+              "subject_kind": "recipe"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:8}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:9}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000006|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-06000000000a",
+                  "name": "Butter"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000006",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:10}}",
+              "kind": "allergens",
+              "notice_key": "grocery.allergen|grocery_line|00000000-0000-4000-8000-080000000001|",
+              "payload": {
+                "code": "grocery.allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-080000000001",
+              "subject_kind": "grocery_line"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:11}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expired|fridge_item|00000000-0000-4000-8000-070000000005|",
+              "payload": {
+                "code": "fridge.expired",
+                "params": {
+                  "amount": 200,
+                  "expiresOn": "{{date:-1}}",
+                  "level": "expired",
+                  "name": "Spinach",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000005",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:12}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000001|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 12,
+                  "daysLeft": 2,
+                  "expiresOn": "{{date:+2}}",
+                  "level": "medium",
+                  "name": "Eggs",
+                  "onGroceryList": "no",
+                  "unit": "each"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000001",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:13}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 1500,
+                  "daysLeft": 1,
+                  "expiresOn": "{{date:+1}}",
+                  "level": "high",
+                  "name": "Milk",
+                  "onGroceryList": "no",
+                  "unit": "ml"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:14}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 900,
+                  "daysLeft": 4,
+                  "expiresOn": "{{date:+4}}",
+                  "level": "low",
+                  "name": "Chicken breast",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": "00000000-0000-4000-8000-010000000002",
+              "snoozed_until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000003",
+              "subject_kind": "fridge_item"
+            }
+          ],
+          "updated": [
+            {
+              "changes": {
+                "actor_user_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0e0000000002"
+            },
+            {
+              "changes": {
+                "actor_user_id": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0e0000000005"
+            }
+          ]
+        },
+        "nutrition_goals": {
+          "deleted": [
+            {
+              "daily_alcohol_g": null,
+              "daily_caffeine_mg": null,
+              "daily_calories": 1800,
+              "daily_carbs_g": 200,
+              "daily_fat_g": 60,
+              "daily_fiber_g": 25,
+              "daily_protein_g": 90,
+              "daily_sugar_g": 40,
+              "daily_water_ml": 2000,
+              "goal_name": null,
+              "goal_note": null,
+              "goals_set_on": "{{date:-20}}",
+              "target_weight_g": null,
+              "updated_at": "{{ts:-20d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "oauth_tokens": {
+          "deleted": [
+            {
+              "client_id": "00000000-0000-4000-8000-150000000001",
+              "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "expires_at": "{{ts:+300d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "last_used_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "token": "sha256:e6c6e55522232fa5",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "person_rules": {
+          "deleted": [
+            {
+              "body": "Mia: no late snacks",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:15}}",
+              "sort_order": 0,
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "body": "Mia: oats on Mondays",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:16}}",
+              "sort_order": 1,
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "profiles": {
+          "deleted": [
+            {
+              "alcohol_tracking_enabled": false,
+              "created_at": "{{ts:-40d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden_nutrients": [],
+              "preferred_drink_unit": null,
+              "preferred_weight_unit": "kg",
+              "theme": "light",
+              "timezone": "America/Chicago",
+              "updated_at": "{{ts:-40d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000003",
+              "widgets_enabled": false
+            }
+          ]
+        },
+        "recipe_portions": {
+          "deleted": [
+            {
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "portion_count": 1.5,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "recipe_variant_overrides": {
+          "deleted": [
+            {
+              "action": "amount",
+              "amount": 200,
+              "created_at": "{{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-130000000002",
+              "ingredient_id": "00000000-0000-4000-8000-0a0000000001",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g",
+              "updated_at": "{{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "action": "remove",
+              "amount": null,
+              "created_at": "{{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-130000000001",
+              "ingredient_id": "00000000-0000-4000-8000-0a0000000004",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": null,
+              "updated_at": "{{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:17}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_checked_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:18}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_grocery_list",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:19}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:20}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_fridge_items",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:21}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_fridge_location",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:22}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:23}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:24}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_meal",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:25}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:26}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_weight",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:27}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "remove_usual",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:28}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "refused",
+              "id": "{{id:29}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:30}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:31}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "create_store",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:32}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_store",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:33}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "mark_notices_read",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:34}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "reorder_stores",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:35}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:36}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:37}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:38}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:39}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_store_sections",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:40}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "snooze_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:41}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_household_config",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:42}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_store",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:43}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_account",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:44}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:45}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_water",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:46}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "discard_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:47}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "dismiss_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:48}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_goal_progress",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:49}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:50}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_meals",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:51}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_water",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:52}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_recipes",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:53}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_meal",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:54}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "mark_notices_read",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:55}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "merge_foods",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:56}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:57}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:58}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "snooze_notice",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:59}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "start_meal_import",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:60}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ],
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:61}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_account",
+              "user_id": "[deleted]"
+            }
+          ]
+        },
+        "users": {
+          "deleted": [
+            {
+              "created_at": "{{ts:-40d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "email": "member@parity.test",
+              "id": "00000000-0000-4000-8000-010000000003",
+              "password_hash": "$argon2id$v=19$m=65536,t=2,p=1$ll4odev1p5SJ8T7PdtCP7NUicc+2fz7QRSZqOWAWU04$kssQUCfFt9YMCD+puGoXucXyh8EPzdHmZ4093zMyuSg",
+              "updated_at": "{{ts:-40d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "weight_log": {
+          "deleted": [
+            {
+              "created_at": "{{ts:-3d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "00000000-0000-4000-8000-120000000004",
+              "idempotency_key": null,
+              "logged_at": "{{ts:-3d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000003",
+              "weight_g": 61000
+            }
+          ]
+        }
+      },
+      "spec": {
+        "confirm": true
+      }
+    }
+  ],
+  "domain": "household",
+  "list": {
+    "admin": {
+      "name": "delete_account",
+      "title": "Delete Account",
+      "description": "Permanently delete the user's account and all associated data (meals, tokens, auth). This action is irreversible. Always confirm with the user before calling this tool. Shared household data (fridge, grocery, recipes, foods) stays. If the user owns the household, ownership passes to an admin, or else the member with the oldest account; mention that before confirming, and suggest they hand ownership to someone under Settings › Household first if they prefer.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "delete_account",
+      "title": "Delete Account",
+      "description": "Permanently delete the user's account and all associated data (meals, tokens, auth). This action is irreversible. Always confirm with the user before calling this tool. Shared household data (fridge, grocery, recipes, foods) stays. If the user owns the household, ownership passes to an admin, or else the member with the oldest account; mention that before confirming, and suggest they hand ownership to someone under Settings › Household first if they prefer.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "delete_account",
+      "title": "Delete Account",
+      "description": "Permanently delete the user's account and all associated data (meals, tokens, auth). This action is irreversible. Always confirm with the user before calling this tool. Shared household data (fridge, grocery, recipes, foods) stays. If the user owns the household, ownership passes to an admin, or else the member with the oldest account; mention that before confirming, and suggest they hand ownership to someone under Settings › Household first if they prefer.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "delete_account",
+      "title": "Delete Account",
+      "description": "Permanently delete the user's account and all associated data (meals, tokens, auth). This action is irreversible. Always confirm with the user before calling this tool. Shared household data (fridge, grocery, recipes, foods) stays. If the user owns the household, ownership passes to an admin, or else the member with the oldest account; mention that before confirming, and suggest they hand ownership to someone under Settings › Household first if they prefer.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "delete_account",
+      "title": "Delete Account",
+      "description": "Permanently delete the user's account and all associated data (meals, tokens, auth). This action is irreversible. Always confirm with the user before calling this tool. Shared household data (fridge, grocery, recipes, foods) stays. If the user owns the household, ownership passes to an admin, or else the member with the oldest account; mention that before confirming, and suggest they hand ownership to someone under Settings › Household first if they prefer.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "delete_account"
+}

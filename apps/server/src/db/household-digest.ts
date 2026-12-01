@@ -33,8 +33,7 @@ import {
     getGoalsForRange,
 } from "./nutrition.js";
 import { getProfile, timezoneFromProfile } from "./profiles.js";
-import type { AlcoholDisplay } from "../mcp/shared.js";
-import { gateAlcohol } from "../mcp/shared.js";
+import { gateAlcohol, type AlcoholDisplay } from "../domain/insights.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

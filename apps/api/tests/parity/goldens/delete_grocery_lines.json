@@ -1,0 +1,582 @@
+{
+  "calls": [
+    {
+      "args": {
+        "ids": [
+          "00000000-0000-4000-8000-080000000004"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "delete_grocery_lines#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Deleted 1 grocery line: Dish soap. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "deleted": [
+              {
+                "amount": 1,
+                "display_name": "Dish soap",
+                "id": "00000000-0000-4000-8000-080000000004",
+                "unit": "each"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "amount": 1,
+                      "checked": false,
+                      "created_at": "{{ts:-1d 03:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Dish soap",
+                      "food_id": "00000000-0000-4000-8000-06000000000e",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000004",
+                      "kind": "supply",
+                      "note": null,
+                      "section_id": "00000000-0000-4000-8000-040000000003",
+                      "source": "manual",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000001",
+                      "unit": "each",
+                      "updated_at": "{{ts:-1d 03:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "grocery_lines"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Deleted 1 grocery line: Dish soap",
+              "tool": "delete_grocery_lines",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "deleted": [
+            {
+              "amount": 1,
+              "checked": false,
+              "created_at": "{{ts:-1d 03:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Dish soap",
+              "food_id": "00000000-0000-4000-8000-06000000000e",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-080000000004",
+              "kind": "supply",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000003",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "each",
+              "updated_at": "{{ts:-1d 03:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ids": [
+          {
+            "$id": [
+              "line",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "ids": [
+          "00000000-0000-4000-8000-080000000003"
+        ]
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_grocery_lines#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ids": [
+          {
+            "$id": [
+              "line",
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "ids": [
+          "{{id:1}}"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_grocery_lines#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ids": [
+          {
+            "$ref": "offLine"
+          }
+        ]
+      },
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "delete_grocery_lines",
+      "title": "Delete Grocery Lines",
+      "description": "Remove several grocery lines (ids from list_grocery_lines), each exactly as delete_grocery_line does. An id that is no grocery line refuses the whole call and removes nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "delete_grocery_lines",
+      "title": "Delete Grocery Lines",
+      "description": "Remove several grocery lines (ids from list_grocery_lines), each exactly as delete_grocery_line does. An id that is no grocery line refuses the whole call and removes nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "delete_grocery_lines",
+      "title": "Delete Grocery Lines",
+      "description": "Remove several grocery lines (ids from list_grocery_lines), each exactly as delete_grocery_line does. An id that is no grocery line refuses the whole call and removes nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "delete_grocery_lines",
+      "title": "Delete Grocery Lines",
+      "description": "Remove several grocery lines (ids from list_grocery_lines), each exactly as delete_grocery_line does. An id that is no grocery line refuses the whole call and removes nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "delete_grocery_lines",
+      "title": "Delete Grocery Lines",
+      "description": "Remove several grocery lines (ids from list_grocery_lines), each exactly as delete_grocery_line does. An id that is no grocery line refuses the whole call and removes nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "delete_grocery_lines"
+}

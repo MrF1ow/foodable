@@ -1,0 +1,74 @@
+{
+  "generated_by": "bun run parity:fixtures",
+  "note": "Both services take these locks on one Postgres, so the key and the hash must be the same string and bigint. xact: pg_advisory_xact_lock(hashtextextended(key, 0)); xact_shared: pg_advisory_xact_lock_shared(hashtextextended(key, 0)).",
+  "hashed": [
+    {
+      "form": "xact",
+      "key": "shared-recipe-import:00000000-0000-4000-8000-020000000001",
+      "source": "src/sharing-import.ts",
+      "hash": "1700821488244204920"
+    },
+    {
+      "form": "xact",
+      "key": "bulk:00000000-0000-4000-8000-020000000001:saved-delete",
+      "source": "src/db/bulk.ts bulkLockKey",
+      "hash": "7809792367728567211"
+    },
+    {
+      "form": "xact",
+      "key": "grocery-line:00000000-0000-4000-8000-020000000001:00000000-0000-4000-8000-030000000001:00000000-0000-4000-8000-060000000001",
+      "source": "src/db/grocery.ts insertLineUnlessListed",
+      "hash": "2180963859928926190"
+    },
+    {
+      "form": "xact",
+      "key": "rate_limit:mcp:user-1",
+      "source": "src/db/rate-limits.ts",
+      "hash": "-3277066855103876567"
+    },
+    {
+      "form": "xact",
+      "key": "oauth-tokens:00000000-0000-4000-8000-010000000001",
+      "source": "src/db/tokens.ts lockMemberTokens",
+      "hash": "8749214479199373080"
+    },
+    {
+      "form": "xact",
+      "key": "recipe-version:00000000-0000-4000-8000-090000000001:00000000-0000-4000-8000-010000000001:00000000-0000-4000-8000-0a0000000001",
+      "source": "src/db/recipes.ts",
+      "hash": "-272732090649945854"
+    },
+    {
+      "form": "xact",
+      "key": "recipe-align:00000000-0000-4000-8000-090000000001",
+      "source": "src/db/recipes.ts alignLockKey, exclusive in setBaseIngredient",
+      "hash": "3754654025647093424"
+    },
+    {
+      "form": "xact_shared",
+      "key": "recipe-align:00000000-0000-4000-8000-090000000001",
+      "source": "src/db/recipes.ts alignLockKey, every reader and writer of a person's version",
+      "hash": "3754654025647093424"
+    },
+    {
+      "form": "xact",
+      "key": "plan-recipe:00000000-0000-4000-8000-020000000001",
+      "source": "src/db/plans.ts",
+      "hash": "-529142923336213708"
+    },
+    {
+      "form": "xact",
+      "key": "plan-missing:00000000-0000-4000-8000-020000000001",
+      "source": "src/db/plans.ts planTransaction",
+      "hash": "8667612557530487549"
+    }
+  ],
+  "raw": [
+    {
+      "form": "xact_raw",
+      "bigint": 7314002,
+      "source": "src/db/login-sessions.ts SITE_SESSION_CAP_LOCK",
+      "note": "pg_advisory_xact_lock(7314002), no hash"
+    }
+  ]
+}

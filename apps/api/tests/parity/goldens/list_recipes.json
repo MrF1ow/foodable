@@ -1,0 +1,963 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_recipes#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Chicken fried rice yield 4 [id: 00000000-0000-4000-8000-090000000001]\nPancakes yield 4 [id: 00000000-0000-4000-8000-090000000003]\nPasta pomodoro yield 2 [id: 00000000-0000-4000-8000-090000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "recipes": [
+              {
+                "cook_minutes": 15,
+                "creator_id": "00000000-0000-4000-8000-010000000001",
+                "draft_expires_at": null,
+                "id": "00000000-0000-4000-8000-090000000001",
+                "instructions": "1. Cook the rice and let it cool.\n2. Fry the chicken in olive oil until golden.\n3. Scramble the eggs into the pan, add spinach and rice, and toss until hot.",
+                "name": "Chicken fried rice",
+                "notes": "Day-old rice works best.",
+                "prep_minutes": 10,
+                "source_url": null,
+                "tags": [
+                  "dinner",
+                  "quick"
+                ],
+                "verification": "verified",
+                "yield_portions": 4
+              },
+              {
+                "cook_minutes": 10,
+                "creator_id": "00000000-0000-4000-8000-010000000001",
+                "draft_expires_at": null,
+                "id": "00000000-0000-4000-8000-090000000003",
+                "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+                "name": "Pancakes",
+                "notes": null,
+                "prep_minutes": 10,
+                "source_url": null,
+                "tags": [
+                  "breakfast"
+                ],
+                "verification": "verified",
+                "yield_portions": 4
+              },
+              {
+                "cook_minutes": 20,
+                "creator_id": "00000000-0000-4000-8000-010000000002",
+                "draft_expires_at": null,
+                "id": "00000000-0000-4000-8000-090000000002",
+                "instructions": "1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.",
+                "name": "Pasta pomodoro",
+                "notes": null,
+                "prep_minutes": 5,
+                "source_url": "https://recipes.parity.test/pomodoro",
+                "tags": [
+                  "dinner",
+                  "vegetarian"
+                ],
+                "verification": "verified",
+                "yield_portions": 2
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_recipes",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "verification": "unverified"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_recipes#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Garlic noodles yield 2 (draft, deleted {{date:+5}} unless saved) [id: 00000000-0000-4000-8000-090000000004]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "recipes": [
+              {
+                "cook_minutes": null,
+                "creator_id": "00000000-0000-4000-8000-010000000001",
+                "draft_expires_at": "{{ts:+5d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "00000000-0000-4000-8000-090000000004",
+                "instructions": "1. Boil the noodles.\n2. Toss with garlic butter.",
+                "name": "Garlic noodles",
+                "notes": null,
+                "prep_minutes": null,
+                "source_url": "https://recipes.parity.test/garlic-noodles",
+                "tags": [],
+                "verification": "unverified",
+                "yield_portions": 2
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_recipes",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "verification": "unverified"
+      }
+    },
+    {
+      "args": {
+        "filters": [
+          "cookable",
+          "quick"
+        ],
+        "query": "rice"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_recipes#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No recipes.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "recipes": []
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_recipes",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "filters": [
+          "cookable",
+          "quick"
+        ],
+        "query": "rice"
+      }
+    },
+    {
+      "args": {
+        "verification": "half-baked"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "list_recipes#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool list_recipes: verification: Invalid option: expected one of \"verified\"|\"unverified\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "verification": "half-baked"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "list_recipes",
+      "title": "List Recipes",
+      "description": "List household recipes. Filter by tag, recipes whose fridge stock fully covers every ingredient (can_make_now), or recipes safe for a member (no catalog allergen hits and no dislikes). `filters`: all must hold; `favourites` is your own stars, `cookable` is can_make_now. `query`: name contains. `verification: unverified` lists drafts instead.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "can_make_now": {
+            "type": "boolean"
+          },
+          "safe_for": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cookable",
+                "protein",
+                "quick",
+                "favourites"
+              ]
+            }
+          },
+          "query": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "yield_portions": {
+                  "type": "number"
+                },
+                "creator_id": {
+                  "type": "string"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prep_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "cook_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "unverified"
+                  ]
+                },
+                "draft_expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "yield_portions",
+                "creator_id",
+                "instructions",
+                "source_url",
+                "tags",
+                "notes",
+                "prep_minutes",
+                "cook_minutes",
+                "verification",
+                "draft_expires_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "list_recipes",
+      "title": "List Recipes",
+      "description": "List household recipes. Filter by tag, recipes whose fridge stock fully covers every ingredient (can_make_now), or recipes safe for a member (no catalog allergen hits and no dislikes). `filters`: all must hold; `favourites` is your own stars, `cookable` is can_make_now. `query`: name contains. `verification: unverified` lists drafts instead.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "can_make_now": {
+            "type": "boolean"
+          },
+          "safe_for": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cookable",
+                "protein",
+                "quick",
+                "favourites"
+              ]
+            }
+          },
+          "query": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "yield_portions": {
+                  "type": "number"
+                },
+                "creator_id": {
+                  "type": "string"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prep_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "cook_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "unverified"
+                  ]
+                },
+                "draft_expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "yield_portions",
+                "creator_id",
+                "instructions",
+                "source_url",
+                "tags",
+                "notes",
+                "prep_minutes",
+                "cook_minutes",
+                "verification",
+                "draft_expires_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "list_recipes",
+      "title": "List Recipes",
+      "description": "List household recipes. Filter by tag, recipes whose fridge stock fully covers every ingredient (can_make_now), or recipes safe for a member (no catalog allergen hits and no dislikes). `filters`: all must hold; `favourites` is your own stars, `cookable` is can_make_now. `query`: name contains. `verification: unverified` lists drafts instead.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "can_make_now": {
+            "type": "boolean"
+          },
+          "safe_for": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cookable",
+                "protein",
+                "quick",
+                "favourites"
+              ]
+            }
+          },
+          "query": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "yield_portions": {
+                  "type": "number"
+                },
+                "creator_id": {
+                  "type": "string"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prep_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "cook_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "unverified"
+                  ]
+                },
+                "draft_expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "yield_portions",
+                "creator_id",
+                "instructions",
+                "source_url",
+                "tags",
+                "notes",
+                "prep_minutes",
+                "cook_minutes",
+                "verification",
+                "draft_expires_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "list_recipes",
+      "title": "List Recipes",
+      "description": "List household recipes. Filter by tag, recipes whose fridge stock fully covers every ingredient (can_make_now), or recipes safe for a member (no catalog allergen hits and no dislikes). `filters`: all must hold; `favourites` is your own stars, `cookable` is can_make_now. `query`: name contains. `verification: unverified` lists drafts instead.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "can_make_now": {
+            "type": "boolean"
+          },
+          "safe_for": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cookable",
+                "protein",
+                "quick",
+                "favourites"
+              ]
+            }
+          },
+          "query": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "yield_portions": {
+                  "type": "number"
+                },
+                "creator_id": {
+                  "type": "string"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prep_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "cook_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "unverified"
+                  ]
+                },
+                "draft_expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "yield_portions",
+                "creator_id",
+                "instructions",
+                "source_url",
+                "tags",
+                "notes",
+                "prep_minutes",
+                "cook_minutes",
+                "verification",
+                "draft_expires_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "list_recipes",
+      "title": "List Recipes",
+      "description": "List household recipes. Filter by tag, recipes whose fridge stock fully covers every ingredient (can_make_now), or recipes safe for a member (no catalog allergen hits and no dislikes). `filters`: all must hold; `favourites` is your own stars, `cookable` is can_make_now. `query`: name contains. `verification: unverified` lists drafts instead.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "can_make_now": {
+            "type": "boolean"
+          },
+          "safe_for": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cookable",
+                "protein",
+                "quick",
+                "favourites"
+              ]
+            }
+          },
+          "query": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "yield_portions": {
+                  "type": "number"
+                },
+                "creator_id": {
+                  "type": "string"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prep_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "cook_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "unverified"
+                  ]
+                },
+                "draft_expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "yield_portions",
+                "creator_id",
+                "instructions",
+                "source_url",
+                "tags",
+                "notes",
+                "prep_minutes",
+                "cook_minutes",
+                "verification",
+                "draft_expires_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "list_recipes"
+}

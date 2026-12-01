@@ -1,3 +1,5 @@
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
 import type { RestockPreferences } from "../household.js";
 import type { EffectiveFood, Food, RestockSchedule } from "./foods.js";
 import {
@@ -730,7 +732,7 @@ export function restockPlan(input: RestockPlanInput): RestockPlanResult {
         }
 
         const line: GroceryLine = {
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId: input.householdId,
             storeId,
             sectionId,
@@ -779,7 +781,7 @@ export function restockPlan(input: RestockPlanInput): RestockPlanResult {
         const placed = placeRestockLine(input, food, familyById);
         if (!placed) continue;
         lines.push({
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId: input.householdId,
             storeId: placed.storeId,
             sectionId: placed.sectionId,
@@ -936,7 +938,7 @@ export type RestockCheckDeps = {
 
 export async function runRestockCheck(
     deps: RestockCheckDeps,
-    now = new Date(),
+    now = clockNow(),
 ): Promise<void> {
     const log = deps.logger?.log ?? ((msg: string) => console.log(msg));
     const forHousehold =

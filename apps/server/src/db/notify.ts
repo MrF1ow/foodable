@@ -8,6 +8,7 @@
  * guarded delete, a bulk action) sends through a `createNotifyQueue` made for
  * that one call, flushed only once the transaction has committed.
  */
+import { now as clockNow } from "../domain/clock.js";
 import type { Notify } from "../domain/foods.js";
 import {
     fanOutEvent,
@@ -57,7 +58,7 @@ export async function notifyHousehold(
             actorUserId: input.actorUserId,
             members,
             prefs,
-            now: (deps.now ?? (() => new Date()))(),
+            now: (deps.now ?? (() => clockNow()))(),
             newId: deps.newId,
         });
         if (rows.length === 0) return [];

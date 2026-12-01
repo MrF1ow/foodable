@@ -318,6 +318,10 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/server/src/household.ts": "household",
     "apps/server/src/household-token.ts": "household",
     "apps/server/src/domain/permissions.ts": "household",
+    "apps/server/src/domain/clock.ts": "repo",
+    "apps/server/src/domain/ids.ts": "repo",
+    "apps/server/src/domain/parity-seams.ts": "repo",
+    "apps/server/src/domain/goal-limits.ts": "nutrition",
     "apps/server/src/domain/permissions.test.ts": "household",
     "apps/server/src/domain/household-digest.ts": "household",
     "apps/server/src/domain/last-active.ts": "household",
@@ -589,6 +593,12 @@ const MEDIUM_PREFIXES: Readonly<Array<{ prefix: string; area: string }>> = [
     { prefix: "apps/server/src/domain/__fixtures__/off/", area: "foods" },
     { prefix: "apps/server/src/domain/__snapshots__/", area: "foods" },
     { prefix: "apps/server/src/db/", area: "db" },
+    // The parity baseline: what today's server does, recorded for the Python
+    // api to match. A change to a golden is a change to the contract.
+    { prefix: "apps/api/tests/parity/", area: "mcp" },
+    { prefix: "apps/api/tests/fixtures/", area: "mcp" },
+    { prefix: "apps/server/tests/parity/pages/", area: "web" },
+    { prefix: "apps/server/tests/parity/", area: "mcp" },
     { prefix: "apps/server/public/app/", area: "web" },
     { prefix: "apps/server/src/web/components/", area: "web" },
     { prefix: "apps/server/src/web/client/", area: "web" },

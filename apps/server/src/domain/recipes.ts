@@ -1,3 +1,5 @@
+import { now as clockNow } from "./clock.js";
+import { newId } from "./ids.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { formatMissingNutrientList, noticeSentence } from "../copy/notices.js";
 import { normalizeBarcode, type FoodResult } from "../foods.js";
@@ -982,7 +984,7 @@ export function macrosForPerson(
 }
 
 function nowIso(): string {
-    return new Date().toISOString();
+    return clockNow().toISOString();
 }
 
 /** After an edit to a draft, record what its check now finds. */
@@ -1142,7 +1144,7 @@ export function createMemoryRecipesStore(): MemoryRecipesStore {
             return row ? cloneRecipe(row) : null;
         },
         async insertRecipe(row) {
-            const stamp = new Date().toISOString();
+            const stamp = clockNow().toISOString();
             const saved: MemoryRecipeRow = {
                 ...cloneRecipe(row),
                 activityAt: stamp,
@@ -1160,7 +1162,7 @@ export function createMemoryRecipesStore(): MemoryRecipesStore {
             if (idx < 0) return null;
             const updated: MemoryRecipeRow = {
                 ...cloneRecipe({ ...row, updatedAt: nowIso() }),
-                activityAt: new Date().toISOString(),
+                activityAt: clockNow().toISOString(),
                 createdAt: recipes[idx]!.createdAt,
             };
             recipes[idx] = updated;
@@ -1433,7 +1435,7 @@ export async function createRecipe(
     const yieldPortions = parseYield(input.yieldPortions);
     const stamp = nowIso();
     return store.insertRecipe({
-        id: crypto.randomUUID(),
+        id: newId(),
         householdId: input.householdId,
         creatorId: input.creatorId,
         name,
@@ -1749,7 +1751,7 @@ async function appendIngredientUnderLock(
                 recipe.id,
             );
             const proposed: RecipeIngredient = {
-                id: crypto.randomUUID(),
+                id: newId(),
                 householdId: input.householdId,
                 recipeId: recipe.id,
                 kind: "food",
@@ -2353,7 +2355,7 @@ export async function addRecipeToGrocery(opts: {
                 familyById,
             });
             const inserted = await opts.grocery.insertLine({
-                id: crypto.randomUUID(),
+                id: newId(),
                 householdId: opts.householdId,
                 storeId: opts.storeId,
                 sectionId: section?.id ?? otherSectionId,
@@ -2396,7 +2398,7 @@ export async function addRecipeToGrocery(opts: {
             familyById,
         });
         const inserted = await opts.grocery.insertLine({
-            id: crypto.randomUUID(),
+            id: newId(),
             householdId: opts.householdId,
             storeId: opts.storeId,
             sectionId: section?.id ?? otherSectionId,
@@ -2877,7 +2879,7 @@ export async function importRecipeFromText(
             prepMinutes: input.prepMinutes,
             cookMinutes: input.cookMinutes,
             verification: "unverified",
-            draftExpiresAt: draftExpiryFrom(new Date()),
+            draftExpiresAt: draftExpiryFrom(clockNow()),
         });
         const importedAt = nowIso();
         await store.upsertImport({
@@ -2898,7 +2900,7 @@ export async function importRecipeFromText(
         for (const row of barcodeResolved) {
             imported.push(
                 await store.insertIngredient({
-                    id: crypto.randomUUID(),
+                    id: newId(),
                     householdId: input.householdId,
                     recipeId: recipe.id,
                     kind: "food",
@@ -3004,7 +3006,7 @@ export function recipeFromRow(row: {
                 : new Date(row.draft_expires_at as string).toISOString(),
         updatedAt:
             row.updated_at == null || row.updated_at === ""
-                ? new Date().toISOString()
+                ? clockNow().toISOString()
                 : String(row.updated_at),
     };
 }

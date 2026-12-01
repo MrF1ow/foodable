@@ -1,0 +1,792 @@
+{
+  "calls": [
+    {
+      "args": {
+        "line_ids": [
+          "00000000-0000-4000-8000-080000000005"
+        ],
+        "section": "Other",
+        "store_id": "00000000-0000-4000-8000-030000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "move_grocery_lines#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Moved 1 line: Costco (Other) [section_id: 00000000-0000-4000-8000-040000000003]. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "moved": [
+              {
+                "display_name": "Canned tomatoes",
+                "id": "00000000-0000-4000-8000-080000000005",
+                "section": "Other",
+                "section_id": "00000000-0000-4000-8000-040000000003",
+                "store": "Costco",
+                "store_id": "00000000-0000-4000-8000-030000000001"
+              }
+            ],
+            "not_found": [],
+            "unchanged": []
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "amount": 800,
+                      "checked": false,
+                      "created_at": "{{ts:-1d 13:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Canned tomatoes",
+                      "food_id": "00000000-0000-4000-8000-060000000007",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000005",
+                      "kind": "food",
+                      "note": null,
+                      "section_id": "00000000-0000-4000-8000-040000000003",
+                      "source": "plan",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000001",
+                      "unit": "g",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "amount": 800,
+                      "checked": false,
+                      "created_at": "{{ts:-1d 13:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Canned tomatoes",
+                      "food_id": "00000000-0000-4000-8000-060000000007",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000005",
+                      "kind": "food",
+                      "note": null,
+                      "section_id": "00000000-0000-4000-8000-040000000004",
+                      "source": "plan",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000002",
+                      "unit": "g",
+                      "updated_at": "{{ts:-1d 13:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "grocery_lines"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Moved 1 line to Costco (Other)",
+              "tool": "move_grocery_lines",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "updated": [
+            {
+              "changes": {
+                "section_id": [
+                  "00000000-0000-4000-8000-040000000004",
+                  "00000000-0000-4000-8000-040000000003"
+                ],
+                "store_id": [
+                  "00000000-0000-4000-8000-030000000002",
+                  "00000000-0000-4000-8000-030000000001"
+                ],
+                "updated_at": [
+                  "{{ts:-1d 13:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-080000000005"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "move_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "line_ids": [
+          {
+            "$id": [
+              "line",
+              5
+            ]
+          }
+        ],
+        "section": "Other",
+        "store_id": {
+          "$id": [
+            "store",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "line_ids": [
+          "00000000-0000-4000-8000-06000001869f"
+        ],
+        "store_id": "00000000-0000-4000-8000-030000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "move_grocery_lines#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No lines moved. Not found: 00000000-0000-4000-8000-06000001869f.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "moved": [],
+            "not_found": [
+              "00000000-0000-4000-8000-06000001869f"
+            ],
+            "unchanged": []
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "move_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "line_ids": [
+          {
+            "$id": [
+              "food",
+              99999
+            ]
+          }
+        ],
+        "store_id": {
+          "$id": [
+            "store",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "line_ids": [
+          "{{id:1}}"
+        ],
+        "store_id": "00000000-0000-4000-8000-030000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "move_grocery_lines#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "move_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "line_ids": [
+          {
+            "$ref": "offLine"
+          }
+        ],
+        "store_id": {
+          "$id": [
+            "store",
+            2
+          ]
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "move_grocery_lines",
+      "title": "Move Grocery Lines",
+      "description": "Move grocery lines to another store and/or section. Pass store_id, section (a section of the destination store, by name or id) or both. Moving to another store without a section keeps each line's aisle by name, else puts it in that store's Other section. Ids that are not lines are reported, not an error. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "store": {
+                  "type": "string"
+                },
+                "section_id": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "store_id",
+                "store",
+                "section_id",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_found": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "moved",
+          "unchanged",
+          "not_found"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "move_grocery_lines",
+      "title": "Move Grocery Lines",
+      "description": "Move grocery lines to another store and/or section. Pass store_id, section (a section of the destination store, by name or id) or both. Moving to another store without a section keeps each line's aisle by name, else puts it in that store's Other section. Ids that are not lines are reported, not an error. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "store": {
+                  "type": "string"
+                },
+                "section_id": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "store_id",
+                "store",
+                "section_id",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_found": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "moved",
+          "unchanged",
+          "not_found"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "move_grocery_lines",
+      "title": "Move Grocery Lines",
+      "description": "Move grocery lines to another store and/or section. Pass store_id, section (a section of the destination store, by name or id) or both. Moving to another store without a section keeps each line's aisle by name, else puts it in that store's Other section. Ids that are not lines are reported, not an error. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "store": {
+                  "type": "string"
+                },
+                "section_id": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "store_id",
+                "store",
+                "section_id",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_found": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "moved",
+          "unchanged",
+          "not_found"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "move_grocery_lines",
+      "title": "Move Grocery Lines",
+      "description": "Move grocery lines to another store and/or section. Pass store_id, section (a section of the destination store, by name or id) or both. Moving to another store without a section keeps each line's aisle by name, else puts it in that store's Other section. Ids that are not lines are reported, not an error. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "store": {
+                  "type": "string"
+                },
+                "section_id": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "store_id",
+                "store",
+                "section_id",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_found": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "moved",
+          "unchanged",
+          "not_found"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "move_grocery_lines",
+      "title": "Move Grocery Lines",
+      "description": "Move grocery lines to another store and/or section. Pass store_id, section (a section of the destination store, by name or id) or both. Moving to another store without a section keeps each line's aisle by name, else puts it in that store's Other section. Ids that are not lines are reported, not an error. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "store": {
+                  "type": "string"
+                },
+                "section_id": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "store_id",
+                "store",
+                "section_id",
+                "section"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_found": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "moved",
+          "unchanged",
+          "not_found"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "move_grocery_lines"
+}

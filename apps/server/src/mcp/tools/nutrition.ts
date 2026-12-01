@@ -1,3 +1,4 @@
+import { now as clockNow, nowMs as clockNowMs } from "../../domain/clock.js";
 import { type McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
@@ -559,7 +560,7 @@ export function registerNutritionWriteTools(
                                         {
                                             hiddenNutrients,
                                             loggedAtIso:
-                                                iso ?? new Date().toISOString(),
+                                                iso ?? clockNow().toISOString(),
                                             status: "similar_foods",
                                             similarFoods: wire,
                                         },
@@ -904,7 +905,7 @@ export function registerNutritionWriteTools(
                         userId,
                         tz: tz ?? "UTC",
                         tzConfigured,
-                        nowMs: Date.now(),
+                        nowMs: clockNowMs(),
                         insert: (input) => insertMeal(userId, input),
                         existingKeys: (keys) =>
                             existingIdempotencyKeys(userId, keys),

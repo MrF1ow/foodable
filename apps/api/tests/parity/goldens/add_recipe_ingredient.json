@@ -1,0 +1,1169 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 80,
+        "name": "Rolled oats",
+        "on_similar": "create",
+        "recipe_id": "{{id:1}}",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_recipe_ingredient#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Rolled oats 80 g [ingredient_id: {{id:2}}] [food_id: {{id:3}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "ingredient": {
+              "amount": 80,
+              "display_name": "Rolled oats",
+              "food_id": "{{id:3}}",
+              "id": "{{id:2}}",
+              "note": null,
+              "unit": "g"
+            },
+            "similar_foods": [],
+            "status": "ok"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:3}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Rolled oats",
+              "normalized_name": "rolled oats",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 80,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Rolled oats",
+              "food_id": "{{id:3}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:1}}",
+              "sort_order": 0,
+              "unit": "g"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:4}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "ing": "ingredient.id"
+      },
+      "spec": {
+        "amount": 80,
+        "name": "Rolled oats",
+        "on_similar": "create",
+        "recipe_id": {
+          "$ref": "recipe"
+        },
+        "unit": "g"
+      }
+    },
+    {
+      "args": {
+        "amount": 240,
+        "food_id": "00000000-0000-4000-8000-060000000002",
+        "recipe_id": "{{id:1}}",
+        "unit": "ml"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_recipe_ingredient#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Milk 240 ml [ingredient_id: {{id:2}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "ingredient": {
+              "amount": 240,
+              "display_name": "Milk",
+              "food_id": "00000000-0000-4000-8000-060000000002",
+              "id": "{{id:2}}",
+              "note": null,
+              "unit": "ml"
+            },
+            "similar_foods": [],
+            "status": "ok"
+          }
+        }
+      },
+      "rows": {
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 240,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Milk",
+              "food_id": "00000000-0000-4000-8000-060000000002",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:1}}",
+              "sort_order": 1,
+              "unit": "ml"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "ing2": "ingredient.id"
+      },
+      "spec": {
+        "amount": 240,
+        "food_id": {
+          "$id": [
+            "food",
+            2
+          ]
+        },
+        "recipe_id": {
+          "$ref": "recipe"
+        },
+        "unit": "ml"
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "name": "Ghost",
+        "recipe_id": "00000000-0000-4000-8000-06000001869f",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "add_recipe_ingredient#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "add_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 1,
+        "name": "Ghost",
+        "recipe_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "unit": "g"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "add_recipe_ingredient",
+      "title": "Add Recipe Ingredient",
+      "description": "Add a food ingredient to a recipe. Pass a barcode or a manual name. Leave amount out for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredient": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "food_id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "ingredient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "add_recipe_ingredient",
+      "title": "Add Recipe Ingredient",
+      "description": "Add a food ingredient to a recipe. Pass a barcode or a manual name. Leave amount out for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredient": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "food_id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "ingredient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "add_recipe_ingredient",
+      "title": "Add Recipe Ingredient",
+      "description": "Add a food ingredient to a recipe. Pass a barcode or a manual name. Leave amount out for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredient": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "food_id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "ingredient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "add_recipe_ingredient",
+      "title": "Add Recipe Ingredient",
+      "description": "Add a food ingredient to a recipe. Pass a barcode or a manual name. Leave amount out for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredient": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "food_id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "ingredient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "add_recipe_ingredient",
+      "title": "Add Recipe Ingredient",
+      "description": "Add a food ingredient to a recipe. Pass a barcode or a manual name. Leave amount out for to-taste / never-measured ingredients; never send 0.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredient": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "food_id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "ingredient"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "add_recipe_ingredient"
+}

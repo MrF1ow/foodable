@@ -17,6 +17,12 @@ import { loadWeekPlanInputs } from "./plan-week.js";
 import { missingForPlan } from "../domain/plan-week.js";
 import { addRecipeManualIngredient } from "../domain/recipes.js";
 import { setRecipeVariant } from "../domain/recipe-variants.js";
+import {
+    PARITY_IDS_ENV,
+    PARITY_ID_NAMESPACE,
+    setParityCall,
+    uuid5,
+} from "../domain/ids.js";
 import { liveFoodsStore } from "./foods.js";
 import { liveRecipesStore, liveRecipeVariantsStore } from "./recipes.js";
 import { liveRecipePlansStore } from "./plans.js";
@@ -1341,6 +1347,33 @@ function runRepeatsContract(
             expect(
                 (await h.store.getRule(c.householdId, rule.id))?.skippedOn,
             ).toEqual(["2026-11-09"]);
+        });
+
+        // Plans are read `order by created_at, id`, and under a recording's
+        // frozen clock every row it writes shares one created_at, so the id is
+        // what orders them: the one-off must take its id from the id seam, not
+        // from the column's gen_random_uuid() default (QA F5).
+        test("the one-off a moved day makes takes its id from the id seam", async () => {
+            await reset();
+            const c = ctx();
+            const h = createHarness();
+            const { rule } = await weeklyDinner(h, c);
+            const ids = process.env[PARITY_IDS_ENV];
+            process.env[PARITY_IDS_ENV] = "1";
+            try {
+                setParityCall(9);
+                const out = await h.store.movePlan(
+                    c.householdId,
+                    `rule:${rule.id}:2026-11-09`,
+                    "2026-11-11",
+                    "lunch",
+                );
+                expect(out?.plan.id).toBe(uuid5(PARITY_ID_NAMESPACE, "9#0"));
+            } finally {
+                if (ids === undefined) delete process.env[PARITY_IDS_ENV];
+                else process.env[PARITY_IDS_ENV] = ids;
+                setParityCall(0);
+            }
         });
 
         test("a day moved onto another day of the series is already planned, and both days stay as they are", async () => {

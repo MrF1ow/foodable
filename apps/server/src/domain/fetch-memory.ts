@@ -1,3 +1,4 @@
+import { nowMs } from "./clock.js";
 export const REFUSAL_DAYS = 7;
 export const DEAD_404_DAYS = 30;
 
@@ -281,7 +282,7 @@ export function createCachedFetchMemory(
 ): FetchMemoryStore {
     const ttlMs = opts.ttlMs ?? 5 * 60_000;
     const maxEntries = opts.maxEntries ?? 1000;
-    const clock = opts.now ?? (() => Date.now());
+    const clock = opts.now ?? (() => nowMs());
 
     // Per instance by design: LRU read-through over Postgres (default 5 min entry TTL, 1000 entries per map).
     const refusalCache = new Map<string, CacheEntry<HostRefusalRow>>();

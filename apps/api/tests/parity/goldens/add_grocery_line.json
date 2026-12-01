@@ -1,0 +1,2688 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 6,
+        "kind": "food",
+        "name": "Bananas",
+        "on_similar": "create",
+        "store_id": "00000000-0000-4000-8000-030000000001",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_grocery_line#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Bananas 6 each at Costco [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_have": null,
+            "already_on_list": false,
+            "amount": 6,
+            "display_name": "Bananas",
+            "id": "{{id:1}}",
+            "notices": [],
+            "similar_foods": [],
+            "status": "ok",
+            "store_id": "00000000-0000-4000-8000-030000000001",
+            "unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Bananas",
+              "normalized_name": "bananas",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "inserted": [
+            {
+              "amount": 6,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Bananas",
+              "food_id": "{{id:2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000001",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "each",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "line": "id"
+      },
+      "spec": {
+        "amount": 6,
+        "kind": "food",
+        "name": "Bananas",
+        "on_similar": "create",
+        "store_id": {
+          "$id": [
+            "store",
+            1
+          ]
+        },
+        "unit": "each"
+      }
+    },
+    {
+      "args": {
+        "amount": 500,
+        "food_id": "00000000-0000-4000-8000-060000000009",
+        "kind": "food",
+        "store_id": "00000000-0000-4000-8000-030000000001",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_grocery_line#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Flour 500 g at Costco [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_have": null,
+            "already_on_list": false,
+            "amount": 500,
+            "display_name": "Flour",
+            "id": "{{id:1}}",
+            "notices": [],
+            "similar_foods": [],
+            "status": "ok",
+            "store_id": "00000000-0000-4000-8000-030000000001",
+            "unit": "g"
+          }
+        }
+      },
+      "rows": {
+        "grocery_lines": {
+          "inserted": [
+            {
+              "amount": 500,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Flour",
+              "food_id": "00000000-0000-4000-8000-060000000009",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000003",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "g",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 500,
+        "food_id": {
+          "$id": [
+            "food",
+            9
+          ]
+        },
+        "kind": "food",
+        "store_id": {
+          "$id": [
+            "store",
+            1
+          ]
+        },
+        "unit": "g"
+      }
+    },
+    {
+      "args": {
+        "amount": -1,
+        "kind": "food",
+        "name": "Zzz"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "add_grocery_line#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Enter an amount greater than zero.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "add_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": -1,
+        "kind": "food",
+        "name": "Zzz"
+      }
+    },
+    {
+      "args": {
+        "amount": 2,
+        "kind": "food",
+        "name": "Parity line A",
+        "on_similar": "create",
+        "store_id": "00000000-0000-4000-8000-030000000001",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_grocery_line#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Parity line A 2 each at Costco [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_have": null,
+            "already_on_list": false,
+            "amount": 2,
+            "display_name": "Parity line A",
+            "id": "{{id:1}}",
+            "notices": [],
+            "similar_foods": [],
+            "status": "ok",
+            "store_id": "00000000-0000-4000-8000-030000000001",
+            "unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Parity line A",
+              "normalized_name": "parity line a",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "inserted": [
+            {
+              "amount": 2,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Parity line A",
+              "food_id": "{{id:2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000003",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "each",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "offLine": "id"
+      },
+      "spec": {
+        "amount": 2,
+        "kind": "food",
+        "name": "Parity line A",
+        "on_similar": "create",
+        "store_id": {
+          "$id": [
+            "store",
+            1
+          ]
+        },
+        "unit": "each"
+      }
+    },
+    {
+      "args": {
+        "amount": 3,
+        "kind": "food",
+        "name": "Parity line B",
+        "on_similar": "create",
+        "store_id": "00000000-0000-4000-8000-030000000001",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_grocery_line#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Parity line B 3 each at Costco [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_have": null,
+            "already_on_list": false,
+            "amount": 3,
+            "display_name": "Parity line B",
+            "id": "{{id:1}}",
+            "notices": [],
+            "similar_foods": [],
+            "status": "ok",
+            "store_id": "00000000-0000-4000-8000-030000000001",
+            "unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Parity line B",
+              "normalized_name": "parity line b",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "inserted": [
+            {
+              "amount": 3,
+              "checked": false,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Parity line B",
+              "food_id": "{{id:2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000003",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "each",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "offLine2": "id"
+      },
+      "spec": {
+        "amount": 3,
+        "kind": "food",
+        "name": "Parity line B",
+        "on_similar": "create",
+        "store_id": {
+          "$id": [
+            "store",
+            1
+          ]
+        },
+        "unit": "each"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "add_grocery_line",
+      "title": "Add Grocery Line",
+      "description": "Add a food or supply line to the grocery list. Pass store_id only when you want to choose the store; when store_id is omitted the server picks in order: that food's usual store, else a store where the food's family already has a line, else the first household store. Pass amount only when you want to choose the quantity; when amount is omitted the server uses the food's usual amount, else 1 of the unit you pass, else 1 of its default unit, except that a default of g or ml (or none) reads as 1 each, never 1 g. Omit section_id to let the server pick the section within the chosen store: where that food already sits, else the aisle its name suggests, else Other. If the food is already on the list at that store (unticked), no second line is added: the existing line is returned and already_on_list is true. Reports already-have when fridge stock matches. Allergen matches for household members are in this result's `notices`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "store_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "already_on_list": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "already_have": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "already_on_list",
+          "id",
+          "display_name",
+          "already_have",
+          "store_id",
+          "amount",
+          "unit",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "add_grocery_line",
+      "title": "Add Grocery Line",
+      "description": "Add a food or supply line to the grocery list. Pass store_id only when you want to choose the store; when store_id is omitted the server picks in order: that food's usual store, else a store where the food's family already has a line, else the first household store. Pass amount only when you want to choose the quantity; when amount is omitted the server uses the food's usual amount, else 1 of the unit you pass, else 1 of its default unit, except that a default of g or ml (or none) reads as 1 each, never 1 g. Omit section_id to let the server pick the section within the chosen store: where that food already sits, else the aisle its name suggests, else Other. If the food is already on the list at that store (unticked), no second line is added: the existing line is returned and already_on_list is true. Reports already-have when fridge stock matches. Allergen matches for household members are in this result's `notices`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "store_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "already_on_list": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "already_have": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "already_on_list",
+          "id",
+          "display_name",
+          "already_have",
+          "store_id",
+          "amount",
+          "unit",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "add_grocery_line",
+      "title": "Add Grocery Line",
+      "description": "Add a food or supply line to the grocery list. Pass store_id only when you want to choose the store; when store_id is omitted the server picks in order: that food's usual store, else a store where the food's family already has a line, else the first household store. Pass amount only when you want to choose the quantity; when amount is omitted the server uses the food's usual amount, else 1 of the unit you pass, else 1 of its default unit, except that a default of g or ml (or none) reads as 1 each, never 1 g. Omit section_id to let the server pick the section within the chosen store: where that food already sits, else the aisle its name suggests, else Other. If the food is already on the list at that store (unticked), no second line is added: the existing line is returned and already_on_list is true. Reports already-have when fridge stock matches. Allergen matches for household members are in this result's `notices`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "store_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "already_on_list": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "already_have": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "already_on_list",
+          "id",
+          "display_name",
+          "already_have",
+          "store_id",
+          "amount",
+          "unit",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "add_grocery_line",
+      "title": "Add Grocery Line",
+      "description": "Add a food or supply line to the grocery list. Pass store_id only when you want to choose the store; when store_id is omitted the server picks in order: that food's usual store, else a store where the food's family already has a line, else the first household store. Pass amount only when you want to choose the quantity; when amount is omitted the server uses the food's usual amount, else 1 of the unit you pass, else 1 of its default unit, except that a default of g or ml (or none) reads as 1 each, never 1 g. Omit section_id to let the server pick the section within the chosen store: where that food already sits, else the aisle its name suggests, else Other. If the food is already on the list at that store (unticked), no second line is added: the existing line is returned and already_on_list is true. Reports already-have when fridge stock matches. Allergen matches for household members are in this result's `notices`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "store_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "already_on_list": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "already_have": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "already_on_list",
+          "id",
+          "display_name",
+          "already_have",
+          "store_id",
+          "amount",
+          "unit",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "add_grocery_line",
+      "title": "Add Grocery Line",
+      "description": "Add a food or supply line to the grocery list. Pass store_id only when you want to choose the store; when store_id is omitted the server picks in order: that food's usual store, else a store where the food's family already has a line, else the first household store. Pass amount only when you want to choose the quantity; when amount is omitted the server uses the food's usual amount, else 1 of the unit you pass, else 1 of its default unit, except that a default of g or ml (or none) reads as 1 each, never 1 g. Omit section_id to let the server pick the section within the chosen store: where that food already sits, else the aisle its name suggests, else Other. If the food is already on the list at that store (unticked), no second line is added: the existing line is returned and already_on_list is true. Reports already-have when fridge stock matches. Allergen matches for household members are in this result's `notices`.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "store_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "already_on_list": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "already_have": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "already_on_list",
+          "id",
+          "display_name",
+          "already_have",
+          "store_id",
+          "amount",
+          "unit",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "add_grocery_line"
+}

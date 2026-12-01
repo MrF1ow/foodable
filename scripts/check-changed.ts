@@ -182,6 +182,13 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^apps\/server\/scripts\/preview-diff\.ts$/,
             tests: /^apps\/server\/scripts\/preview-diff\.test\.ts$/,
         },
+        // The parity recordings and what they are made from. The tests read
+        // the goldens, fixtures and call list from disk, and re-record from
+        // seed.sql, which no import reaches.
+        {
+            when: /^(scripts\/parity\/|apps\/api\/tests\/(parity|fixtures)\/|apps\/server\/tests\/parity\/(pages\/|assets\.json))/,
+            tests: /^apps\/server\/tests\/parity\/.+\.test\.ts$/,
+        },
         // ---- scanners that read every source file
         {
             when: /^(apps\/server\/(src|scripts)|scripts)\/.+\.(ts|js)$/,

@@ -1,3 +1,4 @@
+import { now as clockNow, nowMs } from "./clock.js";
 import {
     liveExportArchiveStore,
     type ExportArchiveStore,
@@ -559,7 +560,7 @@ export async function exportAllData(
         return { counts, goals: false, profile: false };
     }
 
-    const generatedAt = new Date();
+    const generatedAt = clockNow();
     // Keyed by the exported constant, so a file added to the archive without
     // being named in EXPORT_ARCHIVE_FILES (or the reverse) is a type error
     // rather than a README that describes an archive nobody ships.
@@ -597,7 +598,7 @@ export async function exportAllData(
     await store.put(userId, archive, EXPORT_TTL_SECONDS);
     const token = signExportToken(
         userId,
-        Date.now() + EXPORT_TTL_SECONDS * 1000,
+        nowMs() + EXPORT_TTL_SECONDS * 1000,
         resolveSessionSigningSecret(),
     );
     const downloadPath = `/exports/${token}`;

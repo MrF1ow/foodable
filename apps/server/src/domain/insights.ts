@@ -4,6 +4,7 @@ import type {
     WaterEntry,
     WeightEntry,
 } from "../db/nutrition.js";
+import type { DrinkUnit } from "../alcohol.js";
 import { dateInTz, hourInTz, shiftLocalDate } from "./tz.js";
 import { formatWeight, fromGrams, type WeightUnit } from "./units.js";
 
@@ -183,6 +184,27 @@ export interface DailyBucket {
     alcohol_g: number;
     caffeine_mg: number;
     mealTypes: Set<string>;
+}
+
+/** The person's alcohol display: their drink unit, or null when they track none. */
+export type AlcoholDisplay = DrinkUnit | null;
+
+// insights.ts is deliberately free of the database, so it cannot know about the
+// per-user opt-in: it renders an alcohol line whenever the data contains any
+// (see hasAnyPositive there). Zeroing the series is how the flag reaches it —
+// both computeTrends and computeWeeklyDigest suppress alcohol on an all-zero
+// series, and neither derives anything else from it. Cheap: the buckets are
+// per-request and at most 365 shallow copies.
+//
+// Alcohol only. The spread copies caffeine_mg through untouched, which is the
+// intent: caffeine has no opt-in flag to reach insights.ts with, and there
+// hasAnyPositive alone decides whether its line is drawn.
+export function gateAlcohol(
+    buckets: DailyBucket[],
+    alcohol: AlcoholDisplay,
+): DailyBucket[] {
+    if (alcohol) return buckets;
+    return buckets.map((b) => ({ ...b, alcohol_g: 0 }));
 }
 
 function mean(values: number[]): number {

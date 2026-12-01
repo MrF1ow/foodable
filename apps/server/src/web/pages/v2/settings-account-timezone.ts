@@ -12,6 +12,7 @@
  * or screen-reader user is never sent away by looking, and Enter saves the
  * checked row. With no script a Save button does.
  */
+import { now as clockNow } from "../../../domain/clock.js";
 import type { AppChromeBase } from "../../attention.js";
 import { emptyState } from "../../components/v2/empty-state.js";
 import { esc, raw, type Html } from "../../components/v2/html.js";
@@ -141,7 +142,7 @@ function searchForm(query: string, household: boolean): Html {
 export function renderSettingsTimezoneV2Body(
     view: SettingsTimezoneV2View,
 ): string {
-    const now = view.now ?? new Date();
+    const now = view.now ?? clockNow();
     const query = (view.query ?? "").trim();
     const zones = timeZonesFor(view.timezone, query);
     const household = view.household === true;

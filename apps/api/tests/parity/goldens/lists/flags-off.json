@@ -1,0 +1,473 @@
+{
+  "actor": "owner",
+  "flags": "off",
+  "reads": [
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 67685,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "2f659bdfb0b9782ba8757419cceab9e4d78448e0c42d666ec29fb50474dbf8ba",
+          "uri": "ui://widget/v2/import-meals.html"
+        }
+      ],
+      "uri": "ui://widget/v2/import-meals.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 36228,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "ab76f3c66f9244c4f29514b879b8b4730a65c70162e6fea7f21d175858a6c44d",
+          "uri": "ui://widget/v2/product-score.html"
+        }
+      ],
+      "uri": "ui://widget/v2/product-score.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 60170,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "eda5bbc7fcba49a66c577dd541ef4d82c284c1dc4ca89b1b9c2fc5789b492f77",
+          "uri": "ui://widget/v2/nutrition-summary.html"
+        }
+      ],
+      "uri": "ui://widget/v2/nutrition-summary.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 57946,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "c622f231e1b623392ee05d653de53f330f61b324fef773f0b90bf9f4f6b26c85",
+          "uri": "ui://widget/v2/goal-progress.html"
+        }
+      ],
+      "uri": "ui://widget/v2/goal-progress.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 55231,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "257268958306b1faba8fa053f811c1e586282632334ac7344fe96e05c29b4280",
+          "uri": "ui://widget/v2/meal-logged.html"
+        }
+      ],
+      "uri": "ui://widget/v2/meal-logged.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 56998,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "6ee2b811b050e6bbe288361f21463def54e318cdac19959beff0d8d66091c94a",
+          "uri": "ui://widget/v2/trends.html"
+        }
+      ],
+      "uri": "ui://widget/v2/trends.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 51963,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "6b19636cabb255a630768a50bc038c799cae22e992cf913cf092d92ba2cff184",
+          "uri": "ui://widget/v2/weight-trends.html"
+        }
+      ],
+      "uri": "ui://widget/v2/weight-trends.html"
+    },
+    {
+      "contents": [
+        {
+          "mimeType": "text/plain",
+          "text": "Weekly digest — {{date:-6}} to {{date:+0}}\n\nLogged 4/7 days, 7 meals total.\n\nDaily averages (per calendar day; 4 of 7 days logged):\n  Calories: 445.7 kcal / 2257.1 kcal target (20%) (daily targets vary; averaged)\n  Protein: 20.8g / 152.9g target (14%) (daily targets vary; averaged)\n  Carbs: 49.4g / 250g target (20%)\n  Fat: 15.7g / 70g target (22%)\n  Fiber: 6.8g / 30g target (23%) — over 4 of 7 days with data\n  Sugar: 13.2g / 50g limit (26%) — over 4 of 7 days with data\n  Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n  Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n  Water: 321.4 ml / 2500 ml target (13%)\n\nBest day: {{date:-1}} (1495 kcal, 74.2g P)\nRoughest day: {{date:-2}} (305 kcal, 8.3g P)",
+          "uri": "nutrition://weekly-summary"
+        }
+      ],
+      "uri": "nutrition://weekly-summary"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 31473,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "5a68446878aeb29156251fb6d430f3631fae58807110c2e653e95eaceb91208a",
+          "uri": "ui://widget/v2/fridge.html"
+        }
+      ],
+      "uri": "ui://widget/v2/fridge.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 32183,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "b3b479abb4a12764ab13ca5d8a3d091fb8ff20b25ff3f479ede5718f3454cad2",
+          "uri": "ui://widget/v2/use-soon.html"
+        }
+      ],
+      "uri": "ui://widget/v2/use-soon.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 33767,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "0446fc7a8986c356e9ce9c4bcf15f4c2c1f384a28afd9123fbceb27872258f87",
+          "uri": "ui://widget/v2/grocery-list.html"
+        }
+      ],
+      "uri": "ui://widget/v2/grocery-list.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 35705,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "5960aa14640380f10b0e7bfa9e807d75890f8691d795ed5f09175906dd723a5c",
+          "uri": "ui://widget/v2/restock-nudge.html"
+        }
+      ],
+      "uri": "ui://widget/v2/restock-nudge.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 44113,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "0788df80b5164d4ef8132810b54de6a46259a8f7ff3f48bc3361a1cdae8b4f93",
+          "uri": "ui://widget/v2/recipe-card.html"
+        }
+      ],
+      "uri": "ui://widget/v2/recipe-card.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 39785,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "ef0f8c1f5d0ad970b52032ec3e6c3acef3754d33727fdd735ea422b009ba6223",
+          "uri": "ui://widget/v2/week-plan.html"
+        }
+      ],
+      "uri": "ui://widget/v2/week-plan.html"
+    },
+    {
+      "contents": [
+        {
+          "_meta": {
+            "ui": {
+              "prefersBorder": true
+            }
+          },
+          "chars": 35030,
+          "mimeType": "text/html;profile=mcp-app",
+          "sha256": "68b17ab8b7d614ecc73dd207668fd730cc5e1d88cb2076b02e3fd6c87cec4071",
+          "uri": "ui://widget/v2/attention.html"
+        }
+      ],
+      "uri": "ui://widget/v2/attention.html"
+    },
+    {
+      "contents": [
+        {
+          "mimeType": "text/plain",
+          "text": "Household digest — {{date:-6}} to {{date:+0}} (America/New_York)\n\nExpiring soon:\n  Milk (1500 ml) — {{date:+1}} (tomorrow)\n  Eggs (12 each) — {{date:+2}} (in 2 days)\n  Chicken breast (900 g) — {{date:+4}} (in 4 days)\n\nNothing ran out this week.\n\nNutrition by member:\n  Adam Admin: no days logged this week.\n  Alice Owner:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 4/7 days, 7 meals total.\n    Daily averages (per calendar day; 4 of 7 days logged):\n      Calories: 445.7 kcal / 2257.1 kcal target (20%) (daily targets vary; averaged)\n      Protein: 20.8g / 152.9g target (14%) (daily targets vary; averaged)\n      Carbs: 49.4g / 250g target (20%)\n      Fat: 15.7g / 70g target (22%)\n      Fiber: 6.8g / 30g target (23%) — over 4 of 7 days with data\n      Sugar: 13.2g / 50g limit (26%) — over 4 of 7 days with data\n      Alcohol: 3.5g / 28g limit (13%) — over 4 of 7 days with data\n      Caffeine: 24 mg / 400 mg limit (6%) — over 4 of 7 days with data\n      Water: 321.4 ml / 2500 ml target (13%)\n    Best day: {{date:-1}} (1495 kcal, 74.2g P)\n    Roughest day: {{date:-2}} (305 kcal, 8.3g P)\n  Mia Member:\n    Weekly digest — {{date:-6}} to {{date:+0}}\n    Logged 2/7 days, 2 meals total.\n    Daily averages (per calendar day; 2 of 7 days logged):\n      Calories: 138.6 kcal / 1800 kcal target (8%)\n      Protein: 8.6g / 90g target (10%)\n      Carbs: 18g / 200g target (9%)\n      Fat: 2.7g / 60g target (5%)\n      Fiber: 5.5g / 25g target (22%) — over 2 of 7 days with data\n      Sugar: 7g / 40g limit (18%) — over 2 of 7 days with data\n      Water: 85.7 ml / 2000 ml target (4%)\n    Best day: {{date:-1}} (620 kcal, 48g P)\n    Roughest day: {{date:+0}} (350 kcal, 12g P)\n\nSuggested grocery lines:\n  Chicken breast — 900 g (restock)\nExpiring: Milk [id: 00000000-0000-4000-8000-070000000002], Eggs [id: 00000000-0000-4000-8000-070000000001], Chicken breast [id: 00000000-0000-4000-8000-070000000003]\nSuggested: Chicken breast [food_id: 00000000-0000-4000-8000-060000000004] [store_id: 00000000-0000-4000-8000-030000000001]\nMembers: Adam Admin [user_id: 00000000-0000-4000-8000-010000000002], Alice Owner [user_id: 00000000-0000-4000-8000-010000000001], Mia Member [user_id: 00000000-0000-4000-8000-010000000003]",
+          "uri": "household://weekly-digest"
+        }
+      ],
+      "uri": "household://weekly-digest"
+    }
+  ],
+  "resources": [
+    {
+      "uri": "ui://widget/v2/import-meals.html",
+      "name": "import-meals-widget",
+      "title": "Import Meals",
+      "description": "Interactive importer for a meal-history export: reads the file in the browser, maps its columns, previews the rows, then writes them via bulk_import_meals.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/product-score.html",
+      "name": "product-score",
+      "title": "Product score",
+      "description": "A product's score, what it rests on and each member's check, for rate_product.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/nutrition-summary.html",
+      "name": "nutrition-summary-widget",
+      "title": "Nutrition Summary Dashboard",
+      "description": "Interactive dashboard UI for get_nutrition_summary: macro tiles vs goals and a per-day breakdown, with automatic light/dark theming.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/goal-progress.html",
+      "name": "goal-progress-widget",
+      "title": "Goal Progress",
+      "description": "Interactive UI for get_goal_progress: intake-vs-goal rings for a single day plus body-weight progress, with automatic light/dark theming.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/meal-logged.html",
+      "name": "meal-logged-widget",
+      "title": "Meal Logged",
+      "description": "Interactive UI shown after log_meal: the day's running intake-vs-goal rings, with automatic light/dark theming. Shows nothing when no nutrition goals are set.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/trends.html",
+      "name": "trends-widget",
+      "title": "Trends",
+      "description": "Interactive UI for get_trends: a 7/14/30-day toggle over a daily calories chart and trailing-average-vs-goal rings, with automatic light/dark theming.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/weight-trends.html",
+      "name": "weight-trends-widget",
+      "title": "Weight Trends",
+      "description": "Interactive UI for get_weight_trends: a 7/14/30-day toggle over a weight-over-time chart (data-scaled axis, target line) plus latest/change/target stats, with automatic light/dark theming.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "nutrition://weekly-summary",
+      "name": "weekly-summary",
+      "title": "Weekly Nutrition Summary",
+      "description": "Rolling 7-day digest: logged-day count, daily averages vs targets, and the best/roughest day of the week. Good to pull at the start of a chat for proactive check-ins.",
+      "mimeType": "text/plain"
+    },
+    {
+      "uri": "ui://widget/v2/fridge.html",
+      "name": "fridge-widget",
+      "title": "Fridge",
+      "description": "Interactive UI for get_fridge: locations with their items, with automatic light/dark theming.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/use-soon.html",
+      "name": "use-soon",
+      "title": "Use soon",
+      "description": "Items about to expire and the recipe that uses them, for list_expiring.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/grocery-list.html",
+      "name": "grocery-list-widget",
+      "title": "Grocery List",
+      "description": "Interactive UI for list_grocery_lines: stores, sections, and lines with already-have tags and check-off.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/restock-nudge.html",
+      "name": "restock-nudge",
+      "title": "Restock",
+      "description": "The usuals that are due or running low, with Add to list, for list_usuals.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/recipe-card.html",
+      "name": "recipe-card",
+      "title": "Recipe",
+      "description": "A recipe with what the fridge covers and Cook behind a confirm step, for get_recipe.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/week-plan.html",
+      "name": "week-plan",
+      "title": "Week plan",
+      "description": "The week's planned recipes by day, with Remove and add-missing-to-groceries, for get_week_plan.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "ui://widget/v2/attention.html",
+      "name": "attention",
+      "title": "Notifications",
+      "description": "The person's notification inbox as one card: unread count and what is waiting.",
+      "mimeType": "text/html;profile=mcp-app"
+    },
+    {
+      "uri": "household://weekly-digest",
+      "name": "weekly-household-digest",
+      "title": "Weekly Household Digest",
+      "description": "Rolling household digest: expiring fridge stock, ran-out items, nutrition by member, and grocery suggestions. Good to pull at the start of a weekly check-in.",
+      "mimeType": "text/plain"
+    }
+  ],
+  "tool_count": 103,
+  "tool_names": [
+    "log_meal",
+    "log_recipe_portion",
+    "start_meal_import",
+    "bulk_import_meals",
+    "lookup_barcode",
+    "rate_product",
+    "get_meals",
+    "search_meals",
+    "get_nutrition_summary",
+    "set_nutrition_goals",
+    "get_goal_progress",
+    "delete_meal",
+    "update_meal",
+    "log_water",
+    "get_water",
+    "delete_water",
+    "log_weight",
+    "get_weight",
+    "get_weight_trends",
+    "update_weight",
+    "delete_weight",
+    "set_weight_unit",
+    "set_widget_display",
+    "set_alcohol_tracking",
+    "get_trends",
+    "get_meal_patterns",
+    "export_all_data",
+    "get_profile",
+    "set_timezone",
+    "get_current_time",
+    "get_fridge",
+    "add_fridge_location",
+    "delete_fridge_location",
+    "add_fridge_item",
+    "update_fridge_item",
+    "delete_fridge_item",
+    "list_expiring",
+    "eat_fridge_item",
+    "discard_fridge_item",
+    "move_fridge_items",
+    "delete_fridge_items",
+    "list_grocery_lines",
+    "add_grocery_line",
+    "check_grocery_line",
+    "delete_grocery_line",
+    "clear_checked_grocery_lines",
+    "put_away_grocery_lines",
+    "list_usuals",
+    "clear_grocery_list",
+    "move_grocery_lines",
+    "update_grocery_line",
+    "delete_grocery_lines",
+    "remove_usual",
+    "list_stores",
+    "create_store",
+    "update_store",
+    "delete_store",
+    "reorder_stores",
+    "set_store_sections",
+    "list_recipes",
+    "get_recipe",
+    "create_recipe",
+    "add_recipe_ingredient",
+    "set_recipe_portion",
+    "set_recipe_variant",
+    "clear_recipe_variant",
+    "delete_recipe",
+    "discard_recipe_draft",
+    "add_recipe_to_grocery",
+    "cook_recipe",
+    "update_recipe",
+    "update_recipe_ingredient",
+    "remove_recipe_ingredient",
+    "reorder_recipe_ingredients",
+    "import_recipe_from_text",
+    "verify_recipe",
+    "save_recipe",
+    "import_recipe_from_url",
+    "get_week_plan",
+    "plan_recipe",
+    "unplan_recipe",
+    "update_plan",
+    "add_plan_missing_to_groceries",
+    "get_household_rules",
+    "set_household_rules",
+    "search_food",
+    "get_food",
+    "convert_quantity",
+    "upsert_food",
+    "merge_foods",
+    "link_product",
+    "set_usual_product",
+    "list_notices",
+    "dismiss_notice",
+    "snooze_notice",
+    "mark_notices_read",
+    "get_notification_settings",
+    "set_notification_settings",
+    "list_members",
+    "get_household_config",
+    "update_household_config",
+    "delete_account",
+    "get_household_digest"
+  ],
+  "tools_list_chars": 232024,
+  "tools_list_sha256": "8cd601d2fd6e3f4e9ffa1f3fdd3c20b564297f224c0442c5e275751f73e1c485",
+  "viewer": "flags-off"
+}

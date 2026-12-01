@@ -1,0 +1,2060 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_fridge#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Fridge [location_id: 00000000-0000-4000-8000-050000000001]\n  Butter 250 g exp {{date:+20}} [id: 00000000-0000-4000-8000-070000000006]\n  Spinach 200 g exp {{date:-1}} [id: 00000000-0000-4000-8000-070000000005]\n  Milk 1500 ml exp {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\n  Eggs 12 each exp {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]\nPantry [location_id: 00000000-0000-4000-8000-050000000002]\n  White rice 2000 g [id: 00000000-0000-4000-8000-070000000004]\n  Paper towels 6 each [id: 00000000-0000-4000-8000-070000000007]\n  Pasta 500 g [id: 00000000-0000-4000-8000-070000000008]\nFreezer [location_id: 00000000-0000-4000-8000-050000000003]\n  Chicken breast 900 g exp {{date:+4}} [id: 00000000-0000-4000-8000-070000000003]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "locations": [
+              {
+                "id": "00000000-0000-4000-8000-050000000001",
+                "items": [
+                  {
+                    "amount": 250,
+                    "days_left": 20,
+                    "display_name": "Butter",
+                    "expires_on": "{{date:+20}}",
+                    "id": "00000000-0000-4000-8000-070000000006",
+                    "kind": "food",
+                    "location": "Fridge",
+                    "location_id": "00000000-0000-4000-8000-050000000001",
+                    "notices": [],
+                    "unit": "g"
+                  },
+                  {
+                    "amount": 200,
+                    "days_left": -1,
+                    "display_name": "Spinach",
+                    "expires_on": "{{date:-1}}",
+                    "id": "00000000-0000-4000-8000-070000000005",
+                    "kind": "food",
+                    "location": "Fridge",
+                    "location_id": "00000000-0000-4000-8000-050000000001",
+                    "notices": [
+                      {
+                        "action": {
+                          "label": "Add to grocery list"
+                        },
+                        "can_dismiss": false,
+                        "code": "fridge.expired",
+                        "detail": "{{md:-1|Mon D}} · expired",
+                        "detail_tone": "over",
+                        "dismiss": null,
+                        "dismiss_label": "Dismiss",
+                        "dot_tone": "over",
+                        "group_key": "expiring",
+                        "group_label": "Expiring",
+                        "message": "Spinach 200 g expires {{date:-1}}",
+                        "related": [],
+                        "severity": "warn",
+                        "subject": {
+                          "id": "00000000-0000-4000-8000-070000000005",
+                          "kind": "fridge_item",
+                          "recipe_id": null
+                        },
+                        "title": "Spinach"
+                      }
+                    ],
+                    "unit": "g"
+                  },
+                  {
+                    "amount": 1500,
+                    "days_left": 1,
+                    "display_name": "Milk",
+                    "expires_on": "{{date:+1}}",
+                    "id": "00000000-0000-4000-8000-070000000002",
+                    "kind": "food",
+                    "location": "Fridge",
+                    "location_id": "00000000-0000-4000-8000-050000000001",
+                    "notices": [
+                      {
+                        "action": null,
+                        "can_dismiss": false,
+                        "code": "fridge.expiring",
+                        "detail": "tomorrow",
+                        "detail_tone": "over",
+                        "dismiss": null,
+                        "dismiss_label": "Dismiss",
+                        "dot_tone": "over",
+                        "group_key": "expiring",
+                        "group_label": "Expiring",
+                        "message": "Milk expires tomorrow · on the grocery list",
+                        "related": [],
+                        "severity": "info",
+                        "subject": {
+                          "id": "00000000-0000-4000-8000-070000000002",
+                          "kind": "fridge_item",
+                          "recipe_id": null
+                        },
+                        "title": "Milk"
+                      }
+                    ],
+                    "unit": "ml"
+                  },
+                  {
+                    "amount": 12,
+                    "days_left": 2,
+                    "display_name": "Eggs",
+                    "expires_on": "{{date:+2}}",
+                    "id": "00000000-0000-4000-8000-070000000001",
+                    "kind": "food",
+                    "location": "Fridge",
+                    "location_id": "00000000-0000-4000-8000-050000000001",
+                    "notices": [
+                      {
+                        "action": {
+                          "label": "Add to grocery list"
+                        },
+                        "can_dismiss": false,
+                        "code": "fridge.expiring",
+                        "detail": "2 days",
+                        "detail_tone": "warn",
+                        "dismiss": null,
+                        "dismiss_label": "Dismiss",
+                        "dot_tone": "warn",
+                        "group_key": "expiring",
+                        "group_label": "Expiring",
+                        "message": "Eggs 12 each expires {{date:+2}}",
+                        "related": [],
+                        "severity": "info",
+                        "subject": {
+                          "id": "00000000-0000-4000-8000-070000000001",
+                          "kind": "fridge_item",
+                          "recipe_id": null
+                        },
+                        "title": "Eggs"
+                      }
+                    ],
+                    "unit": "each"
+                  }
+                ],
+                "name": "Fridge",
+                "sort_order": 0
+              },
+              {
+                "id": "00000000-0000-4000-8000-050000000002",
+                "items": [
+                  {
+                    "amount": 2000,
+                    "days_left": null,
+                    "display_name": "White rice",
+                    "expires_on": null,
+                    "id": "00000000-0000-4000-8000-070000000004",
+                    "kind": "food",
+                    "location": "Pantry",
+                    "location_id": "00000000-0000-4000-8000-050000000002",
+                    "notices": [],
+                    "unit": "g"
+                  },
+                  {
+                    "amount": 6,
+                    "days_left": null,
+                    "display_name": "Paper towels",
+                    "expires_on": null,
+                    "id": "00000000-0000-4000-8000-070000000007",
+                    "kind": "supply",
+                    "location": "Pantry",
+                    "location_id": "00000000-0000-4000-8000-050000000002",
+                    "notices": [],
+                    "unit": "each"
+                  },
+                  {
+                    "amount": 500,
+                    "days_left": null,
+                    "display_name": "Pasta",
+                    "expires_on": null,
+                    "id": "00000000-0000-4000-8000-070000000008",
+                    "kind": "food",
+                    "location": "Pantry",
+                    "location_id": "00000000-0000-4000-8000-050000000002",
+                    "notices": [],
+                    "unit": "g"
+                  }
+                ],
+                "name": "Pantry",
+                "sort_order": 1
+              },
+              {
+                "id": "00000000-0000-4000-8000-050000000003",
+                "items": [
+                  {
+                    "amount": 900,
+                    "days_left": 4,
+                    "display_name": "Chicken breast",
+                    "expires_on": "{{date:+4}}",
+                    "id": "00000000-0000-4000-8000-070000000003",
+                    "kind": "food",
+                    "location": "Freezer",
+                    "location_id": "00000000-0000-4000-8000-050000000003",
+                    "notices": [
+                      {
+                        "action": {
+                          "label": "Add to grocery list"
+                        },
+                        "can_dismiss": false,
+                        "code": "fridge.expiring",
+                        "detail": "Friday",
+                        "detail_tone": null,
+                        "dismiss": null,
+                        "dismiss_label": "Dismiss",
+                        "dot_tone": "dim",
+                        "group_key": "expiring",
+                        "group_label": "Expiring",
+                        "message": "Chicken breast 900 g expires {{date:+4}}",
+                        "related": [],
+                        "severity": "info",
+                        "subject": {
+                          "id": "00000000-0000-4000-8000-070000000003",
+                          "kind": "fridge_item",
+                          "recipe_id": null
+                        },
+                        "title": "Chicken breast"
+                      }
+                    ],
+                    "unit": "g"
+                  }
+                ],
+                "name": "Freezer",
+                "sort_order": 2
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_fridge",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_fridge#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_fridge",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "get_fridge",
+      "title": "Get Fridge",
+      "description": "List household fridge and pantry locations with the items filed in each. Use the location ids for add_fridge_item. Each item includes `notices` for expiry when dated.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/fridge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/fridge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "location_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "supply"
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "expires_on": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days_left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "notices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "fridge.expired",
+                                "fridge.expiring",
+                                "grocery.allergen",
+                                "recipe.allergen",
+                                "recipe.no_food",
+                                "recipe.no_amount",
+                                "recipe.no_nutrition",
+                                "recipe.partial_nutrition",
+                                "recipe.unknown_unit",
+                                "recipe.missing_grams_per_each",
+                                "recipe.missing_grams_per_ml",
+                                "food.possible_duplicate",
+                                "food.product_allergen",
+                                "food.product_trace",
+                                "food.product_gluten",
+                                "food.product_goal",
+                                "food.product_dislike",
+                                "grocery.restocked",
+                                "grocery.running_low",
+                                "plan.missing_ingredient",
+                                "nutrition.weigh_in_due"
+                              ]
+                            },
+                            "severity": {
+                              "type": "string",
+                              "enum": [
+                                "block",
+                                "warn",
+                                "info"
+                              ],
+                              "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                            },
+                            "subject": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "recipe_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "recipe_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "related": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "Full sentence for the model and UI, from the notice registry."
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "group_key": {
+                              "type": "string"
+                            },
+                            "group_label": {
+                              "type": "string"
+                            },
+                            "dot_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "can_dismiss": {
+                              "type": "boolean"
+                            },
+                            "dismiss_label": {
+                              "type": "string"
+                            },
+                            "dismiss": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "subject_kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "subject_id": {
+                                      "type": "string"
+                                    },
+                                    "related_id": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "subject_kind",
+                                    "subject_id",
+                                    "related_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "severity",
+                            "subject",
+                            "related",
+                            "message",
+                            "action",
+                            "title",
+                            "detail",
+                            "group_key",
+                            "group_label",
+                            "dot_tone",
+                            "detail_tone",
+                            "can_dismiss",
+                            "dismiss_label",
+                            "dismiss"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "location_id",
+                      "location",
+                      "kind",
+                      "display_name",
+                      "amount",
+                      "unit",
+                      "expires_on",
+                      "days_left",
+                      "notices"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "sort_order",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_fridge",
+      "title": "Get Fridge",
+      "description": "List household fridge and pantry locations with the items filed in each. Use the location ids for add_fridge_item. Each item includes `notices` for expiry when dated.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/fridge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/fridge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "location_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "supply"
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "expires_on": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days_left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "notices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "fridge.expired",
+                                "fridge.expiring",
+                                "grocery.allergen",
+                                "recipe.allergen",
+                                "recipe.no_food",
+                                "recipe.no_amount",
+                                "recipe.no_nutrition",
+                                "recipe.partial_nutrition",
+                                "recipe.unknown_unit",
+                                "recipe.missing_grams_per_each",
+                                "recipe.missing_grams_per_ml",
+                                "food.possible_duplicate",
+                                "food.product_allergen",
+                                "food.product_trace",
+                                "food.product_gluten",
+                                "food.product_goal",
+                                "food.product_dislike",
+                                "grocery.restocked",
+                                "grocery.running_low",
+                                "plan.missing_ingredient",
+                                "nutrition.weigh_in_due"
+                              ]
+                            },
+                            "severity": {
+                              "type": "string",
+                              "enum": [
+                                "block",
+                                "warn",
+                                "info"
+                              ],
+                              "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                            },
+                            "subject": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "recipe_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "recipe_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "related": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "Full sentence for the model and UI, from the notice registry."
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "group_key": {
+                              "type": "string"
+                            },
+                            "group_label": {
+                              "type": "string"
+                            },
+                            "dot_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "can_dismiss": {
+                              "type": "boolean"
+                            },
+                            "dismiss_label": {
+                              "type": "string"
+                            },
+                            "dismiss": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "subject_kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "subject_id": {
+                                      "type": "string"
+                                    },
+                                    "related_id": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "subject_kind",
+                                    "subject_id",
+                                    "related_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "severity",
+                            "subject",
+                            "related",
+                            "message",
+                            "action",
+                            "title",
+                            "detail",
+                            "group_key",
+                            "group_label",
+                            "dot_tone",
+                            "detail_tone",
+                            "can_dismiss",
+                            "dismiss_label",
+                            "dismiss"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "location_id",
+                      "location",
+                      "kind",
+                      "display_name",
+                      "amount",
+                      "unit",
+                      "expires_on",
+                      "days_left",
+                      "notices"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "sort_order",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_fridge",
+      "title": "Get Fridge",
+      "description": "List household fridge and pantry locations with the items filed in each. Use the location ids for add_fridge_item. Each item includes `notices` for expiry when dated.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/fridge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/fridge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "location_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "supply"
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "expires_on": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days_left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "notices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "fridge.expired",
+                                "fridge.expiring",
+                                "grocery.allergen",
+                                "recipe.allergen",
+                                "recipe.no_food",
+                                "recipe.no_amount",
+                                "recipe.no_nutrition",
+                                "recipe.partial_nutrition",
+                                "recipe.unknown_unit",
+                                "recipe.missing_grams_per_each",
+                                "recipe.missing_grams_per_ml",
+                                "food.possible_duplicate",
+                                "food.product_allergen",
+                                "food.product_trace",
+                                "food.product_gluten",
+                                "food.product_goal",
+                                "food.product_dislike",
+                                "grocery.restocked",
+                                "grocery.running_low",
+                                "plan.missing_ingredient",
+                                "nutrition.weigh_in_due"
+                              ]
+                            },
+                            "severity": {
+                              "type": "string",
+                              "enum": [
+                                "block",
+                                "warn",
+                                "info"
+                              ],
+                              "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                            },
+                            "subject": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "recipe_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "recipe_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "related": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "Full sentence for the model and UI, from the notice registry."
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "group_key": {
+                              "type": "string"
+                            },
+                            "group_label": {
+                              "type": "string"
+                            },
+                            "dot_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "can_dismiss": {
+                              "type": "boolean"
+                            },
+                            "dismiss_label": {
+                              "type": "string"
+                            },
+                            "dismiss": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "subject_kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "subject_id": {
+                                      "type": "string"
+                                    },
+                                    "related_id": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "subject_kind",
+                                    "subject_id",
+                                    "related_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "severity",
+                            "subject",
+                            "related",
+                            "message",
+                            "action",
+                            "title",
+                            "detail",
+                            "group_key",
+                            "group_label",
+                            "dot_tone",
+                            "detail_tone",
+                            "can_dismiss",
+                            "dismiss_label",
+                            "dismiss"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "location_id",
+                      "location",
+                      "kind",
+                      "display_name",
+                      "amount",
+                      "unit",
+                      "expires_on",
+                      "days_left",
+                      "notices"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "sort_order",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_fridge",
+      "title": "Get Fridge",
+      "description": "List household fridge and pantry locations with the items filed in each. Use the location ids for add_fridge_item. Each item includes `notices` for expiry when dated.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "location_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "supply"
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "expires_on": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days_left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "notices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "fridge.expired",
+                                "fridge.expiring",
+                                "grocery.allergen",
+                                "recipe.allergen",
+                                "recipe.no_food",
+                                "recipe.no_amount",
+                                "recipe.no_nutrition",
+                                "recipe.partial_nutrition",
+                                "recipe.unknown_unit",
+                                "recipe.missing_grams_per_each",
+                                "recipe.missing_grams_per_ml",
+                                "food.possible_duplicate",
+                                "food.product_allergen",
+                                "food.product_trace",
+                                "food.product_gluten",
+                                "food.product_goal",
+                                "food.product_dislike",
+                                "grocery.restocked",
+                                "grocery.running_low",
+                                "plan.missing_ingredient",
+                                "nutrition.weigh_in_due"
+                              ]
+                            },
+                            "severity": {
+                              "type": "string",
+                              "enum": [
+                                "block",
+                                "warn",
+                                "info"
+                              ],
+                              "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                            },
+                            "subject": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "recipe_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "recipe_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "related": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "Full sentence for the model and UI, from the notice registry."
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "group_key": {
+                              "type": "string"
+                            },
+                            "group_label": {
+                              "type": "string"
+                            },
+                            "dot_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "can_dismiss": {
+                              "type": "boolean"
+                            },
+                            "dismiss_label": {
+                              "type": "string"
+                            },
+                            "dismiss": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "subject_kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "subject_id": {
+                                      "type": "string"
+                                    },
+                                    "related_id": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "subject_kind",
+                                    "subject_id",
+                                    "related_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "severity",
+                            "subject",
+                            "related",
+                            "message",
+                            "action",
+                            "title",
+                            "detail",
+                            "group_key",
+                            "group_label",
+                            "dot_tone",
+                            "detail_tone",
+                            "can_dismiss",
+                            "dismiss_label",
+                            "dismiss"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "location_id",
+                      "location",
+                      "kind",
+                      "display_name",
+                      "amount",
+                      "unit",
+                      "expires_on",
+                      "days_left",
+                      "notices"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "sort_order",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_fridge",
+      "title": "Get Fridge",
+      "description": "List household fridge and pantry locations with the items filed in each. Use the location ids for add_fridge_item. Each item includes `notices` for expiry when dated.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/fridge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/fridge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "location_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "supply"
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "expires_on": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days_left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "notices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "fridge.expired",
+                                "fridge.expiring",
+                                "grocery.allergen",
+                                "recipe.allergen",
+                                "recipe.no_food",
+                                "recipe.no_amount",
+                                "recipe.no_nutrition",
+                                "recipe.partial_nutrition",
+                                "recipe.unknown_unit",
+                                "recipe.missing_grams_per_each",
+                                "recipe.missing_grams_per_ml",
+                                "food.possible_duplicate",
+                                "food.product_allergen",
+                                "food.product_trace",
+                                "food.product_gluten",
+                                "food.product_goal",
+                                "food.product_dislike",
+                                "grocery.restocked",
+                                "grocery.running_low",
+                                "plan.missing_ingredient",
+                                "nutrition.weigh_in_due"
+                              ]
+                            },
+                            "severity": {
+                              "type": "string",
+                              "enum": [
+                                "block",
+                                "warn",
+                                "info"
+                              ],
+                              "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                            },
+                            "subject": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "recipe_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "recipe_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "related": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "Full sentence for the model and UI, from the notice registry."
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "group_key": {
+                              "type": "string"
+                            },
+                            "group_label": {
+                              "type": "string"
+                            },
+                            "dot_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "detail_tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "over",
+                                    "warn",
+                                    "dim"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "can_dismiss": {
+                              "type": "boolean"
+                            },
+                            "dismiss_label": {
+                              "type": "string"
+                            },
+                            "dismiss": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "subject_kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "subject_id": {
+                                      "type": "string"
+                                    },
+                                    "related_id": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "subject_kind",
+                                    "subject_id",
+                                    "related_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "severity",
+                            "subject",
+                            "related",
+                            "message",
+                            "action",
+                            "title",
+                            "detail",
+                            "group_key",
+                            "group_label",
+                            "dot_tone",
+                            "detail_tone",
+                            "can_dismiss",
+                            "dismiss_label",
+                            "dismiss"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "location_id",
+                      "location",
+                      "kind",
+                      "display_name",
+                      "amount",
+                      "unit",
+                      "expires_on",
+                      "days_left",
+                      "notices"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "sort_order",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_fridge"
+}

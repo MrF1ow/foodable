@@ -1,0 +1,2321 @@
+{
+  "calls": [
+    {
+      "args": {
+        "dry_run": true,
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "carbs_g": 25,
+            "description": "Imported toast",
+            "fat_g": 3,
+            "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "meal_type": "snack",
+            "protein_g": 5,
+            "source_line": 1
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "bulk_import_meals#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Dry run: 1 of 1 row(s) would be imported. Nothing was written.\nNote: No expected_total_kcal was supplied, so the calorie control total was not verified.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "dry_run": true,
+            "results": [
+              {
+                "client_row_id": null,
+                "description": "Imported toast",
+                "description_synthesized": false,
+                "error": null,
+                "index": 0,
+                "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "logged_at_from_bare_date": false,
+                "meal_id": null,
+                "meal_type": "snack",
+                "meal_type_inferred": false,
+                "source_line": 1,
+                "status": "would_create"
+              }
+            ],
+            "status": "success",
+            "summary": {
+              "created": 0,
+              "deduplicated": 0,
+              "duplicate_rows_in_file": 0,
+              "failed": 0,
+              "not_attempted": 0,
+              "rows_without_calories": 0,
+              "skipped_by_caller": 0,
+              "total": 1,
+              "would_create": 1
+            },
+            "warnings": [
+              "No expected_total_kcal was supplied, so the calorie control total was not verified."
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "bulk_import_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "dry_run": true,
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "carbs_g": 25,
+            "description": "Imported toast",
+            "fat_g": 3,
+            "logged_at": {
+              "$iso": -7200
+            },
+            "meal_type": "snack",
+            "protein_g": 5,
+            "source_line": 1
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "carbs_g": 25,
+            "description": "Imported toast",
+            "fat_g": 3,
+            "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "meal_type": "snack",
+            "protein_g": 5,
+            "source_line": 1
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "bulk_import_meals#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported 1 of 1 row(s).\nNote: No expected_total_kcal was supplied, so the calorie control total was not verified.\nLine 1: created [id: {{id:1}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "dry_run": false,
+            "results": [
+              {
+                "client_row_id": null,
+                "description": "Imported toast",
+                "description_synthesized": false,
+                "error": null,
+                "index": 0,
+                "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "logged_at_from_bare_date": false,
+                "meal_id": "{{id:1}}",
+                "meal_type": "snack",
+                "meal_type_inferred": false,
+                "source_line": 1,
+                "status": "created"
+              }
+            ],
+            "status": "success",
+            "summary": {
+              "created": 1,
+              "deduplicated": 0,
+              "duplicate_rows_in_file": 0,
+              "failed": 0,
+              "not_attempted": 0,
+              "rows_without_calories": 0,
+              "skipped_by_caller": 0,
+              "total": 1,
+              "would_create": 0
+            },
+            "warnings": [
+              "No expected_total_kcal was supplied, so the calorie control total was not verified."
+            ]
+          }
+        }
+      },
+      "rows": {
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 150,
+              "carbs_g": 25,
+              "description": "Imported toast",
+              "fat_g": 3,
+              "fiber_g": null,
+              "id": "{{id:1}}",
+              "idempotency_key": "import:{{digest}}:0",
+              "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "snack",
+              "notes": null,
+              "protein_g": 5,
+              "servings": null,
+              "sugar_g": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:2}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "bulk_import_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "carbs_g": 25,
+            "description": "Imported toast",
+            "fat_g": 3,
+            "logged_at": {
+              "$iso": -7200
+            },
+            "meal_type": "snack",
+            "protein_g": 5,
+            "source_line": 1
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "expected_row_count": 5,
+        "meals": [
+          {
+            "calories": -1,
+            "description": "Bad",
+            "source_line": 1
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "bulk_import_meals#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing was imported: the batch failed its integrity check.\nNote: No expected_total_kcal was supplied, so the calorie control total was not verified.\nNote: expected_row_count is 5 but 1 rows were sent",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "dry_run": false,
+            "results": [],
+            "status": "failed",
+            "summary": {
+              "created": 0,
+              "deduplicated": 0,
+              "duplicate_rows_in_file": 0,
+              "failed": 0,
+              "not_attempted": 0,
+              "rows_without_calories": 0,
+              "skipped_by_caller": 0,
+              "total": 1,
+              "would_create": 0
+            },
+            "warnings": [
+              "No expected_total_kcal was supplied, so the calorie control total was not verified.",
+              "expected_row_count is 5 but 1 rows were sent"
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "import_failed",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "bulk_import_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "expected_row_count": 5,
+        "meals": [
+          {
+            "calories": -1,
+            "description": "Bad",
+            "source_line": 1
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "bulk_import_meals#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "bulk_import_meals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": {
+              "$iso": -7200
+            },
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "bulk_import_meals#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "bulk_import_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": {
+              "$iso": -7200
+            },
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "target_member": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "bulk_import_meals#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "bulk_import_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": {
+              "$iso": -7200
+            },
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "bulk_import_meals#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "bulk_import_meals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "expected_row_count": 1,
+        "meals": [
+          {
+            "calories": 150,
+            "description": "Imported toast",
+            "logged_at": {
+              "$iso": -7200
+            },
+            "meal_type": "snack",
+            "source_line": 1
+          }
+        ],
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "bulk_import_meals",
+      "title": "Bulk Import Meals",
+      "description": "Import many past meals in one call, for backfilling history from a file the user exported from another app (MyFitnessPal, Cronometer, Lose It!, MacroFactor) or from a list they pasted. Parse the source yourself and map it to the row schema; the server validates every row and reports per-row results, so you can fix and re-send only the rows that failed. Prefer this over calling log_meal in a loop — log_meal is rate-limited per call, so a week of meals would exhaust the budget. Two rules matter for correctness. (1) Compute expected_row_count, and expected_total_kcal when every row has calories, FROM THE SOURCE FILE using deterministic tooling (a script, or counting the actual lines) — never by re-reading the JSON you just wrote, which would only compare your output against itself and catch nothing. (2) Call once with dry_run: true first whenever the rows came from parsing a CSV, a screenshot, or free text; check the resolved logged_at and meal_type echoed back for every row, show the user what will be imported, and only then call again with dry_run: false. Pass local times exactly as the file gives them and let the server apply the user's timezone; do not compute UTC offsets yourself, and do not guess a value you cannot find — omit the field and list the column in unmapped_columns instead. (3) Because those local times are placed using the user's saved timezone, check with get_timezone before a large import: if it is unset the server falls back to UTC, and correcting it afterwards moves every imported meal — including onto adjacent days for anything logged near midnight. Offer set_timezone first. Maximum 50 rows per call: split larger files by date range, keeping all rows for one calendar date in the same call. If a single calendar date alone has more than 50 rows, that date has to be split across more than one call — the row cap is a hard server-side limit and wins over the same-call grouping. Doing so loosens deduplication for that date only: two rows in it that are byte-identical (same description, meal_type, calories, protein_g, carbs_g, fat_g, notes and logged_at) may collapse into one if they land in different calls, so prefer keeping duplicate-looking rows together in one call when you have to split. If the file is an export from THIS server (its header starts with an id column), map that column to source_id on every row, and map its timezone column to timezone on every row too — source_id is what makes restoring a backup a no-op instead of doubling the user's history, and timezone is what makes a restored row resolve at the local time it was actually recorded rather than the account's current timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_line": {
+                  "type": "number",
+                  "description": "1-based line number of this row in the source file. Required: the server checks that line numbers are unique and increasing to detect dropped or duplicated rows."
+                },
+                "description": {
+                  "description": "What was eaten. Include the portion in the text, e.g. 'Oatmeal (1 cup dry) with banana'. Omit only when the source has no food name at all.",
+                  "type": "string"
+                },
+                "logged_at": {
+                  "description": "When it was eaten. Accepts 'YYYY-MM-DD' (logged at local noon), 'YYYY-MM-DDTHH:mm' as LOCAL time in the user's timezone, or full ISO 8601 with an offset. Prefer local time straight from the file: do NOT compute UTC offsets yourself.",
+                  "type": "string"
+                },
+                "timezone": {
+                  "description": "IANA timezone (e.g. 'Europe/Kyiv') this row's logged_at should be read in, when logged_at carries no offset. Map it from a 'timezone' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries one) — that column names the zone the meal was actually recorded in, which may no longer match the account's current timezone. Omit for files with no such column; the row then falls back to the account's configured timezone.",
+                  "type": "string"
+                },
+                "meal_type": {
+                  "description": "breakfast, lunch, dinner or snack. Case-insensitive; unrecognized values become snack. Omit when the source has no meal column and it will be inferred from the time.",
+                  "type": "string"
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "description": "Dietary fiber in grams.",
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not added sugar. Map the export's 'Sugars' column straight across; do not try to subtract naturally occurring sugar.",
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "description": "Grams of pure ethanol (NOT the volume of the drink and NOT its ABV). If the export gives a drink volume and strength instead, compute it: grams = millilitres x (ABV% / 100) x 0.789. Omit when the source has no alcohol column.",
+                  "type": "number"
+                },
+                "caffeine_mg": {
+                  "description": "Caffeine in MILLIGRAMS, not grams. Every export, label and guideline states caffeine in mg (a brewed coffee is about 95 mg, i.e. 0.095 g), so map an mg column straight across — and multiply by 1000 first if the source header says grams, or the whole history imports a thousand times too small. Omit when the source has no caffeine column.",
+                  "type": "number"
+                },
+                "notes": {
+                  "description": "Anything from the source worth keeping that has no column here (micronutrients, the original row text).",
+                  "type": "string"
+                },
+                "client_row_id": {
+                  "description": "Optional label echoed back in the result so you can match errors to your own rows.",
+                  "type": "string"
+                },
+                "source_id": {
+                  "description": "The value of the 'id' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries it). Always pass it through: it is how a re-imported backup is recognized as the user's existing meals instead of being duplicated. Ignored for files from other apps.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_line"
+              ]
+            },
+            "description": "The rows to import, in source-file order. 1 to 50 per call."
+          },
+          "expected_row_count": {
+            "type": "number",
+            "description": "How many rows THIS call carries, counted from the source file. The server rejects the batch if it disagrees, which is how a dropped or truncated row gets caught."
+          },
+          "expected_total_kcal": {
+            "description": "Sum of calories across this call's rows, from the source file. Supply it whenever every row has calories; the server reconciles it within 0.5%.",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Validate and report what would happen without writing anything.",
+            "type": "boolean"
+          },
+          "on_error": {
+            "default": "continue",
+            "description": "continue: import the valid rows and report the rest. abort: if ANY row fails validation, write nothing. Note writes are not transactional — once writing starts, a database error leaves earlier rows saved.",
+            "type": "string",
+            "enum": [
+              "continue",
+              "abort"
+            ]
+          },
+          "rows_skipped": {
+            "default": 0,
+            "description": "How many source rows you deliberately did not send (deleted entries, totals rows, unparseable lines). Explains gaps in source_line so they are not reported as dropped rows.",
+            "type": "number"
+          },
+          "unmapped_columns": {
+            "default": [],
+            "description": "Source columns you could not map to any field. Report them here rather than inventing a place for them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_app": {
+            "description": "Which app the file came from, e.g. myfitnesspal. Used to label rows that have no food name of their own.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "meals",
+          "expected_row_count"
+        ]
+      },
+      "annotations": {
+        "title": "Bulk Import Meals",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "openai/widgetAccessible": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "partial_success",
+              "failed"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "created": {
+                "type": "number"
+              },
+              "deduplicated": {
+                "type": "number"
+              },
+              "would_create": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "not_attempted": {
+                "type": "number"
+              },
+              "duplicate_rows_in_file": {
+                "type": "number"
+              },
+              "rows_without_calories": {
+                "type": "number"
+              },
+              "skipped_by_caller": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "created",
+              "deduplicated",
+              "would_create",
+              "failed",
+              "not_attempted",
+              "duplicate_rows_in_file",
+              "rows_without_calories",
+              "skipped_by_caller"
+            ],
+            "additionalProperties": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "source_line": {
+                  "type": "number"
+                },
+                "client_row_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "deduplicated",
+                    "failed",
+                    "would_create",
+                    "would_deduplicate",
+                    "not_attempted"
+                  ]
+                },
+                "meal_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "logged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type_inferred": {
+                  "type": "boolean"
+                },
+                "description_synthesized": {
+                  "type": "boolean"
+                },
+                "logged_at_from_bare_date": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "field": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "suggested_fix": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "field",
+                        "message",
+                        "suggested_fix",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "source_line",
+                "client_row_id",
+                "status",
+                "meal_id",
+                "description",
+                "logged_at",
+                "meal_type",
+                "meal_type_inferred",
+                "description_synthesized",
+                "logged_at_from_bare_date",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "summary",
+          "warnings",
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "bulk_import_meals",
+      "title": "Bulk Import Meals",
+      "description": "Import many past meals in one call, for backfilling history from a file the user exported from another app (MyFitnessPal, Cronometer, Lose It!, MacroFactor) or from a list they pasted. Parse the source yourself and map it to the row schema; the server validates every row and reports per-row results, so you can fix and re-send only the rows that failed. Prefer this over calling log_meal in a loop — log_meal is rate-limited per call, so a week of meals would exhaust the budget. Two rules matter for correctness. (1) Compute expected_row_count, and expected_total_kcal when every row has calories, FROM THE SOURCE FILE using deterministic tooling (a script, or counting the actual lines) — never by re-reading the JSON you just wrote, which would only compare your output against itself and catch nothing. (2) Call once with dry_run: true first whenever the rows came from parsing a CSV, a screenshot, or free text; check the resolved logged_at and meal_type echoed back for every row, show the user what will be imported, and only then call again with dry_run: false. Pass local times exactly as the file gives them and let the server apply the user's timezone; do not compute UTC offsets yourself, and do not guess a value you cannot find — omit the field and list the column in unmapped_columns instead. (3) Because those local times are placed using the user's saved timezone, check with get_timezone before a large import: if it is unset the server falls back to UTC, and correcting it afterwards moves every imported meal — including onto adjacent days for anything logged near midnight. Offer set_timezone first. Maximum 50 rows per call: split larger files by date range, keeping all rows for one calendar date in the same call. If a single calendar date alone has more than 50 rows, that date has to be split across more than one call — the row cap is a hard server-side limit and wins over the same-call grouping. Doing so loosens deduplication for that date only: two rows in it that are byte-identical (same description, meal_type, calories, protein_g, carbs_g, fat_g, notes and logged_at) may collapse into one if they land in different calls, so prefer keeping duplicate-looking rows together in one call when you have to split. If the file is an export from THIS server (its header starts with an id column), map that column to source_id on every row, and map its timezone column to timezone on every row too — source_id is what makes restoring a backup a no-op instead of doubling the user's history, and timezone is what makes a restored row resolve at the local time it was actually recorded rather than the account's current timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_line": {
+                  "type": "number",
+                  "description": "1-based line number of this row in the source file. Required: the server checks that line numbers are unique and increasing to detect dropped or duplicated rows."
+                },
+                "description": {
+                  "description": "What was eaten. Include the portion in the text, e.g. 'Oatmeal (1 cup dry) with banana'. Omit only when the source has no food name at all.",
+                  "type": "string"
+                },
+                "logged_at": {
+                  "description": "When it was eaten. Accepts 'YYYY-MM-DD' (logged at local noon), 'YYYY-MM-DDTHH:mm' as LOCAL time in the user's timezone, or full ISO 8601 with an offset. Prefer local time straight from the file: do NOT compute UTC offsets yourself.",
+                  "type": "string"
+                },
+                "timezone": {
+                  "description": "IANA timezone (e.g. 'Europe/Kyiv') this row's logged_at should be read in, when logged_at carries no offset. Map it from a 'timezone' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries one) — that column names the zone the meal was actually recorded in, which may no longer match the account's current timezone. Omit for files with no such column; the row then falls back to the account's configured timezone.",
+                  "type": "string"
+                },
+                "meal_type": {
+                  "description": "breakfast, lunch, dinner or snack. Case-insensitive; unrecognized values become snack. Omit when the source has no meal column and it will be inferred from the time.",
+                  "type": "string"
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "description": "Dietary fiber in grams.",
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not added sugar. Map the export's 'Sugars' column straight across; do not try to subtract naturally occurring sugar.",
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "description": "Grams of pure ethanol (NOT the volume of the drink and NOT its ABV). If the export gives a drink volume and strength instead, compute it: grams = millilitres x (ABV% / 100) x 0.789. Omit when the source has no alcohol column.",
+                  "type": "number"
+                },
+                "caffeine_mg": {
+                  "description": "Caffeine in MILLIGRAMS, not grams. Every export, label and guideline states caffeine in mg (a brewed coffee is about 95 mg, i.e. 0.095 g), so map an mg column straight across — and multiply by 1000 first if the source header says grams, or the whole history imports a thousand times too small. Omit when the source has no caffeine column.",
+                  "type": "number"
+                },
+                "notes": {
+                  "description": "Anything from the source worth keeping that has no column here (micronutrients, the original row text).",
+                  "type": "string"
+                },
+                "client_row_id": {
+                  "description": "Optional label echoed back in the result so you can match errors to your own rows.",
+                  "type": "string"
+                },
+                "source_id": {
+                  "description": "The value of the 'id' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries it). Always pass it through: it is how a re-imported backup is recognized as the user's existing meals instead of being duplicated. Ignored for files from other apps.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_line"
+              ]
+            },
+            "description": "The rows to import, in source-file order. 1 to 50 per call."
+          },
+          "expected_row_count": {
+            "type": "number",
+            "description": "How many rows THIS call carries, counted from the source file. The server rejects the batch if it disagrees, which is how a dropped or truncated row gets caught."
+          },
+          "expected_total_kcal": {
+            "description": "Sum of calories across this call's rows, from the source file. Supply it whenever every row has calories; the server reconciles it within 0.5%.",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Validate and report what would happen without writing anything.",
+            "type": "boolean"
+          },
+          "on_error": {
+            "default": "continue",
+            "description": "continue: import the valid rows and report the rest. abort: if ANY row fails validation, write nothing. Note writes are not transactional — once writing starts, a database error leaves earlier rows saved.",
+            "type": "string",
+            "enum": [
+              "continue",
+              "abort"
+            ]
+          },
+          "rows_skipped": {
+            "default": 0,
+            "description": "How many source rows you deliberately did not send (deleted entries, totals rows, unparseable lines). Explains gaps in source_line so they are not reported as dropped rows.",
+            "type": "number"
+          },
+          "unmapped_columns": {
+            "default": [],
+            "description": "Source columns you could not map to any field. Report them here rather than inventing a place for them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_app": {
+            "description": "Which app the file came from, e.g. myfitnesspal. Used to label rows that have no food name of their own.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "meals",
+          "expected_row_count"
+        ]
+      },
+      "annotations": {
+        "title": "Bulk Import Meals",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "openai/widgetAccessible": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "partial_success",
+              "failed"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "created": {
+                "type": "number"
+              },
+              "deduplicated": {
+                "type": "number"
+              },
+              "would_create": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "not_attempted": {
+                "type": "number"
+              },
+              "duplicate_rows_in_file": {
+                "type": "number"
+              },
+              "rows_without_calories": {
+                "type": "number"
+              },
+              "skipped_by_caller": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "created",
+              "deduplicated",
+              "would_create",
+              "failed",
+              "not_attempted",
+              "duplicate_rows_in_file",
+              "rows_without_calories",
+              "skipped_by_caller"
+            ],
+            "additionalProperties": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "source_line": {
+                  "type": "number"
+                },
+                "client_row_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "deduplicated",
+                    "failed",
+                    "would_create",
+                    "would_deduplicate",
+                    "not_attempted"
+                  ]
+                },
+                "meal_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "logged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type_inferred": {
+                  "type": "boolean"
+                },
+                "description_synthesized": {
+                  "type": "boolean"
+                },
+                "logged_at_from_bare_date": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "field": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "suggested_fix": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "field",
+                        "message",
+                        "suggested_fix",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "source_line",
+                "client_row_id",
+                "status",
+                "meal_id",
+                "description",
+                "logged_at",
+                "meal_type",
+                "meal_type_inferred",
+                "description_synthesized",
+                "logged_at_from_bare_date",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "summary",
+          "warnings",
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "bulk_import_meals",
+      "title": "Bulk Import Meals",
+      "description": "Import many past meals in one call, for backfilling history from a file the user exported from another app (MyFitnessPal, Cronometer, Lose It!, MacroFactor) or from a list they pasted. Parse the source yourself and map it to the row schema; the server validates every row and reports per-row results, so you can fix and re-send only the rows that failed. Prefer this over calling log_meal in a loop — log_meal is rate-limited per call, so a week of meals would exhaust the budget. Two rules matter for correctness. (1) Compute expected_row_count, and expected_total_kcal when every row has calories, FROM THE SOURCE FILE using deterministic tooling (a script, or counting the actual lines) — never by re-reading the JSON you just wrote, which would only compare your output against itself and catch nothing. (2) Call once with dry_run: true first whenever the rows came from parsing a CSV, a screenshot, or free text; check the resolved logged_at and meal_type echoed back for every row, show the user what will be imported, and only then call again with dry_run: false. Pass local times exactly as the file gives them and let the server apply the user's timezone; do not compute UTC offsets yourself, and do not guess a value you cannot find — omit the field and list the column in unmapped_columns instead. (3) Because those local times are placed using the user's saved timezone, check with get_timezone before a large import: if it is unset the server falls back to UTC, and correcting it afterwards moves every imported meal — including onto adjacent days for anything logged near midnight. Offer set_timezone first. Maximum 50 rows per call: split larger files by date range, keeping all rows for one calendar date in the same call. If a single calendar date alone has more than 50 rows, that date has to be split across more than one call — the row cap is a hard server-side limit and wins over the same-call grouping. Doing so loosens deduplication for that date only: two rows in it that are byte-identical (same description, meal_type, calories, protein_g, carbs_g, fat_g, notes and logged_at) may collapse into one if they land in different calls, so prefer keeping duplicate-looking rows together in one call when you have to split. If the file is an export from THIS server (its header starts with an id column), map that column to source_id on every row, and map its timezone column to timezone on every row too — source_id is what makes restoring a backup a no-op instead of doubling the user's history, and timezone is what makes a restored row resolve at the local time it was actually recorded rather than the account's current timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_line": {
+                  "type": "number",
+                  "description": "1-based line number of this row in the source file. Required: the server checks that line numbers are unique and increasing to detect dropped or duplicated rows."
+                },
+                "description": {
+                  "description": "What was eaten. Include the portion in the text, e.g. 'Oatmeal (1 cup dry) with banana'. Omit only when the source has no food name at all.",
+                  "type": "string"
+                },
+                "logged_at": {
+                  "description": "When it was eaten. Accepts 'YYYY-MM-DD' (logged at local noon), 'YYYY-MM-DDTHH:mm' as LOCAL time in the user's timezone, or full ISO 8601 with an offset. Prefer local time straight from the file: do NOT compute UTC offsets yourself.",
+                  "type": "string"
+                },
+                "timezone": {
+                  "description": "IANA timezone (e.g. 'Europe/Kyiv') this row's logged_at should be read in, when logged_at carries no offset. Map it from a 'timezone' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries one) — that column names the zone the meal was actually recorded in, which may no longer match the account's current timezone. Omit for files with no such column; the row then falls back to the account's configured timezone.",
+                  "type": "string"
+                },
+                "meal_type": {
+                  "description": "breakfast, lunch, dinner or snack. Case-insensitive; unrecognized values become snack. Omit when the source has no meal column and it will be inferred from the time.",
+                  "type": "string"
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "description": "Dietary fiber in grams.",
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not added sugar. Map the export's 'Sugars' column straight across; do not try to subtract naturally occurring sugar.",
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "description": "Grams of pure ethanol (NOT the volume of the drink and NOT its ABV). If the export gives a drink volume and strength instead, compute it: grams = millilitres x (ABV% / 100) x 0.789. Omit when the source has no alcohol column.",
+                  "type": "number"
+                },
+                "caffeine_mg": {
+                  "description": "Caffeine in MILLIGRAMS, not grams. Every export, label and guideline states caffeine in mg (a brewed coffee is about 95 mg, i.e. 0.095 g), so map an mg column straight across — and multiply by 1000 first if the source header says grams, or the whole history imports a thousand times too small. Omit when the source has no caffeine column.",
+                  "type": "number"
+                },
+                "notes": {
+                  "description": "Anything from the source worth keeping that has no column here (micronutrients, the original row text).",
+                  "type": "string"
+                },
+                "client_row_id": {
+                  "description": "Optional label echoed back in the result so you can match errors to your own rows.",
+                  "type": "string"
+                },
+                "source_id": {
+                  "description": "The value of the 'id' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries it). Always pass it through: it is how a re-imported backup is recognized as the user's existing meals instead of being duplicated. Ignored for files from other apps.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_line"
+              ]
+            },
+            "description": "The rows to import, in source-file order. 1 to 50 per call."
+          },
+          "expected_row_count": {
+            "type": "number",
+            "description": "How many rows THIS call carries, counted from the source file. The server rejects the batch if it disagrees, which is how a dropped or truncated row gets caught."
+          },
+          "expected_total_kcal": {
+            "description": "Sum of calories across this call's rows, from the source file. Supply it whenever every row has calories; the server reconciles it within 0.5%.",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Validate and report what would happen without writing anything.",
+            "type": "boolean"
+          },
+          "on_error": {
+            "default": "continue",
+            "description": "continue: import the valid rows and report the rest. abort: if ANY row fails validation, write nothing. Note writes are not transactional — once writing starts, a database error leaves earlier rows saved.",
+            "type": "string",
+            "enum": [
+              "continue",
+              "abort"
+            ]
+          },
+          "rows_skipped": {
+            "default": 0,
+            "description": "How many source rows you deliberately did not send (deleted entries, totals rows, unparseable lines). Explains gaps in source_line so they are not reported as dropped rows.",
+            "type": "number"
+          },
+          "unmapped_columns": {
+            "default": [],
+            "description": "Source columns you could not map to any field. Report them here rather than inventing a place for them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_app": {
+            "description": "Which app the file came from, e.g. myfitnesspal. Used to label rows that have no food name of their own.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "meals",
+          "expected_row_count",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "title": "Bulk Import Meals",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "openai/widgetAccessible": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "partial_success",
+              "failed"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "created": {
+                "type": "number"
+              },
+              "deduplicated": {
+                "type": "number"
+              },
+              "would_create": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "not_attempted": {
+                "type": "number"
+              },
+              "duplicate_rows_in_file": {
+                "type": "number"
+              },
+              "rows_without_calories": {
+                "type": "number"
+              },
+              "skipped_by_caller": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "created",
+              "deduplicated",
+              "would_create",
+              "failed",
+              "not_attempted",
+              "duplicate_rows_in_file",
+              "rows_without_calories",
+              "skipped_by_caller"
+            ],
+            "additionalProperties": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "source_line": {
+                  "type": "number"
+                },
+                "client_row_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "deduplicated",
+                    "failed",
+                    "would_create",
+                    "would_deduplicate",
+                    "not_attempted"
+                  ]
+                },
+                "meal_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "logged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type_inferred": {
+                  "type": "boolean"
+                },
+                "description_synthesized": {
+                  "type": "boolean"
+                },
+                "logged_at_from_bare_date": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "field": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "suggested_fix": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "field",
+                        "message",
+                        "suggested_fix",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "source_line",
+                "client_row_id",
+                "status",
+                "meal_id",
+                "description",
+                "logged_at",
+                "meal_type",
+                "meal_type_inferred",
+                "description_synthesized",
+                "logged_at_from_bare_date",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "summary",
+          "warnings",
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "bulk_import_meals",
+      "title": "Bulk Import Meals",
+      "description": "Import many past meals in one call, for backfilling history from a file the user exported from another app (MyFitnessPal, Cronometer, Lose It!, MacroFactor) or from a list they pasted. Parse the source yourself and map it to the row schema; the server validates every row and reports per-row results, so you can fix and re-send only the rows that failed. Prefer this over calling log_meal in a loop — log_meal is rate-limited per call, so a week of meals would exhaust the budget. Two rules matter for correctness. (1) Compute expected_row_count, and expected_total_kcal when every row has calories, FROM THE SOURCE FILE using deterministic tooling (a script, or counting the actual lines) — never by re-reading the JSON you just wrote, which would only compare your output against itself and catch nothing. (2) Call once with dry_run: true first whenever the rows came from parsing a CSV, a screenshot, or free text; check the resolved logged_at and meal_type echoed back for every row, show the user what will be imported, and only then call again with dry_run: false. Pass local times exactly as the file gives them and let the server apply the user's timezone; do not compute UTC offsets yourself, and do not guess a value you cannot find — omit the field and list the column in unmapped_columns instead. (3) Because those local times are placed using the user's saved timezone, check with get_timezone before a large import: if it is unset the server falls back to UTC, and correcting it afterwards moves every imported meal — including onto adjacent days for anything logged near midnight. Offer set_timezone first. Maximum 50 rows per call: split larger files by date range, keeping all rows for one calendar date in the same call. If a single calendar date alone has more than 50 rows, that date has to be split across more than one call — the row cap is a hard server-side limit and wins over the same-call grouping. Doing so loosens deduplication for that date only: two rows in it that are byte-identical (same description, meal_type, calories, protein_g, carbs_g, fat_g, notes and logged_at) may collapse into one if they land in different calls, so prefer keeping duplicate-looking rows together in one call when you have to split. If the file is an export from THIS server (its header starts with an id column), map that column to source_id on every row, and map its timezone column to timezone on every row too — source_id is what makes restoring a backup a no-op instead of doubling the user's history, and timezone is what makes a restored row resolve at the local time it was actually recorded rather than the account's current timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_line": {
+                  "type": "number",
+                  "description": "1-based line number of this row in the source file. Required: the server checks that line numbers are unique and increasing to detect dropped or duplicated rows."
+                },
+                "description": {
+                  "description": "What was eaten. Include the portion in the text, e.g. 'Oatmeal (1 cup dry) with banana'. Omit only when the source has no food name at all.",
+                  "type": "string"
+                },
+                "logged_at": {
+                  "description": "When it was eaten. Accepts 'YYYY-MM-DD' (logged at local noon), 'YYYY-MM-DDTHH:mm' as LOCAL time in the user's timezone, or full ISO 8601 with an offset. Prefer local time straight from the file: do NOT compute UTC offsets yourself.",
+                  "type": "string"
+                },
+                "timezone": {
+                  "description": "IANA timezone (e.g. 'Europe/Kyiv') this row's logged_at should be read in, when logged_at carries no offset. Map it from a 'timezone' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries one) — that column names the zone the meal was actually recorded in, which may no longer match the account's current timezone. Omit for files with no such column; the row then falls back to the account's configured timezone.",
+                  "type": "string"
+                },
+                "meal_type": {
+                  "description": "breakfast, lunch, dinner or snack. Case-insensitive; unrecognized values become snack. Omit when the source has no meal column and it will be inferred from the time.",
+                  "type": "string"
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "description": "Dietary fiber in grams.",
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not added sugar. Map the export's 'Sugars' column straight across; do not try to subtract naturally occurring sugar.",
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "description": "Grams of pure ethanol (NOT the volume of the drink and NOT its ABV). If the export gives a drink volume and strength instead, compute it: grams = millilitres x (ABV% / 100) x 0.789. Omit when the source has no alcohol column.",
+                  "type": "number"
+                },
+                "caffeine_mg": {
+                  "description": "Caffeine in MILLIGRAMS, not grams. Every export, label and guideline states caffeine in mg (a brewed coffee is about 95 mg, i.e. 0.095 g), so map an mg column straight across — and multiply by 1000 first if the source header says grams, or the whole history imports a thousand times too small. Omit when the source has no caffeine column.",
+                  "type": "number"
+                },
+                "notes": {
+                  "description": "Anything from the source worth keeping that has no column here (micronutrients, the original row text).",
+                  "type": "string"
+                },
+                "client_row_id": {
+                  "description": "Optional label echoed back in the result so you can match errors to your own rows.",
+                  "type": "string"
+                },
+                "source_id": {
+                  "description": "The value of the 'id' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries it). Always pass it through: it is how a re-imported backup is recognized as the user's existing meals instead of being duplicated. Ignored for files from other apps.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_line"
+              ]
+            },
+            "description": "The rows to import, in source-file order. 1 to 50 per call."
+          },
+          "expected_row_count": {
+            "type": "number",
+            "description": "How many rows THIS call carries, counted from the source file. The server rejects the batch if it disagrees, which is how a dropped or truncated row gets caught."
+          },
+          "expected_total_kcal": {
+            "description": "Sum of calories across this call's rows, from the source file. Supply it whenever every row has calories; the server reconciles it within 0.5%.",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Validate and report what would happen without writing anything.",
+            "type": "boolean"
+          },
+          "on_error": {
+            "default": "continue",
+            "description": "continue: import the valid rows and report the rest. abort: if ANY row fails validation, write nothing. Note writes are not transactional — once writing starts, a database error leaves earlier rows saved.",
+            "type": "string",
+            "enum": [
+              "continue",
+              "abort"
+            ]
+          },
+          "rows_skipped": {
+            "default": 0,
+            "description": "How many source rows you deliberately did not send (deleted entries, totals rows, unparseable lines). Explains gaps in source_line so they are not reported as dropped rows.",
+            "type": "number"
+          },
+          "unmapped_columns": {
+            "default": [],
+            "description": "Source columns you could not map to any field. Report them here rather than inventing a place for them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_app": {
+            "description": "Which app the file came from, e.g. myfitnesspal. Used to label rows that have no food name of their own.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "meals",
+          "expected_row_count"
+        ]
+      },
+      "annotations": {
+        "title": "Bulk Import Meals",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "openai/widgetAccessible": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "partial_success",
+              "failed"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "created": {
+                "type": "number"
+              },
+              "deduplicated": {
+                "type": "number"
+              },
+              "would_create": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "not_attempted": {
+                "type": "number"
+              },
+              "duplicate_rows_in_file": {
+                "type": "number"
+              },
+              "rows_without_calories": {
+                "type": "number"
+              },
+              "skipped_by_caller": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "created",
+              "deduplicated",
+              "would_create",
+              "failed",
+              "not_attempted",
+              "duplicate_rows_in_file",
+              "rows_without_calories",
+              "skipped_by_caller"
+            ],
+            "additionalProperties": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "source_line": {
+                  "type": "number"
+                },
+                "client_row_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "deduplicated",
+                    "failed",
+                    "would_create",
+                    "would_deduplicate",
+                    "not_attempted"
+                  ]
+                },
+                "meal_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "logged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type_inferred": {
+                  "type": "boolean"
+                },
+                "description_synthesized": {
+                  "type": "boolean"
+                },
+                "logged_at_from_bare_date": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "field": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "suggested_fix": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "field",
+                        "message",
+                        "suggested_fix",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "source_line",
+                "client_row_id",
+                "status",
+                "meal_id",
+                "description",
+                "logged_at",
+                "meal_type",
+                "meal_type_inferred",
+                "description_synthesized",
+                "logged_at_from_bare_date",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "summary",
+          "warnings",
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "bulk_import_meals",
+      "title": "Bulk Import Meals",
+      "description": "Import many past meals in one call, for backfilling history from a file the user exported from another app (MyFitnessPal, Cronometer, Lose It!, MacroFactor) or from a list they pasted. Parse the source yourself and map it to the row schema; the server validates every row and reports per-row results, so you can fix and re-send only the rows that failed. Prefer this over calling log_meal in a loop — log_meal is rate-limited per call, so a week of meals would exhaust the budget. Two rules matter for correctness. (1) Compute expected_row_count, and expected_total_kcal when every row has calories, FROM THE SOURCE FILE using deterministic tooling (a script, or counting the actual lines) — never by re-reading the JSON you just wrote, which would only compare your output against itself and catch nothing. (2) Call once with dry_run: true first whenever the rows came from parsing a CSV, a screenshot, or free text; check the resolved logged_at and meal_type echoed back for every row, show the user what will be imported, and only then call again with dry_run: false. Pass local times exactly as the file gives them and let the server apply the user's timezone; do not compute UTC offsets yourself, and do not guess a value you cannot find — omit the field and list the column in unmapped_columns instead. (3) Because those local times are placed using the user's saved timezone, check with get_timezone before a large import: if it is unset the server falls back to UTC, and correcting it afterwards moves every imported meal — including onto adjacent days for anything logged near midnight. Offer set_timezone first. Maximum 50 rows per call: split larger files by date range, keeping all rows for one calendar date in the same call. If a single calendar date alone has more than 50 rows, that date has to be split across more than one call — the row cap is a hard server-side limit and wins over the same-call grouping. Doing so loosens deduplication for that date only: two rows in it that are byte-identical (same description, meal_type, calories, protein_g, carbs_g, fat_g, notes and logged_at) may collapse into one if they land in different calls, so prefer keeping duplicate-looking rows together in one call when you have to split. If the file is an export from THIS server (its header starts with an id column), map that column to source_id on every row, and map its timezone column to timezone on every row too — source_id is what makes restoring a backup a no-op instead of doubling the user's history, and timezone is what makes a restored row resolve at the local time it was actually recorded rather than the account's current timezone.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_line": {
+                  "type": "number",
+                  "description": "1-based line number of this row in the source file. Required: the server checks that line numbers are unique and increasing to detect dropped or duplicated rows."
+                },
+                "description": {
+                  "description": "What was eaten. Include the portion in the text, e.g. 'Oatmeal (1 cup dry) with banana'. Omit only when the source has no food name at all.",
+                  "type": "string"
+                },
+                "logged_at": {
+                  "description": "When it was eaten. Accepts 'YYYY-MM-DD' (logged at local noon), 'YYYY-MM-DDTHH:mm' as LOCAL time in the user's timezone, or full ISO 8601 with an offset. Prefer local time straight from the file: do NOT compute UTC offsets yourself.",
+                  "type": "string"
+                },
+                "timezone": {
+                  "description": "IANA timezone (e.g. 'Europe/Kyiv') this row's logged_at should be read in, when logged_at carries no offset. Map it from a 'timezone' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries one) — that column names the zone the meal was actually recorded in, which may no longer match the account's current timezone. Omit for files with no such column; the row then falls back to the account's configured timezone.",
+                  "type": "string"
+                },
+                "meal_type": {
+                  "description": "breakfast, lunch, dinner or snack. Case-insensitive; unrecognized values become snack. Omit when the source has no meal column and it will be inferred from the time.",
+                  "type": "string"
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "description": "Dietary fiber in grams.",
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not added sugar. Map the export's 'Sugars' column straight across; do not try to subtract naturally occurring sugar.",
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "description": "Grams of pure ethanol (NOT the volume of the drink and NOT its ABV). If the export gives a drink volume and strength instead, compute it: grams = millilitres x (ABV% / 100) x 0.789. Omit when the source has no alcohol column.",
+                  "type": "number"
+                },
+                "caffeine_mg": {
+                  "description": "Caffeine in MILLIGRAMS, not grams. Every export, label and guideline states caffeine in mg (a brewed coffee is about 95 mg, i.e. 0.095 g), so map an mg column straight across — and multiply by 1000 first if the source header says grams, or the whole history imports a thousand times too small. Omit when the source has no caffeine column.",
+                  "type": "number"
+                },
+                "notes": {
+                  "description": "Anything from the source worth keeping that has no column here (micronutrients, the original row text).",
+                  "type": "string"
+                },
+                "client_row_id": {
+                  "description": "Optional label echoed back in the result so you can match errors to your own rows.",
+                  "type": "string"
+                },
+                "source_id": {
+                  "description": "The value of the 'id' column when the file is an export from THIS server (the meals.csv in an export_all_data archive carries it). Always pass it through: it is how a re-imported backup is recognized as the user's existing meals instead of being duplicated. Ignored for files from other apps.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_line"
+              ]
+            },
+            "description": "The rows to import, in source-file order. 1 to 50 per call."
+          },
+          "expected_row_count": {
+            "type": "number",
+            "description": "How many rows THIS call carries, counted from the source file. The server rejects the batch if it disagrees, which is how a dropped or truncated row gets caught."
+          },
+          "expected_total_kcal": {
+            "description": "Sum of calories across this call's rows, from the source file. Supply it whenever every row has calories; the server reconciles it within 0.5%.",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Validate and report what would happen without writing anything.",
+            "type": "boolean"
+          },
+          "on_error": {
+            "default": "continue",
+            "description": "continue: import the valid rows and report the rest. abort: if ANY row fails validation, write nothing. Note writes are not transactional — once writing starts, a database error leaves earlier rows saved.",
+            "type": "string",
+            "enum": [
+              "continue",
+              "abort"
+            ]
+          },
+          "rows_skipped": {
+            "default": 0,
+            "description": "How many source rows you deliberately did not send (deleted entries, totals rows, unparseable lines). Explains gaps in source_line so they are not reported as dropped rows.",
+            "type": "number"
+          },
+          "unmapped_columns": {
+            "default": [],
+            "description": "Source columns you could not map to any field. Report them here rather than inventing a place for them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_app": {
+            "description": "Which app the file came from, e.g. myfitnesspal. Used to label rows that have no food name of their own.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "meals",
+          "expected_row_count"
+        ]
+      },
+      "annotations": {
+        "title": "Bulk Import Meals",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "openai/widgetAccessible": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "partial_success",
+              "failed"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "created": {
+                "type": "number"
+              },
+              "deduplicated": {
+                "type": "number"
+              },
+              "would_create": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "not_attempted": {
+                "type": "number"
+              },
+              "duplicate_rows_in_file": {
+                "type": "number"
+              },
+              "rows_without_calories": {
+                "type": "number"
+              },
+              "skipped_by_caller": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "created",
+              "deduplicated",
+              "would_create",
+              "failed",
+              "not_attempted",
+              "duplicate_rows_in_file",
+              "rows_without_calories",
+              "skipped_by_caller"
+            ],
+            "additionalProperties": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "source_line": {
+                  "type": "number"
+                },
+                "client_row_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "deduplicated",
+                    "failed",
+                    "would_create",
+                    "would_deduplicate",
+                    "not_attempted"
+                  ]
+                },
+                "meal_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "logged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "meal_type_inferred": {
+                  "type": "boolean"
+                },
+                "description_synthesized": {
+                  "type": "boolean"
+                },
+                "logged_at_from_bare_date": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "field": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "suggested_fix": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "field",
+                        "message",
+                        "suggested_fix",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "source_line",
+                "client_row_id",
+                "status",
+                "meal_id",
+                "description",
+                "logged_at",
+                "meal_type",
+                "meal_type_inferred",
+                "description_synthesized",
+                "logged_at_from_bare_date",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "summary",
+          "warnings",
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "bulk_import_meals"
+}

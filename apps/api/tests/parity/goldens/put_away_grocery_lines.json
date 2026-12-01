@@ -1,0 +1,839 @@
+{
+  "calls": [
+    {
+      "args": {
+        "line_ids": [
+          "00000000-0000-4000-8000-080000000002"
+        ],
+        "location_id": "00000000-0000-4000-8000-050000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "put_away_grocery_lines#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Put away Eggs. [id: {{id:1}}] [food_id: 00000000-0000-4000-8000-06000000000f]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "failed": [],
+            "put_away": [
+              {
+                "display_name": "Eggs",
+                "fridge_item_id": "{{id:1}}",
+                "line_id": "00000000-0000-4000-8000-080000000002",
+                "product_food_id": "00000000-0000-4000-8000-06000000000f"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "last_restocked_on": [
+                  "{{date:-3}}",
+                  "{{date:+0}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-060000000001"
+            }
+          ]
+        },
+        "fridge_items": {
+          "inserted": [
+            {
+              "amount": 12,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Kirkland Large Eggs",
+              "expires_on": null,
+              "food_id": "00000000-0000-4000-8000-06000000000f",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:1}}",
+              "kind": "food",
+              "location_id": "00000000-0000-4000-8000-050000000001",
+              "opened_on": null,
+              "purchased_on": "{{date:+0}}",
+              "unit": "each",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "grocery_lines": {
+          "deleted": [
+            {
+              "amount": 12,
+              "checked": true,
+              "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Eggs",
+              "food_id": "00000000-0000-4000-8000-060000000001",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-080000000002",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000002",
+              "source": "restock",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "each",
+              "updated_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 12,
+              "food_id": "00000000-0000-4000-8000-06000000000f",
+              "fridge_item_id": "{{id:1}}",
+              "grocery_line_id": "00000000-0000-4000-8000-080000000002",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:2}}",
+              "meal_id": null,
+              "reason": "purchase",
+              "recipe_id": null,
+              "unit": "each"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:3}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "put_away_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "line_ids": [
+          {
+            "$id": [
+              "line",
+              2
+            ]
+          }
+        ],
+        "location_id": {
+          "$id": [
+            "location",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "line_ids": [
+          "00000000-0000-4000-8000-06000001869f"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "put_away_grocery_lines#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Unknown grocery line.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "failed": [
+              {
+                "line_id": "00000000-0000-4000-8000-06000001869f",
+                "message": "Unknown grocery line."
+              }
+            ],
+            "put_away": []
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "put_away_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "line_ids": [
+          {
+            "$id": [
+              "food",
+              99999
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "put_away_grocery_lines",
+      "title": "Put Away Grocery Lines",
+      "description": "Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). line_ids stays a plain list for backward compatibility. Deletes the lines. Clear checked stays for lines you do not want stocked.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location_id": {
+            "type": "string"
+          },
+          "product_food_ids": {
+            "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "amounts": {
+            "description": "Real purchased amount per line; required for to-taste grocery lines.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "amount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "put_away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "fridge_item_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "product_food_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "display_name",
+                "fridge_item_id",
+                "product_food_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "put_away",
+          "failed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "put_away_grocery_lines",
+      "title": "Put Away Grocery Lines",
+      "description": "Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). line_ids stays a plain list for backward compatibility. Deletes the lines. Clear checked stays for lines you do not want stocked.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location_id": {
+            "type": "string"
+          },
+          "product_food_ids": {
+            "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "amounts": {
+            "description": "Real purchased amount per line; required for to-taste grocery lines.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "amount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "put_away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "fridge_item_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "product_food_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "display_name",
+                "fridge_item_id",
+                "product_food_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "put_away",
+          "failed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "put_away_grocery_lines",
+      "title": "Put Away Grocery Lines",
+      "description": "Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). line_ids stays a plain list for backward compatibility. Deletes the lines. Clear checked stays for lines you do not want stocked.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location_id": {
+            "type": "string"
+          },
+          "product_food_ids": {
+            "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "amounts": {
+            "description": "Real purchased amount per line; required for to-taste grocery lines.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "amount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "put_away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "fridge_item_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "product_food_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "display_name",
+                "fridge_item_id",
+                "product_food_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "put_away",
+          "failed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "put_away_grocery_lines",
+      "title": "Put Away Grocery Lines",
+      "description": "Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). line_ids stays a plain list for backward compatibility. Deletes the lines. Clear checked stays for lines you do not want stocked.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location_id": {
+            "type": "string"
+          },
+          "product_food_ids": {
+            "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "amounts": {
+            "description": "Real purchased amount per line; required for to-taste grocery lines.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "amount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "put_away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "fridge_item_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "product_food_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "display_name",
+                "fridge_item_id",
+                "product_food_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "put_away",
+          "failed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "put_away_grocery_lines",
+      "title": "Put Away Grocery Lines",
+      "description": "Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). line_ids stays a plain list for backward compatibility. Deletes the lines. Clear checked stays for lines you do not want stocked.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "line_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location_id": {
+            "type": "string"
+          },
+          "product_food_ids": {
+            "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "amounts": {
+            "description": "Real purchased amount per line; required for to-taste grocery lines.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "amount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "line_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "put_away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "fridge_item_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "product_food_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "display_name",
+                "fridge_item_id",
+                "product_food_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_id",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "put_away",
+          "failed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "put_away_grocery_lines"
+}

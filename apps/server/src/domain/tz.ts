@@ -1,3 +1,4 @@
+import { now as clockNow } from "./clock.js";
 export function validateTz(tz: string): boolean {
     try {
         // The TZ constructor throws RangeError on unknown identifiers.
@@ -15,7 +16,7 @@ export function todayInTz(tz: string): string {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-    }).format(new Date());
+    }).format(clockNow());
 }
 
 /** Local date (YYYY-MM-DD) of an absolute instant in the given IANA timezone. */
@@ -57,7 +58,7 @@ export function formatLocalDateTime(
  * The meal slot a log made at `now` most likely belongs to, by the local hour
  * in `tz`: breakfast before 11, lunch before 15, snack before 17, else dinner.
  */
-export function guessMealType(tz: string, now: Date = new Date()): string {
+export function guessMealType(tz: string, now: Date = clockNow()): string {
     const hour = Number(formatLocalDateTime(now, tz).slice(11, 13));
     if (hour < 11) return "breakfast";
     if (hour < 15) return "lunch";

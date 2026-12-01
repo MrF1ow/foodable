@@ -1,3 +1,4 @@
+import { now } from "../domain/clock.js";
 import {
     fridgeItemFromRow,
     fridgeItemToRow,
@@ -170,7 +171,7 @@ export function liveFridgeStore(): FridgeStore {
                 try {
                     const payload = {
                         ...fridgeItemToRow(row),
-                        updated_at: new Date().toISOString(),
+                        updated_at: now().toISOString(),
                     };
                     const { row: patch, keys } = definedColumns(payload);
                     const data = await maybeOne<Record<string, unknown>>(
