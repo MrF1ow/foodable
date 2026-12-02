@@ -32,7 +32,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_water#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_water",
@@ -80,7 +80,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "invalid_date_format",
-              "id": "{{id:1}}",
+              "id": "{{id:get_water#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_water",
@@ -128,7 +128,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_water#3/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_water",
@@ -182,7 +182,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_water#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_water",
@@ -223,7 +223,7 @@
         "result": {
           "content": [
             {
-              "text": "Total: 750 ml (2 entries)\n\n- 500 ml at {{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: 00000000-0000-4000-8000-110000000001]\n- 250 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:1}}]",
+              "text": "Total: 750 ml (2 entries)\n\n- 500 ml at {{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: 00000000-0000-4000-8000-110000000001]\n- 250 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#2/0}}]",
               "type": "text"
             }
           ]
@@ -236,7 +236,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:get_water#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_water",
@@ -291,7 +291,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:get_water#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_water",
@@ -346,7 +346,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:get_water#7/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_water",
@@ -365,6 +365,188 @@
             99999
           ]
         }
+      }
+    },
+    {
+      "args": {
+        "date": "2020-0x0B-29"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_water#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No water logged on 2020-0x0B-29.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_water#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": "2020-0x0B-29"
+      }
+    },
+    {
+      "args": {
+        "date": " 2020-0x0B-29 "
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_water#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No water logged on  2020-0x0B-29 .",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_water#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": " 2020-0x0B-29 "
+      }
+    },
+    {
+      "args": {
+        "date": "9999-0x0C-31"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_water#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid date string: +010000-01",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:get_water#10/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": "9999-0x0C-31"
+      }
+    },
+    {
+      "args": {
+        "date": "someday\ud800"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_water#11",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid date string: someday\ud800",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:get_water#11/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": "someday\ud800"
       }
     }
   ],

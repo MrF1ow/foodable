@@ -1,6 +1,105 @@
 {
     "components": {
         "schemas": {
+            "Allergen": {
+                "description": "A person's allergen as written (``member_allergens``).",
+                "properties": {
+                    "allergen": {
+                        "$ref": "#/components/schemas/AllergenCode"
+                    },
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "other_label": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Other Label"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "household_id",
+                    "user_id",
+                    "allergen",
+                    "other_label"
+                ],
+                "title": "Allergen",
+                "type": "object"
+            },
+            "AllergenCode": {
+                "enum": [
+                    "peanut",
+                    "tree_nut",
+                    "milk",
+                    "egg",
+                    "wheat",
+                    "soy",
+                    "fish",
+                    "shellfish",
+                    "sesame",
+                    "other"
+                ],
+                "type": "string"
+            },
+            "AllergenCreate": {
+                "properties": {
+                    "allergen": {
+                        "$ref": "#/components/schemas/AllergenCode"
+                    },
+                    "other_label": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["allergen"],
+                "title": "AllergenCreate",
+                "type": "object"
+            },
+            "AllergenOut": {
+                "properties": {
+                    "allergen": {
+                        "$ref": "#/components/schemas/AllergenCode"
+                    },
+                    "other_label": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Other Label"
+                    }
+                },
+                "required": ["allergen", "other_label"],
+                "title": "AllergenOut",
+                "type": "object"
+            },
+            "Boolean": {
+                "type": "boolean"
+            },
             "Code": {
                 "description": "Every error the api can report. Codes are snake_case; the value is the name.",
                 "enum": [
@@ -31,6 +130,40 @@
                 ],
                 "title": "Code",
                 "type": "string"
+            },
+            "Dislike": {
+                "description": "A food a person dislikes, as written (``member_dislikes``).",
+                "properties": {
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "household_id", "user_id", "display_name"],
+                "title": "Dislike",
+                "type": "object"
+            },
+            "DislikeCreate": {
+                "properties": {
+                    "display_name": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    }
+                },
+                "required": ["display_name"],
+                "title": "DislikeCreate",
+                "type": "object"
             },
             "FlagList": {
                 "properties": {
@@ -135,6 +268,39 @@
                 "required": ["value"],
                 "title": "FlagUpdate",
                 "type": "object"
+            },
+            "HouseholdRules": {
+                "properties": {
+                    "person": {
+                        "items": {
+                            "$ref": "#/components/schemas/PersonRulesOut"
+                        },
+                        "title": "Person",
+                        "type": "array"
+                    },
+                    "store_rules": {
+                        "items": {
+                            "$ref": "#/components/schemas/StoreRuleOut"
+                        },
+                        "title": "Store Rules",
+                        "type": "array"
+                    }
+                },
+                "required": ["store_rules", "person"],
+                "title": "HouseholdRules",
+                "type": "object"
+            },
+            "Kind": {
+                "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                ],
+                "type": "string"
             },
             "LoginSessionCreated": {
                 "properties": {
@@ -331,6 +497,132 @@
                 "title": "NewLoginSession",
                 "type": "object"
             },
+            "NotificationSetting": {
+                "description": "What a person gets for one kind: the default unless they chose.",
+                "properties": {
+                    "can_turn_off": {
+                        "title": "Can Turn Off",
+                        "type": "boolean"
+                    },
+                    "enabled": {
+                        "title": "Enabled",
+                        "type": "boolean"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/Kind"
+                    },
+                    "label": {
+                        "title": "Label",
+                        "type": "string"
+                    }
+                },
+                "required": ["kind", "label", "enabled", "can_turn_off"],
+                "title": "NotificationSetting",
+                "type": "object"
+            },
+            "NotificationSettingUpdate": {
+                "properties": {
+                    "enabled": {
+                        "$ref": "#/components/schemas/Boolean"
+                    }
+                },
+                "required": ["enabled"],
+                "title": "NotificationSettingUpdate",
+                "type": "object"
+            },
+            "NotificationSettings": {
+                "properties": {
+                    "settings": {
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationSetting"
+                        },
+                        "title": "Settings",
+                        "type": "array"
+                    }
+                },
+                "required": ["settings"],
+                "title": "NotificationSettings",
+                "type": "object"
+            },
+            "PersonRule": {
+                "description": "A person's rule as written (``person_rules``).",
+                "properties": {
+                    "body": {
+                        "title": "Body",
+                        "type": "string"
+                    },
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "sort_order": {
+                        "title": "Sort Order",
+                        "type": "integer"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "household_id",
+                    "user_id",
+                    "body",
+                    "sort_order"
+                ],
+                "title": "PersonRule",
+                "type": "object"
+            },
+            "PersonRulesOut": {
+                "properties": {
+                    "allergens": {
+                        "items": {
+                            "$ref": "#/components/schemas/AllergenOut"
+                        },
+                        "title": "Allergens",
+                        "type": "array"
+                    },
+                    "dislikes": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Dislikes",
+                        "type": "array"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "rules": {
+                        "items": {
+                            "$ref": "#/components/schemas/RuleBody"
+                        },
+                        "title": "Rules",
+                        "type": "array"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "user_id",
+                    "display_name",
+                    "rules",
+                    "allergens",
+                    "dislikes"
+                ],
+                "title": "PersonRulesOut",
+                "type": "object"
+            },
+            "PostgresText": {
+                "type": "string"
+            },
             "Problem": {
                 "additionalProperties": true,
                 "description": "The body of every error answer: RFC 9457 plus our stable ``code``.",
@@ -396,6 +688,179 @@
                 "title": "ProblemField",
                 "type": "object"
             },
+            "ProfileOut": {
+                "description": "A person's settings; each reads its default while unset.",
+                "properties": {
+                    "alcohol_tracking_enabled": {
+                        "title": "Alcohol Tracking Enabled",
+                        "type": "boolean"
+                    },
+                    "hidden_nutrients": {
+                        "items": {
+                            "enum": ["fiber", "sugar", "caffeine"],
+                            "type": "string"
+                        },
+                        "title": "Hidden Nutrients",
+                        "type": "array"
+                    },
+                    "preferred_drink_unit": {
+                        "anyOf": [
+                            {
+                                "enum": ["us", "uk"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Preferred Drink Unit"
+                    },
+                    "preferred_weight_unit": {
+                        "anyOf": [
+                            {
+                                "enum": ["kg", "lb"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Preferred Weight Unit"
+                    },
+                    "theme": {
+                        "anyOf": [
+                            {
+                                "enum": ["light", "dark"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Theme"
+                    },
+                    "timezone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Timezone"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    },
+                    "widgets_enabled": {
+                        "title": "Widgets Enabled",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "user_id",
+                    "timezone",
+                    "preferred_weight_unit",
+                    "widgets_enabled",
+                    "alcohol_tracking_enabled",
+                    "preferred_drink_unit",
+                    "hidden_nutrients",
+                    "theme"
+                ],
+                "title": "ProfileOut",
+                "type": "object"
+            },
+            "ProfileUpdate": {
+                "description": "The settings to change; a field left out is kept, ``null`` clears one that\nmay be cleared.",
+                "properties": {
+                    "alcohol_tracking_enabled": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "hidden_nutrients": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "enum": ["fiber", "sugar", "caffeine"],
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Hidden Nutrients"
+                    },
+                    "preferred_drink_unit": {
+                        "anyOf": [
+                            {
+                                "enum": ["us", "uk"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Preferred Drink Unit"
+                    },
+                    "preferred_weight_unit": {
+                        "anyOf": [
+                            {
+                                "enum": ["kg", "lb"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Preferred Weight Unit"
+                    },
+                    "theme": {
+                        "anyOf": [
+                            {
+                                "enum": ["light", "dark"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Theme"
+                    },
+                    "timezone": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText",
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "widgets_enabled": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "ProfileUpdate",
+                "type": "object"
+            },
             "Ready": {
                 "properties": {
                     "migration": {
@@ -409,6 +874,31 @@
                 },
                 "required": ["status", "migration"],
                 "title": "Ready",
+                "type": "object"
+            },
+            "RuleBody": {
+                "properties": {
+                    "body": {
+                        "title": "Body",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "body"],
+                "title": "RuleBody",
+                "type": "object"
+            },
+            "RuleCreate": {
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    }
+                },
+                "required": ["body"],
+                "title": "RuleCreate",
                 "type": "object"
             },
             "SignInForm": {
@@ -549,6 +1039,404 @@
                 },
                 "required": ["email", "password"],
                 "title": "SignUpForm",
+                "type": "object"
+            },
+            "StoreRule": {
+                "description": "A store rule as written (``store_rules``).",
+                "properties": {
+                    "body": {
+                        "title": "Body",
+                        "type": "string"
+                    },
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "sort_order": {
+                        "title": "Sort Order",
+                        "type": "integer"
+                    },
+                    "store_id": {
+                        "title": "Store Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "household_id",
+                    "store_id",
+                    "body",
+                    "sort_order"
+                ],
+                "title": "StoreRule",
+                "type": "object"
+            },
+            "StoreRuleOut": {
+                "properties": {
+                    "body": {
+                        "title": "Body",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "store_id": {
+                        "title": "Store Id",
+                        "type": "string"
+                    },
+                    "store_name": {
+                        "title": "Store Name",
+                        "type": "string"
+                    }
+                },
+                "required": ["store_id", "store_name", "id", "body"],
+                "title": "StoreRuleOut",
+                "type": "object"
+            },
+            "WaterCreate": {
+                "properties": {
+                    "amount_ml": {
+                        "exclusiveMinimum": 0.0,
+                        "maximum": 2147483647.0,
+                        "title": "Amount Ml",
+                        "type": "integer"
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText",
+                                "maxLength": 255,
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "logged_at": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["amount_ml"],
+                "title": "WaterCreate",
+                "type": "object"
+            },
+            "WaterDay": {
+                "description": "A person's water for one local day, or a range of days, a page at a time:\n``total_ml`` is the whole range's, ``next_cursor`` is set while entries\nfollow.",
+                "properties": {
+                    "end": {
+                        "title": "End",
+                        "type": "string"
+                    },
+                    "entries": {
+                        "items": {
+                            "$ref": "#/components/schemas/WaterEntry"
+                        },
+                        "title": "Entries",
+                        "type": "array"
+                    },
+                    "next_cursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Cursor"
+                    },
+                    "start": {
+                        "title": "Start",
+                        "type": "string"
+                    },
+                    "total_ml": {
+                        "title": "Total Ml",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "start",
+                    "end",
+                    "total_ml",
+                    "entries",
+                    "next_cursor"
+                ],
+                "title": "WaterDay",
+                "type": "object"
+            },
+            "WaterEntry": {
+                "properties": {
+                    "amount_ml": {
+                        "title": "Amount Ml",
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Idempotency Key"
+                    },
+                    "logged_at": {
+                        "title": "Logged At",
+                        "type": "string"
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Notes"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "user_id",
+                    "amount_ml",
+                    "logged_at",
+                    "notes",
+                    "created_at",
+                    "idempotency_key"
+                ],
+                "title": "WaterEntry",
+                "type": "object"
+            },
+            "WeightCreate": {
+                "properties": {
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText",
+                                "maxLength": 255,
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "logged_at": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "enum": ["kg", "lb"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    },
+                    "weight": {
+                        "exclusiveMinimum": 0.0,
+                        "title": "Weight",
+                        "type": "number"
+                    }
+                },
+                "required": ["weight"],
+                "title": "WeightCreate",
+                "type": "object"
+            },
+            "WeightEntry": {
+                "properties": {
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Idempotency Key"
+                    },
+                    "logged_at": {
+                        "title": "Logged At",
+                        "type": "string"
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Notes"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    },
+                    "weight_g": {
+                        "title": "Weight G",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "user_id",
+                    "weight_g",
+                    "logged_at",
+                    "notes",
+                    "created_at",
+                    "idempotency_key"
+                ],
+                "title": "WeightEntry",
+                "type": "object"
+            },
+            "WeightList": {
+                "description": "A person's weigh-ins for one local day, or a range of days, with the unit\nthey read weights in (their preference, else kg), a page at a time:\n``next_cursor`` is set while entries follow.",
+                "properties": {
+                    "end": {
+                        "title": "End",
+                        "type": "string"
+                    },
+                    "entries": {
+                        "items": {
+                            "$ref": "#/components/schemas/WeightEntry"
+                        },
+                        "title": "Entries",
+                        "type": "array"
+                    },
+                    "next_cursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Cursor"
+                    },
+                    "start": {
+                        "title": "Start",
+                        "type": "string"
+                    },
+                    "unit": {
+                        "enum": ["kg", "lb"],
+                        "title": "Unit",
+                        "type": "string"
+                    }
+                },
+                "required": ["start", "end", "unit", "entries", "next_cursor"],
+                "title": "WeightList",
+                "type": "object"
+            },
+            "WeightUpdate": {
+                "properties": {
+                    "logged_at": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "enum": ["kg", "lb"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    },
+                    "weight": {
+                        "exclusiveMinimum": 0.0,
+                        "title": "Weight",
+                        "type": "number"
+                    }
+                },
+                "title": "WeightUpdate",
                 "type": "object"
             }
         }
@@ -732,6 +1620,1242 @@
                 },
                 "summary": "Sign out everywhere: end every session of the signed-in person",
                 "tags": ["me"]
+            }
+        },
+        "/api/v1/profile/profiles/me": {
+            "get": {
+                "operationId": "profile_get_profile",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "The signed-in person's settings",
+                "tags": ["profile"]
+            },
+            "patch": {
+                "operationId": "profile_update_profile",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProfileUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change some of the signed-in person's settings",
+                "tags": ["profile"]
+            }
+        },
+        "/api/v1/rules": {
+            "get": {
+                "operationId": "rules_get_household_rules",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HouseholdRules"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "The household's store rules and each member's rules",
+                "tags": ["rules"]
+            }
+        },
+        "/api/v1/rules/members/{user_id}/allergens": {
+            "post": {
+                "operationId": "rules_create_allergen",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AllergenCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Allergen"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add an allergen for a member",
+                "tags": ["rules"]
+            }
+        },
+        "/api/v1/rules/members/{user_id}/dislikes": {
+            "post": {
+                "operationId": "rules_create_dislike",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DislikeCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Dislike"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add a food a member dislikes",
+                "tags": ["rules"]
+            }
+        },
+        "/api/v1/rules/members/{user_id}/rules": {
+            "post": {
+                "operationId": "rules_create_person_rule",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RuleCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PersonRule"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add a rule for a member",
+                "tags": ["rules"]
+            }
+        },
+        "/api/v1/rules/members/{user_id}/{kind}/{row_id}": {
+            "delete": {
+                "operationId": "rules_delete_person_row",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "kind",
+                        "required": true,
+                        "schema": {
+                            "enum": ["rules", "allergens", "dislikes"],
+                            "title": "Kind",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "row_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Row Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Remove one of a member's rules, allergens or dislikes",
+                "tags": ["rules"]
+            }
+        },
+        "/api/v1/rules/stores/{store_id}/rules": {
+            "post": {
+                "operationId": "rules_create_store_rule",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "store_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Store Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RuleCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StoreRule"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add a rule to one of the household's stores (owner or admin)",
+                "tags": ["rules"]
+            }
+        },
+        "/api/v1/settings/notification-settings": {
+            "get": {
+                "operationId": "settings_list_notification_settings",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationSettings"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "Which kinds of notification the signed-in person gets",
+                "tags": ["settings"]
+            }
+        },
+        "/api/v1/settings/notification-settings/{kind}": {
+            "put": {
+                "operationId": "settings_update_notification_setting",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "kind",
+                        "required": true,
+                        "schema": {
+                            "enum": [
+                                "allergens",
+                                "food_expiring",
+                                "running_low",
+                                "weigh_in_due",
+                                "recipe_changes",
+                                "week_plan_changes",
+                                "new_usuals"
+                            ],
+                            "title": "Kind",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NotificationSettingUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationSetting"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Turn one kind of notification on or off for the signed-in person",
+                "tags": ["settings"]
+            }
+        },
+        "/api/v1/water/entries": {
+            "get": {
+                "operationId": "water_list_entries",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "From"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "To"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Cursor"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaterDay"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Water for one local day (today by default) or a range of days",
+                "tags": ["water"]
+            },
+            "post": {
+                "operationId": "water_create_entry",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WaterCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaterEntry"
+                                }
+                            }
+                        },
+                        "description": "Already logged: an idempotent replay found this entry"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaterEntry"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Log water for the signed-in person",
+                "tags": ["water"]
+            }
+        },
+        "/api/v1/water/entries/{entry_id}": {
+            "delete": {
+                "operationId": "water_delete_entry",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "entry_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Entry Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Delete one of the signed-in person's water entries",
+                "tags": ["water"]
+            }
+        },
+        "/api/v1/weight/entries": {
+            "get": {
+                "operationId": "weight_list_entries",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "From"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "To"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Cursor"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeightList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Weigh-ins for one local day (today by default) or a range of days",
+                "tags": ["weight"]
+            },
+            "post": {
+                "operationId": "weight_create_entry",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WeightCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeightEntry"
+                                }
+                            }
+                        },
+                        "description": "Already logged: an idempotent replay found this entry"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeightEntry"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Log a weigh-in for the signed-in person",
+                "tags": ["weight"]
+            }
+        },
+        "/api/v1/weight/entries/{entry_id}": {
+            "delete": {
+                "operationId": "weight_delete_entry",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "entry_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Entry Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Delete one of the signed-in person's weigh-ins",
+                "tags": ["weight"]
+            },
+            "patch": {
+                "operationId": "weight_update_entry",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "entry_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Entry Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WeightUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeightEntry"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change one of the signed-in person's weigh-ins",
+                "tags": ["weight"]
             }
         },
         "/auth/login": {

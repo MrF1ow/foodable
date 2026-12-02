@@ -39,6 +39,24 @@ export function diffTrees(
     return out;
 }
 
+/**
+ * A tree with every derived idempotency key's digest written `{{digest}}`. A
+ * tool golden keeps the raw digest (normalize.ts `rawDigests`): it hashes the
+ * row's time, so a recording at another instant has other digests and is
+ * compared through this.
+ */
+export function maskDigests(tree: Map<string, string>): Map<string, string> {
+    return new Map(
+        [...tree].map(([path, text]) => [
+            path,
+            text.replace(
+                /\b(auto|import):[0-9a-f]{64}/g,
+                (_all, kind: string) => `${kind}:{{digest}}`,
+            ),
+        ]),
+    );
+}
+
 export function json<T = unknown>(path: string): T {
     return JSON.parse(readFileSync(path, "utf8")) as T;
 }

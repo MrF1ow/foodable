@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}",
+        "id": "{{id:create_store#1/0}}",
         "name": "Aldi Nord"
       },
       "as": "owner",
@@ -26,7 +26,7 @@
           ],
           "structuredContent": {
             "changed": true,
-            "id": "{{id:1}}",
+            "id": "{{id:create_store#1/0}}",
             "is_default": false,
             "name": "Aldi Nord",
             "use_usual_store": false
@@ -41,7 +41,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:update_store#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -49,7 +49,7 @@
                     "after": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#1/0}}",
                       "name": "Aldi Nord",
                       "sort_order": 2
                     },
@@ -57,7 +57,7 @@
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#1/0}}",
                       "name": "Aldi",
                       "sort_order": 2
                     },
@@ -84,7 +84,7 @@
                   "Aldi Nord"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:create_store#1/0}}"
             }
           ]
         },
@@ -94,7 +94,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:update_store#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_store",
@@ -144,7 +144,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_store#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_store",
@@ -197,7 +197,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:update_store#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_store",
@@ -253,7 +253,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_store#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_store",
@@ -274,7 +274,7 @@
     },
     {
       "args": {
-        "id": "{{id:1}}",
+        "id": "{{id:create_store#4/0}}",
         "name": "Admin Aldi Nord"
       },
       "as": "admin",
@@ -298,7 +298,7 @@
           ],
           "structuredContent": {
             "changed": true,
-            "id": "{{id:1}}",
+            "id": "{{id:create_store#4/0}}",
             "is_default": false,
             "name": "Admin Aldi Nord",
             "use_usual_store": false
@@ -313,7 +313,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:update_store#5/0}}",
               "member_id": "00000000-0000-4000-8000-010000000002",
               "snapshot": {
                 "changes": [
@@ -321,7 +321,7 @@
                     "after": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#4/0}}",
                       "name": "Admin Aldi Nord",
                       "sort_order": 2
                     },
@@ -329,7 +329,7 @@
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#4/0}}",
                       "name": "Admin Aldi",
                       "sort_order": 2
                     },
@@ -356,7 +356,7 @@
                   "Admin Aldi Nord"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:create_store#4/0}}"
             }
           ]
         },
@@ -366,7 +366,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:update_store#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_store",

@@ -3,7 +3,7 @@
     {
       "args": {
         "amount": 400,
-        "id": "{{id:1}}"
+        "id": "{{id:add_fridge_item#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -20,7 +20,7 @@
         "result": {
           "content": [
             {
-              "text": "Updated fridge item {{id:1}}.",
+              "text": "Updated fridge item {{id:add_fridge_item#1/0}}.",
               "type": "text"
             }
           ]
@@ -36,7 +36,7 @@
                   400
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:add_fridge_item#1/0}}"
             }
           ]
         },
@@ -46,11 +46,11 @@
               "actor_user_id": null,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "delta": -100,
-              "food_id": "{{id:2}}",
-              "fridge_item_id": "{{id:1}}",
+              "food_id": "{{id:upsert_food#1/0}}",
+              "fridge_item_id": "{{id:add_fridge_item#1/0}}",
               "grocery_line_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:update_fridge_item#1/0}}",
               "meal_id": null,
               "reason": "adjust",
               "recipe_id": null,
@@ -64,7 +64,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:update_fridge_item#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_fridge_item",
@@ -114,7 +114,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_fridge_item#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_fridge_item",

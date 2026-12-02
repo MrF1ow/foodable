@@ -24,7 +24,7 @@
         "result": {
           "content": [
             {
-              "text": "Added Bananas 6 each at Costco [id: {{id:1}}]",
+              "text": "Added Bananas 6 each at Costco [id: {{id:add_grocery_line#1/1}}]",
               "type": "text"
             }
           ],
@@ -33,7 +33,7 @@
             "already_on_list": false,
             "amount": 6,
             "display_name": "Bananas",
-            "id": "{{id:1}}",
+            "id": "{{id:add_grocery_line#1/1}}",
             "notices": [],
             "similar_foods": [],
             "status": "ok",
@@ -65,7 +65,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:add_grocery_line#1/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -107,9 +107,9 @@
               "checked": false,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Bananas",
-              "food_id": "{{id:2}}",
+              "food_id": "{{id:add_grocery_line#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#1/1}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000001",
@@ -127,7 +127,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:add_grocery_line#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_grocery_line",
@@ -176,7 +176,7 @@
         "result": {
           "content": [
             {
-              "text": "Added Flour 500 g at Costco [id: {{id:1}}]",
+              "text": "Added Flour 500 g at Costco [id: {{id:add_grocery_line#2/0}}]",
               "type": "text"
             }
           ],
@@ -185,7 +185,7 @@
             "already_on_list": false,
             "amount": 500,
             "display_name": "Flour",
-            "id": "{{id:1}}",
+            "id": "{{id:add_grocery_line#2/0}}",
             "notices": [],
             "similar_foods": [],
             "status": "ok",
@@ -204,7 +204,7 @@
               "display_name": "Flour",
               "food_id": "00000000-0000-4000-8000-060000000009",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#2/0}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000003",
@@ -222,7 +222,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:add_grocery_line#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_grocery_line",
@@ -284,7 +284,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "add_grocery_line",
@@ -323,7 +323,7 @@
         "result": {
           "content": [
             {
-              "text": "Added Parity line A 2 each at Costco [id: {{id:1}}]",
+              "text": "Added Parity line A 2 each at Costco [id: {{id:add_grocery_line#4/1}}]",
               "type": "text"
             }
           ],
@@ -332,7 +332,7 @@
             "already_on_list": false,
             "amount": 2,
             "display_name": "Parity line A",
-            "id": "{{id:1}}",
+            "id": "{{id:add_grocery_line#4/1}}",
             "notices": [],
             "similar_foods": [],
             "status": "ok",
@@ -364,7 +364,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:add_grocery_line#4/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -406,9 +406,9 @@
               "checked": false,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Parity line A",
-              "food_id": "{{id:2}}",
+              "food_id": "{{id:add_grocery_line#4/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#4/1}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000003",
@@ -426,7 +426,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:add_grocery_line#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_grocery_line",
@@ -476,7 +476,7 @@
         "result": {
           "content": [
             {
-              "text": "Added Parity line B 3 each at Costco [id: {{id:1}}]",
+              "text": "Added Parity line B 3 each at Costco [id: {{id:add_grocery_line#5/1}}]",
               "type": "text"
             }
           ],
@@ -485,7 +485,7 @@
             "already_on_list": false,
             "amount": 3,
             "display_name": "Parity line B",
-            "id": "{{id:1}}",
+            "id": "{{id:add_grocery_line#5/1}}",
             "notices": [],
             "similar_foods": [],
             "status": "ok",
@@ -517,7 +517,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:add_grocery_line#5/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -559,9 +559,9 @@
               "checked": false,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Parity line B",
-              "food_id": "{{id:2}}",
+              "food_id": "{{id:add_grocery_line#5/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#5/1}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000003",
@@ -579,7 +579,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:add_grocery_line#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_grocery_line",

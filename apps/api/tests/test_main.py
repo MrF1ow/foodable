@@ -136,7 +136,14 @@ def test_a_parity_variable_in_a_production_app_stops_the_boot(
 
 def test_the_registry_lists_the_domains_ported_so_far() -> None:
     # flags lands in P5; the rest from P7 on, one line each.
-    assert [domain.name for domain in DOMAINS] == ["flags"]
+    assert [domain.name for domain in DOMAINS] == [
+        "flags",
+        "profile",
+        "rules",
+        "settings",
+        "water",
+        "weight",
+    ]
 
 
 async def test_the_lifespan_installs_the_pools_and_takes_them_away() -> None:
@@ -232,6 +239,23 @@ P5_OPERATIONS = [
     "/readyz",
 ]
 
+# What P7's domains add: profile, rules, settings, water and weight.
+P7_OPERATIONS = [
+    "/api/v1/profile/profiles/me",
+    "/api/v1/rules",
+    "/api/v1/rules/members/{user_id}/allergens",
+    "/api/v1/rules/members/{user_id}/dislikes",
+    "/api/v1/rules/members/{user_id}/rules",
+    "/api/v1/rules/members/{user_id}/{kind}/{row_id}",
+    "/api/v1/rules/stores/{store_id}/rules",
+    "/api/v1/settings/notification-settings",
+    "/api/v1/settings/notification-settings/{kind}",
+    "/api/v1/water/entries",
+    "/api/v1/water/entries/{entry_id}",
+    "/api/v1/weight/entries",
+    "/api/v1/weight/entries/{entry_id}",
+]
+
 # The OAuth and discovery routes, at the root and left out of the contract: agents
 # speak OAuth to them, not the generated client (Q37).
 P5_ROOT_ROUTES = [
@@ -248,9 +272,9 @@ P5_ROOT_ROUTES = [
 ]
 
 
-def test_the_api_serves_the_p5_operations_and_nothing_more() -> None:
+def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
-    assert sorted(app.openapi()["paths"]) == P5_OPERATIONS
+    assert sorted(app.openapi()["paths"]) == sorted(P5_OPERATIONS + P7_OPERATIONS)
 
 
 def test_the_oauth_and_discovery_routes_sit_at_the_root() -> None:

@@ -1169,6 +1169,18 @@ describe("changedChecks: the api and its contract", () => {
         expect([...loaded].sort()).toEqual([...API_TS_ENTRIES].sort());
     });
 
+    test("the API_TS_ENTRIES docstring names every module on the list", async () => {
+        const source = await Bun.file(
+            `${import.meta.dir}/check-changed.ts`,
+        ).text();
+        const at = source.indexOf("export const API_TS_ENTRIES");
+        const doc = source.slice(source.lastIndexOf("/**", at), at);
+        const unnamed = API_TS_ENTRIES.map((p) =>
+            p.replace("apps/server/src/", ""),
+        ).filter((short) => !doc.includes(short));
+        expect(unnamed).toEqual([]);
+    });
+
     test("on the real tree the guard's stock, sql and actor modules reach the api tests", async () => {
         const root = `${import.meta.dir}/..`;
         const files: string[] = [];

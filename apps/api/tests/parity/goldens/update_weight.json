@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}",
+        "id": "{{id:log_weight#1/0}}",
         "notes": "after breakfast",
         "unit": "kg",
         "weight": 82.4
@@ -22,7 +22,7 @@
         "result": {
           "content": [
             {
-              "text": "Weight updated:\n- 82.4 kg at {{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}} (after breakfast) [id: {{id:1}}]",
+              "text": "Weight updated:\n- 82.4 kg at {{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}} (after breakfast) [id: {{id:log_weight#1/0}}]",
               "type": "text"
             }
           ]
@@ -35,7 +35,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:update_weight#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_weight",
@@ -56,7 +56,7 @@
                   82400
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:log_weight#1/0}}"
             }
           ]
         }
@@ -104,7 +104,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "record_not_found",
-              "id": "{{id:1}}",
+              "id": "{{id:update_weight#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_weight",
@@ -159,7 +159,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_weight#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_weight",
@@ -221,7 +221,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_weight#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_weight",
@@ -283,7 +283,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_weight#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_weight",
@@ -346,7 +346,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_weight#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_weight",
@@ -376,6 +376,109 @@
           ]
         },
         "weight": 60
+      }
+    },
+    {
+      "args": {
+        "id": "nope",
+        "unit": "kg",
+        "weight": 80
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to update weight: invalid input syntax for type uuid: \"nope\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:update_weight#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": "nope",
+        "unit": "kg",
+        "weight": 80
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-120000000003",
+        "logged_at": "2026-11-29T08:30:00+05:60"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"2026-11-29T08:30:00+05:60\"): could not be parsed. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:update_weight#8/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "weight",
+            3
+          ]
+        },
+        "logged_at": "2026-11-29T08:30:00+05:60"
       }
     }
   ],

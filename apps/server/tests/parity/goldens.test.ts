@@ -560,6 +560,10 @@ describe("every write is seen to write (C16)", () => {
             "verify_recipe#1",
             "a check of a draft whose recorded problems do not change (#3 removes an unresolved line)",
         ],
+        [
+            "log_water#28",
+            "an idempotent retry: its key and #27's are both stored as U+FFFD",
+        ],
     ]);
     type RowDiff = {
         inserted?: unknown[];
@@ -1279,7 +1283,7 @@ describe("clock values keep the form they were written in", () => {
         const text = readFileSync(join(GOLDENS, "log_water.json"), "utf8");
         // The tool's own sentence, in the form tools/water.ts prints it.
         expect(text).toContain(
-            "Water logged: 300 ml at {{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:1}}]",
+            "Water logged: 300 ml at {{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#1/0}}]",
         );
         // The same instant written in the household's zone is another golden.
         expect(text).not.toContain(

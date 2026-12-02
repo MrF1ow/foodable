@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:log_meal#2/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal {{id:1}} deleted. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Meal {{id:log_meal#2/0}} deleted. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -33,7 +33,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_meal#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -47,8 +47,8 @@
                       "description": "Boiled eggs",
                       "fat_g": 9.5,
                       "fiber_g": 0,
-                      "id": "{{id:1}}",
-                      "idempotency_key": "auto:{{digest}}",
+                      "id": "{{id:log_meal#2/0}}",
+                      "idempotency_key": "auto:ac5959c4a520c33825fe5e57aadd5f41d5f3756b3bea3701b946bd42e5596fa5",
                       "logged_at": "{{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "meal_type": "breakfast",
                       "notes": null,
@@ -73,9 +73,9 @@
                       "food_id": "00000000-0000-4000-8000-060000000001",
                       "grams": 100,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:3}}",
+                      "id": "{{id:log_meal#2/1}}",
                       "label": "Eggs",
-                      "meal_id": "{{id:1}}",
+                      "meal_id": "{{id:log_meal#2/0}}",
                       "portions": null,
                       "protein_g": 12.6,
                       "recipe_id": null,
@@ -112,9 +112,9 @@
               "food_id": "00000000-0000-4000-8000-060000000001",
               "grams": 100,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:log_meal#2/1}}",
               "label": "Eggs",
-              "meal_id": "{{id:1}}",
+              "meal_id": "{{id:log_meal#2/0}}",
               "portions": null,
               "protein_g": 12.6,
               "recipe_id": null,
@@ -135,8 +135,8 @@
               "description": "Boiled eggs",
               "fat_g": 9.5,
               "fiber_g": 0,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#2/0}}",
+              "idempotency_key": "auto:ac5959c4a520c33825fe5e57aadd5f41d5f3756b3bea3701b946bd42e5596fa5",
               "logged_at": "{{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -153,7 +153,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:delete_meal#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_meal",
@@ -201,7 +201,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_meal#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",
@@ -253,7 +253,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_meal#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",
@@ -311,7 +311,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_meal#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",
@@ -369,7 +369,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_meal#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",
@@ -428,7 +428,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_meal#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",
@@ -491,7 +491,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_meal#7/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",

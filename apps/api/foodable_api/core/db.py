@@ -25,19 +25,27 @@ use. So a user action still cannot reach the owner pool by mistake.
 """
 
 import asyncio
+import base64
+import binascii
+import json
 import logging
+import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, LiteralString, cast
 
+import psycopg
 from psycopg import AsyncConnection, sql
 from psycopg.pq import TransactionStatus
 from psycopg.rows import DictRow, dict_row
+from psycopg.types.string import StrDumperUnknown
 from psycopg_pool import AsyncConnectionPool
 
 from foodable_api.core.actor import Actor, SystemActor, jwt_sub_and_household
+from foodable_api.core.js_text import has_lone_surrogate, to_usv
 
 logger = logging.getLogger("foodable.db")
 
@@ -89,6 +97,93 @@ class OpenTransactionError(RuntimeError):
 
 class AbortedTransactionError(RuntimeError):
     """A ``run`` body returned normally from a transaction a caught error aborted."""
+
+
+class DatabaseError(RuntimeError):
+    """A failed statement, worded as the Bun adapters word it (``pgError``,
+    ``nutritionFailed``): ``Failed to <context>: <message>``. The driver's error is
+    the ``__cause__``, so a caller can still read its SQLSTATE."""
+
+
+class _UsvStrDumper(StrDumperUnknown):
+    """A ``str`` parameter as Bun.sql sends a JS string: UTF-8, each lone surrogate as
+    U+FFFD (UTF-8 cannot hold one, and psycopg would raise ``UnicodeEncodeError``).
+    A NUL is still refused before it is sent: text in the protocol cannot hold one."""
+
+    def dump(self, obj: str) -> Any:
+        return super().dump(to_usv(obj) if has_lone_surrogate(obj) else obj)
+
+
+psycopg.adapters.register_dumper(str, _UsvStrDumper)
+
+# psycopg refuses a NUL in a text parameter itself; Bun.sql sends it, and Postgres
+# refuses it with this message (SQLSTATE 22021), which is what the Bun app shows.
+_CLIENT_NUL = "PostgreSQL text fields cannot contain NUL (0x00) bytes"
+POSTGRES_NUL = 'invalid byte sequence for encoding "UTF8": 0x00'
+
+
+def error_message(err: BaseException) -> str:
+    """The message Bun.sql gives an error: Postgres's primary message alone.
+
+    ``str()`` of a psycopg error adds the server's ``DETAIL:``, ``HINT:`` and
+    ``CONTEXT:`` lines (a bound parameter's value among them); the Bun app never
+    shows them, so neither does an answer here. A NUL in a parameter, which psycopg
+    refuses before Postgres sees it, is worded as Postgres refuses it.
+    """
+    if isinstance(err, psycopg.DataError) and str(err) == _CLIENT_NUL:
+        return POSTGRES_NUL
+    if isinstance(err, psycopg.Error):
+        primary = err.diag.message_primary
+        if primary:
+            return primary
+        return str(err).split("\n", 1)[0]
+    return str(err)
+
+
+def db_failed(context: str, err: BaseException) -> DatabaseError:
+    """``pgError(context, err)``: ``Failed to <context>: <message>``."""
+    failed = DatabaseError(f"Failed to {context}: {error_message(err)}")
+    failed.__cause__ = err
+    return failed
+
+
+@contextmanager
+def failing_as(context: str) -> Generator[None]:
+    """Word a failed statement in the block as ``db_failed(context, err)``.
+
+    The ``try { … } catch (err) { throw pgError(context, err) }`` of a Bun adapter: a
+    driver error and a row-count error (``Tx.one``) become ``DatabaseError``; any
+    other exception passes through as it is.
+    """
+    try:
+        yield
+    except (psycopg.Error, LookupError) as err:
+        raise db_failed(context, err) from err
+
+
+# ---- keyset pages (I8: a list endpoint takes ``limit`` and ``cursor``)
+
+DEFAULT_PAGE_LIMIT = 100
+MAX_PAGE_LIMIT = 500
+
+
+def encode_cursor(at: str, row_id: str) -> str:
+    """The opaque ``cursor`` after a row of a list ordered by ``(at, id)``."""
+    raw = json.dumps([at, row_id], separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def decode_cursor(text: str) -> tuple[str, str]:
+    """``(at, id)`` from ``encode_cursor``; ``ValueError`` unless it holds an ISO
+    instant and a uuid, so a tampered cursor never reaches a query."""
+    try:
+        raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+        at, row_id = json.loads(raw)
+        datetime.fromisoformat(at)
+        uuid.UUID(row_id)
+    except (binascii.Error, TypeError, ValueError, UnicodeDecodeError) as err:
+        raise ValueError("not a cursor this api gave") from err
+    return str(at), str(row_id)
 
 
 async def _sweep(pool: Pool) -> None:

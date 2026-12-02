@@ -21,14 +21,14 @@
         "result": {
           "content": [
             {
-              "text": "Share link for the recipe: http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4\nIt is shown only now. It expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}. Revoke it with revoke_share_link. [id: {{id:1}}]",
+              "text": "Share link for the recipe: http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4\nIt is shown only now. It expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}. Revoke it with revoke_share_link. [id: {{id:create_share_link#1/0}}]",
               "type": "text"
             }
           ],
           "structuredContent": {
             "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
             "expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
-            "id": "{{id:1}}",
+            "id": "{{id:create_share_link#1/0}}",
             "kind": "recipe",
             "target_id": "00000000-0000-4000-8000-090000000001",
             "url": "http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4"
@@ -43,7 +43,7 @@
               "created_by": "00000000-0000-4000-8000-010000000001",
               "expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:create_share_link#1/0}}",
               "kind": "recipe",
               "revoked_at": null,
               "target_id": "00000000-0000-4000-8000-090000000001",
@@ -57,7 +57,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:create_share_link#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "create_share_link",
@@ -113,7 +113,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:create_share_link#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "create_share_link",

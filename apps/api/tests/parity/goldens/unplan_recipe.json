@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "plan_id": "{{id:1}}",
+        "plan_id": "{{id:plan_recipe#1/0}}",
         "scope": "day"
       },
       "as": "owner",
@@ -20,12 +20,12 @@
         "result": {
           "content": [
             {
-              "text": "Removed plan {{id:1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Removed plan {{id:plan_recipe#1/0}}. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ],
           "structuredContent": {
-            "plan_id": "{{id:1}}",
+            "plan_id": "{{id:plan_recipe#1/0}}",
             "removed": true
           }
         }
@@ -38,7 +38,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:unplan_recipe#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -49,7 +49,7 @@
                       "created_by": "00000000-0000-4000-8000-010000000001",
                       "date": "{{date:+3}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:plan_recipe#1/0}}",
                       "member_ids": [],
                       "recipe_id": "00000000-0000-4000-8000-090000000003",
                       "servings": 3,
@@ -76,7 +76,7 @@
               "created_by": "00000000-0000-4000-8000-010000000001",
               "date": "{{date:+3}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:plan_recipe#1/0}}",
               "member_ids": [],
               "recipe_id": "00000000-0000-4000-8000-090000000003",
               "servings": 3,
@@ -90,7 +90,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:unplan_recipe#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "unplan_recipe",
@@ -139,7 +139,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:unplan_recipe#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "unplan_recipe",
@@ -191,7 +191,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:unplan_recipe#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "unplan_recipe",

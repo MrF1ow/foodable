@@ -43,7 +43,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import mcp_types as mt
 from fastmcp import FastMCP
@@ -55,16 +55,25 @@ from mcp import MCPError
 from pydantic import BaseModel, Field, PrivateAttr, ValidationError
 from starlette.requests import Request
 
+from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.errors import (
     ApiError,
+    Code,
     pydantic_issues,
     to_tool_result,
     tool_error,
     unexpected_tool_result,
     validation_text,
 )
-from foodable_api.registry import Domain
+from foodable_api.core.guard import ToolCaller
+from foodable_api.core.http import SURROGATE_MARKS
+from foodable_api.core.js_text import SurrogateMarks, has_lone_surrogate, to_usv
 from foodable_api.version import version
+
+if TYPE_CHECKING:
+    # Only an annotation: a domain's tools import this module while the registry
+    # that lists them is still being imported.
+    from foodable_api.registry import Domain
 
 logger = logging.getLogger("foodable.mcp")
 
@@ -78,13 +87,18 @@ class McpViewer:
 
     ``kind`` is the token kind (the household's bot token or a person's own); ``flags``
     the names of the flags that are on for them; ``widgets`` and ``goals`` whether the
-    person has chat widgets on and has set goals (``_meta.ui`` depends on both, Q71).
+    person has chat widgets on and has set goals (``_meta.ui`` depends on both, Q71);
+    ``actor`` and ``client`` who calls, for ``current_caller``.
     """
 
     kind: TokenKind
     flags: frozenset[str] = frozenset()
     widgets: bool = False
     goals: bool = False
+    # Who calls: the bearer's actor and the OAuth app its token was issued to. None
+    # for no token or one that names nobody; a tool that needs a caller refuses it.
+    actor: UserActor | HouseholdActor | None = None
+    client: str | None = None
 
 
 # Resolved from the bearer token once auth lands (P5). Until then everybody is this
@@ -102,6 +116,25 @@ _viewer_kind: ContextVar[TokenKind] = ContextVar(
 )
 
 
+# The whole viewer of the call being served, for ``current_caller``; set beside
+# ``_viewer_kind``.
+_call_viewer: ContextVar[McpViewer] = ContextVar(
+    "foodable_mcp_call_viewer", default=ANONYMOUS
+)
+
+
+def current_caller() -> ToolCaller:
+    """Who called the tool being run: the bearer's actor and OAuth app.
+
+    Raises ``unauthenticated`` when the call has none, so no handler ever acts for
+    nobody (the ``/mcp`` gate answers 401 before this, once it lands, P14).
+    """
+    viewer = _call_viewer.get()
+    if viewer.actor is None:
+        raise ApiError(Code.unauthenticated)
+    return ToolCaller(viewer.actor, viewer.client)
+
+
 async def anonymous_viewer(_: Request) -> McpViewer:
     return ANONYMOUS
 
@@ -115,6 +148,75 @@ class RecordedSchemas:
 
 
 type ToolHandler[A: BaseModel] = Callable[[A], Awaitable[Any]]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolSpec:
+    """What the TypeScript server advertised for one tool: its title, description,
+    annotations, ``_meta`` and the schemas per token kind, kept in the domain's
+    ``schemas.py`` (the api image ships no test goldens). The parity list check
+    (``tests/parity/test_parity.py``) holds each one to the recording."""
+
+    name: str
+    title: str
+    description: str
+    annotations: dict[str, Any] | None
+    recorded: Mapping[TokenKind, RecordedSchemas]
+    meta: dict[str, Any] | None = None
+
+    def tool[A: BaseModel](
+        self,
+        arguments: type[A],
+        handler: ToolHandler[A],
+        *,
+        gate: str | None = None,
+        widget_meta: dict[str, Any] | None = None,
+        widget_needs_goals: bool = False,
+    ) -> RecordedTool:
+        return RecordedTool.create(
+            name=self.name,
+            title=self.title,
+            description=self.description,
+            annotations=self.annotations,
+            recorded=self.recorded,
+            arguments=arguments,
+            handler=handler,
+            gate=gate,
+            meta=self.meta,
+            widget_meta=widget_meta,
+            widget_needs_goals=widget_needs_goals,
+        )
+
+
+def tool_spec(
+    name: str,
+    *,
+    title: str,
+    description: str,
+    annotations: dict[str, Any] | None,
+    household: Mapping[str, Any],
+    user: Mapping[str, Any],
+    meta: dict[str, Any] | None = None,
+) -> ToolSpec:
+    """A ``ToolSpec`` from the recorded ``{"inputSchema", "outputSchema"}`` of each
+    token kind (``tool_schemas.json``'s shape)."""
+    return ToolSpec(
+        name=name,
+        title=title,
+        description=description,
+        annotations=annotations,
+        recorded={
+            "household": RecordedSchemas(
+                input_schema=dict(household["inputSchema"]),
+                output_schema=household["outputSchema"],
+            ),
+            "user": RecordedSchemas(
+                input_schema=dict(user["inputSchema"]),
+                output_schema=user["outputSchema"],
+            ),
+        },
+        meta=meta,
+    )
 
 
 def load_tool_schemas(path: Path) -> dict[str, dict[TokenKind, RecordedSchemas]]:
@@ -242,11 +344,22 @@ class RecordedTool(Tool):
         return None, issues
 
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
+        # The arguments as JSON.parse reads them, lone surrogates and all; the answer
+        # as JSON.stringify writes it (``core/http.McpBodyTextMiddleware``).
+        marks = _request_marks()
+        if marks is not None:
+            arguments = marks.restore(arguments)
+        return SentAsRecorded.of(await self._answer(arguments, marks), marks)
+
+    async def _answer(
+        self, arguments: dict[str, Any], marks: SurrogateMarks | None
+    ) -> ToolResult:
         parsed, issues = self.refusal(arguments, _viewer_kind.get())
         if parsed is None:
             return tool_error(validation_text(self.name, issues))
         try:
-            return self.convert_result(await self._handler(parsed))
+            # A plain answer is serialized here, so its surrogates are marked first.
+            return self.convert_result(_sendable(await self._handler(parsed), marks))
         except ApiError as error:
             return to_tool_result(error)
         except Exception as error:
@@ -254,6 +367,63 @@ class RecordedTool(Tool):
             # error has, and the traceback to the log (the agent gets the message only).
             logger.exception("[mcp] %s raised an unexpected error", self.name)
             return unexpected_tool_result(error)
+
+
+class _WireResult(mt.CallToolResult):
+    """A ``tools/call`` result that carries ``isError`` only when it is true."""
+
+    is_error: bool | None = None  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
+class SentAsRecorded(ToolResult):
+    """A tool's result on the wire as the TypeScript SDK sends it: ``isError`` only
+    on an error (the SDK leaves it out of a success, FastMCP writes ``false``), so a
+    client that compares results byte for byte sees no difference (P2's goldens)."""
+
+    @classmethod
+    def of(
+        cls, result: ToolResult, marks: SurrogateMarks | None = None
+    ) -> SentAsRecorded:
+        return cls(
+            content=[
+                item.model_copy(update={"text": _sendable(item.text, marks)})
+                if isinstance(item, mt.TextContent)
+                else item
+                for item in result.content
+            ],
+            structured_content=_sendable(result.structured_content, marks),
+            meta=result.meta,
+            is_error=result.is_error,
+        )
+
+    def to_mcp_result(self) -> mt.CallToolResult:
+        return _WireResult(
+            content=self.content,
+            structured_content=self.structured_content,
+            is_error=True if self.is_error else None,
+            _meta=self.meta,  # pyright: ignore[reportCallIssue]
+        )
+
+
+def _request_marks() -> SurrogateMarks | None:
+    """The current /mcp request's ``SurrogateMarks``, if a request is being served."""
+    try:
+        request = get_http_request()
+    except RuntimeError:
+        return None
+    marks = request.scope.get(SURROGATE_MARKS)
+    return marks if isinstance(marks, SurrogateMarks) else None
+
+
+def _sendable[V](value: V, marks: SurrogateMarks | None) -> V:
+    """``value`` with each lone surrogate marked for the wire, where the response
+    writes it as its escape; with no request to write it, as U+FFFD (JSON
+    serialization cannot write the character)."""
+    if marks is not None:
+        return marks.hide(value)
+    if isinstance(value, str) and has_lone_surrogate(value):
+        return cast("V", to_usv(value))
+    return value
 
 
 _ABSENT = object()
@@ -359,9 +529,11 @@ class ViewerToolsMiddleware(Middleware):
             # A hidden tool is refused exactly like a name nobody ever registered.
             raise tool_not_found(name)
         token = _viewer_kind.set(viewer.kind)
+        whole = _call_viewer.set(viewer)
         try:
             return await call_next(context)
         finally:
+            _call_viewer.reset(whole)
             _viewer_kind.reset(token)
 
 

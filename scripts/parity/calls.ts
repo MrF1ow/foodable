@@ -1291,6 +1291,88 @@ ok(
 );
 ok("get_goal_progress", { date: date(0) }, { as: "member" });
 
+// ---------- database errors, in the words of each adapter ----------
+// A malformed or dangling id reaches Postgres, and the agent reads its error as
+// `Failed to <context>: <message>` (Postgres's primary message, no DETAIL).
+no("update_weight", { id: "nope", weight: 80, unit: "kg" });
+no("set_household_rules", { store_rules: [{ store_id: "x", body: "hi" }] });
+no("set_household_rules", { store_rules: [{ store_id: MISSING, body: "hi" }] });
+
+// ---------- JavaScript's reading of odd values ----------
+// What the TS tools take and refuse is JavaScript's: zod's z.coerce.number() is
+// Number(), z.boolean() takes only true and false, a time is new Date(text),
+// a date's parts are Number()s, a zone is one Intl knows, and Postgres refuses
+// NUL. One call for each way an odd value is read.
+// z.coerce.number(): an exponent, a hex literal and a one-item array are
+// numbers; a digit separator is NaN; null is 0; a fraction is not an int.
+ok("log_water", { amount_ml: "1e3" });
+ok("log_water", { amount_ml: "0x10" });
+ok("log_water", { amount_ml: [275] });
+no("log_water", { amount_ml: "1_000" });
+no("log_water", { amount_ml: null });
+no("log_water", { amount_ml: 2.5 });
+no("log_weight", { weight: "Infinity", unit: "kg" });
+// z.boolean(): no "false", no 0.
+no("set_widget_display", { enabled: "false" });
+no("set_alcohol_tracking", { enabled: 0 });
+no("set_notification_settings", { kind: "running_low", enabled: "false" });
+// new Date(text): no fraction without seconds, no offset past 23:59; a local
+// year 0-99 is 1900-1999, so 0050-01-01 is not a day.
+no("log_water", { amount_ml: 100, logged_at: "2026-11-29T08:30.5Z" });
+no("log_water", { amount_ml: 100, logged_at: "2026-11-29T10:00:00+24:00" });
+no("log_weight", {
+    weight: 80,
+    unit: "kg",
+    logged_at: "2026-11-29T08:30:00+25:00",
+});
+no("update_weight", {
+    id: id("weight", 3),
+    logged_at: "2026-11-29T08:30:00+05:60",
+});
+no("log_water", { amount_ml: 100, logged_at: "0050-01-01T00:00:00" });
+// String(n): a weight past 1e21 prints with an exponent; one that overflows to
+// Infinity grams is refused, not a crash.
+no("log_weight", { weight: 1e21, unit: "kg" });
+no("log_weight", { weight: 1e308, unit: "kg" });
+// A date's parts are Number()s: hex, padding; the day after 9999-12-31 is
+// +010000. (Days with no water, written so no part reads as a date: the text
+// stays the same on any Monday.)
+ok("get_water", { date: "2020-0x0B-29" });
+ok("get_water", { date: " 2020-0x0B-29 " });
+no("get_water", { date: "9999-0x0C-31" });
+// Intl's zones: tz lists Factory, ICU refuses it.
+no("set_timezone", { timezone: "Factory" });
+// Text: Postgres refuses NUL; a lone surrogate is written, and hashed into the
+// derived key, as U+FFFD.
+no("log_water", { amount_ml: 100, notes: "a\u0000b" });
+ok("log_water", { amount_ml: 100, notes: "a\ud800b" });
+no("set_household_rules", {
+    person: [{ user_id: ALICE, rules: ["no\u0000nuts"] }],
+});
+
+// JSON.parse keeps a lone surrogate: two dislikes that differ only in one are
+// two rows (each written as U+FFFD), and a refusal echoes it as it came. (The
+// date is not one, so the text stays the same on any Monday.)
+ok("set_household_rules", {
+    person: [{ user_id: ALICE, dislikes: ["Pea\ud800", "Pea\udc00"] }],
+});
+ok("set_household_rules", {
+    person: [
+        { user_id: ALICE, rules: ["Rule\ud800"], dislikes: ["Bean\ufffd"] },
+    ],
+});
+ok("set_household_rules", {
+    person: [{ user_id: ALICE, dislikes: ["Bean\udfff"] }],
+});
+no("set_timezone", { timezone: "Mars\ud800" });
+no("log_water", { amount_ml: 100, logged_at: "2026-11-29T08:00\ud800" });
+no("get_water", { date: "someday\ud800" });
+// What leaves the process as U+FFFD (a key written to Postgres) dedupes as
+// U+FFFD; a key read as JSON by Postgres (the guard's jsonb) is Postgres's.
+ok("log_water", { amount_ml: 100, idempotency_key: "k\ud800" });
+ok("log_water", { amount_ml: 100, idempotency_key: "k\udc00" });
+no("delete_water", { id: "x\ud800" });
+
 // ---------- recipes: the owner's own removal, last ----------
 ok("delete_recipe", { id: ref("recipe") });
 no("delete_recipe", { id: id("recipe", 1) }, { as: "member" });

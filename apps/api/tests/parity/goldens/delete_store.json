@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}",
+        "id": "{{id:create_store#1/0}}",
         "lines": "delete"
       },
       "as": "owner",
@@ -28,7 +28,7 @@
             "cleared_default": false,
             "deleted": true,
             "deleted_lines": 0,
-            "id": "{{id:1}}",
+            "id": "{{id:create_store#1/0}}",
             "moved_lines": 0,
             "moved_to": null,
             "name": "Aldi Nord"
@@ -43,7 +43,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_store#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -52,7 +52,7 @@
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#1/0}}",
                       "name": "Aldi Nord",
                       "sort_order": 2
                     },
@@ -64,11 +64,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:3}}",
+                      "id": "{{id:create_store#1/2}}",
                       "is_other": false,
                       "name": "Dairy and eggs",
                       "sort_order": 1,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#1/0}}"
                     },
                     "table": "grocery_sections"
                   },
@@ -78,11 +78,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:create_store#1/3}}",
                       "is_other": true,
                       "name": "Other",
                       "sort_order": 3,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#1/0}}"
                     },
                     "table": "grocery_sections"
                   },
@@ -92,11 +92,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:5}}",
+                      "id": "{{id:set_store_sections#1/0}}",
                       "is_other": false,
                       "name": "Frozen",
                       "sort_order": 2,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#1/0}}"
                     },
                     "table": "grocery_sections"
                   },
@@ -106,11 +106,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:6}}",
+                      "id": "{{id:create_store#1/1}}",
                       "is_other": false,
                       "name": "Produce",
                       "sort_order": 0,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#1/0}}"
                     },
                     "table": "grocery_sections"
                   }
@@ -132,41 +132,41 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "hidden": false,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
-              "is_other": false,
-              "name": "Dairy and eggs",
-              "sort_order": 1,
-              "store_id": "{{id:1}}"
-            },
-            {
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "hidden": false,
-              "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:5}}",
-              "is_other": false,
-              "name": "Frozen",
-              "sort_order": 2,
-              "store_id": "{{id:1}}"
-            },
-            {
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "hidden": false,
-              "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:6}}",
+              "id": "{{id:create_store#1/1}}",
               "is_other": false,
               "name": "Produce",
               "sort_order": 0,
-              "store_id": "{{id:1}}"
+              "store_id": "{{id:create_store#1/0}}"
             },
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "hidden": false,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:4}}",
+              "id": "{{id:create_store#1/2}}",
+              "is_other": false,
+              "name": "Dairy and eggs",
+              "sort_order": 1,
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/3}}",
               "is_other": true,
               "name": "Other",
               "sort_order": 3,
-              "store_id": "{{id:1}}"
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_store_sections#1/0}}",
+              "is_other": false,
+              "name": "Frozen",
+              "sort_order": 2,
+              "store_id": "{{id:create_store#1/0}}"
             }
           ]
         },
@@ -175,7 +175,7 @@
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:create_store#1/0}}",
               "name": "Aldi Nord",
               "sort_order": 2
             }
@@ -187,7 +187,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:7}}",
+              "id": "{{id:delete_store#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_store",
@@ -236,7 +236,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_store#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_store",
@@ -288,7 +288,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_store#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_store",
@@ -312,7 +312,7 @@
     },
     {
       "args": {
-        "id": "{{id:1}}",
+        "id": "{{id:create_store#4/0}}",
         "lines": "delete"
       },
       "as": "admin",
@@ -338,7 +338,7 @@
             "cleared_default": false,
             "deleted": true,
             "deleted_lines": 0,
-            "id": "{{id:1}}",
+            "id": "{{id:create_store#4/0}}",
             "moved_lines": 0,
             "moved_to": null,
             "name": "Admin Aldi Nord"
@@ -353,7 +353,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_store#4/0}}",
               "member_id": "00000000-0000-4000-8000-010000000002",
               "snapshot": {
                 "changes": [
@@ -362,7 +362,7 @@
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#4/0}}",
                       "name": "Admin Aldi Nord",
                       "sort_order": 2
                     },
@@ -374,11 +374,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:3}}",
+                      "id": "{{id:create_store#4/2}}",
                       "is_other": true,
                       "name": "Other",
                       "sort_order": 2,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#4/0}}"
                     },
                     "table": "grocery_sections"
                   },
@@ -388,11 +388,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:set_store_sections#5/0}}",
                       "is_other": false,
                       "name": "Frozen",
                       "sort_order": 1,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#4/0}}"
                     },
                     "table": "grocery_sections"
                   },
@@ -402,11 +402,11 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "hidden": false,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:5}}",
+                      "id": "{{id:create_store#4/1}}",
                       "is_other": false,
                       "name": "Produce",
                       "sort_order": 0,
-                      "store_id": "{{id:1}}"
+                      "store_id": "{{id:create_store#4/0}}"
                     },
                     "table": "grocery_sections"
                   }
@@ -428,31 +428,31 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "hidden": false,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:4}}",
-              "is_other": false,
-              "name": "Frozen",
-              "sort_order": 1,
-              "store_id": "{{id:1}}"
-            },
-            {
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "hidden": false,
-              "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:5}}",
+              "id": "{{id:create_store#4/1}}",
               "is_other": false,
               "name": "Produce",
               "sort_order": 0,
-              "store_id": "{{id:1}}"
+              "store_id": "{{id:create_store#4/0}}"
             },
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "hidden": false,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:create_store#4/2}}",
               "is_other": true,
               "name": "Other",
               "sort_order": 2,
-              "store_id": "{{id:1}}"
+              "store_id": "{{id:create_store#4/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_store_sections#5/0}}",
+              "is_other": false,
+              "name": "Frozen",
+              "sort_order": 1,
+              "store_id": "{{id:create_store#4/0}}"
             }
           ]
         },
@@ -461,7 +461,7 @@
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:create_store#4/0}}",
               "name": "Admin Aldi Nord",
               "sort_order": 2
             }
@@ -473,7 +473,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:6}}",
+              "id": "{{id:delete_store#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_store",

@@ -32,7 +32,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -80,7 +80,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -131,7 +131,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "invalid_date_format",
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_meals",
@@ -177,7 +177,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -231,7 +231,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -272,7 +272,7 @@
         "result": {
           "content": [
             {
-              "text": "[id: {{id:1}}]\nTime: {{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Imported toast\nCalories: 150\nProtein: 5g\nCarbs: 25g\nFat: 3g\n\n---\n\n[id: 00000000-0000-4000-8000-0c0000000001]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Scrambled eggs and toast\nCalories: 420\nProtein: 28g\nCarbs: 30g\nFat: 22g\nFiber: 2g\nSugar: 3g\nCaffeine: 0 mg\nItem: Eggs (3 each) — 215 kcal\nItem: Bread (2 each) — 159 kcal\nNotes: Two slices\n\n---\n\n[id: {{id:2}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: with extra honey\n\n---\n\n[id: {{id:3}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 1 portion Chicken fried rice\nCalories: 353\nProtein: 38.5g\nCarbs: 22.2g\nFat: 11g\nFiber: 0.9g\nSugar: 0.3g\nItem: Chicken fried rice (1 portion) — 352.8 kcal\n\n---\n\n[id: {{id:4}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Egg salad\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\n---\n\n[id: {{id:5}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 100 g Pasta\nCalories: 371\nProtein: 13g\nCarbs: 75g\nFat: 1.5g\nFiber: 3.2g\nSugar: 2.7g\nItem: Pasta (100 g) — 371 kcal",
+              "text": "[id: {{id:bulk_import_meals#2/0}}]\nTime: {{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Imported toast\nCalories: 150\nProtein: 5g\nCarbs: 25g\nFat: 3g\n\n---\n\n[id: 00000000-0000-4000-8000-0c0000000001]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Scrambled eggs and toast\nCalories: 420\nProtein: 28g\nCarbs: 30g\nFat: 22g\nFiber: 2g\nSugar: 3g\nCaffeine: 0 mg\nItem: Eggs (3 each) — 215 kcal\nItem: Bread (2 each) — 159 kcal\nNotes: Two slices\n\n---\n\n[id: {{id:log_meal#1/0}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: with extra honey\n\n---\n\n[id: {{id:log_recipe_portion#1/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 1 portion Chicken fried rice\nCalories: 353\nProtein: 38.5g\nCarbs: 22.2g\nFat: 11g\nFiber: 0.9g\nSugar: 0.3g\nItem: Chicken fried rice (1 portion) — 352.8 kcal\n\n---\n\n[id: {{id:log_meal#4/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Egg salad\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\n---\n\n[id: {{id:eat_fridge_item#1/1}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 100 g Pasta\nCalories: 371\nProtein: 13g\nCarbs: 75g\nFat: 1.5g\nFiber: 3.2g\nSugar: 2.7g\nItem: Pasta (100 g) — 371 kcal",
               "type": "text"
             }
           ]
@@ -285,7 +285,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:6}}",
+              "id": "{{id:get_meals#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -373,7 +373,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#8/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_meals",
@@ -428,7 +428,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#9/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_meals",
@@ -483,7 +483,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:get_meals#10/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_meals",
@@ -523,7 +523,7 @@
         "result": {
           "content": [
             {
-              "text": "[id: {{id:1}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nNotes: with butter",
+              "text": "[id: {{id:log_meal#10/0}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nNotes: with butter",
               "type": "text"
             }
           ]
@@ -536,7 +536,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:get_meals#11/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",

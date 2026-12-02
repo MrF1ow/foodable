@@ -51,7 +51,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:update_grocery_line#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -132,7 +132,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:update_grocery_line#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_grocery_line",
@@ -190,7 +190,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:update_grocery_line#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_grocery_line",
@@ -212,7 +212,7 @@
     {
       "args": {
         "amount": 5,
-        "id": "{{id:1}}"
+        "id": "{{id:add_grocery_line#4/1}}"
       },
       "as": "owner",
       "envelope": {
@@ -243,7 +243,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:2}}",
+              "id": "{{id:update_grocery_line#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_grocery_line",

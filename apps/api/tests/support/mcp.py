@@ -1,6 +1,7 @@
 """Talk JSON-RPC to /mcp in either protocol era, the way a client does."""
 
 import json
+import re
 from typing import Any
 
 import httpx
@@ -10,6 +11,15 @@ ERA_2026 = "2026-07-28"
 ERAS = (ERA_2025, ERA_2026)
 
 _ids = iter(range(1, 1_000_000))
+
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def js_json_body(message: Any) -> bytes:
+    """``JSON.stringify(message)`` as UTF-8, the body a JavaScript client sends: a
+    lone surrogate (a string a JSON escape can hold, UTF-8 cannot) is escaped."""
+    text = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
+    return _LONE_SURROGATE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", text).encode()
 
 
 def parse_body(res: httpx.Response) -> dict[str, Any]:
@@ -53,7 +63,9 @@ async def rpc(
     return await client.post(
         "/mcp",
         headers=sent,
-        json={"jsonrpc": "2.0", "id": next(_ids), "method": method, "params": params},
+        content=js_json_body(
+            {"jsonrpc": "2.0", "id": next(_ids), "method": method, "params": params}
+        ),
     )
 
 

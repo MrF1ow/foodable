@@ -3,10 +3,10 @@
     {
       "args": {
         "ingredient_ids": [
-          "{{id:1}}",
-          "{{id:2}}"
+          "{{id:add_recipe_ingredient#2/0}}",
+          "{{id:add_recipe_ingredient#1/1}}"
         ],
-        "recipe_id": "{{id:3}}"
+        "recipe_id": "{{id:create_recipe#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -39,7 +39,7 @@
                   1
                 ]
               },
-              "key": "{{id:2}}"
+              "key": "{{id:add_recipe_ingredient#1/1}}"
             },
             {
               "changes": {
@@ -48,7 +48,7 @@
                   0
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:add_recipe_ingredient#2/0}}"
             }
           ]
         },
@@ -58,7 +58,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:reorder_recipe_ingredients#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "reorder_recipe_ingredients",
@@ -86,7 +86,7 @@
         "ingredient_ids": [
           "00000000-0000-4000-8000-06000001869f"
         ],
-        "recipe_id": "{{id:1}}"
+        "recipe_id": "{{id:create_recipe#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -117,7 +117,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:2}}",
+              "id": "{{id:reorder_recipe_ingredients#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "reorder_recipe_ingredients",

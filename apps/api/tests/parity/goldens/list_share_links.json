@@ -17,7 +17,7 @@
         "result": {
           "content": [
             {
-              "text": "recipe \"Chicken fried rice\", made {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} by Alice Owner, expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} [id: {{id:1}}]\nrecipe \"Chicken fried rice\", made {{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} by Alice Owner, expires {{ts:+27d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} [id: 00000000-0000-4000-8000-0f0000000001]",
+              "text": "recipe \"Chicken fried rice\", made {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} by Alice Owner, expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} [id: {{id:create_share_link#1/0}}]\nrecipe \"Chicken fried rice\", made {{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} by Alice Owner, expires {{ts:+27d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} [id: 00000000-0000-4000-8000-0f0000000001]",
               "type": "text"
             }
           ],
@@ -28,7 +28,7 @@
                 "created_by": "00000000-0000-4000-8000-010000000001",
                 "created_by_name": "Alice Owner",
                 "expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
-                "id": "{{id:1}}",
+                "id": "{{id:create_share_link#1/0}}",
                 "kind": "recipe",
                 "recipe_name": "Chicken fried rice",
                 "target_id": "00000000-0000-4000-8000-090000000001"
@@ -54,7 +54,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:list_share_links#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "list_share_links",

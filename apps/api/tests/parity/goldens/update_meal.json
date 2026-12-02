@@ -3,7 +3,7 @@
     {
       "args": {
         "calories": 200,
-        "id": "{{id:1}}",
+        "id": "{{id:log_meal#1/0}}",
         "notes": "with extra honey"
       },
       "as": "owner",
@@ -21,7 +21,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal updated:\n[id: {{id:1}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: with extra honey\n\nDaily progress ({{date:+0}}):\nCalories: 906 / 2300 kcal (39%, 1394 kcal to go)\nProtein: 68.2 / 160g (43%, 91.8g to go)\nCarbs: 55.4 / 250g (22%, 194.6g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.8 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "text": "Meal updated:\n[id: {{id:log_meal#1/0}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: with extra honey\n\nDaily progress ({{date:+0}}):\nCalories: 906 / 2300 kcal (39%, 1394 kcal to go)\nProtein: 68.2 / 160g (43%, 91.8g to go)\nCarbs: 55.4 / 250g (22%, 194.6g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.8 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
               "type": "text"
             }
           ],
@@ -141,7 +141,7 @@
                   "with extra honey"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:log_meal#1/0}}"
             }
           ]
         },
@@ -151,7 +151,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:update_meal#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_meal",
@@ -202,7 +202,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "record_not_found",
-              "id": "{{id:1}}",
+              "id": "{{id:update_meal#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_meal",
@@ -256,7 +256,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_meal#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_meal",
@@ -316,7 +316,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_meal#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_meal",
@@ -376,7 +376,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_meal#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_meal",
@@ -437,7 +437,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:update_meal#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_meal",
@@ -471,7 +471,7 @@
     {
       "args": {
         "calories": 150,
-        "id": "{{id:1}}",
+        "id": "{{id:log_meal#10/0}}",
         "notes": "with butter"
       },
       "as": "admin",
@@ -489,7 +489,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal updated:\n[id: {{id:1}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nNotes: with butter\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:1}}.)",
+              "text": "Meal updated:\n[id: {{id:log_meal#10/0}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nNotes: with butter\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#10/0}}.)",
               "type": "text"
             }
           ],
@@ -555,15 +555,15 @@
                   150
                 ],
                 "idempotency_key": [
-                  "auto:{{digest}}",
-                  "auto:{{digest}}"
+                  "auto:19263fa94f2d0661a1ba6045d0376582f1532f81e6c90b098de1d2868218ffc2",
+                  "auto:a5ed84bf6441c01d708bae625709b7d069ee6d787c2107f007aec720b5de6f12"
                 ],
                 "notes": [
                   null,
                   "with butter"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:log_meal#10/0}}"
             }
           ]
         },
@@ -573,7 +573,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:update_meal#7/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_meal",

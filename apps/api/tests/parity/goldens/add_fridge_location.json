@@ -19,12 +19,12 @@
         "result": {
           "content": [
             {
-              "text": "Added Garage fridge [location_id: {{id:1}}]",
+              "text": "Added Garage fridge [location_id: {{id:add_fridge_location#1/0}}]",
               "type": "text"
             }
           ],
           "structuredContent": {
-            "id": "{{id:1}}",
+            "id": "{{id:add_fridge_location#1/0}}",
             "name": "Garage fridge"
           }
         }
@@ -35,7 +35,7 @@
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_fridge_location#1/0}}",
               "name": "Garage fridge",
               "sort_order": 3
             }
@@ -47,7 +47,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:add_fridge_location#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_fridge_location",

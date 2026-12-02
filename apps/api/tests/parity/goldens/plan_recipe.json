@@ -22,7 +22,7 @@
         "result": {
           "content": [
             {
-              "text": "Planned: Pancakes · Thursday {{date:+3}} · breakfast · 2 servings [plan_id: {{id:1}}]",
+              "text": "Planned: Pancakes · Thursday {{date:+3}} · breakfast · 2 servings [plan_id: {{id:plan_recipe#1/0}}]",
               "type": "text"
             }
           ],
@@ -30,7 +30,7 @@
             "already_planned": false,
             "plan": {
               "date": "{{date:+3}}",
-              "plan_id": "{{id:1}}",
+              "plan_id": "{{id:plan_recipe#1/0}}",
               "recipe_id": "00000000-0000-4000-8000-090000000003",
               "recipe_name": "Pancakes",
               "servings": 2,
@@ -47,7 +47,7 @@
               "created_by": "00000000-0000-4000-8000-010000000001",
               "date": "{{date:+3}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:plan_recipe#1/0}}",
               "member_ids": [],
               "recipe_id": "00000000-0000-4000-8000-090000000003",
               "servings": 2,
@@ -61,7 +61,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:plan_recipe#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "plan_recipe",
@@ -122,7 +122,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:plan_recipe#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "plan_recipe",

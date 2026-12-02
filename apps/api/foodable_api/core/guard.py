@@ -54,7 +54,13 @@ from psycopg.types.json import Jsonb
 
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
-from foodable_api.core.db import Tx, advisory_xact_lock_shared, run, top_level_only
+from foodable_api.core.db import (
+    Tx,
+    advisory_xact_lock_shared,
+    error_message,
+    run,
+    top_level_only,
+)
 from foodable_api.core.errors import tool_error
 from foodable_api.core.ids import new_id
 from foodable_api.core.js_text import js_trim, to_usv
@@ -778,7 +784,7 @@ class GuardDatabaseError(RuntimeError):
 
 
 def _db_error(context: str, err: Exception) -> GuardDatabaseError:
-    return GuardDatabaseError(f"Failed to {context}: {err}")
+    return GuardDatabaseError(f"Failed to {context}: {error_message(err)}")
 
 
 # ---------------------------------------------------------------------------

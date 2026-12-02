@@ -327,7 +327,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:get_household_digest#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_household_digest",
@@ -371,7 +371,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:get_household_digest#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "get_household_digest",
@@ -688,14 +688,14 @@
                 "at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                 "display_name": "Apple",
                 "food_id": "00000000-0000-4000-8000-06000000000c",
-                "movement_id": "{{id:1}}",
+                "movement_id": "{{id:delete_fridge_items#1/0}}",
                 "reason": "adjust"
               },
               {
                 "at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                 "display_name": "Spinach",
                 "food_id": "00000000-0000-4000-8000-060000000005",
-                "movement_id": "{{id:2}}",
+                "movement_id": "{{id:discard_fridge_item#1/0}}",
                 "reason": "discard"
               }
             ],
@@ -734,7 +734,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:get_household_digest#3/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_household_digest",

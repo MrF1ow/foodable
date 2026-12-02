@@ -29,7 +29,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:1}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 180\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: parity\n\nDaily progress ({{date:+0}}):\nCalories: 600 / 2300 kcal (26%, 1700 kcal to go)\nProtein: 43 / 160g (27%, 117g to go)\nCarbs: 54 / 250g (22%, 196g to go)\nFat: 26 / 70g (37%, 44g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23 / 50g limit (46%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "text": "Meal logged:\n[id: {{id:log_meal#1/0}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 180\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: parity\n\nDaily progress ({{date:+0}}):\nCalories: 600 / 2300 kcal (26%, 1700 kcal to go)\nProtein: 43 / 160g (27%, 117g to go)\nCarbs: 54 / 250g (22%, 196g to go)\nFat: 26 / 70g (37%, 44g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23 / 50g limit (46%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
               "type": "text"
             }
           ],
@@ -120,7 +120,7 @@
               "description": "Greek yogurt with honey",
               "fat_g": 4,
               "fiber_g": 0,
-              "id": "{{id:1}}",
+              "id": "{{id:log_meal#1/0}}",
               "idempotency_key": "parity-meal-1",
               "logged_at": "{{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "snack",
@@ -138,7 +138,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:log_meal#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",
@@ -196,7 +196,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:1}}]\nTime: {{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Boiled eggs\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 743 / 2300 kcal (32%, 1557 kcal to go)\nProtein: 55.6 / 160g (35%, 104.4g to go)\nCarbs: 54.7 / 250g (22%, 195.3g to go)\nFat: 35.5 / 70g (51%, 34.5g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.4 / 50g limit (47%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "text": "Meal logged:\n[id: {{id:log_meal#2/0}}]\nTime: {{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Boiled eggs\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 743 / 2300 kcal (32%, 1557 kcal to go)\nProtein: 55.6 / 160g (35%, 104.4g to go)\nCarbs: 54.7 / 250g (22%, 195.3g to go)\nFat: 35.5 / 70g (51%, 34.5g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.4 / 50g limit (47%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
               "type": "text"
             }
           ],
@@ -304,9 +304,9 @@
               "food_id": "00000000-0000-4000-8000-060000000001",
               "grams": 100,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:log_meal#2/1}}",
               "label": "Eggs",
-              "meal_id": "{{id:1}}",
+              "meal_id": "{{id:log_meal#2/0}}",
               "portions": null,
               "protein_g": 12.6,
               "recipe_id": null,
@@ -327,8 +327,8 @@
               "description": "Boiled eggs",
               "fat_g": 9.5,
               "fiber_g": 0,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#2/0}}",
+              "idempotency_key": "auto:ac5959c4a520c33825fe5e57aadd5f41d5f3756b3bea3701b946bd42e5596fa5",
               "logged_at": "{{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -345,7 +345,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:log_meal#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",
@@ -440,7 +440,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:1}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Egg salad\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 886 / 2300 kcal (39%, 1414 kcal to go)\nProtein: 68.2 / 160g (43%, 91.8g to go)\nCarbs: 55.4 / 250g (22%, 194.6g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.8 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "text": "Meal logged:\n[id: {{id:log_meal#4/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Egg salad\nCalories: 143\nProtein: 12.6g\nCarbs: 0.7g\nFat: 9.5g\nFiber: 0g\nSugar: 0.4g\nItem: Eggs (2 each) — 143 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 886 / 2300 kcal (39%, 1414 kcal to go)\nProtein: 68.2 / 160g (43%, 91.8g to go)\nCarbs: 55.4 / 250g (22%, 194.6g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.8 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
               "type": "text"
             }
           ],
@@ -561,9 +561,9 @@
               "food_id": "00000000-0000-4000-8000-060000000001",
               "grams": 100,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:log_meal#4/1}}",
               "label": "Eggs",
-              "meal_id": "{{id:1}}",
+              "meal_id": "{{id:log_meal#4/0}}",
               "portions": null,
               "protein_g": 12.6,
               "recipe_id": null,
@@ -584,8 +584,8 @@
               "description": "Egg salad",
               "fat_g": 9.5,
               "fiber_g": 0,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#4/0}}",
+              "idempotency_key": "auto:88e5d35ebd1b56e0051f3dcbbf975203673ee6059c4482b107e447a32886ddbc",
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "lunch",
               "notes": null,
@@ -602,7 +602,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:log_meal#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",
@@ -660,7 +660,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_meal#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_meal",
@@ -717,7 +717,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_meal#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_meal",
@@ -774,7 +774,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_meal#7/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_meal",
@@ -832,7 +832,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_meal#8/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_meal",
@@ -882,7 +882,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:1}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Household bot lunch\nCalories: 400\n\nDaily progress ({{date:+0}}):\nCalories: 2037 / 2300 kcal (89%, 263 kcal to go)\nProtein: 112.1 / 160g (70%, 47.9g to go)\nCarbs: 176.9 / 250g (71%, 73.1g to go)\nFat: 51 / 70g (73%, 19g to go)\nFiber: 6.1 / 30g (20%, 23.9g to go)\nSugar: 26.4 / 50g limit (53%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 900 / 2500 ml (36%, 1600 ml to go)\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:1}}.)",
+              "text": "Meal logged:\n[id: {{id:log_meal#9/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: lunch\nDescription: Household bot lunch\nCalories: 400\n\nDaily progress ({{date:+0}}):\nCalories: 2037 / 2300 kcal (89%, 263 kcal to go)\nProtein: 112.1 / 160g (70%, 47.9g to go)\nCarbs: 176.9 / 250g (71%, 73.1g to go)\nFat: 51 / 70g (73%, 19g to go)\nFiber: 6.1 / 30g (20%, 23.9g to go)\nSugar: 26.4 / 50g limit (53%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 900 / 2500 ml (36%, 1600 ml to go)\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#9/0}}.)",
               "type": "text"
             }
           ],
@@ -1038,8 +1038,8 @@
               "description": "Household bot lunch",
               "fat_g": null,
               "fiber_g": null,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#9/0}}",
+              "idempotency_key": "auto:74226c56fda2b64ff01800db746d0452915867a70869e060359a59fbdeec6b6b",
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "lunch",
               "notes": null,
@@ -1056,7 +1056,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:log_meal#9/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",
@@ -1109,7 +1109,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:1}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 140\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:1}}.)",
+              "text": "Meal logged:\n[id: {{id:log_meal#10/0}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 140\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#10/0}}.)",
               "type": "text"
             }
           ],
@@ -1176,8 +1176,8 @@
               "description": "Black coffee and toast",
               "fat_g": 3,
               "fiber_g": null,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#10/0}}",
+              "idempotency_key": "auto:19263fa94f2d0661a1ba6045d0376582f1532f81e6c90b098de1d2868218ffc2",
               "logged_at": "{{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -1194,7 +1194,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:log_meal#10/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",
@@ -1246,7 +1246,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:1}}]\nTime: {{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Mia's cereal\nCalories: 220\nProtein: 6g\nCarbs: 40g\nFat: 4g\n\nDaily progress ({{date:+0}}):\nCalories: 570 / 1800 kcal (32%, 1230 kcal to go)\nProtein: 18 / 90g (20%, 72g to go)\nCarbs: 98 / 200g (49%, 102g to go)\nFat: 12 / 60g (20%, 48g to go)\nFiber: 8 / 25g (32%, 17g to go)\nSugar: 12 / 40g limit (30%, under)\nWater: 0 / 2000 ml (0%, 2000 ml to go)\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:1}}.)",
+              "text": "Meal logged:\n[id: {{id:log_meal#11/0}}]\nTime: {{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Mia's cereal\nCalories: 220\nProtein: 6g\nCarbs: 40g\nFat: 4g\n\nDaily progress ({{date:+0}}):\nCalories: 570 / 1800 kcal (32%, 1230 kcal to go)\nProtein: 18 / 90g (20%, 72g to go)\nCarbs: 98 / 200g (49%, 102g to go)\nFat: 12 / 60g (20%, 48g to go)\nFiber: 8 / 25g (32%, 17g to go)\nSugar: 12 / 40g limit (30%, under)\nWater: 0 / 2000 ml (0%, 2000 ml to go)\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#11/0}}.)",
               "type": "text"
             }
           ],
@@ -1337,8 +1337,8 @@
               "description": "Mia's cereal",
               "fat_g": 4,
               "fiber_g": null,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#11/0}}",
+              "idempotency_key": "auto:5683f46ea4c3639f340057303e303949e9fb94d4b29a8bcbb1a4d0309b8399f8",
               "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -1355,7 +1355,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:log_meal#11/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",

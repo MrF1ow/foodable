@@ -32,7 +32,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:delete_account#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_account",
@@ -80,7 +80,7 @@
                   null
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:delete_grocery_line#4/0}}"
             },
             {
               "changes": {
@@ -89,7 +89,7 @@
                   null
                 ]
               },
-              "key": "{{id:2}}"
+              "key": "{{id:delete_water#8/0}}"
             },
             {
               "changes": {
@@ -98,7 +98,7 @@
                   null
                 ]
               },
-              "key": "{{id:3}}"
+              "key": "{{id:discard_fridge_item#4/1}}"
             },
             {
               "changes": {
@@ -107,7 +107,7 @@
                   null
                 ]
               },
-              "key": "{{id:4}}"
+              "key": "{{id:merge_foods#4/0}}"
             },
             {
               "changes": {
@@ -116,7 +116,7 @@
                   null
                 ]
               },
-              "key": "{{id:5}}"
+              "key": "{{id:update_plan#4/0}}"
             }
           ]
         },
@@ -184,8 +184,8 @@
               "description": "Mia's cereal",
               "fat_g": 4,
               "fiber_g": null,
-              "id": "{{id:6}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:log_meal#11/0}}",
+              "idempotency_key": "auto:5683f46ea4c3639f340057303e303949e9fb94d4b29a8bcbb1a4d0309b8399f8",
               "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -251,7 +251,7 @@
               "display_name": "Raisins",
               "food_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:7}}",
+              "id": "{{id:set_household_rules#5/1}}",
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
           ]
@@ -288,25 +288,52 @@
               "dismissed_at": null,
               "dismissed_by": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:8}}",
-              "kind": "allergens",
-              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "id": "{{id:list_notices#1/11}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expired|fridge_item|00000000-0000-4000-8000-070000000005|",
               "payload": {
-                "code": "food.product_allergen",
+                "code": "fridge.expired",
                 "params": {
-                  "allergens": [
-                    "milk"
-                  ],
-                  "foodId": "00000000-0000-4000-8000-060000000002",
-                  "name": "Milk"
+                  "amount": 200,
+                  "expiresOn": "{{date:-1}}",
+                  "level": "expired",
+                  "name": "Spinach",
+                  "onGroceryList": "no",
+                  "unit": "g"
                 },
-                "related": [
-                  {
-                    "id": "00000000-0000-4000-8000-010000000002",
-                    "kind": "member",
-                    "name": "Adam Admin"
-                  }
-                ]
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000005",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/14}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 1500,
+                  "daysLeft": 1,
+                  "expiresOn": "{{date:+1}}",
+                  "level": "high",
+                  "name": "Milk",
+                  "onGroceryList": "no",
+                  "unit": "ml"
+                },
+                "related": []
               },
               "read_at": null,
               "recipient_user_id": "00000000-0000-4000-8000-010000000003",
@@ -324,25 +351,21 @@
               "dismissed_at": null,
               "dismissed_by": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:9}}",
-              "kind": "allergens",
-              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000006|",
+              "id": "{{id:list_notices#1/17}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000001|",
               "payload": {
-                "code": "food.product_allergen",
+                "code": "fridge.expiring",
                 "params": {
-                  "allergens": [
-                    "milk"
-                  ],
-                  "foodId": "00000000-0000-4000-8000-06000000000a",
-                  "name": "Butter"
+                  "amount": 12,
+                  "daysLeft": 2,
+                  "expiresOn": "{{date:+2}}",
+                  "level": "medium",
+                  "name": "Eggs",
+                  "onGroceryList": "no",
+                  "unit": "each"
                 },
-                "related": [
-                  {
-                    "id": "00000000-0000-4000-8000-010000000002",
-                    "kind": "member",
-                    "name": "Adam Admin"
-                  }
-                ]
+                "related": []
               },
               "read_at": null,
               "recipient_user_id": "00000000-0000-4000-8000-010000000003",
@@ -350,7 +373,7 @@
               "snoozed_by": null,
               "snoozed_until": null,
               "source": "condition",
-              "subject_id": "00000000-0000-4000-8000-070000000006",
+              "subject_id": "00000000-0000-4000-8000-070000000001",
               "subject_kind": "fridge_item"
             },
             {
@@ -360,7 +383,39 @@
               "dismissed_at": null,
               "dismissed_by": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:10}}",
+              "id": "{{id:list_notices#1/20}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 900,
+                  "daysLeft": 4,
+                  "expiresOn": "{{date:+4}}",
+                  "level": "low",
+                  "name": "Chicken breast",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": "00000000-0000-4000-8000-010000000002",
+              "snoozed_until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000003",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/2}}",
               "kind": "allergens",
               "notice_key": "grocery.allergen|grocery_line|00000000-0000-4000-8000-080000000001|",
               "payload": {
@@ -396,52 +451,25 @@
               "dismissed_at": null,
               "dismissed_by": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:11}}",
-              "kind": "food_expiring",
-              "notice_key": "fridge.expired|fridge_item|00000000-0000-4000-8000-070000000005|",
+              "id": "{{id:list_notices#1/5}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000006|",
               "payload": {
-                "code": "fridge.expired",
+                "code": "food.product_allergen",
                 "params": {
-                  "amount": 200,
-                  "expiresOn": "{{date:-1}}",
-                  "level": "expired",
-                  "name": "Spinach",
-                  "onGroceryList": "no",
-                  "unit": "g"
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-06000000000a",
+                  "name": "Butter"
                 },
-                "related": []
-              },
-              "read_at": null,
-              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
-              "resolved_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "snoozed_by": null,
-              "snoozed_until": null,
-              "source": "condition",
-              "subject_id": "00000000-0000-4000-8000-070000000005",
-              "subject_kind": "fridge_item"
-            },
-            {
-              "actor_user_id": null,
-              "bucket": "household",
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "dismissed_at": null,
-              "dismissed_by": null,
-              "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:12}}",
-              "kind": "food_expiring",
-              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000001|",
-              "payload": {
-                "code": "fridge.expiring",
-                "params": {
-                  "amount": 12,
-                  "daysLeft": 2,
-                  "expiresOn": "{{date:+2}}",
-                  "level": "medium",
-                  "name": "Eggs",
-                  "onGroceryList": "no",
-                  "unit": "each"
-                },
-                "related": []
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
               },
               "read_at": null,
               "recipient_user_id": "00000000-0000-4000-8000-010000000003",
@@ -449,7 +477,7 @@
               "snoozed_by": null,
               "snoozed_until": null,
               "source": "condition",
-              "subject_id": "00000000-0000-4000-8000-070000000001",
+              "subject_id": "00000000-0000-4000-8000-070000000006",
               "subject_kind": "fridge_item"
             },
             {
@@ -459,21 +487,25 @@
               "dismissed_at": null,
               "dismissed_by": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:13}}",
-              "kind": "food_expiring",
-              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "id": "{{id:list_notices#1/8}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000002|",
               "payload": {
-                "code": "fridge.expiring",
+                "code": "food.product_allergen",
                 "params": {
-                  "amount": 1500,
-                  "daysLeft": 1,
-                  "expiresOn": "{{date:+1}}",
-                  "level": "high",
-                  "name": "Milk",
-                  "onGroceryList": "no",
-                  "unit": "ml"
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
                 },
-                "related": []
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
               },
               "read_at": null,
               "recipient_user_id": "00000000-0000-4000-8000-010000000003",
@@ -482,38 +514,6 @@
               "snoozed_until": null,
               "source": "condition",
               "subject_id": "00000000-0000-4000-8000-070000000002",
-              "subject_kind": "fridge_item"
-            },
-            {
-              "actor_user_id": null,
-              "bucket": "household",
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "dismissed_at": null,
-              "dismissed_by": null,
-              "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:14}}",
-              "kind": "food_expiring",
-              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
-              "payload": {
-                "code": "fridge.expiring",
-                "params": {
-                  "amount": 900,
-                  "daysLeft": 4,
-                  "expiresOn": "{{date:+4}}",
-                  "level": "low",
-                  "name": "Chicken breast",
-                  "onGroceryList": "no",
-                  "unit": "g"
-                },
-                "related": []
-              },
-              "read_at": null,
-              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
-              "resolved_at": null,
-              "snoozed_by": "00000000-0000-4000-8000-010000000002",
-              "snoozed_until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "source": "condition",
-              "subject_id": "00000000-0000-4000-8000-070000000003",
               "subject_kind": "fridge_item"
             }
           ],
@@ -577,7 +577,7 @@
               "body": "Mia: no late snacks",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:15}}",
+              "id": "{{id:set_household_rules#5/0}}",
               "sort_order": 0,
               "user_id": "00000000-0000-4000-8000-010000000003"
             },
@@ -585,7 +585,7 @@
               "body": "Mia: oats on Mondays",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:16}}",
+              "id": "{{id:set_household_rules#6/0}}",
               "sort_order": 1,
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
@@ -655,7 +655,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:17}}",
+              "id": "{{id:clear_checked_grocery_lines#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "clear_checked_grocery_lines",
@@ -665,7 +665,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:18}}",
+              "id": "{{id:clear_grocery_list#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "clear_grocery_list",
@@ -675,7 +675,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:19}}",
+              "id": "{{id:delete_fridge_item#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_fridge_item",
@@ -685,7 +685,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:20}}",
+              "id": "{{id:delete_fridge_items#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_fridge_items",
@@ -695,7 +695,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:21}}",
+              "id": "{{id:delete_fridge_location#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_fridge_location",
@@ -705,7 +705,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:22}}",
+              "id": "{{id:delete_grocery_line#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_grocery_line",
@@ -715,7 +715,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:23}}",
+              "id": "{{id:delete_grocery_lines#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_grocery_lines",
@@ -725,7 +725,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:24}}",
+              "id": "{{id:delete_meal#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_meal",
@@ -735,7 +735,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:25}}",
+              "id": "{{id:delete_recipe#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_recipe",
@@ -745,7 +745,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:26}}",
+              "id": "{{id:delete_weight#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",
@@ -755,7 +755,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:27}}",
+              "id": "{{id:remove_usual#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "remove_usual",
@@ -765,7 +765,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:28}}",
+              "id": "{{id:dismiss_notice#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -775,7 +775,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:29}}",
+              "id": "{{id:dismiss_notice#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -785,7 +785,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:30}}",
+              "id": "{{id:clear_recipe_variant#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "clear_recipe_variant",
@@ -795,7 +795,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:31}}",
+              "id": "{{id:create_store#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "create_store",
@@ -805,7 +805,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:32}}",
+              "id": "{{id:delete_store#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_store",
@@ -815,7 +815,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:33}}",
+              "id": "{{id:mark_notices_read#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "mark_notices_read",
@@ -825,7 +825,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:34}}",
+              "id": "{{id:reorder_stores#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "reorder_stores",
@@ -835,7 +835,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:35}}",
+              "id": "{{id:set_household_rules#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_household_rules",
@@ -845,7 +845,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:36}}",
+              "id": "{{id:set_household_rules#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_household_rules",
@@ -855,7 +855,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:37}}",
+              "id": "{{id:set_recipe_portion#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_recipe_portion",
@@ -865,7 +865,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:38}}",
+              "id": "{{id:set_recipe_variant#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_recipe_variant",
@@ -875,7 +875,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:39}}",
+              "id": "{{id:set_store_sections#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_store_sections",
@@ -885,7 +885,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:40}}",
+              "id": "{{id:snooze_notice#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "snooze_notice",
@@ -895,7 +895,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:41}}",
+              "id": "{{id:update_household_config#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_household_config",
@@ -905,7 +905,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:42}}",
+              "id": "{{id:update_store#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "update_store",
@@ -915,7 +915,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:43}}",
+              "id": "{{id:delete_account#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_account",
@@ -925,7 +925,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:44}}",
+              "id": "{{id:delete_grocery_line#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_grocery_line",
@@ -935,7 +935,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:45}}",
+              "id": "{{id:delete_water#8/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_water",
@@ -945,7 +945,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:46}}",
+              "id": "{{id:discard_fridge_item#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "discard_fridge_item",
@@ -955,7 +955,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:47}}",
+              "id": "{{id:dismiss_notice#7/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "dismiss_notice",
@@ -965,7 +965,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:48}}",
+              "id": "{{id:get_goal_progress#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_goal_progress",
@@ -975,7 +975,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:49}}",
+              "id": "{{id:get_meals#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -985,7 +985,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:50}}",
+              "id": "{{id:get_meals#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_meals",
@@ -995,7 +995,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:51}}",
+              "id": "{{id:get_water#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "get_water",
@@ -1005,7 +1005,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:52}}",
+              "id": "{{id:list_recipes#3/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "list_recipes",
@@ -1015,7 +1015,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:53}}",
+              "id": "{{id:log_meal#11/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_meal",
@@ -1025,7 +1025,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:54}}",
+              "id": "{{id:mark_notices_read#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "mark_notices_read",
@@ -1035,7 +1035,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:55}}",
+              "id": "{{id:merge_foods#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "merge_foods",
@@ -1045,7 +1045,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:56}}",
+              "id": "{{id:set_household_rules#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_household_rules",
@@ -1055,7 +1055,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:57}}",
+              "id": "{{id:set_recipe_portion#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_recipe_portion",
@@ -1065,7 +1065,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:58}}",
+              "id": "{{id:snooze_notice#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "snooze_notice",
@@ -1075,7 +1075,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:59}}",
+              "id": "{{id:start_meal_import#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "start_meal_import",
@@ -1085,7 +1085,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:60}}",
+              "id": "{{id:update_plan#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "update_plan",
@@ -1097,7 +1097,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:61}}",
+              "id": "{{id:delete_account#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_account",

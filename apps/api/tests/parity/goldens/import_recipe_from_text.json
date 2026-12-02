@@ -43,7 +43,7 @@
         "result": {
           "content": [
             {
-              "text": "Imported Quick guac as a draft [id: {{id:1}}]\nAvocado 2 each missing nutrition, grams_per_each [ingredient_id: {{id:2}}] [food_id: {{id:3}}]\nLime 1 each missing nutrition, grams_per_each [ingredient_id: {{id:4}}] [food_id: {{id:5}}]\nSalt 1 pinch missing nutrition [ingredient_id: {{id:6}}] [food_id: {{id:7}}]\nDraft: it passes the check and is ready to save. It is deleted on {{date:+7}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.",
+              "text": "Imported Quick guac as a draft [id: {{id:import_recipe_from_text#1/3}}]\nAvocado 2 each missing nutrition, grams_per_each [ingredient_id: {{id:import_recipe_from_text#1/4}}] [food_id: {{id:import_recipe_from_text#1/0}}]\nLime 1 each missing nutrition, grams_per_each [ingredient_id: {{id:import_recipe_from_text#1/5}}] [food_id: {{id:import_recipe_from_text#1/1}}]\nSalt 1 pinch missing nutrition [ingredient_id: {{id:import_recipe_from_text#1/6}}] [food_id: {{id:import_recipe_from_text#1/2}}]\nDraft: it passes the check and is ready to save. It is deleted on {{date:+7}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.",
               "type": "text"
             }
           ],
@@ -54,8 +54,8 @@
               {
                 "amount": 2,
                 "display_name": "Avocado",
-                "food_id": "{{id:3}}",
-                "id": "{{id:2}}",
+                "food_id": "{{id:import_recipe_from_text#1/0}}",
+                "id": "{{id:import_recipe_from_text#1/4}}",
                 "missing": [
                   "nutrition",
                   "grams_per_each"
@@ -66,8 +66,8 @@
               {
                 "amount": 1,
                 "display_name": "Lime",
-                "food_id": "{{id:5}}",
-                "id": "{{id:4}}",
+                "food_id": "{{id:import_recipe_from_text#1/1}}",
+                "id": "{{id:import_recipe_from_text#1/5}}",
                 "missing": [
                   "nutrition",
                   "grams_per_each"
@@ -78,8 +78,8 @@
               {
                 "amount": 1,
                 "display_name": "Salt",
-                "food_id": "{{id:7}}",
-                "id": "{{id:6}}",
+                "food_id": "{{id:import_recipe_from_text#1/2}}",
+                "id": "{{id:import_recipe_from_text#1/6}}",
                 "missing": [
                   "nutrition"
                 ],
@@ -94,7 +94,7 @@
               "cook_minutes": null,
               "creator_id": "00000000-0000-4000-8000-010000000001",
               "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
-              "id": "{{id:1}}",
+              "id": "{{id:import_recipe_from_text#1/3}}",
               "instructions": "Mash everything together.",
               "name": "Quick guac",
               "notes": null,
@@ -134,7 +134,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:import_recipe_from_text#1/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -187,7 +187,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:5}}",
+              "id": "{{id:import_recipe_from_text#1/1}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -240,7 +240,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:7}}",
+              "id": "{{id:import_recipe_from_text#1/2}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -283,7 +283,7 @@
               "household_id": "00000000-0000-4000-8000-020000000001",
               "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "problems": [],
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
               "source_kind": "text",
               "source_text": "Quick guac\n2 avocados\n1 lime\n1 pinch salt\nMash everything together.",
               "source_text_origin": "pasted",
@@ -299,12 +299,12 @@
               "amount": 1,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Lime",
-              "food_id": "{{id:5}}",
+              "food_id": "{{id:import_recipe_from_text#1/1}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:4}}",
+              "id": "{{id:import_recipe_from_text#1/5}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
               "sort_order": 1,
               "unit": "each"
             },
@@ -312,12 +312,12 @@
               "amount": 1,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Salt",
-              "food_id": "{{id:7}}",
+              "food_id": "{{id:import_recipe_from_text#1/2}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:6}}",
+              "id": "{{id:import_recipe_from_text#1/6}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
               "sort_order": 2,
               "unit": "pinch"
             },
@@ -325,12 +325,12 @@
               "amount": 2,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Avocado",
-              "food_id": "{{id:3}}",
+              "food_id": "{{id:import_recipe_from_text#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:import_recipe_from_text#1/4}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
               "sort_order": 0,
               "unit": "each"
             }
@@ -344,7 +344,7 @@
               "creator_id": "00000000-0000-4000-8000-010000000001",
               "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:import_recipe_from_text#1/3}}",
               "instructions": "Mash everything together.",
               "name": "Quick guac",
               "notes": null,
@@ -363,7 +363,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:8}}",
+              "id": "{{id:import_recipe_from_text#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "import_recipe_from_text",
@@ -436,7 +436,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:import_recipe_from_text#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "import_recipe_from_text",

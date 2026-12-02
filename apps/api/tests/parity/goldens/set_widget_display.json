@@ -45,7 +45,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_widget_display#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_widget_display",
@@ -103,7 +103,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_widget_display#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_widget_display",
@@ -177,7 +177,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_widget_display#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_widget_display",
@@ -230,7 +230,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_widget_display#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_widget_display",
@@ -247,6 +247,37 @@
             3
           ]
         }
+      }
+    },
+    {
+      "args": {
+        "enabled": "false"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_widget_display#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool set_widget_display: enabled: Invalid input: expected boolean, received string",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "enabled": "false"
       }
     }
   ],

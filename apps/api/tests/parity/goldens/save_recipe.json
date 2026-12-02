@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "recipe_id": "{{id:1}}"
+        "recipe_id": "{{id:import_recipe_from_text#1/3}}"
       },
       "as": "owner",
       "envelope": {
@@ -25,7 +25,7 @@
           ],
           "structuredContent": {
             "problems": [],
-            "recipe_id": "{{id:1}}",
+            "recipe_id": "{{id:import_recipe_from_text#1/3}}",
             "recipe_name": "Quick guac",
             "status": "saved",
             "verification": "verified"
@@ -46,7 +46,7 @@
                   "verified"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:import_recipe_from_text#1/3}}"
             }
           ]
         },
@@ -56,7 +56,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:save_recipe#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "save_recipe",
@@ -104,7 +104,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:save_recipe#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "save_recipe",

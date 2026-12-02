@@ -5,7 +5,7 @@
         "ordered_ids": [
           "00000000-0000-4000-8000-030000000002",
           "00000000-0000-4000-8000-030000000001",
-          "{{id:1}}"
+          "{{id:create_store#1/0}}"
         ]
       },
       "as": "owner",
@@ -41,7 +41,7 @@
                 "position": 2
               },
               {
-                "id": "{{id:1}}",
+                "id": "{{id:create_store#1/0}}",
                 "name": "Aldi Nord",
                 "position": 3
               }
@@ -57,7 +57,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:reorder_stores#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -101,7 +101,7 @@
                     "after": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#1/0}}",
                       "name": "Aldi Nord",
                       "sort_order": 2
                     },
@@ -109,7 +109,7 @@
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#1/0}}",
                       "name": "Aldi Nord",
                       "sort_order": 2
                     },
@@ -155,7 +155,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:reorder_stores#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "reorder_stores",
@@ -219,7 +219,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:reorder_stores#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "reorder_stores",
@@ -275,7 +275,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:reorder_stores#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "reorder_stores",
@@ -340,7 +340,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:reorder_stores#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "reorder_stores",
@@ -371,7 +371,7 @@
         "ordered_ids": [
           "00000000-0000-4000-8000-030000000001",
           "00000000-0000-4000-8000-030000000002",
-          "{{id:1}}"
+          "{{id:create_store#4/0}}"
         ]
       },
       "as": "admin",
@@ -407,7 +407,7 @@
                 "position": 2
               },
               {
-                "id": "{{id:1}}",
+                "id": "{{id:create_store#4/0}}",
                 "name": "Admin Aldi Nord",
                 "position": 3
               }
@@ -423,7 +423,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:reorder_stores#5/0}}",
               "member_id": "00000000-0000-4000-8000-010000000002",
               "snapshot": {
                 "changes": [
@@ -467,7 +467,7 @@
                     "after": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#4/0}}",
                       "name": "Admin Aldi Nord",
                       "sort_order": 2
                     },
@@ -475,7 +475,7 @@
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:create_store#4/0}}",
                       "name": "Admin Aldi Nord",
                       "sort_order": 2
                     },
@@ -521,7 +521,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:reorder_stores#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "reorder_stores",

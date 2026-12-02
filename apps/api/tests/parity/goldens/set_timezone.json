@@ -49,7 +49,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_timezone#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_timezone",
@@ -107,7 +107,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_timezone#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_timezone",
@@ -153,7 +153,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "invalid_timezone",
-              "id": "{{id:1}}",
+              "id": "{{id:set_timezone#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_timezone",
@@ -200,7 +200,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_timezone#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_timezone",
@@ -253,7 +253,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_timezone#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_timezone",
@@ -270,6 +270,98 @@
             3
           ]
         }
+      }
+    },
+    {
+      "args": {
+        "timezone": "Factory"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid timezone: Factory. Use an IANA identifier like 'America/Los_Angeles' or 'Europe/London'.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_timezone",
+              "id": "{{id:set_timezone#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Factory"
+      }
+    },
+    {
+      "args": {
+        "timezone": "Mars\ud800"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid timezone: Mars\ud800. Use an IANA identifier like 'America/Los_Angeles' or 'Europe/London'.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_timezone",
+              "id": "{{id:set_timezone#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Mars\ud800"
       }
     }
   ],

@@ -2,8 +2,8 @@
   "calls": [
     {
       "args": {
-        "drop_id": "{{id:1}}",
-        "keep_id": "{{id:2}}"
+        "drop_id": "{{id:upsert_food#2/0}}",
+        "keep_id": "{{id:upsert_food#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -20,7 +20,7 @@
         "result": {
           "content": [
             {
-              "text": "Merged into Greek yogurt [food_id: {{id:2}}] The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Merged into Greek yogurt [food_id: {{id:upsert_food#1/0}}] The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ],
@@ -42,7 +42,7 @@
             "generic_food_id": null,
             "grams_per_each": null,
             "grams_per_ml": null,
-            "id": "{{id:2}}",
+            "id": "{{id:upsert_food#1/0}}",
             "kind": "food",
             "name": "Greek yogurt",
             "nutrition_source": null,
@@ -63,7 +63,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:merge_foods#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -88,7 +88,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:2}}",
+                      "id": "{{id:upsert_food#1/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -142,7 +142,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:2}}",
+                      "id": "{{id:upsert_food#1/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -198,7 +198,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:upsert_food#2/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -252,7 +252,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:upsert_food#2/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -290,7 +290,7 @@
                   {
                     "after": {
                       "alias": "greek yoghurt",
-                      "food_id": "{{id:2}}",
+                      "food_id": "{{id:upsert_food#1/0}}",
                       "household_id": "00000000-0000-4000-8000-020000000001"
                     },
                     "op": "inserted",
@@ -336,7 +336,7 @@
           "inserted": [
             {
               "alias": "greek yoghurt",
-              "food_id": "{{id:2}}",
+              "food_id": "{{id:upsert_food#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001"
             }
           ]
@@ -350,7 +350,7 @@
                   "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:upsert_food#2/0}}"
             }
           ]
         },
@@ -360,7 +360,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:merge_foods#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "merge_foods",
@@ -412,7 +412,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:merge_foods#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "merge_foods",
@@ -438,8 +438,8 @@
     },
     {
       "args": {
-        "drop_id": "{{id:1}}",
-        "keep_id": "{{id:2}}"
+        "drop_id": "{{id:upsert_food#7/0}}",
+        "keep_id": "{{id:upsert_food#6/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -470,7 +470,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:3}}",
+              "id": "{{id:merge_foods#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "merge_foods",
@@ -493,8 +493,8 @@
     },
     {
       "args": {
-        "drop_id": "{{id:1}}",
-        "keep_id": "{{id:2}}"
+        "drop_id": "{{id:upsert_food#7/0}}",
+        "keep_id": "{{id:upsert_food#6/0}}"
       },
       "as": "member",
       "envelope": {
@@ -511,7 +511,7 @@
         "result": {
           "content": [
             {
-              "text": "Merged into Parity pickle A [food_id: {{id:2}}] The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Merged into Parity pickle A [food_id: {{id:upsert_food#6/0}}] The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ],
@@ -533,7 +533,7 @@
             "generic_food_id": null,
             "grams_per_each": null,
             "grams_per_ml": null,
-            "id": "{{id:2}}",
+            "id": "{{id:upsert_food#6/0}}",
             "kind": "food",
             "name": "Parity pickle A",
             "nutrition_source": null,
@@ -554,7 +554,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:merge_foods#4/0}}",
               "member_id": "00000000-0000-4000-8000-010000000003",
               "snapshot": {
                 "changes": [
@@ -579,7 +579,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:2}}",
+                      "id": "{{id:upsert_food#6/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -633,7 +633,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:2}}",
+                      "id": "{{id:upsert_food#6/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -689,7 +689,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:upsert_food#7/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -743,7 +743,7 @@
                       "grams_per_each": null,
                       "grams_per_ml": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:upsert_food#7/0}}",
                       "ingredients_analysis_tags": null,
                       "kind": "food",
                       "labels_tags": null,
@@ -781,7 +781,7 @@
                   {
                     "after": {
                       "alias": "parity pickle b",
-                      "food_id": "{{id:2}}",
+                      "food_id": "{{id:upsert_food#6/0}}",
                       "household_id": "00000000-0000-4000-8000-020000000001"
                     },
                     "op": "inserted",
@@ -817,7 +817,7 @@
                       "display_name": "Olives",
                       "food_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:set_household_rules#1/2}}",
                       "user_id": "00000000-0000-4000-8000-010000000001"
                     },
                     "op": "updated",
@@ -826,7 +826,7 @@
                       "display_name": "Olives",
                       "food_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:set_household_rules#1/2}}",
                       "user_id": "00000000-0000-4000-8000-010000000001"
                     },
                     "table": "member_dislikes"
@@ -837,7 +837,7 @@
                       "display_name": "Raisins",
                       "food_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:5}}",
+                      "id": "{{id:set_household_rules#5/1}}",
                       "user_id": "00000000-0000-4000-8000-010000000003"
                     },
                     "op": "updated",
@@ -846,7 +846,7 @@
                       "display_name": "Raisins",
                       "food_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:5}}",
+                      "id": "{{id:set_household_rules#5/1}}",
                       "user_id": "00000000-0000-4000-8000-010000000003"
                     },
                     "table": "member_dislikes"
@@ -867,7 +867,7 @@
           "inserted": [
             {
               "alias": "parity pickle b",
-              "food_id": "{{id:2}}",
+              "food_id": "{{id:upsert_food#6/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001"
             }
           ]
@@ -881,7 +881,7 @@
                   "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:upsert_food#7/0}}"
             }
           ]
         },
@@ -891,7 +891,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:6}}",
+              "id": "{{id:merge_foods#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "merge_foods",

@@ -15,6 +15,7 @@ dependencies = [
     "argon2-cffi>=25.1.0,<26",
     "bcrypt>=5.0.0,<6",
     "httpx>=0.29.0,<0.30",
+    "tzdata==2026.1",
 ]
 
 [dependency-groups]

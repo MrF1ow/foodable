@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { makeNormalizer } from "./normalize.js";
+import { makeNormalizer, mintedIds } from "./normalize.js";
 
 // A Monday, 09:00 in New York (UTC-5).
 const INSTANT = "2026-11-30T14:00:00.000Z";
@@ -34,6 +34,42 @@ describe("ids", () => {
     test("masking mode names no number, so rows can be sorted before they are numbered", () => {
         const n = makeNormalizer(INSTANT, { numberIds: false });
         expect(n.text("11111111-1111-4111-8111-111111111111")).toBe("{{id}}");
+    });
+});
+
+describe("ids a recorded call minted", () => {
+    // Calls 0, 1 and 2 of a recording. Each id below is the one that call's seam
+    // mints, worked out apart from the code: Python's uuid5 over the parity
+    // namespace for newId, md5 with its 13th digit zeroed for the SQL default.
+    const minted = mintedIds(["log_water#1", "get_water#1", "log_weight#1"]);
+    const NEW_1_0 = "ab21511a-e4ce-5ddb-9f7b-30d33a2c5c06"; // uuid5 "1#0"
+    const NEW_1_1 = "47272c2c-d95d-54f9-90ce-e7bd0f529471"; // uuid5 "1#1"
+    const NEW_2_0 = "088743c0-de55-532d-b343-101a156869c9"; // uuid5 "2#0"
+    const SQL_2_1 = "19055251-3f59-04c2-fa58-7f2bfadfbab7"; // md5 "2#1"
+    const MADE_UP = "11111111-1111-4111-8111-111111111111";
+
+    test("an id is named by the call that minted it and its ordinal in any later call", () => {
+        const n = makeNormalizer(INSTANT, { minted: { ids: minted, upTo: 2 } });
+        expect(n.text(`${NEW_1_1} ${NEW_1_0} ${NEW_2_0} ${SQL_2_1}`)).toBe(
+            "{{id:get_water#1/1}} {{id:get_water#1/0}} {{id:log_weight#1/0}} {{id:log_weight#1/db1}}",
+        );
+    });
+
+    test("a made-up id or one a later call mints is numbered so it never reads as a minted one", () => {
+        const n = makeNormalizer(INSTANT, { minted: { ids: minted, upTo: 1 } });
+        expect(n.text(`${NEW_2_0} ${MADE_UP} ${NEW_1_0}`)).toBe(
+            "{{id:1}} {{id:2}} {{id:get_water#1/0}}",
+        );
+    });
+
+    test("a mask names a minted id and no other so rows sort one way in every era", () => {
+        const n = makeNormalizer(INSTANT, {
+            numberIds: false,
+            minted: { ids: minted, upTo: 2 },
+        });
+        expect(n.text(`${NEW_1_0} ${MADE_UP}`)).toBe(
+            "{{id:get_water#1/0}} {{id}}",
+        );
     });
 });
 
@@ -185,6 +221,12 @@ describe("clock values", () => {
         expect(n().text(`import:${"c".repeat(64)}:2`)).toBe(
             "import:{{digest}}:2",
         );
+    });
+
+    test("with rawDigests a derived key keeps its digest so a wrong derivation shows", () => {
+        const raw = makeNormalizer(INSTANT, { rawDigests: true });
+        const key = `auto:${"b".repeat(64)}`;
+        expect(raw.text(key)).toBe(key);
     });
 
     test("two instants a whole number of days apart give the same text", () => {

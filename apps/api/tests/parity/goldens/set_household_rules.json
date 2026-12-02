@@ -58,7 +58,7 @@
               "display_name": "Olives",
               "food_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:set_household_rules#1/2}}",
               "user_id": "00000000-0000-4000-8000-010000000001"
             }
           ]
@@ -69,7 +69,7 @@
               "body": "No dairy after 8pm",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:set_household_rules#1/1}}",
               "sort_order": 2,
               "user_id": "00000000-0000-4000-8000-010000000001"
             }
@@ -81,7 +81,7 @@
               "body": "Buy eggs in 5 dozen packs",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:set_household_rules#1/0}}",
               "sort_order": 1,
               "store_id": "00000000-0000-4000-8000-030000000001"
             }
@@ -93,7 +93,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:set_household_rules#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_household_rules",
@@ -173,7 +173,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_household_rules#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_household_rules",
@@ -236,7 +236,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_household_rules#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_household_rules",
@@ -304,7 +304,7 @@
               "body": "Admin's rule",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:set_household_rules#4/0}}",
               "sort_order": 2,
               "store_id": "00000000-0000-4000-8000-030000000001"
             }
@@ -316,7 +316,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:set_household_rules#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_household_rules",
@@ -390,7 +390,7 @@
               "display_name": "Raisins",
               "food_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:set_household_rules#5/1}}",
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
           ]
@@ -401,7 +401,7 @@
               "body": "Mia: no late snacks",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:set_household_rules#5/0}}",
               "sort_order": 0,
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
@@ -413,7 +413,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:set_household_rules#5/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_household_rules",
@@ -488,7 +488,7 @@
               "body": "Mia: oats on Mondays",
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:set_household_rules#6/0}}",
               "sort_order": 1,
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
@@ -500,7 +500,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:set_household_rules#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_household_rules",
@@ -519,6 +519,468 @@
               "$id": [
                 "user",
                 3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "store_rules": [
+          {
+            "body": "hi",
+            "store_id": "x"
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_household_rules#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to list store rules: invalid input syntax for type uuid: \"x\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:set_household_rules#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "store_rules": [
+          {
+            "body": "hi",
+            "store_id": "x"
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "store_rules": [
+          {
+            "body": "hi",
+            "store_id": "00000000-0000-4000-8000-06000001869f"
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_household_rules#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to add store rule: insert or update on table \"store_rules\" violates foreign key constraint \"store_rules_store_id_fkey\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:set_household_rules#8/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "store_rules": [
+          {
+            "body": "hi",
+            "store_id": {
+              "$id": [
+                "food",
+                99999
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "person": [
+          {
+            "rules": [
+              "no\u0000nuts"
+            ],
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_household_rules#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to add person rule: invalid byte sequence for encoding \"UTF8\": 0x00",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:set_household_rules#9/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "person": [
+          {
+            "rules": [
+              "no\u0000nuts"
+            ],
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "person": [
+          {
+            "dislikes": [
+              "Pea\ud800",
+              "Pea\udc00"
+            ],
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_household_rules#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Stored 2 dislike(s).",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "added": {
+              "allergens": 0,
+              "dislikes": 2,
+              "person_rules": 0,
+              "store_rules": 0
+            }
+          }
+        }
+      },
+      "rows": {
+        "member_dislikes": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Pea�",
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_household_rules#10/0}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Pea�",
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_household_rules#10/1}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_household_rules#10/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "person": [
+          {
+            "dislikes": [
+              "Pea\ud800",
+              "Pea\udc00"
+            ],
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "person": [
+          {
+            "dislikes": [
+              "Bean�"
+            ],
+            "rules": [
+              "Rule\ud800"
+            ],
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_household_rules#11",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Stored 1 person rule(s), 1 dislike(s).",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "added": {
+              "allergens": 0,
+              "dislikes": 1,
+              "person_rules": 1,
+              "store_rules": 0
+            }
+          }
+        }
+      },
+      "rows": {
+        "member_dislikes": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Bean�",
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_household_rules#11/1}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "person_rules": {
+          "inserted": [
+            {
+              "body": "Rule�",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_household_rules#11/0}}",
+              "sort_order": 3,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_household_rules#11/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "person": [
+          {
+            "dislikes": [
+              "Bean�"
+            ],
+            "rules": [
+              "Rule\ud800"
+            ],
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "person": [
+          {
+            "dislikes": [
+              "Bean\udfff"
+            ],
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          }
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_household_rules#12",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Stored 1 dislike(s).",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "added": {
+              "allergens": 0,
+              "dislikes": 1,
+              "person_rules": 0,
+              "store_rules": 0
+            }
+          }
+        }
+      },
+      "rows": {
+        "member_dislikes": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Bean�",
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_household_rules#12/0}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_household_rules#12/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "person": [
+          {
+            "dislikes": [
+              "Bean\udfff"
+            ],
+            "user_id": {
+              "$id": [
+                "user",
+                1
               ]
             }
           }

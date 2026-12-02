@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:add_fridge_item#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Deleted fridge item {{id:1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Deleted fridge item {{id:add_fridge_item#1/0}}. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -33,7 +33,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_fridge_item#1/1}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -44,9 +44,9 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "display_name": "Greek yogurt",
                       "expires_on": null,
-                      "food_id": "{{id:3}}",
+                      "food_id": "{{id:upsert_food#1/0}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:add_fridge_item#1/0}}",
                       "kind": "food",
                       "location_id": "00000000-0000-4000-8000-050000000001",
                       "opened_on": null,
@@ -61,11 +61,11 @@
                       "actor_user_id": null,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "delta": -100,
-                      "food_id": "{{id:3}}",
+                      "food_id": "{{id:upsert_food#1/0}}",
                       "fridge_item_id": null,
                       "grocery_line_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:update_fridge_item#1/0}}",
                       "meal_id": null,
                       "reason": "adjust",
                       "recipe_id": null,
@@ -76,11 +76,11 @@
                       "actor_user_id": null,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "delta": -100,
-                      "food_id": "{{id:3}}",
-                      "fridge_item_id": "{{id:1}}",
+                      "food_id": "{{id:upsert_food#1/0}}",
+                      "fridge_item_id": "{{id:add_fridge_item#1/0}}",
                       "grocery_line_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:update_fridge_item#1/0}}",
                       "meal_id": null,
                       "reason": "adjust",
                       "recipe_id": null,
@@ -93,11 +93,11 @@
                       "actor_user_id": null,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "delta": 500,
-                      "food_id": "{{id:3}}",
+                      "food_id": "{{id:upsert_food#1/0}}",
                       "fridge_item_id": null,
                       "grocery_line_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:5}}",
+                      "id": "{{id:add_fridge_item#1/1}}",
                       "meal_id": null,
                       "reason": "adjust",
                       "recipe_id": null,
@@ -108,11 +108,11 @@
                       "actor_user_id": null,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "delta": 500,
-                      "food_id": "{{id:3}}",
-                      "fridge_item_id": "{{id:1}}",
+                      "food_id": "{{id:upsert_food#1/0}}",
+                      "fridge_item_id": "{{id:add_fridge_item#1/0}}",
                       "grocery_line_id": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:5}}",
+                      "id": "{{id:add_fridge_item#1/1}}",
                       "meal_id": null,
                       "reason": "adjust",
                       "recipe_id": null,
@@ -124,9 +124,9 @@
                 "ledger": [
                   {
                     "delta": -400,
-                    "food_id": "{{id:3}}",
+                    "food_id": "{{id:upsert_food#1/0}}",
                     "fridge_item_id": null,
-                    "id": "{{id:6}}",
+                    "id": "{{id:delete_fridge_item#1/0}}",
                     "unit": "g"
                   }
                 ],
@@ -148,9 +148,9 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Greek yogurt",
               "expires_on": null,
-              "food_id": "{{id:3}}",
+              "food_id": "{{id:upsert_food#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_fridge_item#1/0}}",
               "kind": "food",
               "location_id": "00000000-0000-4000-8000-050000000001",
               "opened_on": null,
@@ -166,11 +166,11 @@
               "actor_user_id": null,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "delta": -400,
-              "food_id": "{{id:3}}",
+              "food_id": "{{id:upsert_food#1/0}}",
               "fridge_item_id": null,
               "grocery_line_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:6}}",
+              "id": "{{id:delete_fridge_item#1/0}}",
               "meal_id": null,
               "reason": "adjust",
               "recipe_id": null,
@@ -181,20 +181,20 @@
             {
               "changes": {
                 "fridge_item_id": [
-                  "{{id:1}}",
+                  "{{id:add_fridge_item#1/0}}",
                   null
                 ]
               },
-              "key": "{{id:5}}"
+              "key": "{{id:add_fridge_item#1/1}}"
             },
             {
               "changes": {
                 "fridge_item_id": [
-                  "{{id:1}}",
+                  "{{id:add_fridge_item#1/0}}",
                   null
                 ]
               },
-              "key": "{{id:4}}"
+              "key": "{{id:update_fridge_item#1/0}}"
             }
           ]
         },
@@ -204,7 +204,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:7}}",
+              "id": "{{id:delete_fridge_item#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_fridge_item",
@@ -252,7 +252,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_fridge_item#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_fridge_item",
@@ -303,7 +303,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_fridge_item#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_fridge_item",
@@ -354,7 +354,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_fridge_item#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_fridge_item",

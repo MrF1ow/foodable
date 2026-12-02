@@ -20,11 +20,14 @@ from mcp_types import TextContent
 from pydantic import BaseModel, ConfigDict
 from starlette.requests import Request
 
+from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.errors import ApiError, Code, problem_body, validation_text
+from foodable_api.core.guard import ToolCaller
 from foodable_api.core.mcp import (
     McpViewer,
     RecordedTool,
     ViewerResolver,
+    current_caller,
     load_tool_schemas,
 )
 from foodable_api.main import create_app
@@ -532,6 +535,59 @@ async def test_two_callers_of_different_kinds_at_once_are_each_judged_by_their_o
     assert [bool(o.get("isError")) for o in outcomes] == [True, False] * 5
 
 
+async def test_a_handler_reads_the_caller_of_its_own_call() -> None:
+    """``current_caller`` is the resolved viewer's actor and OAuth app, per call."""
+    seen: list[ToolCaller] = []
+
+    async def handler(_: GetWaterArgs) -> str:
+        seen.append(current_caller())
+        return "ok"
+
+    async def resolver(request: Request) -> McpViewer:
+        who = request.headers.get("x-test-who", "")
+        if who == "household":
+            return McpViewer(kind="household", actor=HouseholdActor("h1"))
+        return McpViewer(kind="user", actor=UserActor(who, "h1"), client="Claude")
+
+    app = create_app(
+        make_settings(), domains=[get_water_domain(handler)], viewer_resolver=resolver
+    )
+    async with serving(app) as client:
+        for who, args in (("u1", {}), ("household", {"user_id": "u1"}), ("u2", {})):
+            await result(
+                client,
+                "tools/call",
+                {"name": "get_water", "arguments": args},
+                era=ERAS[0],
+                headers={"x-test-who": who},
+            )
+    assert seen == [
+        ToolCaller(UserActor("u1", "h1"), "Claude"),
+        ToolCaller(HouseholdActor("h1"), None),
+        ToolCaller(UserActor("u2", "h1"), "Claude"),
+    ]
+
+
+async def test_a_call_with_no_caller_is_refused_as_an_unknown_bearer() -> None:
+    """A viewer with no actor (no token, or one that names nobody) never reaches a
+    handler that needs a caller."""
+
+    async def handler(_: GetWaterArgs) -> str:
+        current_caller()
+        return "unreachable"
+
+    app = create_app(make_settings(), domains=[get_water_domain(handler)])
+    async with serving(app) as client:
+        called = await result(
+            client,
+            "tools/call",
+            {"name": "get_water", "arguments": {}},
+            era=ERAS[0],
+        )
+    assert called["isError"] is True
+    assert called["content"][0]["text"] == "Error: Sign in required"
+
+
 @pytest.mark.parametrize("era", ERAS)
 async def test_several_refused_arguments_are_listed_in_order_joined_by_a_comma(
     era: str,
@@ -552,8 +608,8 @@ def test_every_recorded_argument_refusal_has_the_form_core_writes() -> None:
         for tool, call_id, result in recorded_tool_errors()
         if str(result["content"][0]["text"]).startswith("Input validation error")  # pyright: ignore[reportIndexIssue, reportUnknownArgumentType]
     ]
-    # The recording holds 25; fewer would mean the goldens were thinned out.
-    assert len(refusals) == 25
+    # The recording holds 32; fewer would mean the goldens were thinned out.
+    assert len(refusals) == 32
     for tool, call_id, text in refusals:
         shape = validation_shape(text)
         assert shape is not None, call_id
@@ -707,3 +763,22 @@ async def test_the_parse_helper_reads_both_reply_shapes() -> None:
     assert sse_reply.headers["content-type"].startswith("text/event-stream")
     assert parse_body(json_reply)["result"]["tools"]
     assert parse_body(sse_reply)["result"]["tools"]
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_a_success_carries_no_is_error_as_the_typescript_server_sends_it(
+    era: str,
+) -> None:
+    """The TypeScript SDK leaves ``isError`` out of a successful result and P2
+    recorded it so; an error still says ``isError: true``."""
+
+    async def handler(_: GetWaterArgs) -> str:
+        return "fine"
+
+    app = create_app(make_settings(), domains=[get_water_domain(handler)])
+    async with serving(app) as client:
+        called = await call_tool(client, era, "get_water", {})
+        refused = await call_tool(client, era, "get_water", {"date": 5})
+    assert "isError" not in called, called
+    assert called["content"] == [{"type": "text", "text": "fine"}]
+    assert refused["isError"] is True

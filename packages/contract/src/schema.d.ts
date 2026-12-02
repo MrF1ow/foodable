@@ -72,6 +72,231 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/profiles/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in person's settings */
+        get: operations["profile_get_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change some of the signed-in person's settings */
+        patch: operations["profile_update_profile"];
+        trace?: never;
+    };
+    "/api/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The household's store rules and each member's rules */
+        get: operations["rules_get_household_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/members/{user_id}/allergens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an allergen for a member */
+        post: operations["rules_create_allergen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/members/{user_id}/dislikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a food a member dislikes */
+        post: operations["rules_create_dislike"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/members/{user_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a rule for a member */
+        post: operations["rules_create_person_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/members/{user_id}/{kind}/{row_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove one of a member's rules, allergens or dislikes */
+        delete: operations["rules_delete_person_row"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/stores/{store_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a rule to one of the household's stores (owner or admin) */
+        post: operations["rules_create_store_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which kinds of notification the signed-in person gets */
+        get: operations["settings_list_notification_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/notification-settings/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn one kind of notification on or off for the signed-in person */
+        put: operations["settings_update_notification_setting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/water/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Water for one local day (today by default) or a range of days */
+        get: operations["water_list_entries"];
+        put?: never;
+        /** Log water for the signed-in person */
+        post: operations["water_create_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/water/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of the signed-in person's water entries */
+        delete: operations["water_delete_entry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weight/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weigh-ins for one local day (today by default) or a range of days */
+        get: operations["weight_list_entries"];
+        put?: never;
+        /** Log a weigh-in for the signed-in person */
+        post: operations["weight_create_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weight/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of the signed-in person's weigh-ins */
+        delete: operations["weight_delete_entry"];
+        options?: never;
+        head?: never;
+        /** Change one of the signed-in person's weigh-ins */
+        patch: operations["weight_update_entry"];
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -196,6 +421,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * Allergen
+         * @description A person's allergen as written (``member_allergens``).
+         */
+        Allergen: {
+            allergen: components["schemas"]["AllergenCode"];
+            /** Household Id */
+            household_id: string;
+            /** Id */
+            id: string;
+            /** Other Label */
+            other_label: string | null;
+            /** User Id */
+            user_id: string;
+        };
+        /** @enum {string} */
+        AllergenCode:
+            | "peanut"
+            | "tree_nut"
+            | "milk"
+            | "egg"
+            | "wheat"
+            | "soy"
+            | "fish"
+            | "shellfish"
+            | "sesame"
+            | "other";
+        /** AllergenCreate */
+        AllergenCreate: {
+            allergen: components["schemas"]["AllergenCode"];
+            other_label?: components["schemas"]["PostgresText"] | null;
+        };
+        /** AllergenOut */
+        AllergenOut: {
+            allergen: components["schemas"]["AllergenCode"];
+            /** Other Label */
+            other_label: string | null;
+        };
+        Boolean: boolean;
+        /**
          * Code
          * @description Every error the api can report. Codes are snake_case; the value is the name.
          * @enum {string}
@@ -225,6 +489,24 @@ export interface components {
             | "login_session_expired"
             | "no_household"
             | "unknown_flag";
+        /**
+         * Dislike
+         * @description A food a person dislikes, as written (``member_dislikes``).
+         */
+        Dislike: {
+            /** Display Name */
+            display_name: string;
+            /** Household Id */
+            household_id: string;
+            /** Id */
+            id: string;
+            /** User Id */
+            user_id: string;
+        };
+        /** DislikeCreate */
+        DislikeCreate: {
+            display_name: components["schemas"]["PostgresText"];
+        };
         /** FlagList */
         FlagList: {
             /** Flags */
@@ -267,6 +549,22 @@ export interface components {
             /** Value */
             value: boolean;
         };
+        /** HouseholdRules */
+        HouseholdRules: {
+            /** Person */
+            person: components["schemas"]["PersonRulesOut"][];
+            /** Store Rules */
+            store_rules: components["schemas"]["StoreRuleOut"][];
+        };
+        /** @enum {string} */
+        Kind:
+            | "allergens"
+            | "food_expiring"
+            | "running_low"
+            | "weigh_in_due"
+            | "recipe_changes"
+            | "week_plan_changes"
+            | "new_usuals";
         /** LoginSessionCreated */
         LoginSessionCreated: {
             /** Id */
@@ -329,6 +627,58 @@ export interface components {
             next?: string | null;
         };
         /**
+         * NotificationSetting
+         * @description What a person gets for one kind: the default unless they chose.
+         */
+        NotificationSetting: {
+            /** Can Turn Off */
+            can_turn_off: boolean;
+            /** Enabled */
+            enabled: boolean;
+            kind: components["schemas"]["Kind"];
+            /** Label */
+            label: string;
+        };
+        /** NotificationSettingUpdate */
+        NotificationSettingUpdate: {
+            enabled: components["schemas"]["Boolean"];
+        };
+        /** NotificationSettings */
+        NotificationSettings: {
+            /** Settings */
+            settings: components["schemas"]["NotificationSetting"][];
+        };
+        /**
+         * PersonRule
+         * @description A person's rule as written (``person_rules``).
+         */
+        PersonRule: {
+            /** Body */
+            body: string;
+            /** Household Id */
+            household_id: string;
+            /** Id */
+            id: string;
+            /** Sort Order */
+            sort_order: number;
+            /** User Id */
+            user_id: string;
+        };
+        /** PersonRulesOut */
+        PersonRulesOut: {
+            /** Allergens */
+            allergens: components["schemas"]["AllergenOut"][];
+            /** Dislikes */
+            dislikes: string[];
+            /** Display Name */
+            display_name: string;
+            /** Rules */
+            rules: components["schemas"]["RuleBody"][];
+            /** User Id */
+            user_id: string;
+        };
+        PostgresText: string;
+        /**
          * Problem
          * @description The body of every error answer: RFC 9457 plus our stable ``code``.
          */
@@ -357,12 +707,63 @@ export interface components {
             /** Path */
             path: string;
         };
+        /**
+         * ProfileOut
+         * @description A person's settings; each reads its default while unset.
+         */
+        ProfileOut: {
+            /** Alcohol Tracking Enabled */
+            alcohol_tracking_enabled: boolean;
+            /** Hidden Nutrients */
+            hidden_nutrients: ("fiber" | "sugar" | "caffeine")[];
+            /** Preferred Drink Unit */
+            preferred_drink_unit: ("us" | "uk") | null;
+            /** Preferred Weight Unit */
+            preferred_weight_unit: ("kg" | "lb") | null;
+            /** Theme */
+            theme: ("light" | "dark") | null;
+            /** Timezone */
+            timezone: string | null;
+            /** User Id */
+            user_id: string;
+            /** Widgets Enabled */
+            widgets_enabled: boolean;
+        };
+        /**
+         * ProfileUpdate
+         * @description The settings to change; a field left out is kept, ``null`` clears one that
+         *     may be cleared.
+         */
+        ProfileUpdate: {
+            alcohol_tracking_enabled?: components["schemas"]["Boolean"] | null;
+            /** Hidden Nutrients */
+            hidden_nutrients?: ("fiber" | "sugar" | "caffeine")[] | null;
+            /** Preferred Drink Unit */
+            preferred_drink_unit?: ("us" | "uk") | null;
+            /** Preferred Weight Unit */
+            preferred_weight_unit?: ("kg" | "lb") | null;
+            /** Theme */
+            theme?: ("light" | "dark") | null;
+            timezone?: components["schemas"]["PostgresText"] | null;
+            widgets_enabled?: components["schemas"]["Boolean"] | null;
+        };
         /** Ready */
         Ready: {
             /** Migration */
             migration: string;
             /** Status */
             status: string;
+        };
+        /** RuleBody */
+        RuleBody: {
+            /** Body */
+            body: string;
+            /** Id */
+            id: string;
+        };
+        /** RuleCreate */
+        RuleCreate: {
+            body: components["schemas"]["PostgresText"];
         };
         /**
          * SignInForm
@@ -438,6 +839,133 @@ export interface components {
              * @default null
              */
             session_id: string | null;
+        };
+        /**
+         * StoreRule
+         * @description A store rule as written (``store_rules``).
+         */
+        StoreRule: {
+            /** Body */
+            body: string;
+            /** Household Id */
+            household_id: string;
+            /** Id */
+            id: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Store Id */
+            store_id: string;
+        };
+        /** StoreRuleOut */
+        StoreRuleOut: {
+            /** Body */
+            body: string;
+            /** Id */
+            id: string;
+            /** Store Id */
+            store_id: string;
+            /** Store Name */
+            store_name: string;
+        };
+        /** WaterCreate */
+        WaterCreate: {
+            /** Amount Ml */
+            amount_ml: number;
+            idempotency_key?: components["schemas"]["PostgresText"] | null;
+            logged_at?: components["schemas"]["PostgresText"] | null;
+            notes?: components["schemas"]["PostgresText"] | null;
+        };
+        /**
+         * WaterDay
+         * @description A person's water for one local day, or a range of days, a page at a time:
+         *     ``total_ml`` is the whole range's, ``next_cursor`` is set while entries
+         *     follow.
+         */
+        WaterDay: {
+            /** End */
+            end: string;
+            /** Entries */
+            entries: components["schemas"]["WaterEntry"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Start */
+            start: string;
+            /** Total Ml */
+            total_ml: number;
+        };
+        /** WaterEntry */
+        WaterEntry: {
+            /** Amount Ml */
+            amount_ml: number;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string | null;
+            /** Logged At */
+            logged_at: string;
+            /** Notes */
+            notes: string | null;
+            /** User Id */
+            user_id: string;
+        };
+        /** WeightCreate */
+        WeightCreate: {
+            idempotency_key?: components["schemas"]["PostgresText"] | null;
+            logged_at?: components["schemas"]["PostgresText"] | null;
+            notes?: components["schemas"]["PostgresText"] | null;
+            /** Unit */
+            unit?: ("kg" | "lb") | null;
+            /** Weight */
+            weight: number;
+        };
+        /** WeightEntry */
+        WeightEntry: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string | null;
+            /** Logged At */
+            logged_at: string;
+            /** Notes */
+            notes: string | null;
+            /** User Id */
+            user_id: string;
+            /** Weight G */
+            weight_g: number;
+        };
+        /**
+         * WeightList
+         * @description A person's weigh-ins for one local day, or a range of days, with the unit
+         *     they read weights in (their preference, else kg), a page at a time:
+         *     ``next_cursor`` is set while entries follow.
+         */
+        WeightList: {
+            /** End */
+            end: string;
+            /** Entries */
+            entries: components["schemas"]["WeightEntry"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Start */
+            start: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "kg" | "lb";
+        };
+        /** WeightUpdate */
+        WeightUpdate: {
+            logged_at?: components["schemas"]["PostgresText"] | null;
+            notes?: components["schemas"]["PostgresText"] | null;
+            /** Unit */
+            unit?: ("kg" | "lb") | null;
+            /** Weight */
+            weight?: number;
         };
     };
     responses: never;
@@ -597,6 +1125,919 @@ export interface operations {
             };
             /** @description Sign in required */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    profile_get_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    profile_update_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_get_household_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdRules"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_create_allergen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllergenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Allergen"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_create_dislike: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DislikeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dislike"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_create_person_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonRule"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_delete_person_row: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                kind: "rules" | "allergens" | "dislikes";
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_create_store_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreRule"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    settings_list_notification_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    settings_update_notification_setting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind:
+                    | "allergens"
+                    | "food_expiring"
+                    | "running_low"
+                    | "weigh_in_due"
+                    | "recipe_changes"
+                    | "week_plan_changes"
+                    | "new_usuals";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSetting"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    water_list_entries: {
+        parameters: {
+            query?: {
+                date?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterDay"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    water_create_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaterCreate"];
+            };
+        };
+        responses: {
+            /** @description Already logged: an idempotent replay found this entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterEntry"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterEntry"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    water_delete_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    weight_list_entries: {
+        parameters: {
+            query?: {
+                date?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    weight_create_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightCreate"];
+            };
+        };
+        responses: {
+            /** @description Already logged: an idempotent replay found this entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    weight_delete_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    weight_update_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

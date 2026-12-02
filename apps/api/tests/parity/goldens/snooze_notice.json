@@ -39,7 +39,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:snooze_notice#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -126,7 +126,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:snooze_notice#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "snooze_notice",
@@ -181,7 +181,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "invalid_date_format",
-              "id": "{{id:1}}",
+              "id": "{{id:snooze_notice#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "snooze_notice",
@@ -234,7 +234,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:1}}",
+              "id": "{{id:snooze_notice#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "snooze_notice",
@@ -292,7 +292,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:snooze_notice#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "snooze_notice",
@@ -347,7 +347,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:snooze_notice#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "snooze_notice",
@@ -423,7 +423,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:snooze_notice#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "snooze_notice",
@@ -446,7 +446,7 @@
     },
     {
       "args": {
-        "notification_id": "{{id:1}}",
+        "notification_id": "{{id:list_notices#1/18}}",
         "until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}"
       },
       "as": "admin",
@@ -483,7 +483,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:snooze_notice#7/0}}",
               "member_id": "00000000-0000-4000-8000-010000000002",
               "snapshot": {
                 "changes": [
@@ -495,7 +495,7 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:3}}",
+                      "id": "{{id:list_notices#1/20}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
                       "payload": {
@@ -528,7 +528,7 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:3}}",
+                      "id": "{{id:list_notices#1/20}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
                       "payload": {
@@ -563,7 +563,7 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:list_notices#1/19}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
                       "payload": {
@@ -596,7 +596,7 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:4}}",
+                      "id": "{{id:list_notices#1/19}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
                       "payload": {
@@ -631,7 +631,7 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:list_notices#1/18}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
                       "payload": {
@@ -664,7 +664,7 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:list_notices#1/18}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
                       "payload": {
@@ -716,7 +716,7 @@
                   "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
                 ]
               },
-              "key": "{{id:1}}"
+              "key": "{{id:list_notices#1/18}}"
             },
             {
               "changes": {
@@ -729,7 +729,7 @@
                   "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
                 ]
               },
-              "key": "{{id:4}}"
+              "key": "{{id:list_notices#1/19}}"
             },
             {
               "changes": {
@@ -742,7 +742,7 @@
                   "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
                 ]
               },
-              "key": "{{id:3}}"
+              "key": "{{id:list_notices#1/20}}"
             }
           ]
         },
@@ -752,7 +752,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:5}}",
+              "id": "{{id:snooze_notice#7/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "snooze_notice",

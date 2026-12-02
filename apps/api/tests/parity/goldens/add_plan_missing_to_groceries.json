@@ -17,7 +17,7 @@
         "result": {
           "content": [
             {
-              "text": "Added 3 to the grocery list: Olive oil [id: {{id:1}}] [food_id: 00000000-0000-4000-8000-060000000008] [store_id: 00000000-0000-4000-8000-030000000002], Spinach [id: {{id:2}}] [food_id: 00000000-0000-4000-8000-060000000005] [store_id: 00000000-0000-4000-8000-030000000002], Pasta [id: {{id:3}}] [food_id: 00000000-0000-4000-8000-060000000006] [store_id: 00000000-0000-4000-8000-030000000002].\nAlready on the list: Flour [id: {{id:4}}] [food_id: 00000000-0000-4000-8000-060000000009], Canned tomatoes [id: 00000000-0000-4000-8000-080000000005] [food_id: 00000000-0000-4000-8000-060000000007].",
+              "text": "Added 3 to the grocery list: Olive oil [id: {{id:add_plan_missing_to_groceries#1/0}}] [food_id: 00000000-0000-4000-8000-060000000008] [store_id: 00000000-0000-4000-8000-030000000002], Spinach [id: {{id:add_plan_missing_to_groceries#1/1}}] [food_id: 00000000-0000-4000-8000-060000000005] [store_id: 00000000-0000-4000-8000-030000000002], Pasta [id: {{id:add_plan_missing_to_groceries#1/2}}] [food_id: 00000000-0000-4000-8000-060000000006] [store_id: 00000000-0000-4000-8000-030000000002].\nAlready on the list: Flour [id: {{id:add_grocery_line#2/0}}] [food_id: 00000000-0000-4000-8000-060000000009], Canned tomatoes [id: 00000000-0000-4000-8000-080000000005] [food_id: 00000000-0000-4000-8000-060000000007].",
               "type": "text"
             }
           ],
@@ -27,7 +27,7 @@
                 "amount": 19.4,
                 "display_name": "Olive oil",
                 "food_id": "00000000-0000-4000-8000-060000000008",
-                "line_id": "{{id:1}}",
+                "line_id": "{{id:add_plan_missing_to_groceries#1/0}}",
                 "note": null,
                 "store_id": "00000000-0000-4000-8000-030000000002",
                 "unit": "ml"
@@ -36,7 +36,7 @@
                 "amount": 37.5,
                 "display_name": "Spinach",
                 "food_id": "00000000-0000-4000-8000-060000000005",
-                "line_id": "{{id:2}}",
+                "line_id": "{{id:add_plan_missing_to_groceries#1/1}}",
                 "note": null,
                 "store_id": "00000000-0000-4000-8000-030000000002",
                 "unit": "g"
@@ -45,7 +45,7 @@
                 "amount": 100,
                 "display_name": "Pasta",
                 "food_id": "00000000-0000-4000-8000-060000000006",
-                "line_id": "{{id:3}}",
+                "line_id": "{{id:add_plan_missing_to_groceries#1/2}}",
                 "note": null,
                 "store_id": "00000000-0000-4000-8000-030000000002",
                 "unit": "g"
@@ -54,7 +54,7 @@
             "on_list": [
               {
                 "display_name": "Flour",
-                "existing_line_id": "{{id:4}}",
+                "existing_line_id": "{{id:add_grocery_line#2/0}}",
                 "food_id": "00000000-0000-4000-8000-060000000009"
               },
               {
@@ -78,7 +78,7 @@
               "display_name": "Pasta",
               "food_id": "00000000-0000-4000-8000-060000000006",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:add_plan_missing_to_groceries#1/2}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000004",
@@ -95,7 +95,7 @@
               "display_name": "Olive oil",
               "food_id": "00000000-0000-4000-8000-060000000008",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_plan_missing_to_groceries#1/0}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000004",
@@ -112,7 +112,7 @@
               "display_name": "Spinach",
               "food_id": "00000000-0000-4000-8000-060000000005",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:add_plan_missing_to_groceries#1/1}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000005",
@@ -130,7 +130,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:5}}",
+              "id": "{{id:add_plan_missing_to_groceries#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_plan_missing_to_groceries",
@@ -174,7 +174,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "invalid_date_format",
-              "id": "{{id:1}}",
+              "id": "{{id:add_plan_missing_to_groceries#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "add_plan_missing_to_groceries",

@@ -2,8 +2,8 @@
   "calls": [
     {
       "args": {
-        "ingredient_id": "{{id:1}}",
-        "recipe_id": "{{id:2}}"
+        "ingredient_id": "{{id:add_recipe_ingredient#2/0}}",
+        "recipe_id": "{{id:create_recipe#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -20,7 +20,7 @@
         "result": {
           "content": [
             {
-              "text": "Removed ingredient {{id:1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Removed ingredient {{id:add_recipe_ingredient#2/0}}. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -34,7 +34,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:remove_recipe_ingredient#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -46,10 +46,10 @@
                       "display_name": "Milk",
                       "food_id": "00000000-0000-4000-8000-060000000002",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:add_recipe_ingredient#2/0}}",
                       "kind": "food",
                       "note": null,
-                      "recipe_id": "{{id:2}}",
+                      "recipe_id": "{{id:create_recipe#1/0}}",
                       "sort_order": 0,
                       "unit": "ml"
                     },
@@ -62,7 +62,7 @@
                       "creator_id": "00000000-0000-4000-8000-010000000001",
                       "draft_expires_at": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:2}}",
+                      "id": "{{id:create_recipe#1/0}}",
                       "instructions": "Mix and chill.",
                       "name": "Overnight oats",
                       "notes": "Use almond milk to make it vegan.",
@@ -82,7 +82,7 @@
                       "creator_id": "00000000-0000-4000-8000-010000000001",
                       "draft_expires_at": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:2}}",
+                      "id": "{{id:create_recipe#1/0}}",
                       "instructions": "Mix and chill.",
                       "name": "Overnight oats",
                       "notes": "Use almond milk to make it vegan.",
@@ -117,10 +117,10 @@
               "display_name": "Milk",
               "food_id": "00000000-0000-4000-8000-060000000002",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_recipe_ingredient#2/0}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:2}}",
+              "recipe_id": "{{id:create_recipe#1/0}}",
               "sort_order": 0,
               "unit": "ml"
             }
@@ -132,7 +132,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:remove_recipe_ingredient#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "remove_recipe_ingredient",
@@ -153,7 +153,7 @@
     {
       "args": {
         "ingredient_id": "00000000-0000-4000-8000-06000001869f",
-        "recipe_id": "{{id:1}}"
+        "recipe_id": "{{id:create_recipe#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -184,7 +184,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:2}}",
+              "id": "{{id:remove_recipe_ingredient#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "remove_recipe_ingredient",
@@ -239,7 +239,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:remove_recipe_ingredient#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "remove_recipe_ingredient",

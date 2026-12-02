@@ -19,16 +19,15 @@ is only a warning: analytics never fails a tool.
 import asyncio
 import logging
 import math
-import re
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from fastmcp.tools.base import ToolResult
 
-from foodable_api.core import clock
+from foodable_api.core import clock, js_date
 from foodable_api.core.actor import Actor, HouseholdActor, UserActor
 from foodable_api.core.db import run, top_level_only
 from foodable_api.core.errors import ApiError, to_tool_result, unexpected_tool_result
@@ -119,164 +118,11 @@ def categorize_error(error: object) -> str:
     return "unknown"
 
 
-# ``new Date(s)`` as Bun's JavaScriptCore reads the strings a tool can send. First the
-# ISO form (ECMAScript's date-time string format, as JavaScriptCore takes it): a date
-# alone, or with ``Z``, is UTC; a date-time without an offset is local time. A day up
-# to 31 rolls over into the next month (``2026-02-30`` is March 2), as it does there.
-_ISO_DATE = re.compile(
-    r"(?P<year>\d{4}|[+-]\d{6})(?:-(?P<month>\d{2})(?:-(?P<day>\d{2}))?)?"
-    r"(?:Z|[Tt](?P<hour>\d{2}):(?P<minute>\d{2})"
-    r"(?::(?P<second>\d{2})(?:\.(?P<fraction>\d+))?)?"
-    r"(?P<zone>[Zz]|[+-]\d{2}:?\d{2})?)?"
-)
-# A date and a time with one space between them ("2026-11-30 00:00"), which
-# JavaScriptCore reads with its fallback parser: local time without an offset, UTC with
-# ``Z`` or an offset (``±hhmm`` or ``±hh:mm``, right after the time), and any ASCII
-# space, tab, line feed, form feed or return around it. Bun reads more around it (other
-# separators and offsets, one-digit fields, Unicode spaces); the api leaves those None.
-_SPACED_DATE_TIME = re.compile(
-    r"(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2}) "
-    r"(?P<hour>\d{2}):(?P<minute>\d{2})"
-    r"(?::(?P<second>\d{2})(?:\.(?P<fraction>\d+))?)?"
-    r"(?P<zone>[Zz]|[+-]\d{2}:?\d{2})?"
-)
-_SPACED_PADDING = " \t\n\f\r"
-# Then a few of its fallback forms, all local midnight: 2026/11/01, 11/01/2026,
-# Nov 1, 2026 and 1 Nov 2026, with a month's name or the start of one.
-_NUMERIC_YMD = re.compile(r"(?P<year>\d{4})[/-](?P<month>\d{1,2})[/-](?P<day>\d{1,2})")
-_NUMERIC_MDY = re.compile(r"(?P<month>\d{1,2})/(?P<day>\d{1,2})/(?P<year>\d{4})")
-_NAMED_MDY = re.compile(
-    r"(?P<name>[A-Za-z]{3,})\.?\s+(?P<day>\d{1,2})(?:,\s*|\s+)(?P<year>\d{4})"
-)
-_NAMED_DMY = re.compile(
-    r"(?P<day>\d{1,2})\s+(?P<name>[A-Za-z]{3,})\.?,?\s+(?P<year>\d{4})"
-)
-_EPOCH = datetime(1970, 1, 1)
-_MONTH_NAMES = (
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "sept",
-    "october",
-    "november",
-    "december",
-)
-_MONTHS = (
-    "jan",
-    "feb",
-    "mar",
-    "apr",
-    "may",
-    "jun",
-    "jul",
-    "aug",
-    "sep",
-    "oct",
-    "nov",
-    "dec",
-)
-
-
-def _calendar_day(year: int, month: int, day: int) -> datetime | None:
-    """Midnight of the day, naive; a day past the month's end rolls over, as in JS."""
-    if not (1 <= month <= 12 and 1 <= day <= 31 and 1 <= year <= 9999):
-        # Python's datetime stops at years 1 to 9999; outside them the api says None.
-        return None
-    try:
-        return datetime(year, month, 1) + timedelta(days=day - 1)
-    except OverflowError:
-        return None
-
-
-def _utc_ms(naive: datetime) -> int:
-    return math.floor((naive - _EPOCH).total_seconds() * 1000 + 0.5)
-
-
-def _local_ms(naive: datetime) -> int | None:
-    """``naive`` read as this process's local time, as JS reads it in its own."""
-    try:
-        seconds = time.mktime((*naive.timetuple()[:8], -1))
-    except OverflowError, ValueError:
-        return None
-    return math.floor(seconds) * 1000 + naive.microsecond // 1000
-
-
-def _parse_iso(found: re.Match[str]) -> int | None:
-    if found["year"] == "-000000":
-        return None
-    day = _calendar_day(
-        int(found["year"]), int(found["month"] or 1), int(found["day"] or 1)
-    )
-    if day is None:
-        return None
-    if found["hour"] is None:
-        return _utc_ms(day)
-    hour, minute = int(found["hour"]), int(found["minute"])
-    second = int(found["second"] or 0)
-    millis = int((found["fraction"] or "0")[:3].ljust(3, "0"))
-    if minute > 59 or second > 59 or hour > 24:
-        return None
-    if hour == 24 and (minute or second or millis):
-        return None
-    at = day + timedelta(
-        hours=hour, minutes=minute, seconds=second, milliseconds=millis
-    )
-    zone = found["zone"]
-    if zone is None:
-        return _local_ms(at)
-    if zone in ("Z", "z"):
-        return _utc_ms(at)
-    zone_hour, zone_minute = int(zone[1:3]), int(zone[-2:])
-    if zone_hour > 23 or zone_minute > 59:
-        return None
-    offset = timedelta(hours=zone_hour, minutes=zone_minute)
-    return _utc_ms(at - offset if zone[0] == "+" else at + offset)
-
-
-def _parse_fallback(value: str) -> int | None:
-    for form in (_NUMERIC_YMD, _NUMERIC_MDY, _NAMED_MDY, _NAMED_DMY):
-        found = form.fullmatch(value)
-        if found is None:
-            continue
-        if found["year"].startswith("0"):
-            # JavaScriptCore reads years below 100 as 19xx or 20xx: left alone.
-            return None
-        groups = found.groupdict()
-        if "name" in groups:
-            name = groups["name"].lower()
-            # Bun takes any word that starts with a month's three letters ("Novx");
-            # the api only a month's name or the start of one.
-            if not any(full.startswith(name) for full in _MONTH_NAMES):
-                return None
-            month = _MONTHS.index(name[:3]) + 1
-        else:
-            month = int(found["month"])
-        day = _calendar_day(int(found["year"]), month, int(found["day"]))
-        return None if day is None else _local_ms(day)
-    return None
-
-
 def js_date_ms(value: str) -> int | None:
     """The instant ``new Date(value)`` reads, in ms since the epoch, or None where it
-    reads NaN. Only the forms above are read; any other string is None, so the api
-    never has a number where TypeScript has NaN, but may have None for an odd string
-    TypeScript still reads (``12``, ``Sun Nov 01 2026``, a year below 100,
-    ``2026-11-30 10:00 GMT``)."""
-    iso = _ISO_DATE.fullmatch(value)
-    if iso:
-        return _parse_iso(iso)
-    spaced = _SPACED_DATE_TIME.fullmatch(value.strip(_SPACED_PADDING))
-    if spaced:
-        # A year with a leading zero: JavaScriptCore reads one below 100 as 19xx or
-        # 20xx, so all of them are left alone.
-        return None if spaced["year"].startswith("0") else _parse_iso(spaced)
-    return _parse_fallback(value)
+    reads NaN (``core/js_date.parse_ms``, which also leaves a few odd strings Bun still
+    reads as None)."""
+    return js_date.parse_ms(value)
 
 
 def calculate_date_range_days(start_date: object, end_date: object) -> int | None:

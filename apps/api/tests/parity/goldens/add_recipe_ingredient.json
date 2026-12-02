@@ -5,7 +5,7 @@
         "amount": 80,
         "name": "Rolled oats",
         "on_similar": "create",
-        "recipe_id": "{{id:1}}",
+        "recipe_id": "{{id:create_recipe#1/0}}",
         "unit": "g"
       },
       "as": "owner",
@@ -23,7 +23,7 @@
         "result": {
           "content": [
             {
-              "text": "Added Rolled oats 80 g [ingredient_id: {{id:2}}] [food_id: {{id:3}}]",
+              "text": "Added Rolled oats 80 g [ingredient_id: {{id:add_recipe_ingredient#1/1}}] [food_id: {{id:add_recipe_ingredient#1/0}}]",
               "type": "text"
             }
           ],
@@ -31,8 +31,8 @@
             "ingredient": {
               "amount": 80,
               "display_name": "Rolled oats",
-              "food_id": "{{id:3}}",
-              "id": "{{id:2}}",
+              "food_id": "{{id:add_recipe_ingredient#1/0}}",
+              "id": "{{id:add_recipe_ingredient#1/1}}",
               "note": null,
               "unit": "g"
             },
@@ -64,7 +64,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:add_recipe_ingredient#1/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -105,12 +105,12 @@
               "amount": 80,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Rolled oats",
-              "food_id": "{{id:3}}",
+              "food_id": "{{id:add_recipe_ingredient#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:add_recipe_ingredient#1/1}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:create_recipe#1/0}}",
               "sort_order": 0,
               "unit": "g"
             }
@@ -122,7 +122,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:add_recipe_ingredient#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_recipe_ingredient",
@@ -148,7 +148,7 @@
       "args": {
         "amount": 240,
         "food_id": "00000000-0000-4000-8000-060000000002",
-        "recipe_id": "{{id:1}}",
+        "recipe_id": "{{id:create_recipe#1/0}}",
         "unit": "ml"
       },
       "as": "owner",
@@ -166,7 +166,7 @@
         "result": {
           "content": [
             {
-              "text": "Added Milk 240 ml [ingredient_id: {{id:2}}]",
+              "text": "Added Milk 240 ml [ingredient_id: {{id:add_recipe_ingredient#2/0}}]",
               "type": "text"
             }
           ],
@@ -175,7 +175,7 @@
               "amount": 240,
               "display_name": "Milk",
               "food_id": "00000000-0000-4000-8000-060000000002",
-              "id": "{{id:2}}",
+              "id": "{{id:add_recipe_ingredient#2/0}}",
               "note": null,
               "unit": "ml"
             },
@@ -193,10 +193,10 @@
               "display_name": "Milk",
               "food_id": "00000000-0000-4000-8000-060000000002",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:add_recipe_ingredient#2/0}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:create_recipe#1/0}}",
               "sort_order": 1,
               "unit": "ml"
             }
@@ -208,7 +208,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:add_recipe_ingredient#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "add_recipe_ingredient",
@@ -270,7 +270,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:add_recipe_ingredient#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "add_recipe_ingredient",

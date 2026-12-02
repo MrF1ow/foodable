@@ -22,7 +22,7 @@
         "result": {
           "content": [
             {
-              "text": "Weight logged: 82.5 kg at {{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:1}}]",
+              "text": "Weight logged: 82.5 kg at {{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_weight#1/0}}]",
               "type": "text"
             }
           ]
@@ -35,7 +35,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:log_weight#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "log_weight",
@@ -47,7 +47,7 @@
           "inserted": [
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "id": "{{id:1}}",
+              "id": "{{id:log_weight#1/0}}",
               "idempotency_key": "parity-weight-1",
               "logged_at": "{{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "notes": null,
@@ -137,7 +137,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_weight#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_weight",
@@ -192,7 +192,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_weight#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_weight",
@@ -247,7 +247,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_weight#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_weight",
@@ -303,7 +303,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:log_weight#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "log_weight",
@@ -327,6 +327,185 @@
           ]
         },
         "weight": 60
+      }
+    },
+    {
+      "args": {
+        "unit": "kg",
+        "weight": "Infinity"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_weight#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool log_weight: weight: Invalid input: expected number, received Infinity",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "unit": "kg",
+        "weight": "Infinity"
+      }
+    },
+    {
+      "args": {
+        "logged_at": "2026-11-29T08:30:00+25:00",
+        "unit": "kg",
+        "weight": 80
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_weight#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"2026-11-29T08:30:00+25:00\"): could not be parsed. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:log_weight#8/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "logged_at": "2026-11-29T08:30:00+25:00",
+        "unit": "kg",
+        "weight": 80
+      }
+    },
+    {
+      "args": {
+        "unit": "kg",
+        "weight": 1e+21
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_weight#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: 1e+21 kg is outside the plausible body-weight range (20–500 kg / 44–1102 lb). Double-check the number and unit.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_numeric_value",
+              "id": "{{id:log_weight#9/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "unit": "kg",
+        "weight": 1e+21
+      }
+    },
+    {
+      "args": {
+        "unit": "kg",
+        "weight": 1e+308
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_weight#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid weight value: Infinity",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_numeric_value",
+              "id": "{{id:log_weight#10/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "unit": "kg",
+        "weight": 1e+308
       }
     }
   ],

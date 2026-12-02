@@ -53,7 +53,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "dismiss_notice",
@@ -108,7 +108,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -163,7 +163,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -222,7 +222,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -277,7 +277,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -331,7 +331,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "refused",
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "dismiss_notice",
@@ -402,7 +402,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:dismiss_notice#7/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "dismiss_notice",
@@ -423,7 +423,7 @@
     },
     {
       "args": {
-        "notification_id": "{{id:1}}",
+        "notification_id": "{{id:list_notices#1/12}}",
         "scope": "everyone"
       },
       "as": "admin",
@@ -458,7 +458,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:dismiss_notice#8/1}}",
               "member_id": "00000000-0000-4000-8000-010000000002",
               "snapshot": {
                 "changes": [
@@ -468,14 +468,14 @@
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "dismissed_by": "00000000-0000-4000-8000-010000000002",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:3}}",
+                      "id": "{{id:dismiss_notice#8/0}}",
                       "related_key": "",
                       "subject_id": "00000000-0000-4000-8000-070000000002",
                       "subject_kind": "fridge_item"
                     },
                     "op": "inserted",
                     "row": {
-                      "id": "{{id:3}}"
+                      "id": "{{id:dismiss_notice#8/0}}"
                     },
                     "table": "notice_dismissals"
                   }
@@ -498,7 +498,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "dismissed_by": "00000000-0000-4000-8000-010000000002",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:dismiss_notice#8/0}}",
               "related_key": "",
               "subject_id": "00000000-0000-4000-8000-070000000002",
               "subject_kind": "fridge_item"
@@ -511,7 +511,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:dismiss_notice#8/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "dismiss_notice",

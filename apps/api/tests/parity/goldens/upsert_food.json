@@ -26,7 +26,7 @@
         "result": {
           "content": [
             {
-              "text": "Saved Greek yogurt [food_id: {{id:1}}]",
+              "text": "Saved Greek yogurt [food_id: {{id:upsert_food#1/0}}]",
               "type": "text"
             }
           ],
@@ -46,7 +46,7 @@
             "generic_food_id": null,
             "grams_per_each": null,
             "grams_per_ml": null,
-            "id": "{{id:1}}",
+            "id": "{{id:upsert_food#1/0}}",
             "kind": "food",
             "name": "Greek yogurt",
             "nutrition_source": null,
@@ -84,7 +84,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#1/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -125,7 +125,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:upsert_food#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "upsert_food",
@@ -172,7 +172,7 @@
         "result": {
           "content": [
             {
-              "text": "Saved Greek yoghurt [food_id: {{id:1}}]",
+              "text": "Saved Greek yoghurt [food_id: {{id:upsert_food#2/0}}]",
               "type": "text"
             }
           ],
@@ -192,7 +192,7 @@
             "generic_food_id": null,
             "grams_per_each": null,
             "grams_per_ml": null,
-            "id": "{{id:1}}",
+            "id": "{{id:upsert_food#2/0}}",
             "kind": "food",
             "name": "Greek yoghurt",
             "nutrition_source": null,
@@ -230,7 +230,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#2/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -271,7 +271,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:upsert_food#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "upsert_food",
@@ -371,7 +371,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#3/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "upsert_food",
@@ -470,7 +470,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "upsert_food",
@@ -519,7 +519,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "upsert_food",
@@ -561,7 +561,7 @@
         "result": {
           "content": [
             {
-              "text": "Saved Parity pickle A [food_id: {{id:1}}]",
+              "text": "Saved Parity pickle A [food_id: {{id:upsert_food#6/0}}]",
               "type": "text"
             }
           ],
@@ -581,7 +581,7 @@
             "generic_food_id": null,
             "grams_per_each": null,
             "grams_per_ml": null,
-            "id": "{{id:1}}",
+            "id": "{{id:upsert_food#6/0}}",
             "kind": "food",
             "name": "Parity pickle A",
             "nutrition_source": null,
@@ -619,7 +619,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#6/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -660,7 +660,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:upsert_food#6/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "upsert_food",
@@ -704,7 +704,7 @@
         "result": {
           "content": [
             {
-              "text": "Saved Parity pickle B [food_id: {{id:1}}]",
+              "text": "Saved Parity pickle B [food_id: {{id:upsert_food#7/0}}]",
               "type": "text"
             }
           ],
@@ -724,7 +724,7 @@
             "generic_food_id": null,
             "grams_per_each": null,
             "grams_per_ml": null,
-            "id": "{{id:1}}",
+            "id": "{{id:upsert_food#7/0}}",
             "kind": "food",
             "name": "Parity pickle B",
             "nutrition_source": null,
@@ -762,7 +762,7 @@
               "grams_per_each": null,
               "grams_per_ml": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:upsert_food#7/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -803,7 +803,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:upsert_food#7/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "upsert_food",

@@ -33,6 +33,7 @@ from foodable_api.core.db import (
     advisory_xact_lock,
     advisory_xact_lock_id,
     advisory_xact_lock_shared,
+    failing_as,
     run,
 )
 from tests.core.conftest import (
@@ -477,6 +478,47 @@ async def test_one_and_maybe_one_count_their_rows(pools: Pools) -> None:
             await tx.one("select name from public.meals", None, "meal")
         with pytest.raises(LookupError, match="meal: expected 1 row, got 0"):
             await tx.one("select name from public.meals where false", None, "meal")
+
+
+async def _fail_as(context: str, query: str, params: Any = None) -> db.DatabaseError:
+    async def failing() -> None:
+        async with run(SystemActor()) as tx:
+            with failing_as(context):
+                if query.startswith("insert"):
+                    await tx.execute(query, params)  # type: ignore[arg-type]
+                else:
+                    await tx.one(query, params, "meal")  # type: ignore[arg-type]
+
+    with pytest.raises(db.DatabaseError) as caught:
+        await failing()
+    return caught.value
+
+
+async def test_a_failed_statement_is_worded_as_the_bun_adapters_word_it(
+    pools: Pools,
+) -> None:
+    """``Failed to <context>: <primary message>``, without psycopg's CONTEXT and
+    DETAIL lines, the original error kept as the cause (its SQLSTATE included)."""
+    bad_id = await _fail_as(
+        "update weight",
+        "select 1 from public.meals where household_id = %s",
+        ("nope",),
+    )
+    assert str(bad_id) == (
+        'Failed to update weight: invalid input syntax for type uuid: "nope"'
+    )
+    assert isinstance(bad_id.__cause__, pg_errors.InvalidTextRepresentation)
+
+    dup = await _fail_as(
+        "insert meal",
+        "insert into public.meals (id, household_id, name) "
+        "select id, household_id, name from public.meals",
+    )
+    assert "\n" not in str(dup)
+    assert str(dup).startswith("Failed to insert meal: duplicate key value")
+
+    counted = await _fail_as("get meal", "select 1 where false")
+    assert str(counted) == "Failed to get meal: meal: expected 1 row, got 0"
 
 
 async def test_connections_do_not_use_prepared_statements(pools: Pools) -> None:

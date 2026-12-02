@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:log_water#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Water entry {{id:1}} deleted. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Water entry {{id:log_water#1/0}} deleted. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -33,7 +33,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_water#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -42,7 +42,7 @@
                     "row": {
                       "amount_ml": 300,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                      "id": "{{id:1}}",
+                      "id": "{{id:log_water#1/0}}",
                       "idempotency_key": "parity-water-1",
                       "logged_at": "{{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "notes": null,
@@ -53,7 +53,7 @@
                 ],
                 "v": 1
               },
-              "summary": "Deleted water entry {{id:1}}",
+              "summary": "Deleted water entry {{id:log_water#1/0}}",
               "tool": "delete_water",
               "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "undoable": true,
@@ -68,7 +68,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:delete_water#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_water",
@@ -81,7 +81,7 @@
             {
               "amount_ml": 300,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "id": "{{id:1}}",
+              "id": "{{id:log_water#1/0}}",
               "idempotency_key": "parity-water-1",
               "logged_at": "{{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "notes": null,
@@ -128,7 +128,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_water",
@@ -180,7 +180,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_water",
@@ -238,7 +238,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_water",
@@ -296,7 +296,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_water",
@@ -355,7 +355,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_water",
@@ -418,7 +418,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#7/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_water",
@@ -472,7 +472,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_water#8/0}}",
               "member_id": "00000000-0000-4000-8000-010000000003",
               "snapshot": {
                 "changes": [
@@ -507,7 +507,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:delete_water#8/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_water",
@@ -539,6 +539,52 @@
       },
       "switches": {
         "person": "on"
+      }
+    },
+    {
+      "args": {
+        "id": "x\ud800"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_water#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to read rows for an agent action: invalid input syntax for type json",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:delete_water#9/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": "x\ud800"
       }
     }
   ],

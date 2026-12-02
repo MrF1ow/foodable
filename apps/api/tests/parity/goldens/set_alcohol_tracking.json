@@ -45,7 +45,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_alcohol_tracking#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_alcohol_tracking",
@@ -108,7 +108,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_alcohol_tracking#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_alcohol_tracking",
@@ -168,7 +168,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:set_alcohol_tracking#3/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "set_alcohol_tracking",
@@ -249,7 +249,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_alcohol_tracking#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_alcohol_tracking",
@@ -302,7 +302,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:set_alcohol_tracking#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "set_alcohol_tracking",
@@ -319,6 +319,37 @@
             3
           ]
         }
+      }
+    },
+    {
+      "args": {
+        "enabled": 0
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_alcohol_tracking#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool set_alcohol_tracking: enabled: Invalid input: expected boolean, received number",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "enabled": 0
       }
     }
   ],

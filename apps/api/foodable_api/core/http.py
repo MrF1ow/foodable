@@ -21,6 +21,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import ApiError, Code, problem_response
+from foodable_api.core.js_text import SurrogateMarks, text_decoder_decode
 
 logger = logging.getLogger("foodable.http")
 
@@ -212,6 +213,104 @@ class BodyLimitMiddleware:
         await response(scope, receive, send)
 
 
+SURROGATE_MARKS = "foodable.surrogate_marks"
+"""The scope key of an /mcp request's ``js_text.SurrogateMarks``."""
+
+
+class McpBodyTextMiddleware:
+    """``POST /mcp``: the body read as the TS transport reads it, and a lone surrogate
+    carried to the tool and back as ``JSON.parse`` and ``JSON.stringify`` carry it.
+
+    * The body is decoded as ``new TextDecoder()`` decodes it (the SDK's
+      ``readRequestBody``): invalid UTF-8 and surrogate bytes are U+FFFD, one leading
+      BOM is dropped. The transports here would answer a parse error.
+    * Each lone-surrogate escape becomes a ``SurrogateMarks`` mark, kept in the scope
+      under ``SURROGATE_MARKS``: the 2025 transport's parser refuses the escape.
+      ``RecordedTool`` gives its arguments the surrogates back and marks its answer's.
+    * Each mark in the response is written as the escape ``JSON.stringify`` writes. An
+      answer with a length is held until its body is whole, so the length is the new
+      one; a stream's events are each one write, so a mark is never split.
+    """
+
+    def __init__(self, app: ASGIApp, path: str = "/mcp") -> None:
+        self.app = app
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["method"] != "POST"
+            or scope["path"] != self.path
+        ):
+            await self.app(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        while True:
+            try:
+                message = await receive()
+            except BodyTooLargeError:
+                # Read here, not in the transport: answer the limit's own 413.
+                response = problem_response(ApiError(Code.payload_too_large))
+                await response(scope, receive, send)
+                return
+            if message["type"] != "http.request":
+                await self.app(scope, _replay([], message, receive), send)
+                return
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        marks = SurrogateMarks()
+        scope[SURROGATE_MARKS] = marks
+        read = marks.carry(text_decoder_decode(body)).encode()
+        if read != body:
+            headers = MutableHeaders(scope=scope)
+            headers["content-length"] = str(len(read))
+        request: Message = {"type": "http.request", "body": read, "more_body": False}
+        await self.app(scope, _replay([request], None, receive), _wired(marks, send))
+
+
+def _wired(marks: SurrogateMarks, send: Send) -> Send:
+    """A ``send`` that writes each of ``marks``' marks as its JSON escape."""
+    held: Message | None = None
+    parts: list[bytes] = []
+
+    async def wired(message: Message) -> None:
+        nonlocal held
+        if message["type"] == "http.response.start":
+            if MutableHeaders(scope=message).get("content-length") is None:
+                await send(message)
+            else:
+                held = message
+            return
+        if message["type"] != "http.response.body":
+            await send(message)
+            return
+        if held is None:
+            await send({**message, "body": marks.wire(message.get("body", b""))})
+            return
+        parts.append(message.get("body", b""))
+        if message.get("more_body", False):
+            return
+        whole = marks.wire(b"".join(parts))
+        MutableHeaders(scope=held)["content-length"] = str(len(whole))
+        await send(held)
+        held = None
+        await send({**message, "body": whole})
+
+    return wired
+
+
+def _replay(first: list[Message], then: Message | None, receive: Receive) -> Receive:
+    """A ``receive`` that hands out ``first``, then ``then``, then the real one."""
+    queue = [*first, *([then] if then is not None else [])]
+
+    async def replayed() -> Message:
+        return queue.pop(0) if queue else await receive()
+
+    return replayed
+
+
 class UnhandledErrorMiddleware:
     """Answer an exception no route handled with the problem+json 500, inside the stack.
 
@@ -397,10 +496,12 @@ def middleware_stack(settings: Settings, gate: ShutdownGate) -> list[Middleware]
 
 __all__ = [
     "BODY_LIMIT_BYTES",
+    "SURROGATE_MARKS",
     "AccessLogMiddleware",
     "BodyLimitMiddleware",
     "BodyTooLargeError",
     "CorsMiddleware",
+    "McpBodyTextMiddleware",
     "SecurityHeadersMiddleware",
     "ShutdownGate",
     "ShutdownGateMiddleware",

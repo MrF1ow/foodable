@@ -14,11 +14,11 @@ agent connected today keeps its token across the cutover (Q78).
 import hashlib
 import logging
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, overload
 
 from starlette.requests import Request
 
-from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
+from foodable_api.core.actor import HouseholdActor, SystemActor, UserActor
 from foodable_api.core.auth.oauth import lookup_oauth_token
 from foodable_api.core.auth.viewer import household_of
 from foodable_api.core.db import run
@@ -92,7 +92,13 @@ async def lookup_bearer(token: str) -> BearerLookup:
     return BearerRefused("unavailable" if oauth_unavailable else "invalid")
 
 
-async def actor_for(lookup: BearerUser | BearerHousehold) -> Actor:
+@overload
+async def actor_for(lookup: BearerHousehold) -> HouseholdActor: ...
+@overload
+async def actor_for(lookup: BearerUser) -> UserActor: ...
+async def actor_for(
+    lookup: BearerUser | BearerHousehold,
+) -> UserActor | HouseholdActor:
     if isinstance(lookup, BearerHousehold):
         return HouseholdActor(lookup.household_id)
     membership = await household_of(lookup.user_id)
@@ -105,13 +111,32 @@ def bearer_token(request: Request) -> str | None:
     return header[len("Bearer ") :] if header.startswith("Bearer ") else None
 
 
-async def bearer_viewer(request: Request) -> McpViewer:
-    """The ``tools/list`` viewer for a request's bearer (``core/mcp.py``).
+async def _api_flags(household_id: str | None) -> frozenset[str]:
+    return await enabled_api_flags(household_id) if household_id else frozenset()
 
-    No token, or one that names nobody, is the anonymous viewer; the 401 for those is
-    the ``/mcp`` gate's to answer (P14). The kind and the api-scope flags of the
-    viewer's household come from here; widgets and goals arrive with the profile and
-    goals ports (P7, P10).
+
+async def _widgets_enabled(user_id: str) -> bool:
+    """``widgetsEnabledFromProfile``: on unless the person turned them off."""
+    async with run(SystemActor()) as tx:
+        row = await tx.maybe_one(
+            "select widgets_enabled from public.profiles where user_id = %s",
+            (user_id,),
+            "get profile",
+        )
+    value = row.get("widgets_enabled") if row else None
+    return True if value is None else bool(value)
+
+
+async def bearer_viewer(request: Request) -> McpViewer:
+    """The ``/mcp`` viewer for a request's bearer (``core/mcp.py``).
+
+    No token, or one that names nobody, is the anonymous viewer, with no actor; the
+    401 for those is the ``/mcp`` gate's to answer (P14). Otherwise it is who the
+    tools act for (the actor and the OAuth app's name), the token kind, the api-scope
+    flags of the household, and the person's widget setting. As ``buildMcpServer``
+    has it, the household token has widgets on and counts as having goals (it has no
+    single member to read them for); a person's goals arrive with the goals port
+    (P10).
     """
     token = bearer_token(request)
     if not token:
@@ -119,12 +144,20 @@ async def bearer_viewer(request: Request) -> McpViewer:
     lookup = await lookup_bearer(token)
     if isinstance(lookup, BearerRefused):
         return McpViewer(kind="user")
+    if isinstance(lookup, BearerHousehold):
+        household = await actor_for(lookup)
+        return McpViewer(
+            kind="household",
+            flags=await _api_flags(household.household_id),
+            widgets=True,
+            goals=True,
+            actor=household,
+        )
     actor = await actor_for(lookup)
-    household_id = getattr(actor, "household_id", None)
-    flags: frozenset[str] = (
-        await enabled_api_flags(household_id) if household_id else frozenset()
+    return McpViewer(
+        kind="user",
+        flags=await _api_flags(actor.household_id),
+        widgets=await _widgets_enabled(lookup.user_id),
+        actor=actor,
+        client=lookup.client_name,
     )
-    kind: Literal["household", "user"] = (
-        "household" if isinstance(lookup, BearerHousehold) else "user"
-    )
-    return McpViewer(kind=kind, flags=flags)

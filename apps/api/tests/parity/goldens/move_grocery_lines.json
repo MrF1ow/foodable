@@ -51,7 +51,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:move_grocery_lines#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -132,7 +132,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:2}}",
+              "id": "{{id:move_grocery_lines#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "move_grocery_lines",
@@ -201,7 +201,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:move_grocery_lines#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "move_grocery_lines",
@@ -230,7 +230,7 @@
     {
       "args": {
         "line_ids": [
-          "{{id:1}}"
+          "{{id:add_grocery_line#4/1}}"
         ],
         "store_id": "00000000-0000-4000-8000-030000000002"
       },
@@ -263,7 +263,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:2}}",
+              "id": "{{id:move_grocery_lines#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "move_grocery_lines",

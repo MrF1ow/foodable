@@ -22,7 +22,7 @@
         "result": {
           "content": [
             {
-              "text": "Put away Eggs. [id: {{id:1}}] [food_id: 00000000-0000-4000-8000-06000000000f]",
+              "text": "Put away Eggs. [id: {{id:put_away_grocery_lines#1/0}}] [food_id: 00000000-0000-4000-8000-06000000000f]",
               "type": "text"
             }
           ],
@@ -31,7 +31,7 @@
             "put_away": [
               {
                 "display_name": "Eggs",
-                "fridge_item_id": "{{id:1}}",
+                "fridge_item_id": "{{id:put_away_grocery_lines#1/0}}",
                 "line_id": "00000000-0000-4000-8000-080000000002",
                 "product_food_id": "00000000-0000-4000-8000-06000000000f"
               }
@@ -62,7 +62,7 @@
               "expires_on": null,
               "food_id": "00000000-0000-4000-8000-06000000000f",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:put_away_grocery_lines#1/0}}",
               "kind": "food",
               "location_id": "00000000-0000-4000-8000-050000000001",
               "opened_on": null,
@@ -100,10 +100,10 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "delta": 12,
               "food_id": "00000000-0000-4000-8000-06000000000f",
-              "fridge_item_id": "{{id:1}}",
+              "fridge_item_id": "{{id:put_away_grocery_lines#1/0}}",
               "grocery_line_id": "00000000-0000-4000-8000-080000000002",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:put_away_grocery_lines#1/1}}",
               "meal_id": null,
               "reason": "purchase",
               "recipe_id": null,
@@ -117,7 +117,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:put_away_grocery_lines#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "put_away_grocery_lines",
@@ -186,7 +186,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:1}}",
+              "id": "{{id:put_away_grocery_lines#2/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "put_away_grocery_lines",

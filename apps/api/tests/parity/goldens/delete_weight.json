@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:log_weight#1/0}}"
       },
       "as": "owner",
       "envelope": {
@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Weight entry {{id:1}} deleted. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Weight entry {{id:log_weight#1/0}} deleted. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -33,7 +33,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_weight#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -41,7 +41,7 @@
                     "op": "deleted",
                     "row": {
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                      "id": "{{id:1}}",
+                      "id": "{{id:log_weight#1/0}}",
                       "idempotency_key": "parity-weight-1",
                       "logged_at": "{{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "notes": "after breakfast",
@@ -53,7 +53,7 @@
                 ],
                 "v": 1
               },
-              "summary": "Deleted weight entry {{id:1}}",
+              "summary": "Deleted weight entry {{id:log_weight#1/0}}",
               "tool": "delete_weight",
               "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "undoable": true,
@@ -68,7 +68,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:delete_weight#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_weight",
@@ -80,7 +80,7 @@
           "deleted": [
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "id": "{{id:1}}",
+              "id": "{{id:log_weight#1/0}}",
               "idempotency_key": "parity-weight-1",
               "logged_at": "{{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "notes": "after breakfast",
@@ -129,7 +129,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_weight#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",
@@ -181,7 +181,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_weight#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",
@@ -239,7 +239,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_weight#4/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",
@@ -297,7 +297,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_weight#5/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",
@@ -356,7 +356,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_weight#6/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",
@@ -419,7 +419,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_weight#7/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_weight",

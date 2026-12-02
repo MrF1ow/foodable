@@ -21,12 +21,12 @@
         "result": {
           "content": [
             {
-              "text": "Ate 100 g Pasta. Meal logged: [id: {{id:1}}]",
+              "text": "Ate 100 g Pasta. Meal logged: [id: {{id:eat_fridge_item#1/1}}]",
               "type": "text"
             }
           ],
           "structuredContent": {
-            "meal_id": "{{id:1}}",
+            "meal_id": "{{id:eat_fridge_item#1/1}}",
             "shortfall": null
           }
         }
@@ -63,9 +63,9 @@
               "food_id": "00000000-0000-4000-8000-060000000006",
               "grams": 100,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:eat_fridge_item#1/2}}",
               "label": "Pasta",
-              "meal_id": "{{id:1}}",
+              "meal_id": "{{id:eat_fridge_item#1/1}}",
               "portions": null,
               "protein_g": 13,
               "recipe_id": null,
@@ -86,8 +86,8 @@
               "description": "100 g Pasta",
               "fat_g": 1.5,
               "fiber_g": 3.2,
-              "id": "{{id:1}}",
-              "idempotency_key": "auto:{{digest}}",
+              "id": "{{id:eat_fridge_item#1/1}}",
+              "idempotency_key": "auto:207a1945d723a157926e7ffa0aafcd0327161b1b0e0e73c3a6eb57c313c9ac9a",
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "dinner",
               "notes": null,
@@ -108,8 +108,8 @@
               "fridge_item_id": "00000000-0000-4000-8000-070000000008",
               "grocery_line_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
-              "meal_id": "{{id:1}}",
+              "id": "{{id:eat_fridge_item#1/0}}",
+              "meal_id": "{{id:eat_fridge_item#1/1}}",
               "reason": "eat",
               "recipe_id": null,
               "unit": "g"
@@ -122,7 +122,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:eat_fridge_item#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "eat_fridge_item",
@@ -175,7 +175,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:eat_fridge_item#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "eat_fridge_item",

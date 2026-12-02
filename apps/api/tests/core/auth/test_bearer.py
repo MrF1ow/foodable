@@ -11,12 +11,15 @@ import hashlib
 import uuid
 from typing import Any
 
+from starlette.requests import Request
+
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.auth.bearer import (
     BearerHousehold,
     BearerRefused,
     BearerUser,
     actor_for,
+    bearer_viewer,
     lookup_bearer,
 )
 from foodable_api.core.flags import CACHE
@@ -34,6 +37,7 @@ from tests.support.mcp import ERAS, result
 from tests.support.sample_tools import SAMPLE_DOMAIN
 
 HOUSEHOLD_TOKEN = "nt_hh_" + "q" * 43
+CLIENT = "00000000-0000-4000-8000-1a0000000001"
 
 
 def ts_store_token(real: RealDb, user_id: str, client_id: str | None = None) -> str:
@@ -150,3 +154,50 @@ async def test_the_python_mcp_lists_for_a_ts_written_token_and_the_household_tok
             assert "user_id" not in (person_water["inputSchema"].get("required") or [])
             assert "user_id" in household_water["inputSchema"]["required"]
     CACHE.invalidate()
+
+
+def bearer_request(token: str | None) -> Request:
+    headers = [(b"authorization", f"Bearer {token}".encode())] if token else []
+    return Request({"type": "http", "headers": headers, "method": "POST"})
+
+
+async def test_the_viewer_carries_the_caller_its_app_and_its_widget_setting(
+    real_db: RealDb,
+) -> None:
+    """``bearer_viewer`` is who a tool acts for: the person (their own household
+    applied) with their OAuth app's name, or the household. Widgets follow the person's
+    profile and default on, as ``widgetsEnabledFromProfile`` reads it."""
+    seed_household(real_db)
+    real_db.execute(
+        "insert into public.registered_clients (id, client_name, redirect_uris) "
+        "values (%s, 'Claude', array['https://claude.ai/cb'])",
+        (CLIENT,),
+    )
+    member = ts_store_token(real_db, MEMBER_ID, CLIENT)
+    owner = ts_store_token(real_db, OWNER_ID)
+    ts_rotate_household_token(real_db)
+    real_db.execute(
+        "insert into public.profiles (user_id, widgets_enabled) values (%s, false)",
+        (MEMBER_ID,),
+    )
+    as_member = await bearer_viewer(bearer_request(member))
+    assert (as_member.kind, as_member.actor, as_member.client) == (
+        "user",
+        UserActor(MEMBER_ID, HOUSEHOLD_ID),
+        "Claude",
+    )
+    assert as_member.widgets is False
+    as_owner = await bearer_viewer(bearer_request(owner))
+    assert (as_owner.actor, as_owner.client, as_owner.widgets) == (
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        None,
+        True,
+    )
+    as_household = await bearer_viewer(bearer_request(HOUSEHOLD_TOKEN))
+    assert (as_household.kind, as_household.actor, as_household.widgets) == (
+        "household",
+        HouseholdActor(HOUSEHOLD_ID),
+        True,
+    )
+    for nobody in (None, "not-a-token"):
+        assert (await bearer_viewer(bearer_request(nobody))).actor is None

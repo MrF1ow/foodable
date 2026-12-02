@@ -2,7 +2,7 @@
   "calls": [
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:add_grocery_line#1/1}}"
       },
       "as": "owner",
       "envelope": {
@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Deleted grocery line {{id:1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Deleted grocery line {{id:add_grocery_line#1/1}}. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -33,7 +33,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_grocery_line#1/0}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -44,9 +44,9 @@
                       "checked": false,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "display_name": "Bananas",
-                      "food_id": "{{id:3}}",
+                      "food_id": "{{id:add_grocery_line#1/0}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:add_grocery_line#1/1}}",
                       "kind": "food",
                       "note": null,
                       "section_id": "00000000-0000-4000-8000-040000000001",
@@ -77,9 +77,9 @@
               "checked": false,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Bananas",
-              "food_id": "{{id:3}}",
+              "food_id": "{{id:add_grocery_line#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#1/1}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000001",
@@ -97,7 +97,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:delete_grocery_line#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_grocery_line",
@@ -145,7 +145,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:delete_grocery_line#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_grocery_line",
@@ -165,7 +165,7 @@
     },
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:add_grocery_line#4/1}}"
       },
       "as": "owner",
       "envelope": {
@@ -196,7 +196,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_grocery_line#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "delete_grocery_line",
@@ -216,7 +216,7 @@
     },
     {
       "args": {
-        "id": "{{id:1}}"
+        "id": "{{id:add_grocery_line#5/1}}"
       },
       "as": "member",
       "envelope": {
@@ -233,7 +233,7 @@
         "result": {
           "content": [
             {
-              "text": "Deleted grocery line {{id:1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "text": "Deleted grocery line {{id:add_grocery_line#5/1}}. The household can undo this for 24 hours in Settings › AI connections.",
               "type": "text"
             }
           ]
@@ -247,7 +247,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:delete_grocery_line#4/0}}",
               "member_id": "00000000-0000-4000-8000-010000000003",
               "snapshot": {
                 "changes": [
@@ -258,9 +258,9 @@
                       "checked": false,
                       "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "display_name": "Parity line B",
-                      "food_id": "{{id:3}}",
+                      "food_id": "{{id:add_grocery_line#5/0}}",
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:1}}",
+                      "id": "{{id:add_grocery_line#5/1}}",
                       "kind": "food",
                       "note": null,
                       "section_id": "00000000-0000-4000-8000-040000000003",
@@ -291,9 +291,9 @@
               "checked": false,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Parity line B",
-              "food_id": "{{id:3}}",
+              "food_id": "{{id:add_grocery_line#5/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:add_grocery_line#5/1}}",
               "kind": "food",
               "note": null,
               "section_id": "00000000-0000-4000-8000-040000000003",
@@ -311,7 +311,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:delete_grocery_line#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "delete_grocery_line",

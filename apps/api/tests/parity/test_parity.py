@@ -1,0 +1,249 @@
+"""The api answers every recorded call as the TypeScript server did (I16).
+
+One test per recorded call and era, and one per recorded ``tools/list`` entry, viewer
+and era, named ``<domain>-<tool>-<call id>-<era>`` and
+``<domain>-<tool>-list-<viewer>-<era>``, so a phase runs its own with ``-k``:
+
+    uv run pytest tests/parity/test_parity.py -k "water or weight"
+
+The calls of each era run in ``calls.ts`` order against one seeded database, as the
+recording did (``tests/support/parity_replay.py``). A tool not in ``PORTED``
+(``tests/support/parity_ported.py``) is skipped, not failed: its golden waits for
+the phase that ports it. The list is declared, not read off the registry, and must
+equal what the registry registers, so a tool that drops out of registration fails
+here.
+"""
+
+import json
+from collections.abc import AsyncIterator
+from typing import Any, cast
+
+import pytest
+from fastmcp import FastMCP
+
+from foodable_api.registry import DOMAINS
+from tests.support.mcp import ERAS, schema_text
+from tests.support.parity import validation_shape
+from tests.support.parity_normalize import (
+    MintedIds,
+    js_json,
+    normalize_call,
+    sort_keys,
+)
+from tests.support.parity_ported import PORTED
+from tests.support.parity_replay import (
+    ABSENT,
+    INSTANT,
+    VIEWERS,
+    Call,
+    EraReplays,
+    build_template,
+    calls_ts_order,
+    drop_database,
+    find_bun,
+    for_era,
+    load_envelope,
+    load_goldens,
+    ordered_calls,
+    server_info_problem,
+)
+from tests.support.pg import TempPostgres, running_in_ci
+
+GOLDENS = load_goldens()
+ENVELOPE = load_envelope()
+
+
+# Era first: one era's database is open at a time (the api's pools are process-wide),
+# so all of one era's tests run before the other's.
+def _call_params() -> list[Any]:
+    params: list[Any] = []
+    for era in ERAS:
+        for tool, golden in GOLDENS.items():
+            for call in golden["calls"]:
+                params.append(
+                    pytest.param(
+                        tool,
+                        call["id"],
+                        era,
+                        id=f"{golden['domain']}-{tool}-{call['id']}-{era}",
+                    )
+                )
+    return params
+
+
+def _list_params() -> list[Any]:
+    return [
+        pytest.param(
+            tool, viewer, era, id=f"{golden['domain']}-{tool}-list-{viewer}-{era}"
+        )
+        for era in ERAS
+        for tool, golden in GOLDENS.items()
+        for viewer in VIEWERS
+    ]
+
+
+async def _registered() -> frozenset[str]:
+    """Every tool a registry domain registers, whatever the viewer."""
+    mcp = FastMCP("parity")
+    for domain in DOMAINS:
+        if domain.register_tools is not None:
+            domain.register_tools(mcp)
+    return frozenset(t.name for t in await mcp.list_tools(run_middleware=False))
+
+
+@pytest.fixture(scope="module")
+def ported() -> frozenset[str]:
+    """The declared list: a tool in it whose registration is gone runs its goldens,
+    and they fail, instead of skipping."""
+    return PORTED
+
+
+async def test_the_ported_tools_are_exactly_the_registered_ones() -> None:
+    registered = await _registered()
+    assert sorted(PORTED - registered) == [], "declared ported but not registered"
+    assert sorted(registered - PORTED) == [], "registered but not declared in PORTED"
+
+
+def test_every_ported_tool_has_goldens() -> None:
+    assert sorted(PORTED - GOLDENS.keys()) == []
+
+
+@pytest.fixture(scope="module")
+def calls() -> list[Call]:
+    if find_bun() is None:
+        reason = "bun not found: the replay reads its call order from calls.ts"
+        if running_in_ci():
+            pytest.fail(reason, pytrace=False)
+        pytest.skip(reason)
+    return ordered_calls(calls_ts_order(), GOLDENS)
+
+
+@pytest.fixture(scope="module")
+def minted(calls: list[Call]) -> MintedIds:
+    """Which call minted an id, by the calls' stable ids in ``calls.ts`` order."""
+    return MintedIds([c.id for c in calls])
+
+
+@pytest.fixture(scope="module")
+async def parity_template(pg: TempPostgres) -> AsyncIterator[str]:
+    name = await build_template(pg)
+    yield name
+    drop_database(pg, name)
+
+
+@pytest.fixture(scope="module")
+async def replays(
+    pg: TempPostgres,
+    parity_template: str,
+    ported: frozenset[str],
+    calls: list[Call],
+) -> AsyncIterator[EraReplays]:
+    """The replay of the era a test asks for; one is open at a time."""
+    held = EraReplays(pg, parity_template, DOMAINS, ported, calls)
+    try:
+        yield held
+    finally:
+        await held.close()
+
+
+def _skip_unported(tool: str, ported: frozenset[str]) -> None:
+    if tool not in ported:
+        pytest.skip(f"{tool} is not ported yet")
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(sort_keys(value), indent=1, ensure_ascii=False)
+
+
+def _text_of(outcome: Any) -> str | None:
+    found = cast(dict[str, Any], outcome).get("result")
+    if not isinstance(found, dict):
+        return None
+    result = cast(dict[str, Any], found)
+    if not result.get("isError"):
+        return None
+    content = cast(list[dict[str, Any]], result.get("content") or [])
+    return content[0].get("text") if len(content) == 1 else None
+
+
+def _same_outcome(got: Any, want: Any) -> bool:
+    """Equal, or both argument refusals of the same tool and paths (``parity.py``)."""
+    if js_json(sort_keys(got)) == js_json(sort_keys(want)):
+        return True
+    got_text, want_text = _text_of(got), _text_of(want)
+    if got_text is None or want_text is None:
+        return False
+    shape = validation_shape(want_text)
+    return shape is not None and shape == validation_shape(got_text)
+
+
+@pytest.mark.parametrize(("tool", "call_id", "era"), _call_params())
+async def test_a_recorded_call_answers_as_recorded(
+    tool: str,
+    call_id: str,
+    era: str,
+    ported: frozenset[str],
+    calls: list[Call],
+    minted: MintedIds,
+    replays: EraReplays,
+) -> None:
+    _skip_unported(tool, ported)
+    call = next(c for c in calls if c.id == call_id)
+    got = await (await replays.of(era)).outcome_of(call)
+    args, outcome, rows = normalize_call(
+        INSTANT, got.args, got.outcome, got.rows, minted=minted, index=call.index
+    )
+    golden = call.golden
+    assert _canonical(args) == _canonical(for_era(golden["args"], era)), "args"
+    want_outcome = for_era(golden["outcome"], era)
+    if not _same_outcome(outcome, want_outcome):
+        assert _canonical(outcome) == _canonical(want_outcome), "outcome"
+    assert _canonical(rows) == _canonical(for_era(golden.get("rows") or {}, era)), (
+        "rows"
+    )
+    want_envelope = for_era(golden.get("envelope"), era)
+    if want_envelope is not None or got.envelope:
+        assert (got.envelope or {}) == (want_envelope or {}), "envelope"
+    if "result" in got.outcome:
+        problem = server_info_problem(got.server_info, era, ENVELOPE)
+        assert problem is None, problem
+
+
+def test_the_server_info_check_holds_each_era_to_its_recording() -> None:
+    """The 2026-07-28 era's results carry the recorded identity, the 2025-11-25
+    era's carry none (``protocol/envelope.json``)."""
+    modern, legacy = "2026-07-28", "2025-11-25"
+    recorded = ENVELOPE[modern]
+    assert recorded
+    assert ENVELOPE[legacy] is None
+    whole = recorded[0]
+    ours = {k: v for k, v in whole.items() if k not in {"title", "icons"}}
+    assert server_info_problem(ours, modern, ENVELOPE) is None
+    assert server_info_problem(ABSENT, legacy, ENVELOPE) is None
+    assert server_info_problem(ABSENT, modern, ENVELOPE)
+    assert server_info_problem(ours, legacy, ENVELOPE)
+    assert server_info_problem({**ours, "version": "9.9.9"}, modern, ENVELOPE)
+    assert server_info_problem({**ours, "name": "Other"}, modern, ENVELOPE)
+    # Once the identity carries a title and icons, the allowance must go.
+    assert server_info_problem(whole, modern, ENVELOPE)
+    assert server_info_problem(whole, modern, ENVELOPE, frozenset()) is None
+
+
+@pytest.mark.parametrize(("tool", "viewer", "era"), _list_params())
+async def test_a_listed_tool_reads_as_recorded(
+    tool: str,
+    viewer: str,
+    era: str,
+    ported: frozenset[str],
+    replays: EraReplays,
+) -> None:
+    _skip_unported(tool, ported)
+    want = for_era(GOLDENS[tool]["list"][viewer], era)
+    listed = await (await replays.of(era, "list")).listed(viewer)
+    got = next((t for t in listed if t["name"] == tool), None)
+    if want is None:
+        assert got is None, f"{viewer} should not see {tool}"
+        return
+    assert got is not None, f"{viewer} should see {tool}"
+    assert _canonical(got) == _canonical(want)
+    assert schema_text(got) == schema_text(want)

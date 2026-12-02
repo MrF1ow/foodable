@@ -6,7 +6,7 @@ RFC 9457 ``application/problem+json`` body; an MCP tool turns the same error int
 hand, and a new error is one ``Code`` entry plus one ``CODES`` row.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, cast
@@ -19,6 +19,8 @@ from mcp_types import TextContent
 from pydantic import BaseModel, ConfigDict
 from pydantic import ValidationError as PydanticValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from foodable_api.core.db import error_message
 
 PROBLEM_JSON = "application/problem+json"
 TYPE_PREFIX = "urn:foodable:error:"
@@ -167,9 +169,11 @@ def unexpected_tool_result(error: Exception) -> ToolResult:
     """Anything a tool raised that is not an ``ApiError``: ``Error: <message>``.
 
     The TypeScript server answers it the same way, whatever the exception, and not as
-    FastMCP's ``Error calling tool '<name>': ...``. The caller logs the traceback.
+    FastMCP's ``Error calling tool '<name>': ...``. The caller logs the traceback. A
+    database error says its primary message alone, as Bun.sql's does
+    (``db.error_message``): never psycopg's DETAIL or CONTEXT lines.
     """
-    return tool_error(f"Error: {error}")
+    return tool_error(f"Error: {error_message(error)}")
 
 
 # The framework's own HTTP errors (an unknown path, a wrong method, and what
@@ -215,9 +219,23 @@ def invalid_input(errors: Iterable[tuple[str, str]]) -> ApiError:
     return ApiError(Code.invalid_input, detail or None, errors=listed)
 
 
+def _issues(errors: Iterable[Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """``(path, message)`` per issue; a ``core/zod`` error is one per zod issue."""
+    out: list[tuple[str, str]] = []
+    for e in errors:
+        path = _loc_path(tuple(e["loc"]))
+        ctx = cast(dict[str, Any], e.get("ctx") or {})
+        issues = ctx.get("issues")
+        if e.get("type") == "zod" and isinstance(issues, list):
+            out.extend((path, str(m)) for m in cast(list[Any], issues))
+        else:
+            out.append((path, str(e["msg"])))
+    return out
+
+
 def pydantic_issues(error: PydanticValidationError) -> list[tuple[str, str]]:
     """``(path, message)`` for each issue of a pydantic ``ValidationError``."""
-    return [(_loc_path(tuple(e["loc"])), str(e["msg"])) for e in error.errors()]
+    return _issues(error.errors())
 
 
 def validation_text(tool: str, errors: Iterable[tuple[str, str]]) -> str:
@@ -244,11 +262,7 @@ def install_error_handlers(app: FastAPI) -> None:
         invalid = cast(RequestValidationError, exc)
         # Only the place and the message: an issue's ``input`` can be raw bytes that
         # are not UTF-8, which the JSON encoder cannot turn into text.
-        return problem_response(
-            invalid_input(
-                (_loc_path(tuple(e["loc"])), str(e["msg"])) for e in invalid.errors()
-            )
-        )
+        return problem_response(invalid_input(_issues(invalid.errors())))
 
     async def on_http(_: Request, exc: Exception) -> JSONResponse:
         http = cast(StarletteHTTPException, exc)

@@ -1,7 +1,15 @@
 // Normalization of a recording. Only ids and clock values are rewritten, so a
 // real difference in what a tool says or does is never hidden:
 //
-//   - an id the seed does not hold becomes {{id:N}}, N by first sight;
+//   - an id a recorded call minted (`newId()`'s uuid5 of "<call index>#<n>", or
+//     the clock.sql default's md5 of "<call index>#<k>") becomes
+//     {{id:<call>/<n>}} or {{id:<call>/db<k>}}, named by the minting call's
+//     stable id (`log_water#3`), not its place in calls.ts, so a call inserted
+//     before it relabels nothing. A swapped id, one minted by the wrong call or
+//     the wrong way, or one made up, no longer matches its golden. This needs
+//     the calls (`mintedIds`); without them, as for the pages, and for an id no
+//     call minted, an id the seed does not hold becomes {{id:N}}, N by first
+//     sight;
 //   - an ISO timestamp becomes {{ts:±Nd HH:MM:SS|<form>}}: days from the
 //     frozen local day, the household's wall time, and the form it was written
 //     in (`YYYY-MM-DDTHH:MM:SS.fffZ`, `…+00:00`, `… HH:MM:SS[local hh:mm]`);
@@ -22,6 +30,15 @@
 //
 // Seed ids stay as they are: the seed is shared, so they name the same rows
 // everywhere.
+//
+// A derived idempotency key (`auto:…`, `import:…`) hashes a row's content,
+// time included. With `rawDigests` it is kept as it is: a tool recording runs
+// at one frozen instant, so the digest is repeatable and a wrong derivation
+// shows. The pages, and the masks rows are sorted by, write `{{digest}}`.
+// A mask (`numberIds: false`) writes every other id as {{id}}, but still
+// labels a minted one, so rows that differ only in those sort one way.
+import { createHash } from "node:crypto";
+import { uuid5, PARITY_ID_NAMESPACE } from "../../src/domain/ids.js";
 import { HOUSEHOLD_TZ, localDate } from "./spec.js";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -49,20 +66,95 @@ const EXPORT_LINK = /\be1\.([0-9a-f-]{36})\.(\d{9,11})\.[0-9a-f]{64}\b/g;
 const CONTENT_KEY = /\b(auto|import):[0-9a-f]{64}/g;
 // Dates that are written in the app's source, as examples in a message. They
 // are text, not clock values, so they stay as they are.
-const SOURCE_TEXT = ["A plan date must be a day like 2026-11-12."];
+const SOURCE_TEXT = [
+    "A plan date must be a day like 2026-11-12.",
+    'with an offset such as "2026-01-05T08:30:00+02:00".',
+];
 
 export type Normalizer = {
     /** Rewrite every string in `value` (keys too). */
     value<T>(value: T): T;
     /** Rewrite one string. */
     text(text: string): string;
-    /** The ids met so far, in first-seen order. */
+    /** The ids met so far that no call minted, in first-seen order. */
     readonly ids: ReadonlyMap<string, number>;
 };
 
+/** Which recorded call minted an id. */
+export type MintedIds = {
+    /** `<call id>/<n>` (newId) or `<call id>/db<k>` (a SQL default) for an id
+     *  call `upTo` or an earlier one minted; undefined for any other. */
+    label(id: string, upTo: number): string | undefined;
+};
+
+// How many ids a call is searched for at first, and at most (each search
+// doubles it): no recorded call mints more than a few dozen.
+const MINTED_START = 8;
+const MINTED_CAP = 4096;
+
+function md5Id(name: string): string {
+    const h = createHash("md5").update(name).digest("hex");
+    const v = `${h.slice(0, 12)}0${h.slice(13)}`;
+    return `${v.slice(0, 8)}-${v.slice(8, 12)}-${v.slice(12, 16)}-${v.slice(16, 20)}-${v.slice(20)}`;
+}
+
+/**
+ * The ids each call of a recording can mint, by its stable id: `callIds[i]` is
+ * the call at index i of calls.ts (`<tool>#<k>`, as the goldens name it). The
+ * two seams mint differently (domain/ids.ts newId: version 5, n from 0;
+ * clock.sql gen_random_uuid: version nibble 0, k from 1), so an id's version
+ * says which table to search.
+ */
+export function mintedIds(callIds: readonly string[]): MintedIds {
+    type Form = { depth: number; found: Map<string, [number, string]> };
+    const forms: Record<"5" | "0", Form> = {
+        "5": { depth: 0, found: new Map() },
+        "0": { depth: 0, found: new Map() },
+    };
+    function grow(version: "5" | "0", to: number) {
+        const form = forms[version];
+        for (const [i, call] of callIds.entries()) {
+            for (let n = form.depth; n < to; n++) {
+                const id =
+                    version === "5"
+                        ? uuid5(PARITY_ID_NAMESPACE, `${i}#${n}`)
+                        : md5Id(`${i}#${n + 1}`);
+                form.found.set(
+                    id,
+                    version === "5"
+                        ? [i, `${call}/${n}`]
+                        : [i, `${call}/db${n + 1}`],
+                );
+            }
+        }
+        form.depth = to;
+    }
+    return {
+        label(id, upTo) {
+            const version = id[14];
+            if (version !== "5" && version !== "0") return undefined;
+            const form = forms[version];
+            if (form.depth === 0) grow(version, MINTED_START);
+            let hit = form.found.get(id);
+            while (hit === undefined && form.depth < MINTED_CAP) {
+                grow(version, form.depth * 2);
+                hit = form.found.get(id);
+            }
+            return hit !== undefined && hit[0] <= upTo ? hit[1] : undefined;
+        },
+    };
+}
+
 export function makeNormalizer(
     instant: string,
-    opts: { numberIds?: boolean } = {},
+    opts: {
+        numberIds?: boolean;
+        /** Label minted ids by their call (see `mintedIds`); `upTo` is the
+         *  index of the call being normalized. */
+        minted?: { ids: MintedIds; upTo: number };
+        /** Keep `auto:`/`import:` digests as they are. */
+        rawDigests?: boolean;
+    } = {},
 ): Normalizer {
     const numberIds = opts.numberIds ?? true;
     const base = Date.parse(instant);
@@ -169,13 +261,18 @@ export function makeNormalizer(
                 kept.push(phrase);
             }
         }
-        let out = protectedInput
-            .replace(CONTENT_KEY, (_all, kind: string) => `${kind}:{{digest}}`)
-            .replace(
-                EXPORT_LINK,
-                (_all, user: string, epoch: string) =>
-                    `e1.${user}.${stamp(Number(epoch) * 1000)}.{{hmac}}`,
-            );
+        let out = (
+            opts.rawDigests
+                ? protectedInput
+                : protectedInput.replace(
+                      CONTENT_KEY,
+                      (_all, kind: string) => `${kind}:{{digest}}`,
+                  )
+        ).replace(
+            EXPORT_LINK,
+            (_all, user: string, epoch: string) =>
+                `e1.${user}.${stamp(Number(epoch) * 1000)}.{{hmac}}`,
+        );
         out = out.replace(
             TIMESTAMP,
             (_all, day: string, sep: string, time: string, zone: string) => {
@@ -216,6 +313,8 @@ export function makeNormalizer(
         });
         out = out.replace(UUID, (found) => {
             if (found.startsWith(SEED_PREFIX)) return found;
+            const label = opts.minted?.ids.label(found, opts.minted.upTo);
+            if (label !== undefined) return `{{id:${label}}}`;
             if (!numberIds) return "{{id}}";
             let n = ids.get(found);
             if (n === undefined) {

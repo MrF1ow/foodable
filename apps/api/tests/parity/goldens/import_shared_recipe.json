@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Imported \"Lentil soup\" as a recipe [recipe_id: {{id:1}}]: 0 ingredients matched foods the household already had, 1 ingredient added as new foods.",
+              "text": "Imported \"Lentil soup\" as a recipe [recipe_id: {{id:import_shared_recipe#1/1}}]: 0 ingredients matched foods the household already had, 1 ingredient added as new foods.",
               "type": "text"
             }
           ],
@@ -28,14 +28,14 @@
             "error_code": null,
             "ingredients": [
               {
-                "food_id": "{{id:2}}",
+                "food_id": "{{id:import_shared_recipe#1/0}}",
                 "name": "Red lentils",
                 "status": "created"
               }
             ],
             "matched": 0,
-            "message": "Imported \"Lentil soup\" as a recipe [recipe_id: {{id:1}}]: 0 ingredients matched foods the household already had, 1 ingredient added as new foods.",
-            "recipe_id": "{{id:1}}",
+            "message": "Imported \"Lentil soup\" as a recipe [recipe_id: {{id:import_shared_recipe#1/1}}]: 0 ingredients matched foods the household already had, 1 ingredient added as new foods.",
+            "recipe_id": "{{id:import_shared_recipe#1/1}}",
             "recipe_name": "Lentil soup",
             "renamed_from": null,
             "status": "imported"
@@ -65,7 +65,7 @@
               "grams_per_each": null,
               "grams_per_ml": 0.85,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:import_shared_recipe#1/0}}",
               "ingredients_analysis_tags": null,
               "kind": "food",
               "labels_tags": null,
@@ -106,12 +106,12 @@
               "amount": 300,
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "display_name": "Red lentils",
-              "food_id": "{{id:2}}",
+              "food_id": "{{id:import_shared_recipe#1/0}}",
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:3}}",
+              "id": "{{id:import_shared_recipe#1/2}}",
               "kind": "food",
               "note": null,
-              "recipe_id": "{{id:1}}",
+              "recipe_id": "{{id:import_shared_recipe#1/1}}",
               "sort_order": 0,
               "unit": "g"
             }
@@ -125,7 +125,7 @@
               "creator_id": "00000000-0000-4000-8000-010000000001",
               "draft_expires_at": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:import_shared_recipe#1/1}}",
               "instructions": "1. Rinse.\n2. Simmer.",
               "name": "Lentil soup",
               "notes": null,
@@ -146,7 +146,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:4}}",
+              "id": "{{id:import_shared_recipe#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "import_shared_recipe",
@@ -202,7 +202,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "not_share_link",
-              "id": "{{id:1}}",
+              "id": "{{id:import_shared_recipe#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "import_shared_recipe",

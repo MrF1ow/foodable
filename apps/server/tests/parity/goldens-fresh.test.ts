@@ -14,7 +14,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GOLDENS, PAGES_DIR, diffTrees, readTree } from "./golden-files.js";
+import {
+    GOLDENS,
+    PAGES_DIR,
+    diffTrees,
+    maskDigests,
+    readTree,
+} from "./golden-files.js";
 
 const APP = join(import.meta.dir, "..", "..");
 const scratch = mkdtempSync(join(tmpdir(), "parity-fresh-"));
@@ -75,8 +81,13 @@ describe("a recording made now", () => {
         expect(diffTrees(readTree(GOLDENS), readTree(here))).toEqual([]);
     });
 
-    test("is the same on another Monday: nothing in it depends on the day (Q39)", () => {
-        expect(diffTrees(readTree(here), readTree(later))).toEqual([]);
+    test("is the same on another Monday but for each derived key's digest which hashes the row's time", () => {
+        expect(
+            diffTrees(
+                maskDigests(readTree(here)),
+                maskDigests(readTree(later)),
+            ),
+        ).toEqual([]);
     });
 
     test("matches the committed page goldens", () => {

@@ -399,21 +399,42 @@ const affectsApiTests = (p: string) =>
         p === "deploy/compose.yml") &&
     !isDoc(p);
 /**
- * The TS modules the api's cross-server tests load from apps/server/src: the guard
- * tests in apps/api/tests/core/test_guard.py record and undo agent actions with the
- * TS guard through bun, so an action one server recorded is undone by the other, and
- * compare the api's AGENT_TABLES and guard texts with the TS ones (mcp/shared.ts,
- * domain/agent-actions.ts). A change to one of these, or to anything they import,
- * can break that, and on a PR only check-changed decides whether the api tests run. check-changed.test.ts keeps
- * this list equal to what the Python tests import.
+ * The TS modules the api's cross-server tests load from apps/server/src through
+ * bun (tests/support/ts_server.py, which opens the TS pool with db/sql.ts and
+ * db/actor.ts), so a row one server writes is read back, or an action undone, by
+ * the other:
+ * - the guard tests (apps/api/tests/core/test_guard.py) record and undo agent
+ *   actions with the TS guard (db/agent-actions.ts, domain/agent-actions.ts,
+ *   domain/settings.ts for the switches) and compare the api's AGENT_TABLES and
+ *   guard texts with mcp/shared.ts;
+ * - the domain tests (apps/api/tests/domains/<domain>/test_service.py) read and
+ *   write profiles, notification settings, rules, water and weight with the TS
+ *   adapters (db/profiles.ts, db/notifications.ts, db/rules.ts, db/nutrition.ts)
+ *   and domain modules (domain/notifications.ts, domain/rules.ts), and pin the
+ *   calendar against domain/tz.ts and weight units and text against
+ *   domain/units.ts, normalize.ts and weight-write.ts.
+ * A change to one of these, or to anything they import, can break that, and on a
+ * PR only check-changed decides whether the api tests run. check-changed.test.ts
+ * keeps this list equal to what the Python tests import; a phase that ports a
+ * domain adds the modules its tests load.
  */
 export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/actor.ts",
     "apps/server/src/db/agent-actions.ts",
+    "apps/server/src/db/notifications.ts",
+    "apps/server/src/db/nutrition.ts",
+    "apps/server/src/db/profiles.ts",
+    "apps/server/src/db/rules.ts",
     "apps/server/src/db/sql.ts",
     "apps/server/src/domain/agent-actions.ts",
+    "apps/server/src/domain/notifications.ts",
+    "apps/server/src/domain/rules.ts",
     "apps/server/src/domain/settings.ts",
+    "apps/server/src/domain/tz.ts",
+    "apps/server/src/domain/units.ts",
     "apps/server/src/mcp/shared.ts",
+    "apps/server/src/normalize.ts",
+    "apps/server/src/weight-write.ts",
 ];
 /** What those modules load outside the import graph: their npm packages. */
 const API_TS_PACKAGES = ["apps/server/package.json", "bun.lock"];

@@ -33,7 +33,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:discard_fridge_item#1/1}}",
               "member_id": "00000000-0000-4000-8000-010000000001",
               "snapshot": {
                 "changes": [
@@ -94,7 +94,7 @@
                     "delta": -200,
                     "food_id": "00000000-0000-4000-8000-060000000005",
                     "fridge_item_id": null,
-                    "id": "{{id:2}}",
+                    "id": "{{id:discard_fridge_item#1/0}}",
                     "unit": "g"
                   }
                 ],
@@ -138,7 +138,7 @@
               "fridge_item_id": null,
               "grocery_line_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:discard_fridge_item#1/0}}",
               "meal_id": null,
               "reason": "discard",
               "recipe_id": null,
@@ -163,7 +163,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:discard_fridge_item#1/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "discard_fridge_item",
@@ -214,7 +214,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "unknown",
-              "id": "{{id:1}}",
+              "id": "{{id:discard_fridge_item#2/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "discard_fridge_item",
@@ -265,7 +265,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": "agent_actions_disabled",
-              "id": "{{id:1}}",
+              "id": "{{id:discard_fridge_item#3/db1}}",
               "mcp_session_id": null,
               "success": false,
               "tool_name": "discard_fridge_item",
@@ -319,7 +319,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "destructive": true,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:1}}",
+              "id": "{{id:discard_fridge_item#4/1}}",
               "member_id": "00000000-0000-4000-8000-010000000003",
               "snapshot": {
                 "changes": [
@@ -380,7 +380,7 @@
                     "delta": -900,
                     "food_id": "00000000-0000-4000-8000-060000000004",
                     "fridge_item_id": null,
-                    "id": "{{id:2}}",
+                    "id": "{{id:discard_fridge_item#4/0}}",
                     "unit": "g"
                   }
                 ],
@@ -424,7 +424,7 @@
               "fridge_item_id": null,
               "grocery_line_id": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:2}}",
+              "id": "{{id:discard_fridge_item#4/0}}",
               "meal_id": null,
               "reason": "discard",
               "recipe_id": null,
@@ -449,7 +449,7 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
-              "id": "{{id:3}}",
+              "id": "{{id:discard_fridge_item#4/db1}}",
               "mcp_session_id": null,
               "success": true,
               "tool_name": "discard_fridge_item",

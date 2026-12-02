@@ -27,7 +27,11 @@ from foodable_api.core.clock import assert_parity_seams_allowed
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import install_error_handlers, install_problem_schema
 from foodable_api.core.health import router as health_router
-from foodable_api.core.http import ShutdownGate, middleware_stack
+from foodable_api.core.http import (
+    McpBodyTextMiddleware,
+    ShutdownGate,
+    middleware_stack,
+)
 from foodable_api.core.jobs import CORE_JOBS, Scheduler
 from foodable_api.core.mcp import ViewerResolver, build_mcp
 from foodable_api.registry import DOMAINS, Domain
@@ -82,6 +86,7 @@ def create_app(
         lifespan=combine_lifespans(lifespan, mcp_app.lifespan),
         middleware=[
             *middleware_stack(settings, gate),
+            Middleware(McpBodyTextMiddleware),
             Middleware(RequestContextMiddleware),
         ],
         # The OpenAPI document is for a developer's machine, not the deploy. There is

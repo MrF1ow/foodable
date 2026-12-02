@@ -9,6 +9,7 @@ import httpx
 import pytest
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.security import HTTPBearer
+from psycopg import errors as pg_errors
 from pydantic import BaseModel
 
 from foodable_api.core.errors import (
@@ -18,6 +19,7 @@ from foodable_api.core.errors import (
     install_error_handlers,
     invalid_input,
     to_tool_result,
+    unexpected_tool_result,
     validation_text,
 )
 from foodable_api.main import create_app
@@ -208,6 +210,20 @@ def test_to_tool_result_is_an_mcp_error_with_the_error_prefixed_text_only() -> N
     ]
     # The recorded errors are text only (207 of 212): no structuredContent is added.
     assert "structuredContent" not in dumped
+
+
+def test_an_unwrapped_database_error_reaches_the_agent_without_detail_or_context() -> (
+    None
+):
+    """Bun.sql's message is the primary one: no CONTEXT (bound values) or DETAIL."""
+    raw = pg_errors.InvalidTextRepresentation(
+        'invalid input syntax for type uuid: "nope"\n'
+        "CONTEXT:  unnamed portal parameter $1 = '...'"
+    )
+    result = unexpected_tool_result(raw)
+    assert result.content[0].text == (  # type: ignore[union-attr]
+        'Error: invalid input syntax for type uuid: "nope"'
+    )
 
 
 def test_to_tool_result_falls_back_to_the_title() -> None:

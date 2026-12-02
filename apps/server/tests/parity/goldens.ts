@@ -27,7 +27,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { TOOL_DOMAINS } from "../../../../scripts/parity/domains.js";
-import { makeNormalizer, type Normalizer } from "./normalize.js";
+import {
+    makeNormalizer,
+    mintedIds,
+    type MintedIds,
+    type Normalizer,
+} from "./normalize.js";
 import type { CallRecording, EraRecording } from "./recorder.js";
 import { VIEWERS } from "./recorder.js";
 
@@ -114,8 +119,14 @@ function groupEnvelopes(
     );
 }
 
-function sortRows(instant: string, rows: Json[]): Json[] {
-    const mask = makeNormalizer(instant, { numberIds: false });
+// The mask labels an id a recorded call minted as the golden does, so rows that
+// differ only in such ids sort the same way in every era and every replay.
+function sortRows(
+    instant: string,
+    rows: Json[],
+    minted?: { ids: MintedIds; upTo: number },
+): Json[] {
+    const mask = makeNormalizer(instant, { numberIds: false, minted });
     return rows
         .map((r) => ({ r, key: JSON.stringify(sortKeys(mask.value(r))) }))
         .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
@@ -174,6 +185,7 @@ export function normalizeRows(
     changed: Record<string, unknown>,
     n: Normalizer,
     instant: string,
+    minted?: { ids: MintedIds; upTo: number },
 ): Record<string, Json> {
     const rows: Record<string, Json> = {};
     for (const [tbl, rawDiff] of Object.entries(changed) as [
@@ -186,26 +198,48 @@ export function normalizeRows(
                 : rawDiff;
         rows[tbl] = {
             ...(diff.inserted
-                ? { inserted: sortRows(instant, diff.inserted) }
+                ? { inserted: sortRows(instant, diff.inserted, minted) }
                 : {}),
             ...(diff.updated
-                ? { updated: sortRows(instant, diff.updated) }
+                ? { updated: sortRows(instant, diff.updated, minted) }
                 : {}),
             ...(diff.deleted
-                ? { deleted: sortRows(instant, diff.deleted) }
+                ? { deleted: sortRows(instant, diff.deleted, minted) }
                 : {}),
         };
     }
     return n.value(rows);
 }
 
-/** One call, normalized on its own so a golden does not depend on the calls before it. */
-function normalizeCall(call: CallRecording, instant: string) {
-    const n = makeNormalizer(instant);
+/**
+ * The stable id of each call, by its index in calls.ts: `<tool>#<k>`, the k-th
+ * call of the tool, as its golden names it.
+ */
+export function stableCallIds(tools: readonly string[]): string[] {
+    const seen = new Map<string, number>();
+    return tools.map((tool) => {
+        const k = (seen.get(tool) ?? 0) + 1;
+        seen.set(tool, k);
+        return `${tool}#${k}`;
+    });
+}
+
+/**
+ * One call, normalized on its own so a golden does not depend on the calls
+ * before it: an id an earlier call minted is named by that call, and a
+ * derived key keeps its digest (the recording runs at one frozen instant).
+ */
+function normalizeCall(
+    call: CallRecording,
+    instant: string,
+    minted: MintedIds,
+) {
+    const labels = { ids: minted, upTo: call.index };
+    const n = makeNormalizer(instant, { minted: labels, rawDigests: true });
     // Ids are numbered in this order: the arguments, the outcome, the rows.
     const args = n.value(call.args);
     const outcome = n.value(call.outcome);
-    const changed = normalizeRows(call.rows, n, instant);
+    const changed = normalizeRows(call.rows, n, instant, labels);
     return { args, outcome, rows: changed };
 }
 
@@ -235,6 +269,9 @@ export async function writeGoldens(
         ...new Set(eras[0]!.calls.map((c) => c.spec.tool)),
     ].sort();
     const mask = makeNormalizer(instant);
+    const minted = mintedIds(
+        stableCallIds(eras[0]!.calls.map((c) => c.spec.tool)),
+    );
     const written: string[] = [];
     const domainSchemas = new Map<string, Record<string, Json>>();
 
@@ -262,7 +299,9 @@ export async function writeGoldens(
         for (const [i, call] of eras[0]!.calls.entries()) {
             if (call.spec.tool !== tool) continue;
             seq += 1;
-            const perEra = eras.map((e) => normalizeCall(e.calls[i]!, instant));
+            const perEra = eras.map((e) =>
+                normalizeCall(e.calls[i]!, instant, minted),
+            );
             calls.push({
                 id: `${tool}#${seq}`,
                 as: call.spec.as,

@@ -16,6 +16,7 @@ import uvicorn
 
 from foodable_api.core.config import ConfigError, Settings
 from foodable_api.core.http import ShutdownGate
+from foodable_api.core.logs import configure_logging
 from foodable_api.main import create_app
 
 logger = logging.getLogger("foodable.serve")
@@ -58,7 +59,7 @@ class DrainingServer(uvicorn.Server):
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    configure_logging()
     try:
         settings = Settings.from_env()
     except ConfigError as error:
