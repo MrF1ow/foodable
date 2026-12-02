@@ -19,6 +19,7 @@ The issues a check raises are one pydantic error of type ``zod`` carrying them a
 ``core/errors.pydantic_issues`` spreads it into one ``(path, message)`` per issue.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
@@ -243,3 +244,38 @@ class ZodString:
         if self.max is not None:
             out["maxLength"] = self.max
         return out
+
+
+_UUID = re.compile(
+    r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}"
+    r"-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000"
+    r"|ffffffff-ffff-ffff-ffff-ffffffffffff)\Z"
+)
+
+
+def _uuid(value: Any) -> str:
+    if not isinstance(value, str):
+        raise zod_error(
+            [f"Invalid input: expected string, received {_received(value)}"]
+        )
+    if not _UUID.match(value):
+        raise zod_error(["Invalid UUID"])
+    return value
+
+
+class _Uuid:
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: Any, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return core_schema.no_info_plain_validator_function(_uuid)
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {"type": "string", "format": "uuid"}
+
+
+type ZodUuid = Annotated[str, _Uuid]
+"""``z.uuid()``: zod 4's RFC 9562 pattern, plus the nil and max ids."""

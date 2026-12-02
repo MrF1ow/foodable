@@ -191,6 +191,292 @@
         },
         "product_food_id": null
       }
+    },
+    {
+      "args": {
+        "amount": "12",
+        "food_id": "00000000-0000-4000-8000-060000000001",
+        "product_food_id": "00000000-0000-4000-8000-06000000000f",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_usual_product#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved usual product for Eggs. usual amount 12 each",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [
+              "egg"
+            ],
+            "allergens": [
+              "egg"
+            ],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 143,
+            "carbs_g": 0.7,
+            "default_unit": "each",
+            "fat_g": 9.5,
+            "fiber_g": 0,
+            "generic_food_id": null,
+            "grams_per_each": 50,
+            "grams_per_ml": null,
+            "id": "00000000-0000-4000-8000-060000000001",
+            "kind": "food",
+            "name": "Eggs",
+            "nutrition_source": "manual",
+            "protein_g": 12.6,
+            "sugar_g": 0.4,
+            "usual_amount": 12,
+            "usual_product_id": "00000000-0000-4000-8000-06000000000f",
+            "usual_store_id": "00000000-0000-4000-8000-030000000001",
+            "usual_unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "nova_group": [
+                  1,
+                  null
+                ],
+                "nutriscore_grade": [
+                  "a",
+                  null
+                ],
+                "updated_at": [
+                  "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ],
+                "usual_amount": [
+                  null,
+                  12
+                ],
+                "usual_unit": [
+                  null,
+                  "each"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-06000000000f"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_usual_product#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_usual_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": "12",
+        "food_id": {
+          "$id": [
+            "food",
+            1
+          ]
+        },
+        "product_food_id": {
+          "$id": [
+            "food",
+            15
+          ]
+        },
+        "unit": "each"
+      }
+    },
+    {
+      "args": {
+        "amount": "",
+        "food_id": "00000000-0000-4000-8000-060000000001",
+        "product_food_id": "00000000-0000-4000-8000-06000000000f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_usual_product#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Enter a usual amount with its unit.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_usual_product#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_usual_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": "",
+        "food_id": {
+          "$id": [
+            "food",
+            1
+          ]
+        },
+        "product_food_id": {
+          "$id": [
+            "food",
+            15
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount": true,
+        "food_id": "00000000-0000-4000-8000-060000000001",
+        "product_food_id": "00000000-0000-4000-8000-06000000000f",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_usual_product#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved usual product for Eggs. usual amount 1 each",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [
+              "egg"
+            ],
+            "allergens": [
+              "egg"
+            ],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 143,
+            "carbs_g": 0.7,
+            "default_unit": "each",
+            "fat_g": 9.5,
+            "fiber_g": 0,
+            "generic_food_id": null,
+            "grams_per_each": 50,
+            "grams_per_ml": null,
+            "id": "00000000-0000-4000-8000-060000000001",
+            "kind": "food",
+            "name": "Eggs",
+            "nutrition_source": "manual",
+            "protein_g": 12.6,
+            "sugar_g": 0.4,
+            "usual_amount": 12,
+            "usual_product_id": "00000000-0000-4000-8000-06000000000f",
+            "usual_store_id": "00000000-0000-4000-8000-030000000001",
+            "usual_unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "usual_amount": [
+                  12,
+                  1
+                ]
+              },
+              "key": "00000000-0000-4000-8000-06000000000f"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_usual_product#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_usual_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": true,
+        "food_id": {
+          "$id": [
+            "food",
+            1
+          ]
+        },
+        "product_food_id": {
+          "$id": [
+            "food",
+            15
+          ]
+        },
+        "unit": "each"
+      }
     }
   ],
   "domain": "foods",

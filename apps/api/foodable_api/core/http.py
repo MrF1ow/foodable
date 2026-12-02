@@ -21,6 +21,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import ApiError, Code, problem_response
+from foodable_api.core.js_number import math_round
 from foodable_api.core.js_text import SurrogateMarks, text_decoder_decode
 
 logger = logging.getLogger("foodable.http")
@@ -119,7 +120,7 @@ class AccessLogMiddleware:
             await self.app(scope, receive, send_and_note)
         finally:
             client = scope.get("client")
-            ms = round((time.perf_counter() - started) * 1000)
+            ms = int(math_round((time.perf_counter() - started) * 1000))
             logger.info(
                 "[req] %s %s %d %dms ip=%s",
                 scope["method"],

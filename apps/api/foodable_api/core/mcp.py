@@ -68,6 +68,7 @@ from foodable_api.core.errors import (
 from foodable_api.core.guard import ToolCaller
 from foodable_api.core.http import SURROGATE_MARKS
 from foodable_api.core.js_text import SurrogateMarks, has_lone_surrogate, to_usv
+from foodable_api.core.zod import coerces
 from foodable_api.version import version
 
 if TYPE_CHECKING:
@@ -331,8 +332,15 @@ class RecordedTool(Tool):
         schema = self.recorded[kind].input_schema
         properties = cast("Mapping[str, Any]", schema.get("properties") or {})
         reported = {path.split(".")[0] for path, _ in issues}
+        # A ``z.coerce`` argument reads a JSON null as a value (``Number(null)`` is 0),
+        # which the model has judged already.
+        coerced = {
+            field.alias or key
+            for key, field in self._arguments.model_fields.items()
+            if coerces(field.metadata)
+        }
         for name in cast("Sequence[str]", schema.get("required") or ()):
-            if name in reported:
+            if name in reported or (name in coerced and name in arguments):
                 continue
             message = _missing_message(properties.get(name), arguments, name)
             if message is not None:

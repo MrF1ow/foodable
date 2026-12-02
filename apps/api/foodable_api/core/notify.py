@@ -28,6 +28,7 @@ from foodable_api.core import clock
 from foodable_api.core.actor import Actor
 from foodable_api.core.db import run
 from foodable_api.core.ids import new_id as fresh_id
+from foodable_api.core.js_number import js_json
 
 logger = logging.getLogger("foodable.notify")
 
@@ -216,7 +217,7 @@ async def notify_household(
             "on conflict (recipient_user_id, notice_key) where resolved_at is null "
             "do nothing "
             "returning id, recipient_user_id, kind, notice_key",
-            (Jsonb(rows),),
+            (Jsonb(js_json(rows)),),
         )
 
 

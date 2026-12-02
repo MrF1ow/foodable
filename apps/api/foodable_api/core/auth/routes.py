@@ -840,6 +840,7 @@ class RevokedSessions(BaseModel):
     operation_id="me_revoke_sessions",
     tags=["me"],
     summary="Sign out everywhere: end every session of the signed-in person",
+    response_model=RevokedSessions,
     responses=problem_responses(Code.unauthenticated),
 )
 async def revoke_all(

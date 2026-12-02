@@ -38,6 +38,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/barcodes/{barcode}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Score a barcode: the household food filed under it, else Open Food Facts
+         * @description A barcode no household food holds asks Open Food Facts; when that lookup
+         *     fails (down, busy, a non-2xx answer) the answer is 502 ``lookup_failed`` with the
+         *     failure's words in ``detail``, which the web's barcode page shows.
+         */
+        get: operations["foods_get_barcode_score"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The household's live foods and products, a page at a time */
+        get: operations["foods_list_foods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/foods/{food_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One catalog food with its products and effective nutrition */
+        get: operations["foods_get_food"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/foods/{food_id}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The product's score with the viewer's weights, and each member's check */
+        get: operations["foods_get_score"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/foods/{food_id}/usual-product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a product the food's usual one, or clear it */
+        put: operations["foods_set_usual_product"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Household foods matching the words, then Open Food Facts hits */
+        get: operations["foods_list_matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/usuals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every usual with its products, and which are due to restock */
+        get: operations["foods_list_usuals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/household": {
         parameters: {
             query?: never;
@@ -698,6 +822,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdditiveOut */
+        AdditiveOut: {
+            /** Risk */
+            risk: string | null;
+            /** Tag */
+            tag: string;
+        };
         /** AgentPermissions */
         AgentPermissions: {
             /**
@@ -809,7 +940,8 @@ export interface components {
             | "no_household"
             | "unknown_flag"
             | "already_in_household"
-            | "household_exists";
+            | "household_exists"
+            | "lookup_failed";
         /**
          * Dislike
          * @description A food a person dislikes, as written (``member_dislikes``).
@@ -827,6 +959,44 @@ export interface components {
         /** DislikeCreate */
         DislikeCreate: {
             display_name: components["schemas"]["PostgresText"];
+        };
+        /**
+         * EffectiveNutritionOut
+         * @description What recipes, grocery lines and new meal logs read: the usual product's
+         *     nutrition through the plain food (``product`` names it, else ``null``).
+         */
+        EffectiveNutritionOut: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Allergens */
+            allergens: string[];
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Grams Per Each */
+            grams_per_each: number | null;
+            /** Grams Per Ml */
+            grams_per_ml: number | null;
+            /** Nutrition Source */
+            nutrition_source: string | null;
+            product: components["schemas"]["ProductRef"] | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** Usual Amount */
+            usual_amount: number | null;
+            /** Usual Store Id */
+            usual_store_id: string | null;
+            /** Usual Unit */
+            usual_unit: string | null;
         };
         /** FlagList */
         FlagList: {
@@ -869,6 +1039,190 @@ export interface components {
         FlagUpdate: {
             /** Value */
             value: boolean;
+        };
+        /**
+         * FoodDetailOut
+         * @description One catalog food as the product page reads it (``get_food``'s payload).
+         */
+        FoodDetailOut: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Aliases */
+            aliases: string[];
+            /** Allergens */
+            allergens: string[];
+            /** Archived */
+            archived: boolean;
+            /** Barcodes */
+            barcodes: string[];
+            /** Brand */
+            brand: string | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Default Unit */
+            default_unit: string;
+            effective: components["schemas"]["EffectiveNutritionOut"];
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Generic Food Id */
+            generic_food_id: string | null;
+            /** Grams Per Each */
+            grams_per_each: number | null;
+            /** Grams Per Ml */
+            grams_per_ml: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "food" | "supply";
+            /** Name */
+            name: string;
+            /** Notices */
+            notices: {
+                [key: string]: unknown;
+            }[];
+            /** Nutrition Source */
+            nutrition_source: string | null;
+            /** Products */
+            products: components["schemas"]["FoodProductOut"][];
+            /** Protein G */
+            protein_g: number | null;
+            quality: components["schemas"]["FoodQualityOut"] | null;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** Usual Amount */
+            usual_amount: number | null;
+            /** Usual Product Id */
+            usual_product_id: string | null;
+            /** Usual Store Id */
+            usual_store_id: string | null;
+            /** Usual Unit */
+            usual_unit: string | null;
+        };
+        /**
+         * FoodList
+         * @description A page of the household's live catalog, by name.
+         */
+        FoodList: {
+            /** Foods */
+            foods: components["schemas"]["FoodOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * FoodMatches
+         * @description ``search_food``'s hits: household foods first, then Open Food Facts.
+         */
+        FoodMatches: {
+            /** Foods */
+            foods: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * FoodOut
+         * @description A catalog row as ``/api/v1/foods`` reads it (``get_food``'s ``food``).
+         */
+        FoodOut: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Aliases */
+            aliases: string[];
+            /** Allergens */
+            allergens: string[];
+            /** Archived */
+            archived: boolean;
+            /** Barcodes */
+            barcodes: string[];
+            /** Brand */
+            brand: string | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Default Unit */
+            default_unit: string;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Generic Food Id */
+            generic_food_id: string | null;
+            /** Grams Per Each */
+            grams_per_each: number | null;
+            /** Grams Per Ml */
+            grams_per_ml: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "food" | "supply";
+            /** Name */
+            name: string;
+            /** Nutrition Source */
+            nutrition_source: string | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** Usual Amount */
+            usual_amount: number | null;
+            /** Usual Product Id */
+            usual_product_id: string | null;
+            /** Usual Store Id */
+            usual_store_id: string | null;
+            /** Usual Unit */
+            usual_unit: string | null;
+        };
+        /**
+         * FoodProductOut
+         * @description A live product of the food's family, and whether it is the usual one.
+         */
+        FoodProductOut: {
+            /** Brand */
+            brand: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Usual */
+            usual: boolean;
+        };
+        /**
+         * FoodQualityOut
+         * @description The Open Food Facts quality columns; a ``null`` list is unknown, ``[]`` none.
+         */
+        FoodQualityOut: {
+            /** Additives */
+            additives: components["schemas"]["AdditiveOut"][] | null;
+            /** Allergens Tags */
+            allergens_tags: string[] | null;
+            /** Ecoscore Grade */
+            ecoscore_grade: string | null;
+            /** Fetched At */
+            fetched_at: string;
+            /** Ingredients Analysis Tags */
+            ingredients_analysis_tags: string[] | null;
+            /** Labels Tags */
+            labels_tags: string[] | null;
+            /** Nova Group */
+            nova_group: number | null;
+            /** Nutriscore Grade */
+            nutriscore_grade: string | null;
+            /** Traces Tags */
+            traces_tags: string[] | null;
         };
         /** HouseholdCreate */
         HouseholdCreate: {
@@ -1032,6 +1386,24 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** MemberCheck */
+        MemberCheck: {
+            /** Name */
+            name: string;
+            /** Notices */
+            notices: {
+                [key: string]: unknown;
+            }[];
+            /** Reason */
+            reason: string;
+            /** User Id */
+            user_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "good" | "careful" | "avoid";
+        };
         /**
          * MemberCreate
          * @description Add member: a name, one login (an email, or a username), a password, and
@@ -1179,6 +1551,66 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ProductInfoRow */
+        ProductInfoRow: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sugars" | "saturated-fat";
+            /** Level */
+            level: ("low" | "moderate" | "high") | null;
+            /** Per 100G */
+            per_100g: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "good" | "warn" | "over";
+        };
+        /** ProductRef */
+        ProductRef: {
+            /** Brand */
+            brand: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ProductScoreOut
+         * @description ``rate_product``'s payload: the viewer's score and each member's check.
+         */
+        ProductScoreOut: {
+            /** Breakdown */
+            breakdown: components["schemas"]["ScoreBreakdownEntry"][];
+            /** Checks */
+            checks: components["schemas"]["MemberCheck"][];
+            /** Found */
+            found: boolean;
+            /** Info Rows */
+            info_rows: components["schemas"]["ProductInfoRow"][];
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "good" | "middling" | "poor" | "not_enough_data";
+            /** Missing */
+            missing: (
+                "nutrition" | "processing" | "additives" | "environment"
+            )[];
+            /** Parts Total */
+            parts_total: number;
+            /** Parts Used */
+            parts_used: number;
+            /** Preset */
+            preset: string;
+            /** Preset Label */
+            preset_label: string;
+            product: components["schemas"]["ScoredProduct"];
+            /** Score */
+            score: number | null;
+        };
         /**
          * ProfileOut
          * @description A person's settings; each reads its default while unset.
@@ -1242,6 +1674,11 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** RevokedSessions */
+        RevokedSessions: {
+            /** Revoked */
+            revoked: number;
+        };
         /** @enum {string} */
         Role: "owner" | "admin" | "member";
         /** RoleUpdate */
@@ -1259,6 +1696,39 @@ export interface components {
         /** RuleCreate */
         RuleCreate: {
             body: components["schemas"]["PostgresText"];
+        };
+        /** ScoreBreakdownEntry */
+        ScoreBreakdownEntry: {
+            /** Display */
+            display: string | null;
+            /** Known */
+            known: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "nutrition" | "processing" | "additives" | "environment";
+            /** Source */
+            source: string | null;
+            /** Status */
+            status: ("good" | "warn" | "over") | null;
+            /** Value */
+            value: number | null;
+            /** Weight */
+            weight: number;
+        };
+        /** ScoredProduct */
+        ScoredProduct: {
+            /** Barcode */
+            barcode: string | null;
+            /** Brand */
+            brand: string | null;
+            /** Food Id */
+            food_id: string | null;
+            /** Name */
+            name: string;
         };
         /**
          * SignInForm
@@ -1384,6 +1854,29 @@ export interface components {
              * @description Shown once: the token is stored only as a hash.
              */
             token: string;
+        };
+        /**
+         * UsualList
+         * @description Every usual with its products and whether it is due (``list_usuals``).
+         */
+        UsualList: {
+            /** Is Restock Day */
+            is_restock_day: boolean;
+            /** Today */
+            today: string;
+            /** Usuals */
+            usuals: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * UsualProductSet
+         * @description The product to make the food's usual; ``null`` clears it. An id that is not
+         *     a uuid is refused here (422), never sent to Postgres.
+         */
+        UsualProductSet: {
+            /** Product Id */
+            product_id: string | null;
         };
         /** WaterCreate */
         WaterCreate: {
@@ -1586,6 +2079,379 @@ export interface operations {
             };
             /** @description The request is not valid */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_get_barcode_score: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductScoreOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The food lookup failed, retry shortly */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_list_foods: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_get_food: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodDetailOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_get_score: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductScoreOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_set_usual_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsualProductSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_list_matches: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodMatches"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_list_usuals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsualList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2756,7 +3622,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RevokedSessions"];
                 };
             };
             /** @description Sign in required */

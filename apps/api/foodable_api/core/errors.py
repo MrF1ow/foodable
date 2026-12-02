@@ -58,6 +58,9 @@ class Code(StrEnum):
     # Creating a household (Q68): the viewer has one, or the deploy has its one.
     already_in_household = "already_in_household"
     household_exists = "household_exists"
+    # A lookup the server makes on the viewer's behalf (Open Food Facts) failed: the
+    # web shows it as "lookup failed" with ``detail``, as it does today.
+    lookup_failed = "lookup_failed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +98,7 @@ CODES: dict[Code, ErrorSpec] = {
     Code.unknown_flag: ErrorSpec(404, "No flag has that name"),
     Code.already_in_household: ErrorSpec(403, "You already belong to a household"),
     Code.household_exists: ErrorSpec(403, "This deploy already has its household"),
+    Code.lookup_failed: ErrorSpec(502, "The food lookup failed, retry shortly"),
 }
 
 

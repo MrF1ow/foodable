@@ -143,6 +143,7 @@ def test_the_registry_lists_the_domains_ported_so_far() -> None:
         "settings",
         "water",
         "weight",
+        "foods",
         "household",
     ]
 
@@ -277,6 +278,17 @@ P8_OPERATIONS = [
     "/api/v1/household/tokens",
 ]
 
+# What P9's foods domain adds.
+P9_OPERATIONS = [
+    "/api/v1/foods/barcodes/{barcode}/score",
+    "/api/v1/foods/foods",
+    "/api/v1/foods/foods/{food_id}",
+    "/api/v1/foods/foods/{food_id}/score",
+    "/api/v1/foods/foods/{food_id}/usual-product",
+    "/api/v1/foods/matches",
+    "/api/v1/foods/usuals",
+]
+
 # The OAuth and discovery routes, at the root and left out of the contract: agents
 # speak OAuth to them, not the generated client (Q37).
 P5_ROOT_ROUTES = [
@@ -296,7 +308,7 @@ P5_ROOT_ROUTES = [
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
     assert sorted(app.openapi()["paths"]) == sorted(
-        P5_OPERATIONS + P7_OPERATIONS + P8_OPERATIONS
+        P5_OPERATIONS + P7_OPERATIONS + P8_OPERATIONS + P9_OPERATIONS
     )
 
 

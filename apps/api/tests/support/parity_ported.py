@@ -44,6 +44,18 @@ PORTED: frozenset[str] = frozenset(
         "get_household_config",
         "update_household_config",
         "delete_account",
+        # P9: foods
+        "search_food",
+        "get_food",
+        "convert_quantity",
+        "upsert_food",
+        "merge_foods",
+        "link_product",
+        "set_usual_product",
+        "lookup_barcode",
+        "remove_usual",
+        "list_usuals",
+        "rate_product",
     }
 )
 

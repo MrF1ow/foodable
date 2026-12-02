@@ -421,16 +421,31 @@ const affectsApiTests = (p: string) =>
  *   with household-token.ts;
  * - the removal tests (apps/api/tests/core/test_person_removal.py) remove a person
  *   on a twin of the api's database with TS's own removal, delete_account through
- *   mcp/server.ts's handleMcp among them, and compare every table.
+ *   mcp/server.ts's handleMcp among them, and compare every table;
+ * - the foods tests (apps/api/tests/domains/foods/) merge foods on a twin with
+ *   TS's mergeFoods (domain/foods.ts over db/foods.ts), read and write catalog
+ *   rows with db/foods.ts, and check name keys, the word search, unit conversion
+ *   (domain/food-quantity.ts, domain/quantity.ts) and the product score
+ *   (domain/product-score.ts, domain/product-score-display.ts) against TS over a
+ *   generated corpus, and sum a day's meals as db/nutrition.ts and mcp/shared.ts
+ *   do, and search as the web's /api/foods/search does (food-search.ts);
+ * - the Open Food Facts client tests (apps/api/tests/core/test_food_source.py)
+ *   read odd product bodies and bodies that are not JSON with foods.ts's
+ *   fetchProductFromOFF and fetchProductsByNameFromOFF and bucket their failures
+ *   with analytics.ts's categorizeError;
+ * - the argument kinds test (apps/api/tests/parity/test_argument_kinds.py) reads
+ *   every ported tool's zod input schema from mcp/server.ts's registerTools.
  * A change to one of these, or to anything they import, can break that, and on a
  * PR only check-changed decides whether the api tests run. check-changed.test.ts
  * keeps this list equal to what the Python tests import; a phase that ports a
  * domain adds the modules its tests load.
  */
 export const API_TS_ENTRIES: readonly string[] = [
+    "apps/server/src/analytics.ts",
     "apps/server/src/db/actor.ts",
     "apps/server/src/db/agent-actions.ts",
     "apps/server/src/db/avatars.ts",
+    "apps/server/src/db/foods.ts",
     "apps/server/src/db/household.ts",
     "apps/server/src/db/invites.ts",
     "apps/server/src/db/notifications.ts",
@@ -441,11 +456,18 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/sql.ts",
     "apps/server/src/db/tokens.ts",
     "apps/server/src/domain/agent-actions.ts",
+    "apps/server/src/domain/food-quantity.ts",
+    "apps/server/src/domain/foods.ts",
     "apps/server/src/domain/notifications.ts",
+    "apps/server/src/domain/product-score-display.ts",
+    "apps/server/src/domain/product-score.ts",
+    "apps/server/src/domain/quantity.ts",
     "apps/server/src/domain/rules.ts",
     "apps/server/src/domain/settings.ts",
     "apps/server/src/domain/tz.ts",
     "apps/server/src/domain/units.ts",
+    "apps/server/src/food-search.ts",
+    "apps/server/src/foods.ts",
     "apps/server/src/household-token.ts",
     "apps/server/src/household.ts",
     "apps/server/src/mcp/server.ts",

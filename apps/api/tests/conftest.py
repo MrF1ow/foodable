@@ -4,6 +4,8 @@ from collections.abc import Generator
 
 import pytest
 
+from foodable_api.core import food_source
+from tests.support.off_fixtures import fixture_source
 from tests.support.pg import (
     TempPostgres,
     find_pg_bin,
@@ -21,3 +23,13 @@ def pg() -> Generator[TempPostgres]:
         )
     with temp_postgres(pg_bin) as cluster:
         yield cluster
+
+
+@pytest.fixture(autouse=True)
+def off_fixtures() -> Generator[None]:
+    """Every test reads Open Food Facts from ``tests/fixtures/off``: none calls it."""
+    food_source.install(fixture_source())
+    try:
+        yield
+    finally:
+        food_source.install(None)

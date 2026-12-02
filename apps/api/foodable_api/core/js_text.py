@@ -32,6 +32,10 @@ JS_WHITESPACE = "".join(
     )
 )
 
+# JS's ``\s+``: a run of that same set (Python's ``\s`` misses U+FEFF and takes
+# U+001C to U+001F and U+0085).
+JS_SPACE_RUN = re.compile(f"[{re.escape(JS_WHITESPACE)}]+")
+
 
 def js_trim(text: str) -> str:
     """``text.trim()``."""

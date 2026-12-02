@@ -234,6 +234,289 @@
         "amount": 1,
         "unit": "cup"
       }
+    },
+    {
+      "args": {
+        "amount": "3",
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "3 cup = 720 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 720,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 3,
+              "unit": "cup"
+            },
+            "message": "3 cup = 720 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": "3",
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": "",
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "0 cup = 0 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 0,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 0,
+              "unit": "cup"
+            },
+            "message": "0 cup = 0 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": "",
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": true,
+        "to_unit": "ml",
+        "unit": "tbsp"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "1 tbsp = 15 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 15,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 1,
+              "unit": "tbsp"
+            },
+            "message": "1 tbsp = 15 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": true,
+        "to_unit": "ml",
+        "unit": "tbsp"
+      }
+    },
+    {
+      "args": {
+        "amount": null,
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "0 cup = 0 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 0,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 0,
+              "unit": "cup"
+            },
+            "message": "0 cup = 0 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": null,
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": "three",
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "convert_quantity#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool convert_quantity: amount: Invalid input: expected number, received NaN",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount": "three",
+        "to_unit": "ml",
+        "unit": "cup"
+      }
     }
   ],
   "domain": "foods",

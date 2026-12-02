@@ -25,6 +25,8 @@ from fastmcp import FastMCP
 from foodable_api.core.jobs import Job
 from foodable_api.core.person_removal import PersonRemoval, person_rows
 from foodable_api.domains.flags.routes import router as flags_router
+from foodable_api.domains.foods import tools as foods_tools
+from foodable_api.domains.foods.routes import router as foods_router
 from foodable_api.domains.household import service as household_service
 from foodable_api.domains.household import tools as household_tools
 from foodable_api.domains.household.routes import router as household_router
@@ -81,6 +83,7 @@ DOMAINS: list[Domain] = [
             deletes=(person_rows("weight_log", "delete weight log"),)
         ),
     ),
+    Domain(name="foods", router=foods_router, register_tools=foods_tools.register),
     Domain(
         name="household",
         router=household_router,

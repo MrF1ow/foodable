@@ -4,7 +4,7 @@ Over the real names: every error code, every flag, every job a domain declares, 
 every operationId and ``/api/v1`` path of the app as P5 composes it.
 """
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -99,3 +99,103 @@ def test_api_paths_must_be_kebab_case_with_plural_resources(
     path: str, ok: bool
 ) -> None:
     assert (api_path_problem(path) is None) is ok
+
+
+def untyped_spots(
+    schema: dict[str, Any], where: str, components: dict[str, Any]
+) -> set[str]:
+    """Every place in a JSON answer the contract cannot type: an object with no
+    properties (a bare ``dict``), or ``Any``, at any depth, through ``$ref``s and
+    through each non-null member of a union."""
+    out: set[str] = set()
+
+    def walk(s: dict[str, Any], at: str, seen: frozenset[str]) -> None:
+        if "$ref" in s:
+            name = str(s["$ref"]).rsplit("/", 1)[1]
+            if name not in seen:
+                walk(components[name], name, seen | {name})
+            return
+        for key in ("anyOf", "oneOf", "allOf"):
+            if key in s:
+                for member in s[key]:
+                    if member.get("type") != "null":
+                        walk(member, at, seen)
+                return
+        kind = s.get("type")
+        if kind == "array":
+            walk(s.get("items", {}), f"{at}[]", seen)
+            return
+        if kind not in (None, "object") or "enum" in s or "const" in s:
+            return
+        extra = s.get("additionalProperties")
+        if isinstance(extra, dict) and extra:
+            walk(cast("dict[str, Any]", extra), f"{at}{{}}", seen)
+        elif "properties" not in s:
+            out.add(at)
+        for name, sub in s.get("properties", {}).items():
+            walk(sub, f"{at}.{name}", seen)
+
+    walk(schema, where, frozenset())
+    return out
+
+
+# Untyped on purpose, or until the phase that types them: ``Me.settings`` is the
+# person's free-form settings map; the four item lists are typed when P15 rewires the
+# pages that read them. A new entry here needs the same kind of reason.
+ACCEPTED_UNTYPED = {
+    "Me.settings",
+    "FoodDetailOut.notices[]",
+    "FoodMatches.foods[]",
+    "MemberCheck.notices[]",
+    "UsualList.usuals[]",
+}
+
+
+def test_every_json_answer_has_a_response_model() -> None:
+    # The generated client reads each answer through its model; a bare dict, at the
+    # top or nested, is typed ``{[key: string]: unknown}`` and checks nothing.
+    spec = composed_openapi()
+    components = spec.get("components", {}).get("schemas", {})
+    untyped: set[str] = set()
+    for path, method, op in operations():
+        for status, answer in op.get("responses", {}).items():
+            content = answer.get("content", {})
+            if status.startswith("2") and "application/json" in content:
+                untyped |= untyped_spots(
+                    content["application/json"].get("schema", {}),
+                    f"{method.upper()} {path} {status}",
+                    components,
+                )
+    assert untyped == ACCEPTED_UNTYPED
+
+
+@pytest.mark.parametrize(
+    ("schema", "spots"),
+    [
+        (
+            {
+                "anyOf": [
+                    {"type": "object", "additionalProperties": True},
+                    {"type": "null"},
+                ]
+            },
+            {"r"},
+        ),
+        ({"type": "object", "properties": {"a": {"type": "string"}}}, set[str]()),
+        ({"$ref": "#/components/schemas/Hit"}, set[str]()),
+        ({"$ref": "#/components/schemas/Loose"}, {"Loose.items[]"}),
+        ({"type": "array", "items": {}}, {"r[]"}),
+        ({"type": "object", "additionalProperties": {"type": "integer"}}, set[str]()),
+    ],
+)
+def test_the_gate_finds_an_untyped_answer_at_any_depth(
+    schema: dict[str, Any], spots: set[str]
+) -> None:
+    components = {
+        "Hit": {"type": "object", "properties": {"name": {"type": "string"}}},
+        "Loose": {
+            "type": "object",
+            "properties": {"items": {"type": "array", "items": {"type": "object"}}},
+        },
+    }
+    assert untyped_spots(schema, "r", components) == spots

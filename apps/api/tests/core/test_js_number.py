@@ -7,7 +7,12 @@ import random
 import struct
 from typing import Any
 
-from foodable_api.core.js_number import math_round, number_to_string, to_number
+from foodable_api.core.js_number import (
+    math_round,
+    number_to_string,
+    to_fixed,
+    to_number,
+)
 from tests.support.bun_eval import bun_eval
 
 
@@ -76,3 +81,9 @@ def test_math_round_rounds_as_javascript_s_does() -> None:
     ]
     got = bun_eval("return input.map((n) => String(Math.round(n)));", numbers)
     assert [number_to_string(math_round(n)) for n in numbers] == got
+
+
+def test_to_fixed_writes_a_number_from_1e21_up_as_javascript_s_string() -> None:
+    numbers = [1e21, -1e21, 1.5e21, 1e22, 123456789e20, 9.999999999999999e20, 1e300]
+    got = bun_eval("return input.map((n) => [n.toFixed(1), n.toFixed(0)]);", numbers)
+    assert [[to_fixed(n, 1), to_fixed(n, 0)] for n in numbers] == got

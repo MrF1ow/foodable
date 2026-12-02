@@ -1385,6 +1385,80 @@ ok("update_household_config", { name: "Parity Home" }, { as: "household" });
 no("update_household_config", { name: "N\u0000ul" });
 no("update_household_config", { preferences: { budget: "lo\u0000w" } });
 
+// ---------- foods: numbers sent as strings ----------
+// convert_quantity, upsert_food and set_usual_product read their numbers with
+// z.coerce.number(): a string number, "" (0) and true (1) are numbers, a
+// nullable field keeps null, a required one reads null as 0, and a word is NaN.
+ok("convert_quantity", { amount: "3", unit: "cup", to_unit: "ml" });
+ok("convert_quantity", { amount: "", unit: "cup", to_unit: "ml" });
+ok("convert_quantity", { amount: true, unit: "tbsp", to_unit: "ml" });
+ok("convert_quantity", { amount: null, unit: "cup", to_unit: "ml" });
+no("convert_quantity", { amount: "three", unit: "cup", to_unit: "ml" });
+ok(
+    "upsert_food",
+    {
+        name: "Strcal",
+        default_unit: "g",
+        calories: "212.50",
+        protein_g: "",
+        fat_g: true,
+        grams_per_each: " 40 ",
+        carbs_g: null,
+        on_similar: "create",
+    },
+    { save: { strcal: "id" } },
+);
+ok("upsert_food", {
+    food_id: ref("strcal"),
+    usual_amount: "2",
+    usual_unit: "kg",
+    sugar_g: "1e1",
+});
+no("upsert_food", { food_id: ref("strcal"), fiber_g: "lots" });
+ok("set_usual_product", {
+    food_id: id("food", 1),
+    product_food_id: id("food", 15),
+    amount: "12",
+    unit: "each",
+});
+no("set_usual_product", {
+    food_id: id("food", 1),
+    product_food_id: id("food", 15),
+    amount: "",
+});
+ok("set_usual_product", {
+    food_id: id("food", 1),
+    product_food_id: id("food", 15),
+    amount: true,
+    unit: "each",
+});
+// An undo snapshot holds a number as JSON.stringify writes it: Coffee's
+// grams_per_ml is numeric 1.0 in the seed, and its snapshot says 1.
+ok("merge_foods", { keep_id: id("food", 18), drop_id: ref("strcal") });
+
+// ---------- foods: a new name that may mean a food the household has ----------
+// upsert_food with on_similar unset asks before it creates: the same words in
+// another order, a name that holds a plain food's words, a word they share. A
+// branded name is still asked about a shared word but not about the words it
+// holds, so it is saved; a supply meets only supplies, so it is saved too.
+declined("upsert_food", { name: "Breast chicken" });
+declined("upsert_food", { name: "Large chicken breast" });
+declined("upsert_food", { name: "White" });
+declined("upsert_food", { name: "Chicken", brand: "Acme" });
+declined("upsert_food", { name: "Towels", kind: "supply" });
+ok("upsert_food", { name: "Large chicken breast", brand: "Acme" });
+ok("upsert_food", { name: "Rice", kind: "supply" });
+// Several candidates: at most three, by name within a rule, same words before
+// contained names before word matches; an alias counts as a name in every rule,
+// and a branded name meets the plain food whose name (or alias) it repeats.
+declined("upsert_food", { name: "Egg tomato rice white bread" });
+declined("upsert_food", { name: "Butter peanut" });
+declined("upsert_food", { name: "Butt" });
+ok("upsert_food", { name: "Rice white", new_food: true });
+declined("upsert_food", { name: "Rice white", brand: "Acme" });
+declined("upsert_food", { name: "Tomato", brand: "Acme" });
+declined("upsert_food", { name: "Spinach", brand: "Acme" });
+
 // ---------- recipes: the owner's own removal, last ----------
 ok("delete_recipe", { id: ref("recipe") });
 no("delete_recipe", { id: id("recipe", 1) }, { as: "member" });

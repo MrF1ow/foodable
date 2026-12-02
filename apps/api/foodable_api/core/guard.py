@@ -63,6 +63,7 @@ from foodable_api.core.db import (
 )
 from foodable_api.core.errors import tool_error
 from foodable_api.core.ids import new_id
+from foodable_api.core.js_number import js_json, math_round
 from foodable_api.core.js_text import js_trim, to_usv
 from foodable_api.core.notify import Notify, NotifyQueue, notifier_for
 from foodable_api.core.permissions import TOOL_ACTIONS, Denied, Target, can
@@ -1080,7 +1081,7 @@ async def _insert_row(tx: Tx, table: str, row: Mapping[str, Any]) -> None:
                     sql.SQL("r.{}").format(sql.Identifier(c)) for c in columns
                 ),
             ),
-            (Jsonb(dict(row)),),
+            (Jsonb(js_json(dict(row))),),
         )
     except pg_errors.Error as err:
         raise (
@@ -1132,7 +1133,7 @@ async def _replace_columns(
                 match=_key_match(table, "t", "r"),
                 first=sql.Identifier(keys[0]),
             ),
-            (Jsonb(record), Jsonb(changes)),
+            (Jsonb(js_json(record)), Jsonb(js_json(changes))),
         )
         return len(updated) > 0
     except AgentUndoConflictError:
@@ -1706,7 +1707,7 @@ async def with_agent_action[T](
                     record.tool,
                     record.summary,
                     record.destructive,
-                    Jsonb(snapshot.to_json()) if snapshot else None,
+                    Jsonb(js_json(snapshot.to_json())) if snapshot else None,
                     record.undoable,
                     record.created_at,
                     record.undo_expires_at,
@@ -2310,7 +2311,7 @@ async def _replay_change(undoer: _Undoer, change: Change) -> None:
 def _round_delta(amount: float) -> float:
     """``Math.round(amount * 1e6) / 1e6``: halves round up, as in JavaScript. A whole
     number comes back as an ``int``, so it is stored as ``2`` and not ``2.0``."""
-    rounded = math.floor(amount * 1e6 + 0.5) / 1e6
+    rounded = math_round(amount * 1e6) / 1e6
     return int(rounded) if rounded == int(rounded) else rounded
 
 

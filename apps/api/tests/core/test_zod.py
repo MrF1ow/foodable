@@ -4,10 +4,17 @@ words, checked against the app's own zod over a generated corpus."""
 from typing import Any
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from pydantic_core import PydanticCustomError, from_json
 
-from foodable_api.core.zod import INT4_MAX, Boolean, CoerceNumber, ZodNumber, ZodString
+from foodable_api.core.zod import (
+    INT4_MAX,
+    Boolean,
+    CoerceNumber,
+    ZodNumber,
+    ZodString,
+    ZodUuid,
+)
 from tests.support.bun_eval import bun_eval
 
 # The z.coerce.number() chains the P7 tools and routes use, and two more.
@@ -171,3 +178,33 @@ def test_a_string_is_taken_and_refused_as_zod_does_lone_surrogates_and_all() -> 
     )
     mine = [[list(_issues(chain, v)) for v in TEXTS] for _, chain in STRINGS]  # pyright: ignore[reportArgumentType]
     assert mine == got
+
+
+UUID = "123e4567-e89b-42d3-a456-426614174000"
+UUID_TEXTS: list[Any] = [
+    UUID, UUID.upper(), f"{UUID}\n", f"{UUID}\r\n", f"{UUID}\r", f"\n{UUID}",
+    f"{UUID} ", f" {UUID}", f"{UUID}\u2028", f"{UUID}x",
+    "00000000-0000-0000-0000-000000000000", "00000000-0000-0000-0000-000000000000\n",
+    "ffffffff-ffff-ffff-ffff-ffffffffffff\n", "123e4567-e89b-92d3-a456-426614174000",
+    "", "\n", None, 5,
+]  # fmt: skip
+
+
+def test_a_uuid_with_a_trailing_newline_is_refused_as_zod_refuses_it() -> None:
+    got = bun_eval(
+        """const { z } = await import("zod");
+        return input.map((v) => {
+            const r = z.uuid().safeParse(v);
+            return r.success ? [r.data, []] : [null, r.error.issues.map((i) => i.message)];
+        });""",
+        UUID_TEXTS,
+    )
+    adapter = TypeAdapter(ZodUuid)
+
+    def mine(value: Any) -> list[Any]:
+        try:
+            return [adapter.validate_python(value), []]
+        except ValidationError as error:
+            return [None, list(error.errors()[0]["ctx"]["issues"])]  # pyright: ignore[reportTypedDictNotRequiredAccess]
+
+    assert [mine(v) for v in UUID_TEXTS] == got

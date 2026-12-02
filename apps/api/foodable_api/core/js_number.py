@@ -10,6 +10,9 @@ server does.
   stays as it is.
 * ``to_integer_or_infinity`` is the spec's ``ToIntegerOrInfinity`` (``Date.UTC`` reads
   its fields through it).
+* ``js_json`` is JSON data with its numbers as ``JSON.stringify`` writes them, for a
+  jsonb column or a cached payload: Postgres keeps a numeric's scale, so ``1.0`` and
+  ``1`` are stored, and read back, differently.
 
 A JSON number Python reads as an ``int`` is a double in JavaScript, so it is read as
 the nearest double (and as an infinity past the largest).
@@ -17,7 +20,7 @@ the nearest double (and as an infinity past the largest).
 
 import math
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, cast
 
 from foodable_api.core.js_text import js_trim
@@ -151,3 +154,26 @@ def to_integer_or_infinity(value: float) -> float:
 def is_integer(value: float) -> bool:
     """``Number.isInteger``."""
     return math.isfinite(value) and value == math.floor(value)
+
+
+def to_fixed(value: float, digits: int) -> str:
+    """``Number.prototype.toFixed``: the double's exact value, rounded half up.
+    From 1e21 up (and for NaN and the infinities) it is ``String(x)``, as in JS."""
+    if not math.isfinite(value) or abs(value) >= 1e21:
+        return number_to_string(float(value))
+    # -0 is not below zero, so it has no sign; -0.04 keeps one ("-0.0").
+    exact = Decimal(0.0 if value == 0 else float(value))
+    return str(exact.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))
+
+
+def js_json(value: Any) -> Any:
+    """``value`` (JSON data) with each whole float as an int, so ``json.dumps`` writes
+    ``1`` where it would write ``1.0``, as ``JSON.stringify`` does. From 1e21 up both
+    write an exponent, so those stay floats."""
+    if isinstance(value, float) and value.is_integer() and abs(value) < 1e21:
+        return int(value)
+    if isinstance(value, dict):
+        return {k: js_json(v) for k, v in cast(dict[Any, Any], value).items()}
+    if isinstance(value, list | tuple):
+        return [js_json(v) for v in cast(list[Any], value)]
+    return value
