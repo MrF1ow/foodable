@@ -399,6 +399,43 @@ const affectsApiTests = (p: string) =>
         p === "deploy/compose.yml") &&
     !isDoc(p);
 /**
+ * The TS modules the api's cross-server tests load from apps/server/src: the guard
+ * tests in apps/api/tests/core/test_guard.py record and undo agent actions with the
+ * TS guard through bun, so an action one server recorded is undone by the other, and
+ * compare the api's AGENT_TABLES and guard texts with the TS ones (mcp/shared.ts,
+ * domain/agent-actions.ts). A change to one of these, or to anything they import,
+ * can break that, and on a PR only check-changed decides whether the api tests run. check-changed.test.ts keeps
+ * this list equal to what the Python tests import.
+ */
+export const API_TS_ENTRIES: readonly string[] = [
+    "apps/server/src/db/actor.ts",
+    "apps/server/src/db/agent-actions.ts",
+    "apps/server/src/db/sql.ts",
+    "apps/server/src/domain/agent-actions.ts",
+    "apps/server/src/domain/settings.ts",
+    "apps/server/src/mcp/shared.ts",
+];
+/** What those modules load outside the import graph: their npm packages. */
+const API_TS_PACKAGES = ["apps/server/package.json", "bun.lock"];
+
+/** Every file `starts` reach through imports, `starts` included. */
+function forwardClosure(
+    starts: readonly string[],
+    imports: Readonly<Record<string, readonly string[]>>,
+): Set<string> {
+    const seen = new Set(starts);
+    const queue = [...starts];
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+        for (const dep of imports[next] ?? []) {
+            if (seen.has(dep)) continue;
+            seen.add(dep);
+            queue.push(dep);
+        }
+    }
+    return seen;
+}
+
+/**
  * What openapi.json is generated from, the generated files themselves, and the root
  * package.json whose `contract:gen` script generates them.
  */
@@ -550,8 +587,19 @@ export function changedChecks(
     const test = testCheck(changed, exists, opts.imports ?? {});
     if (test) checks.push(test);
 
-    // the api's tests, and the contract they generate
-    if (changed.some(affectsApiTests)) checks.push(API_TEST);
+    // the api's tests (with the TS the cross-server ones load), and the contract
+    // they generate
+    const apiTs = forwardClosure(API_TS_ENTRIES, opts.imports ?? {});
+    if (
+        changed.some(
+            (p) =>
+                affectsApiTests(p) ||
+                apiTs.has(p) ||
+                API_TS_PACKAGES.includes(p),
+        )
+    ) {
+        checks.push(API_TEST);
+    }
     if (changed.some(affectsContract)) checks.push(CONTRACT);
 
     // migrations

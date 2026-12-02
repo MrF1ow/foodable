@@ -5,6 +5,7 @@ security binds, the owner pool as the superuser that bypasses it.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -20,10 +21,12 @@ from psycopg import errors as pg_errors
 from foodable_api.core import db
 from foodable_api.core.actor import HouseholdActor, SystemActor, UserActor
 from foodable_api.core.db import (
+    ABORTED_TRANSACTION_MESSAGE,
     APP_RUN_IN_SYSTEM_TX_MESSAGE,
     NESTED_RUN_ACTOR_MESSAGE,
     NESTED_RUN_TIMEOUT_MESSAGE,
     POOL_MAX_SIZE,
+    AbortedTransactionError,
     AppRunInSystemTxError,
     NestedRunMismatchError,
     Pools,
@@ -161,13 +164,17 @@ async def test_the_session_zone_is_utc_inside_a_run_whatever_the_database_defaul
 
 
 async def test_the_timeout_is_per_run(pools: Pools) -> None:
-    async with run(SystemActor(), timeout_ms=40) as tx:
-        timeout = (await tx.fetch("select current_setting('statement_timeout') as t"))[
-            0
-        ]
-        assert timeout["t"] == "40ms"
-        with pytest.raises(pg_errors.QueryCanceled):
+    timeouts: list[str] = []
+
+    async def work() -> None:
+        async with run(SystemActor(), timeout_ms=40) as tx:
+            got = await tx.fetch("select current_setting('statement_timeout') as t")
+            timeouts.append(got[0]["t"])
             await tx.execute("select pg_sleep(2)")
+
+    with pytest.raises(pg_errors.QueryCanceled):
+        await work()
+    assert timeouts == ["40ms"]
 
 
 async def test_users_and_households_use_the_app_pool_and_the_system_the_owner_pool(
@@ -309,6 +316,38 @@ async def test_a_failure_rolls_back_the_outer_and_the_nested_work(pools: Pools) 
     async with run(SystemActor()) as tx:
         names = [r["name"] for r in await tx.fetch("select name from public.meals")]
     assert "gone" not in names
+
+
+async def test_a_run_whose_transaction_a_caught_error_aborted_raises_and_keeps_nothing(
+    pools: Pools,
+) -> None:
+    async def swallows() -> None:
+        # The body catches the failed statement and returns as if all went well: the
+        # commit would silently be a rollback, so run() says so instead.
+        async with run(HouseholdActor(HOUSEHOLD_A)) as tx:
+            await tx.execute(
+                "insert into public.meals (household_id, name) values (%s, 'lost')",
+                (HOUSEHOLD_A,),
+            )
+            with contextlib.suppress(pg_errors.DivisionByZero):
+                await tx.execute("select 1/0")
+
+    async def nested_swallows() -> None:
+        # A nested run that joined it says so as it ends, before more work goes on.
+        async with run(SystemActor()) as outer:
+            async with run(SystemActor()) as inner:
+                with contextlib.suppress(pg_errors.DivisionByZero):
+                    await inner.execute("select 1/0")
+            await outer.execute("select 1")
+
+    with pytest.raises(AbortedTransactionError) as caught:
+        await swallows()
+    assert str(caught.value) == ABORTED_TRANSACTION_MESSAGE
+    with pytest.raises(AbortedTransactionError):
+        await nested_swallows()
+    async with run(SystemActor()) as tx:
+        names = [r["name"] for r in await tx.fetch("select name from public.meals")]
+    assert "lost" not in names
 
 
 async def test_a_system_run_inside_a_user_run_gets_its_own_owner_transaction(
@@ -644,11 +683,21 @@ RAW_POOL_USE = re.compile(
 )
 
 
+# The modules allowed to connect, and why.
+MAY_CONNECT = {
+    "core/db.py": "the pools and run()",
+    # A session advisory lock lives as long as its connection, so the scheduler keeps
+    # one owner connection of its own for the job locks. It runs only the lock and a
+    # liveness ``select 1`` on it; the jobs themselves go through run(SystemActor()).
+    "core/jobs.py": "the job scheduler's lock connection",
+}
+
+
 def test_nothing_outside_core_db_opens_a_connection_or_a_pool() -> None:
     offenders: list[str] = []
     for path in sorted(APP_DIR.rglob("*.py")):
         rel = path.relative_to(APP_DIR).as_posix()
-        if rel == "core/db.py":
+        if rel in MAY_CONNECT:
             continue
         if RAW_POOL_USE.search(path.read_text(encoding="utf-8")):
             offenders.append(rel)

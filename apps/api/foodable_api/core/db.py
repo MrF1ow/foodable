@@ -17,19 +17,23 @@ run inside a system run is refused), so no wait can close into a cycle.
 A nested run for the same actor reuses the transaction, so a multi-step write stays
 atomic; one for another actor or timeout is refused (see ``run``). A system run inside a
 person's run gets its own owner transaction; a person's run inside a system run is
-refused. Nothing else in the package opens a connection
-(a test scans for it), so a user action cannot reach the owner pool by mistake.
+refused. One other module opens a connection, and only that one (a test scans for
+it): ``core/jobs.py``, whose scheduler keeps its own owner connection outside the pools
+because a session advisory lock (the job's ``pg_try_advisory_lock``) lives as long as
+the connection that took it, and a pool connection goes back to the pool after each
+use. So a user action still cannot reach the owner pool by mistake.
 """
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, LiteralString, cast
 
 from psycopg import AsyncConnection, sql
+from psycopg.pq import TransactionStatus
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
@@ -59,9 +63,16 @@ NESTED_RUN_TIMEOUT_MESSAGE = (
     "outer run first, or leave timeout_ms out to inherit it."
 )
 
+ABORTED_TRANSACTION_MESSAGE = (
+    "run() ended normally, but a statement inside it failed and the error was "
+    "caught, so the transaction was aborted and nothing in it was committed. Let "
+    "the error end the run, or give each unit that may fail its own run()."
+)
+
 type Query = LiteralString | sql.SQL | sql.Composed
 type Params = Sequence[Any] | None
 type Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
+type Fence = Callable[[Tx], Awaitable[None]]
 
 
 class AppRunInSystemTxError(RuntimeError):
@@ -70,6 +81,14 @@ class AppRunInSystemTxError(RuntimeError):
 
 class NestedRunMismatchError(RuntimeError):
     """A nested ``run`` asked for another actor or timeout than the outer transaction."""
+
+
+class OpenTransactionError(RuntimeError):
+    """A top-level-only call (``top_level_only``) was made inside an open ``run``."""
+
+
+class AbortedTransactionError(RuntimeError):
+    """A ``run`` body returned normally from a transaction a caught error aborted."""
 
 
 async def _sweep(pool: Pool) -> None:
@@ -224,6 +243,8 @@ class _Active:
 # One value per task: the transaction the current run() call chain is inside.
 _active: ContextVar[_Active | None] = ContextVar("foodable_db_active", default=None)
 _installed: Pools | None = None
+# A check every new transaction runs first (``fenced``).
+_fence: ContextVar[Fence | None] = ContextVar("foodable_db_fence", default=None)
 
 
 def install(pools: Pools) -> None:
@@ -243,6 +264,35 @@ def current_pools() -> Pools:
     return _installed
 
 
+def in_transaction() -> bool:
+    """Whether the caller is inside an open ``run`` (a nested run would join it)."""
+    active = _active.get()
+    return active is not None and active.open
+
+
+@contextmanager
+def fenced(fence: Fence) -> Generator[None]:
+    """Runs ``fence`` as the first statement of every transaction ``run`` opens in this
+    context, and in the tasks started in it; a fence that raises leaves its
+    transaction empty and rolled back. A nested run that joins an open transaction
+    is not checked again. The jobs scheduler fences each run (core/jobs.py)."""
+    token = _fence.set(fence)
+    try:
+        yield
+    finally:
+        _fence.reset(token)
+
+
+def top_level_only(what: str, why: str) -> None:
+    """Refuses ``what`` inside an open ``run``, where it would join the caller's
+    transaction; ``why`` says what would go wrong."""
+    if in_transaction():
+        raise OpenTransactionError(
+            f"{what} was called inside an open run(): {why} "
+            "Call it at the top level, after the caller's run has finished."
+        )
+
+
 @asynccontextmanager
 async def run(actor: Actor, *, timeout_ms: int | None = None) -> AsyncGenerator[Tx]:
     """One transaction with the actor's settings applied, on the actor's pool.
@@ -259,6 +309,9 @@ async def run(actor: Actor, *, timeout_ms: int | None = None) -> AsyncGenerator[
     * a system run inside a person's run gets its own owner transaction; a person's run
       inside a system run is refused (``AppRunInSystemTxError``). Both hold with or
       without ``DATABASE_APP_URL``: the two pools exist either way.
+
+    A body that returns normally from a transaction a caught error aborted raises
+    ``AbortedTransactionError``, the commit it would get being a silent rollback.
     """
     pools = current_pools()
     system = isinstance(actor, SystemActor)
@@ -272,13 +325,18 @@ async def run(actor: Actor, *, timeout_ms: int | None = None) -> AsyncGenerator[
             if timeout_ms is not None and timeout_ms != outer.timeout_ms:
                 raise NestedRunMismatchError(NESTED_RUN_TIMEOUT_MESSAGE)
             yield outer.tx
+            _raise_if_aborted(outer.tx)
             return
         if outer.system:
             raise AppRunInSystemTxError(APP_RUN_IN_SYSTEM_TX_MESSAGE)
 
     effective_timeout_ms = DEFAULT_TIMEOUT_MS if timeout_ms is None else timeout_ms
+    fence = _fence.get()
     async with pool.connection() as connection, connection.transaction():
         tx = Tx(connection)
+        if fence is not None:
+            # First, so a transaction the fence refuses has run nothing.
+            await fence(tx)
         await tx.execute(
             "select set_config('statement_timeout', %s, true), "
             "set_config('TimeZone', 'UTC', true), "
@@ -295,9 +353,17 @@ async def run(actor: Actor, *, timeout_ms: int | None = None) -> AsyncGenerator[
         token = _active.set(active)
         try:
             yield tx
+            _raise_if_aborted(tx)
         finally:
             active.open = False
             _active.reset(token)
+
+
+def _raise_if_aborted(tx: Tx) -> None:
+    """A body that returned normally from an aborted transaction: its commit would be
+    a silent rollback, so the run raises (``AbortedTransactionError``) instead."""
+    if tx.connection.info.transaction_status == TransactionStatus.INERROR:
+        raise AbortedTransactionError(ABORTED_TRANSACTION_MESSAGE)
 
 
 async def advisory_xact_lock(tx: Tx, key: str) -> None:

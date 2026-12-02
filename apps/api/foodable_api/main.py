@@ -2,12 +2,14 @@
 
 The FastAPI app owns ``/api/v1`` (the registry's domain routers), the health routes,
 the errors, and at the root the sign-in, OAuth and discovery routes and ``/api/v1/me``
-(``core/auth/routes.py``, I5, I6, Q37). FastMCP's routes are added to the same root
+(``core/auth/routes.py``, I5, I6, Q37). Its lifespan opens the pools and starts the
+background jobs: the core ones and every domain's (``core/jobs.py``, I11). FastMCP's routes are added to the same root
 app, not mounted, so ``POST /mcp`` answers 200 without a redirect (Q37); its
 ``tools/list`` is decided per bearer token (``core/auth/bearer.py``).
 """
 
 import logging
+import os
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,10 +23,12 @@ from foodable_api.core import db
 from foodable_api.core.auth.bearer import bearer_viewer
 from foodable_api.core.auth.routes import FORM_BODY_MODELS
 from foodable_api.core.auth.routes import router as auth_router
+from foodable_api.core.clock import assert_parity_seams_allowed
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import install_error_handlers, install_problem_schema
 from foodable_api.core.health import router as health_router
 from foodable_api.core.http import ShutdownGate, middleware_stack
+from foodable_api.core.jobs import CORE_JOBS, Scheduler
 from foodable_api.core.mcp import ViewerResolver, build_mcp
 from foodable_api.registry import DOMAINS, Domain
 from foodable_api.version import repo_root
@@ -44,6 +48,8 @@ def create_app(
     viewer_resolver: ViewerResolver | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
+    # A frozen clock or repeatable ids in the running service is refused, not ignored.
+    assert_parity_seams_allowed({**os.environ, "APP_ENV": settings.app_env})
     domains = DOMAINS if domains is None else domains
     gate = ShutdownGate()
 
@@ -52,9 +58,15 @@ def create_app(
         pools = await db.Pools.open(settings.database_url, settings.database_app_url)
         db.install(pools)
         app.state.pools = pools
+        jobs = [*CORE_JOBS, *(job for domain in domains for job in domain.jobs)]
+        scheduler = Scheduler(jobs, settings.database_url)
+        app.state.scheduler = scheduler
+        scheduler.start()
         try:
             yield
         finally:
+            # The jobs stop before the pools close: a job runs on them.
+            await scheduler.stop()
             db.uninstall()
             await pools.close()
 

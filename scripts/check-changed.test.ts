@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+    API_TS_ENTRIES,
+    buildImportGraph,
     changedChecks,
     parseArgs,
     resolveImport,
@@ -1122,6 +1124,79 @@ describe("changedChecks: the api and its contract", () => {
             expect(ids(checks), path).toContain("api-test");
             expect(ids(checks), path).not.toContain("api-lint");
             expect(ids(checks), path).not.toContain("contract");
+        }
+    });
+
+    test("the TS guard the cross-server tests run, and what it imports, run the api tests", () => {
+        // On a PR only check-changed runs; a change to the TS guard alone must still
+        // run the pytest tests that undo its actions from the api and back.
+        for (const path of API_TS_ENTRIES) {
+            expect(ids(run([path])), path).toContain("api-test");
+        }
+        const imports = {
+            ...IMPORTS,
+            "apps/server/src/db/agent-actions.ts": [
+                "apps/server/src/db/stock.ts",
+            ],
+            "apps/server/src/db/stock.ts": ["apps/server/src/domain/units.ts"],
+        };
+        for (const path of [
+            "apps/server/src/db/stock.ts",
+            "apps/server/src/domain/units.ts",
+        ]) {
+            expect(ids(run([path], { imports })), path).toContain("api-test");
+        }
+        // Their npm packages.
+        for (const path of ["apps/server/package.json", "bun.lock"]) {
+            expect(ids(run([path])), path).toContain("api-test");
+        }
+        // A TS file the harness never loads does not.
+        expect(
+            ids(run(["apps/server/src/web/routes/fridge.ts"], { imports })),
+        ).not.toContain("api-test");
+    });
+
+    test("API_TS_ENTRIES is exactly what the api's tests import from apps/server/src", async () => {
+        const root = `${import.meta.dir}/..`;
+        const loaded = new Set<string>();
+        const glob = new Bun.Glob("apps/api/tests/**/*.py");
+        for await (const file of glob.scan({ cwd: root })) {
+            const text = await Bun.file(`${root}/${file}`).text();
+            for (const m of text.matchAll(/import\(src \+ "\/([^"]+)"\)/g)) {
+                loaded.add(`apps/server/src/${m[1]}`);
+            }
+        }
+        expect([...loaded].sort()).toEqual([...API_TS_ENTRIES].sort());
+    });
+
+    test("on the real tree the guard's stock, sql and actor modules reach the api tests", async () => {
+        const root = `${import.meta.dir}/..`;
+        const files: string[] = [];
+        for await (const file of new Bun.Glob("apps/server/src/**/*.ts").scan({
+            cwd: root,
+        })) {
+            files.push(file);
+        }
+        const cwd = process.cwd();
+        process.chdir(root);
+        let imports: Record<string, string[]>;
+        try {
+            imports = await buildImportGraph(files);
+        } finally {
+            process.chdir(cwd);
+        }
+        for (const path of [
+            "apps/server/src/db/stock.ts",
+            "apps/server/src/db/sql.ts",
+            "apps/server/src/db/actor.ts",
+            "apps/server/src/domain/clock.ts",
+            "apps/server/src/domain/ids.ts",
+            // the guard texts and AGENT_TABLES the api's parity test reads
+            "apps/server/src/mcp/shared.ts",
+            "apps/server/src/domain/settings.ts",
+        ]) {
+            const checks = changedChecks([path], { files, imports });
+            expect(ids(checks), path).toContain("api-test");
         }
     });
 

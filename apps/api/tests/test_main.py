@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -11,6 +12,8 @@ from fastapi import APIRouter, FastAPI
 from fastmcp import FastMCP
 
 from foodable_api.core import db
+from foodable_api.core.clock import PARITY_NOW_ENV, ParitySeamError
+from foodable_api.core.jobs import CORE_JOBS, Job, Scheduler
 from foodable_api.main import create_app
 from foodable_api.registry import DOMAINS, Domain
 from tests.support.app import make_settings, serving
@@ -121,6 +124,16 @@ def caddy_api_paths(text: str | None = None) -> list[str]:
     return found
 
 
+def test_a_parity_variable_in_a_production_app_stops_the_boot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, "2026-11-30T09:00:00.000Z")
+    with pytest.raises(ParitySeamError, match=PARITY_NOW_ENV):
+        create_app(make_settings(APP_ENV="production"))
+    # Under test it is the seam doing its job.
+    create_app(make_settings(APP_ENV="test"))
+
+
 def test_the_registry_lists_the_domains_ported_so_far() -> None:
     # flags lands in P5; the rest from P7 on, one line each.
     assert [domain.name for domain in DOMAINS] == ["flags"]
@@ -154,6 +167,40 @@ async def test_a_domain_adds_its_router_and_its_tools() -> None:
     async with serving(app) as client:
         assert (await client.get("/api/v1/things")).json() == ["a"]
     assert len(registered) == 1
+
+
+async def test_the_lifespan_runs_the_core_jobs_and_every_domain_s_jobs() -> None:
+    ran: list[str] = []
+
+    async def sweep() -> None:
+        ran.append("sweep")
+
+    job = Job(
+        "things-sweep",
+        every=timedelta(hours=1),
+        first_after=timedelta(hours=1),
+        run=sweep,
+    )
+    app = create_app(make_settings(), domains=[Domain(name="things", jobs=(job,))])
+    async with serving(app):
+        scheduler = app.state.scheduler
+        assert isinstance(scheduler, Scheduler)
+        assert [t.get_name() for t in scheduler._tasks] == [  # pyright: ignore[reportPrivateUsage]
+            *(f"job:{j.name}" for j in CORE_JOBS),
+            "job:things-sweep",
+        ]
+        # Nothing is due yet: no job ran, and no lock connection was opened.
+        assert ran == []
+        assert scheduler._connection is None  # pyright: ignore[reportPrivateUsage]
+    assert scheduler._tasks == []  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_a_domain_without_jobs_adds_none() -> None:
+    assert Domain(name="things").jobs == ()
+    app = create_app(make_settings(), domains=[])
+    async with serving(app):
+        names = [t.get_name() for t in app.state.scheduler._tasks]
+        assert names == [f"job:{j.name}" for j in CORE_JOBS]
 
 
 async def test_the_openapi_document_exists_off_production_and_not_in_it() -> None:
