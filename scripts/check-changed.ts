@@ -412,7 +412,16 @@ const affectsApiTests = (p: string) =>
  *   adapters (db/profiles.ts, db/notifications.ts, db/rules.ts, db/nutrition.ts)
  *   and domain modules (domain/notifications.ts, domain/rules.ts), and pin the
  *   calendar against domain/tz.ts and weight units and text against
- *   domain/units.ts, normalize.ts and weight-write.ts.
+ *   domain/units.ts, normalize.ts and weight-write.ts;
+ * - the household tests (apps/api/tests/domains/household/test_service.py)
+ *   read and write the household's config, members, roles and ownership, invites,
+ *   bot token, pictures, location and agent switches with the TS adapters
+ *   (db/household.ts, db/invites.ts, db/tokens.ts, db/avatars.ts, db/settings.ts)
+ *   and parse a config change and a new member with household.ts, minting a token
+ *   with household-token.ts;
+ * - the removal tests (apps/api/tests/core/test_person_removal.py) remove a person
+ *   on a twin of the api's database with TS's own removal, delete_account through
+ *   mcp/server.ts's handleMcp among them, and compare every table.
  * A change to one of these, or to anything they import, can break that, and on a
  * PR only check-changed decides whether the api tests run. check-changed.test.ts
  * keeps this list equal to what the Python tests import; a phase that ports a
@@ -421,17 +430,25 @@ const affectsApiTests = (p: string) =>
 export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/actor.ts",
     "apps/server/src/db/agent-actions.ts",
+    "apps/server/src/db/avatars.ts",
+    "apps/server/src/db/household.ts",
+    "apps/server/src/db/invites.ts",
     "apps/server/src/db/notifications.ts",
     "apps/server/src/db/nutrition.ts",
     "apps/server/src/db/profiles.ts",
     "apps/server/src/db/rules.ts",
+    "apps/server/src/db/settings.ts",
     "apps/server/src/db/sql.ts",
+    "apps/server/src/db/tokens.ts",
     "apps/server/src/domain/agent-actions.ts",
     "apps/server/src/domain/notifications.ts",
     "apps/server/src/domain/rules.ts",
     "apps/server/src/domain/settings.ts",
     "apps/server/src/domain/tz.ts",
     "apps/server/src/domain/units.ts",
+    "apps/server/src/household-token.ts",
+    "apps/server/src/household.ts",
+    "apps/server/src/mcp/server.ts",
     "apps/server/src/mcp/shared.ts",
     "apps/server/src/normalize.ts",
     "apps/server/src/weight-write.ts",

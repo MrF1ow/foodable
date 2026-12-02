@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel
-from pydantic_core import PydanticCustomError
+from pydantic_core import PydanticCustomError, from_json
 
-from foodable_api.core.zod import INT4_MAX, Boolean, CoerceNumber, ZodString
+from foodable_api.core.zod import INT4_MAX, Boolean, CoerceNumber, ZodNumber, ZodString
 from tests.support.bun_eval import bun_eval
 
 # The z.coerce.number() chains the P7 tools and routes use, and two more.
@@ -79,6 +79,69 @@ def test_boolean_takes_true_and_false_only_as_zod_does(value: Any) -> None:
     except ValueError as error:
         mine = [None, str(error).split("\n")[2].strip().split(" [")[0]]
     assert mine == got
+
+
+class _Weekday(BaseModel):
+    day: ZodNumber
+
+
+@pytest.mark.parametrize("value", [3, 2.5, -0.0, 1e300, "5", True, None, [], {}])
+def test_number_takes_json_numbers_only_as_zod_does(value: Any) -> None:
+    got = bun_eval(
+        """const { z } = await import("zod");
+        const r = z.number().safeParse(input);
+        return r.success ? [r.data, null] : [null, r.error.issues[0].message];""",
+        value,
+    )
+    try:
+        mine = [_Weekday.model_validate({"day": value}).day, None]
+    except ValueError as error:
+        mine = [None, str(error).split("\n")[2].strip().split(" [")[0]]
+    assert mine == got
+    if value == 3:
+        # Kept as it came: an int stays an int (a stored weekday is JSON's 3, not 3.0).
+        assert isinstance(_Weekday.model_validate({"day": 3}).day, int)
+
+
+@pytest.mark.parametrize("name", ["Infinity", "-Infinity", "NaN"])
+def test_number_refuses_the_non_finite_values_python_s_json_lets_through(
+    name: str,
+) -> None:
+    # Python's JSON parsers read 1e400 as inf and take a bare NaN; JavaScript reads
+    # 1e400 as Infinity too, and z.number() refuses it.
+    got = bun_eval(
+        """const { z } = await import("zod");
+        const r = z.number().safeParse(Number(input));
+        return r.success ? [String(r.data), null] : [null, r.error.issues[0].message];""",
+        name,
+    )
+    try:
+        mine = [str(_Weekday.model_validate({"day": float(name)}).day), None]
+    except ValueError as error:
+        mine = [None, str(error).split("\n")[2].strip().split(" [")[0]]
+    assert mine == got
+    assert got[1] == f"Invalid input: expected number, received {name}"
+
+
+@pytest.mark.parametrize("sign", ["", "-"])
+def test_number_refuses_an_integer_literal_beyond_double_range_as_infinity(
+    sign: str,
+) -> None:
+    # The transport reads a 401-digit literal as a Python int; JSON.parse reads it as
+    # Infinity, which z.number() refuses.
+    text = f'{{"day":{sign}1{"0" * 400}}}'
+    got = bun_eval(
+        """const { z } = await import("zod");
+        const r = z.number().safeParse(JSON.parse(input).day);
+        return r.success ? [String(r.data), null] : [null, r.error.issues[0].message];""",
+        text,
+    )
+    try:
+        mine = [str(_Weekday.model_validate(from_json(text)).day), None]
+    except ValueError as error:
+        mine = [None, str(error).split("\n")[2].strip().split(" [")[0]]
+    assert mine == got
+    assert got[1] == f"Invalid input: expected number, received {sign}Infinity"
 
 
 # The z.string() chains the P7 tool arguments use, and one more.

@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from foodable_api.core.http import BODY_LIMIT_BYTES
+from foodable_api.core.http import BODY_LIMIT_BYTES, has_bare_constant
 from foodable_api.main import create_app
 from foodable_api.version import version
 from tests.support.app import make_settings, serving
@@ -103,6 +103,125 @@ async def test_a_malformed_body_is_a_json_rpc_error_not_a_crash() -> None:
     assert parse_body(res)["error"]["code"] == -32700
 
 
+@pytest.mark.parametrize("era", ERAS)
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
+async def test_a_bare_nan_or_infinity_is_invalid_json_as_in_typescript(
+    era: str, literal: str
+) -> None:
+    # Python's JSON parser takes these tokens, JSON.parse does not: the TS transport
+    # answers this exact parse error in both eras, whatever the method.
+    body = (
+        '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
+        f'"arguments":{{"date":{literal}}}}}}}'
+    )
+    async with serving(create_app(make_settings())) as client:
+        res = await client.post(
+            "/mcp",
+            content=body.encode(),
+            headers={
+                "accept": "application/json, text/event-stream",
+                "content-type": "application/json",
+                "mcp-protocol-version": era,
+                "mcp-method": "tools/call",
+                "mcp-name": "get_water",
+            },
+        )
+    assert res.status_code == 400
+    assert res.headers["content-type"].startswith("application/json")
+    assert res.text == (
+        '{"jsonrpc":"2.0","error":{"code":-32700,'
+        '"message":"Parse error: Invalid JSON"},"id":null}'
+    )
+
+
+# The TS transport checks the Content-Type, then the Accept header, and only then runs
+# JSON.parse: a body with a bare constant and a bad header gets that header's answer.
+_TS_406 = (
+    '{"jsonrpc":"2.0","error":{"code":-32000,"message":"Not Acceptable: Client must '
+    'accept both application/json and text/event-stream"},"id":null}'
+)
+_TS_415 = (
+    '{"jsonrpc":"2.0","error":{"code":-32000,"message":"Unsupported Media Type: '
+    'Content-Type must be application/json"},"id":null}'
+)
+
+
+@pytest.mark.parametrize("era", ERAS)
+@pytest.mark.parametrize(
+    ("headers", "status", "answer"),
+    [
+        ({"accept": "text/plain"}, 406, _TS_406),
+        ({"accept": "application/json"}, 406, _TS_406),
+        ({"content-type": "text/plain"}, 415, _TS_415),
+        ({"accept": "text/plain", "content-type": "text/plain"}, 415, _TS_415),
+    ],
+)
+async def test_a_bare_constant_after_a_bad_header_gets_the_header_s_answer(
+    era: str, headers: dict[str, str], status: int, answer: str
+) -> None:
+    body = (
+        '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
+        '"arguments":{"date":NaN}}}'
+    )
+    async with serving(create_app(make_settings())) as client:
+        res = await client.post(
+            "/mcp",
+            content=body.encode(),
+            headers={
+                "accept": "application/json, text/event-stream",
+                "content-type": "application/json",
+                "mcp-protocol-version": era,
+                "mcp-method": "tools/call",
+                "mcp-name": "get_water",
+                **headers,
+            },
+        )
+    assert (res.status_code, res.text) == (status, answer)
+    assert res.headers["content-type"].startswith("application/json")
+
+
+# What each era's transport answered a 100 000-deep body before the bare-constant
+# check existed (c4a7ca59).
+_DEEP_ANSWERS = {
+    ERA_2025: '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,'
+    '"message":"Parse error: recursion limit exceeded at line 1 column 294"}}',
+    ERA_2026: '{"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error"},'
+    '"id":null}',
+}
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_a_deeply_nested_body_is_the_transport_s_parse_error_not_a_crash(
+    era: str,
+) -> None:
+    depth = 100_000
+    body = (
+        '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
+        '"arguments":{"date":' + "[" * depth + "]" * depth + "}}}"
+    )
+    async with serving(create_app(make_settings())) as client:
+        res = await client.post(
+            "/mcp",
+            content=body.encode(),
+            headers={
+                "accept": "application/json, text/event-stream",
+                "content-type": "application/json",
+                "mcp-protocol-version": era,
+                "mcp-method": "tools/call",
+                "mcp-name": "get_water",
+            },
+        )
+    assert (res.status_code, res.text) == (400, _DEEP_ANSWERS[era])
+
+
+@pytest.mark.parametrize(
+    "text", ['"NaN"', '"a NaN b"', "1e400", '{"NaN":1}', '"a\\"NaN"', '"\\\\"']
+)
+def test_only_a_bare_constant_token_is_refused(text: str) -> None:
+    assert not has_bare_constant(f'{{"a":{text}}}')
+    assert has_bare_constant(f'{{"a":[{text},NaN]}}')
+
+
 async def test_a_streamed_body_over_one_megabyte_is_413_on_mcp_too() -> None:
     async def chunks() -> AsyncGenerator[bytes]:
         for _ in range(BODY_LIMIT_BYTES // 1000 + 2):
@@ -190,3 +309,22 @@ async def test_a_body_reads_and_echoes_as_the_ts_transport_reads_and_echoes_it(
             echoed.append(parse_body(res)["result"]["structuredContent"]["date"])
     assert seen == want
     assert echoed == want
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_a_repeated_content_type_is_one_ts_refuses(era: str) -> None:
+    # Council P8 r3 (C123): TS's Request.headers.get joins the two headers with ", ",
+    # which isJsonContentType refuses, so the bare constant gets the 415.
+    body = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"x":NaN}}'
+    async with serving(create_app(make_settings())) as client:
+        res = await client.post(
+            "/mcp",
+            content=body.encode(),
+            headers=[
+                ("accept", "application/json, text/event-stream"),
+                ("content-type", "application/json"),
+                ("content-type", "application/json"),
+                ("mcp-protocol-version", era),
+            ],
+        )
+    assert (res.status_code, res.text) == (415, _TS_415)

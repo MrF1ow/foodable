@@ -163,6 +163,67 @@
         }
       },
       "spec": {}
+    },
+    {
+      "args": {},
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_config#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Parity Home (admin)\nTimezone: America/New_York\nRestock: off\nPlural names: treated as the same food.\nPlaces: (none)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "effective_timezone": "America/New_York",
+            "name": "Parity Home (admin)",
+            "plurals_same_food": true,
+            "preferences": {
+              "budget": null,
+              "constraints": [],
+              "shopping_cadence": null,
+              "social_readers": {
+                "facebook": false,
+                "tiktok": false
+              }
+            },
+            "recipe_search_places": [],
+            "restock_enabled": false,
+            "restock_last_run_on": null,
+            "restock_time": "07:00",
+            "restock_weekday": 6,
+            "timezone": "America/New_York"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_household_config#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_config",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
     }
   ],
   "domain": "household",

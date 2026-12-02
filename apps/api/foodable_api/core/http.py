@@ -217,6 +217,56 @@ SURROGATE_MARKS = "foodable.surrogate_marks"
 """The scope key of an /mcp request's ``js_text.SurrogateMarks``."""
 
 
+# What the TS transport answers a body with a bare constant, in both eras: JSON.parse
+# runs only after the Content-Type check (the entry handler's, then the transport's)
+# and the Accept check, so a bad header gets that header's answer first.
+def _ts_error(code: int, message: str) -> bytes:
+    return json.dumps(
+        {"jsonrpc": "2.0", "error": {"code": code, "message": message}, "id": None},
+        separators=(",", ":"),
+    ).encode()
+
+
+_UNSUPPORTED_MEDIA_TYPE = _ts_error(
+    -32000, "Unsupported Media Type: Content-Type must be application/json"
+)
+_NOT_ACCEPTABLE = _ts_error(
+    -32000,
+    "Not Acceptable: Client must accept both application/json and text/event-stream",
+)
+_INVALID_JSON = _ts_error(-32700, "Parse error: Invalid JSON")
+
+# A JSON string (an unterminated one runs to the end), or a bare constant. Possessive,
+# so one linear pass, with no recursion however deep the body nests.
+_STRING_OR_CONSTANT = re.compile(r'"(?:[^"\\]++|\\.)*+"?|NaN|Infinity', re.DOTALL)
+
+
+def has_bare_constant(text: str) -> bool:
+    """Whether ``text`` holds a bare ``NaN``, ``Infinity`` or ``-Infinity`` token
+    outside a string, which Python's parsers take and ``JSON.parse`` refuses. Only
+    those tokens count; any other fault is left for the transport to report."""
+    return any(match[0][0] != '"' for match in _STRING_OR_CONSTANT.finditer(text))
+
+
+def _is_json_content_type(header: str | None) -> bool:
+    """The SDK's ``isJsonContentType``: the media type, parameters ignored."""
+    if header is None:
+        return False
+    return header.split(";", 1)[0].strip().lower() == "application/json"
+
+
+def _bare_constant_answer(headers: Headers) -> tuple[int, bytes]:
+    """TS's answer to a body with a bare constant, given the request's headers."""
+    # ``Request.headers.get`` joins a repeated header with ", ", which is not JSON.
+    content_type = ", ".join(headers.getlist("content-type")) or None
+    if not _is_json_content_type(content_type):
+        return 415, _UNSUPPORTED_MEDIA_TYPE
+    accept = ", ".join(headers.getlist("accept"))
+    if "application/json" not in accept or "text/event-stream" not in accept:
+        return 406, _NOT_ACCEPTABLE
+    return 400, _INVALID_JSON
+
+
 class McpBodyTextMiddleware:
     """``POST /mcp``: the body read as the TS transport reads it, and a lone surrogate
     carried to the tool and back as ``JSON.parse`` and ``JSON.stringify`` carry it.
@@ -224,6 +274,9 @@ class McpBodyTextMiddleware:
     * The body is decoded as ``new TextDecoder()`` decodes it (the SDK's
       ``readRequestBody``): invalid UTF-8 and surrogate bytes are U+FFFD, one leading
       BOM is dropped. The transports here would answer a parse error.
+    * A body with a bare ``NaN`` or ``Infinity`` token is answered as TS answers it
+      (``Parse error: Invalid JSON``, or the 415 or 406 its header checks give
+      first): the transports here would read it.
     * Each lone-surrogate escape becomes a ``SurrogateMarks`` mark, kept in the scope
       under ``SURROGATE_MARKS``: the 2025 transport's parser refuses the escape.
       ``RecordedTool`` gives its arguments the surrogates back and marks its answer's.
@@ -262,7 +315,13 @@ class McpBodyTextMiddleware:
         body = b"".join(chunks)
         marks = SurrogateMarks()
         scope[SURROGATE_MARKS] = marks
-        read = marks.carry(text_decoder_decode(body)).encode()
+        text = marks.carry(text_decoder_decode(body))
+        if has_bare_constant(text):
+            status, answer = _bare_constant_answer(Headers(scope=scope))
+            refused = Response(answer, status, media_type="application/json")
+            await refused(scope, _replay([], None, receive), send)
+            return
+        read = text.encode()
         if read != body:
             headers = MutableHeaders(scope=scope)
             headers["content-length"] = str(len(read))

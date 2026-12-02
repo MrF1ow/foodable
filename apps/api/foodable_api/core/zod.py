@@ -79,11 +79,8 @@ class CoerceNumber:
 
     def check(self, raw: Any) -> float | int:
         value = to_number(raw)
-        if value != value:
-            raise zod_error(["Invalid input: expected number, received NaN"])
-        if value in (float("inf"), float("-inf")):
-            received = "Infinity" if value > 0 else "-Infinity"
-            raise zod_error([f"Invalid input: expected number, received {received}"])
+        if (name := _non_finite(value)) is not None:
+            raise zod_error([f"Invalid input: expected number, received {name}"])
         issues: list[str] = []
         if self.int:
             if not is_integer(value):
@@ -160,6 +157,48 @@ class _Boolean:
 
 type Boolean = Annotated[bool, _Boolean]
 """``z.boolean()``."""
+
+
+def _non_finite(value: float) -> str | None:
+    """How zod names a non-finite number, or ``None`` for a finite one."""
+    if value != value:
+        return "NaN"
+    if value in (float("inf"), float("-inf")):
+        return "Infinity" if value > 0 else "-Infinity"
+    return None
+
+
+def _number(value: Any) -> float | int:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise zod_error(
+            [f"Invalid input: expected number, received {_received(value)}"]
+        )
+    # Python's JSON parsers read 1e400 as inf (so does JSON.parse) and take a bare NaN
+    # (which /mcp refuses as invalid JSON first, ``core/http``); an integer literal
+    # beyond double range stays an int here and is Infinity to JSON.parse. z.number()
+    # refuses them all.
+    if (name := _non_finite(to_number(value))) is not None:
+        raise zod_error([f"Invalid input: expected number, received {name}"])
+    return value
+
+
+class _Number:
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: Any, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return core_schema.no_info_plain_validator_function(_number)
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {"type": "number"}
+
+
+type ZodNumber = Annotated[float, _Number]
+"""``z.number()``: a JSON number and nothing else (no ``"5"``, which pydantic's lax
+float takes). The value is kept as it came, so ``3`` stays an ``int``."""
 
 
 @dataclass(frozen=True, slots=True)

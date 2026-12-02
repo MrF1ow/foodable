@@ -1,6 +1,112 @@
 {
     "components": {
         "schemas": {
+            "AgentPermissions": {
+                "properties": {
+                    "household_allowed": {
+                        "description": "The owner's switch: whether agents may delete at all.",
+                        "title": "Household Allowed",
+                        "type": "boolean"
+                    },
+                    "member_allowed": {
+                        "description": "The signed-in member's switch for the agents they connected.",
+                        "title": "Member Allowed",
+                        "type": "boolean"
+                    }
+                },
+                "required": ["household_allowed", "member_allowed"],
+                "title": "AgentPermissions",
+                "type": "object"
+            },
+            "AgentPermissionsUpdate": {
+                "properties": {
+                    "household_allowed": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "member_allowed": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "AgentPermissionsUpdate",
+                "type": "object"
+            },
+            "AiConnection": {
+                "properties": {
+                    "client_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Client Id"
+                    },
+                    "client_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Client Name"
+                    },
+                    "first_connected_at": {
+                        "title": "First Connected At",
+                        "type": "string"
+                    },
+                    "last_used_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Last Used At"
+                    }
+                },
+                "required": [
+                    "client_id",
+                    "client_name",
+                    "first_connected_at",
+                    "last_used_at"
+                ],
+                "title": "AiConnection",
+                "type": "object"
+            },
+            "AiConnectionList": {
+                "properties": {
+                    "connections": {
+                        "items": {
+                            "$ref": "#/components/schemas/AiConnection"
+                        },
+                        "title": "Connections",
+                        "type": "array"
+                    }
+                },
+                "required": ["connections"],
+                "title": "AiConnectionList",
+                "type": "object"
+            },
             "Allergen": {
                 "description": "A person's allergen as written (``member_allergens``).",
                 "properties": {
@@ -97,6 +203,21 @@
                 "title": "AllergenOut",
                 "type": "object"
             },
+            "AvatarSaved": {
+                "properties": {
+                    "content_type": {
+                        "title": "Content Type",
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "title": "Updated At",
+                        "type": "string"
+                    }
+                },
+                "required": ["content_type", "updated_at"],
+                "title": "AvatarSaved",
+                "type": "object"
+            },
             "Boolean": {
                 "type": "boolean"
             },
@@ -126,7 +247,9 @@
                     "email_taken",
                     "login_session_expired",
                     "no_household",
-                    "unknown_flag"
+                    "unknown_flag",
+                    "already_in_household",
+                    "household_exists"
                 ],
                 "title": "Code",
                 "type": "string"
@@ -269,6 +392,30 @@
                 "title": "FlagUpdate",
                 "type": "object"
             },
+            "HouseholdCreate": {
+                "properties": {
+                    "display_name": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    },
+                    "household_name": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    }
+                },
+                "required": ["household_name", "display_name"],
+                "title": "HouseholdCreate",
+                "type": "object"
+            },
+            "HouseholdCreated": {
+                "properties": {
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["household_id"],
+                "title": "HouseholdCreated",
+                "type": "object"
+            },
             "HouseholdRules": {
                 "properties": {
                     "person": {
@@ -288,6 +435,286 @@
                 },
                 "required": ["store_rules", "person"],
                 "title": "HouseholdRules",
+                "type": "object"
+            },
+            "HouseholdSettings": {
+                "description": "The config with the household's location (the weather and season line).",
+                "properties": {
+                    "effective_timezone": {
+                        "title": "Effective Timezone",
+                        "type": "string"
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Location"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "plurals_same_food": {
+                        "title": "Plurals Same Food",
+                        "type": "boolean"
+                    },
+                    "preferences": {
+                        "$ref": "#/components/schemas/Preferences"
+                    },
+                    "recipe_search_places": {
+                        "items": {
+                            "$ref": "#/components/schemas/RecipePlace"
+                        },
+                        "title": "Recipe Search Places",
+                        "type": "array"
+                    },
+                    "restock_enabled": {
+                        "title": "Restock Enabled",
+                        "type": "boolean"
+                    },
+                    "restock_last_run_on": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Restock Last Run On"
+                    },
+                    "restock_time": {
+                        "title": "Restock Time",
+                        "type": "string"
+                    },
+                    "restock_weekday": {
+                        "title": "Restock Weekday",
+                        "type": "integer"
+                    },
+                    "timezone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Timezone"
+                    }
+                },
+                "required": [
+                    "name",
+                    "recipe_search_places",
+                    "preferences",
+                    "timezone",
+                    "effective_timezone",
+                    "restock_enabled",
+                    "restock_weekday",
+                    "restock_time",
+                    "restock_last_run_on",
+                    "plurals_same_food",
+                    "location"
+                ],
+                "title": "HouseholdSettings",
+                "type": "object"
+            },
+            "HouseholdSettingsUpdate": {
+                "description": "``update_household_config``'s arguments; also the body of\n``PATCH /api/v1/household/settings``. Only the keys sent are read\n(``model_dump(exclude_unset=True)``), as zod's output carries only those.",
+                "properties": {
+                    "location": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "minLength": 1,
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "plurals_same_food": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "preferences": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PreferencesArg"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recipe_search_places": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/RecipePlaceArg"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recipe Search Places"
+                    },
+                    "restock_enabled": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "restock_time": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Restock Time"
+                    },
+                    "restock_weekday": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ZodNumber"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "timezone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Timezone"
+                    }
+                },
+                "title": "HouseholdSettingsUpdate",
+                "type": "object"
+            },
+            "Invite": {
+                "properties": {
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "created_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Created By"
+                    },
+                    "expires_at": {
+                        "title": "Expires At",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "used_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Used At"
+                    },
+                    "used_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Used By"
+                    }
+                },
+                "required": [
+                    "id",
+                    "created_by",
+                    "created_at",
+                    "expires_at",
+                    "used_at",
+                    "used_by"
+                ],
+                "title": "Invite",
+                "type": "object"
+            },
+            "InviteCreated": {
+                "properties": {
+                    "code": {
+                        "description": "Shown once: the code is stored only as a hash.",
+                        "title": "Code",
+                        "type": "string"
+                    },
+                    "invite": {
+                        "$ref": "#/components/schemas/Invite"
+                    }
+                },
+                "required": ["invite", "code"],
+                "title": "InviteCreated",
+                "type": "object"
+            },
+            "InviteList": {
+                "properties": {
+                    "invites": {
+                        "items": {
+                            "$ref": "#/components/schemas/Invite"
+                        },
+                        "title": "Invites",
+                        "type": "array"
+                    }
+                },
+                "required": ["invites"],
+                "title": "InviteList",
                 "type": "object"
             },
             "Kind": {
@@ -357,6 +784,10 @@
                 "required": ["purpose", "client_name", "redirect_host", "next"],
                 "title": "LoginSessionView",
                 "type": "object"
+            },
+            "ManagedRole": {
+                "enum": ["admin", "member"],
+                "type": "string"
             },
             "Me": {
                 "properties": {
@@ -478,6 +909,125 @@
                 },
                 "required": ["id", "email", "display_name"],
                 "title": "MeUser",
+                "type": "object"
+            },
+            "MemberCreate": {
+                "description": "Add member: a name, one login (an email, or a username), a password, and\n(the owner only) a role.",
+                "properties": {
+                    "display_name": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    },
+                    "login": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    },
+                    "password": {
+                        "title": "Password",
+                        "type": "string"
+                    },
+                    "role": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ManagedRole"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Role"
+                    }
+                },
+                "required": ["display_name", "login", "password"],
+                "title": "MemberCreate",
+                "type": "object"
+            },
+            "MemberCreated": {
+                "properties": {
+                    "role": {
+                        "$ref": "#/components/schemas/ManagedRole"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["user_id", "role"],
+                "title": "MemberCreated",
+                "type": "object"
+            },
+            "MemberDetail": {
+                "properties": {
+                    "avatar_updated_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Avatar Updated At"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "last_seen_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Last Seen At"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "user_id",
+                    "display_name",
+                    "role",
+                    "last_seen_at",
+                    "avatar_updated_at"
+                ],
+                "title": "MemberDetail",
+                "type": "object"
+            },
+            "MemberDirectory": {
+                "properties": {
+                    "members": {
+                        "items": {
+                            "$ref": "#/components/schemas/MemberDetail"
+                        },
+                        "title": "Members",
+                        "type": "array"
+                    }
+                },
+                "required": ["members"],
+                "title": "MemberDirectory",
+                "type": "object"
+            },
+            "MemberSelfUpdate": {
+                "properties": {
+                    "display_name": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "MemberSelfUpdate",
                 "type": "object"
             },
             "NewLoginSession": {
@@ -620,8 +1170,98 @@
                 "title": "PersonRulesOut",
                 "type": "object"
             },
+            "PlaceKind": {
+                "enum": ["grocery", "recipe_site", "meal_kit", "other"],
+                "type": "string"
+            },
             "PostgresText": {
                 "type": "string"
+            },
+            "Preferences": {
+                "properties": {
+                    "budget": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Budget"
+                    },
+                    "constraints": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Constraints",
+                        "type": "array"
+                    },
+                    "shopping_cadence": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Shopping Cadence"
+                    },
+                    "social_readers": {
+                        "$ref": "#/components/schemas/SocialReaders"
+                    }
+                },
+                "required": [
+                    "constraints",
+                    "budget",
+                    "shopping_cadence",
+                    "social_readers"
+                ],
+                "title": "Preferences",
+                "type": "object"
+            },
+            "PreferencesArg": {
+                "properties": {
+                    "budget": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Budget"
+                    },
+                    "constraints": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Constraints"
+                    },
+                    "shopping_cadence": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Shopping Cadence"
+                    }
+                },
+                "title": "PreferencesArg",
+                "type": "object"
             },
             "Problem": {
                 "additionalProperties": true,
@@ -876,6 +1516,71 @@
                 "title": "Ready",
                 "type": "object"
             },
+            "RecipePlace": {
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/PlaceKind"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "url": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Url"
+                    }
+                },
+                "required": ["name", "kind", "url"],
+                "title": "RecipePlace",
+                "type": "object"
+            },
+            "RecipePlaceArg": {
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/PlaceKind"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "url": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Url"
+                    }
+                },
+                "required": ["name", "kind"],
+                "title": "RecipePlaceArg",
+                "type": "object"
+            },
+            "Role": {
+                "enum": ["owner", "admin", "member"],
+                "type": "string"
+            },
+            "RoleUpdate": {
+                "properties": {
+                    "role": {
+                        "$ref": "#/components/schemas/ManagedRole",
+                        "title": "Role"
+                    }
+                },
+                "required": ["role"],
+                "title": "RoleUpdate",
+                "type": "object"
+            },
             "RuleBody": {
                 "properties": {
                     "body": {
@@ -1041,6 +1746,35 @@
                 "title": "SignUpForm",
                 "type": "object"
             },
+            "SocialReaderUpdate": {
+                "properties": {
+                    "confirm": {
+                        "$ref": "#/components/schemas/Boolean",
+                        "default": false
+                    },
+                    "enabled": {
+                        "$ref": "#/components/schemas/Boolean"
+                    }
+                },
+                "required": ["enabled"],
+                "title": "SocialReaderUpdate",
+                "type": "object"
+            },
+            "SocialReaders": {
+                "properties": {
+                    "facebook": {
+                        "title": "Facebook",
+                        "type": "boolean"
+                    },
+                    "tiktok": {
+                        "title": "Tiktok",
+                        "type": "boolean"
+                    }
+                },
+                "required": ["tiktok", "facebook"],
+                "title": "SocialReaders",
+                "type": "object"
+            },
             "StoreRule": {
                 "description": "A store rule as written (``store_rules``).",
                 "properties": {
@@ -1096,6 +1830,22 @@
                 },
                 "required": ["store_id", "store_name", "id", "body"],
                 "title": "StoreRuleOut",
+                "type": "object"
+            },
+            "TokenRotated": {
+                "properties": {
+                    "issued_at": {
+                        "title": "Issued At",
+                        "type": "string"
+                    },
+                    "token": {
+                        "description": "Shown once: the token is stored only as a hash.",
+                        "title": "Token",
+                        "type": "string"
+                    }
+                },
+                "required": ["token", "issued_at"],
+                "title": "TokenRotated",
                 "type": "object"
             },
             "WaterCreate": {
@@ -1438,6 +2188,9 @@
                 },
                 "title": "WeightUpdate",
                 "type": "object"
+            },
+            "ZodNumber": {
+                "type": "number"
             }
         }
     },
@@ -1564,6 +2317,1289 @@
                 },
                 "summary": "Switch one flag for the household",
                 "tags": ["flags"]
+            }
+        },
+        "/api/v1/household": {
+            "post": {
+                "operationId": "household_create_household",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HouseholdCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HouseholdCreated"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "This deploy already has its household"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Start a household as a signed-in person who has none",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/agent-permissions": {
+            "get": {
+                "operationId": "household_get_agent_permissions",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentPermissions"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "Whether agents may delete: the household's switch and the member's own",
+                "tags": ["household"]
+            },
+            "put": {
+                "operationId": "household_set_agent_permissions",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AgentPermissionsUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentPermissions"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Set the household's switch (owner) or the member's own switch",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/ai-connections": {
+            "get": {
+                "operationId": "household_list_ai_connections",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AiConnectionList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "The AI apps the signed-in member has connected",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/ai-connections/{client_id}": {
+            "delete": {
+                "operationId": "household_delete_ai_connections",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "client_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Client Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Disconnect one of the signed-in member's apps ('unknown': no recorded app)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/avatars/me": {
+            "delete": {
+                "operationId": "household_delete_own_avatars",
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "Remove the signed-in member's picture",
+                "tags": ["household"]
+            },
+            "put": {
+                "operationId": "household_set_own_avatars",
+                "requestBody": {
+                    "content": {
+                        "image/jpeg": {
+                            "schema": {
+                                "format": "binary",
+                                "type": "string"
+                            }
+                        },
+                        "image/png": {
+                            "schema": {
+                                "format": "binary",
+                                "type": "string"
+                            }
+                        },
+                        "image/webp": {
+                            "schema": {
+                                "format": "binary",
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AvatarSaved"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "413": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request body is too large"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Set the signed-in member's picture (the raw JPEG, PNG or WebP bytes)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/avatars/{user_id}": {
+            "get": {
+                "operationId": "household_get_avatar",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "if-none-match",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "If-None-Match"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "image/jpeg": {},
+                            "image/png": {},
+                            "image/webp": {}
+                        },
+                        "description": "The picture"
+                    },
+                    "304": {
+                        "description": "The picture has not changed (If-None-Match)"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "A member's picture, to the members of their household",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/invites": {
+            "get": {
+                "operationId": "household_list_invites",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InviteList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    }
+                },
+                "summary": "The household's invites, newest first (owner)",
+                "tags": ["household"]
+            },
+            "post": {
+                "operationId": "household_create_invite",
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InviteCreated"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    }
+                },
+                "summary": "A new invite; its code is shown once (owner)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/invites/{invite_id}": {
+            "delete": {
+                "operationId": "household_delete_invite",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "invite_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Invite Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Revoke an unused invite; one already gone or used is no error (owner)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/members": {
+            "get": {
+                "operationId": "household_list_members",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDirectory"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "The household's members, with when each was last seen",
+                "tags": ["household"]
+            },
+            "post": {
+                "operationId": "household_create_member",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MemberCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberCreated"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add a person with their own login (owner or admin; a role: owner only)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/members/me": {
+            "patch": {
+                "operationId": "household_update_own_member",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MemberSelfUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDetail"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change the signed-in member's own name",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/members/{user_id}": {
+            "delete": {
+                "operationId": "household_delete_member",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Must be true: removing is final.",
+                        "in": "query",
+                        "name": "confirm",
+                        "required": true,
+                        "schema": {
+                            "description": "Must be true: removing is final.",
+                            "title": "Confirm",
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Remove a person: their login and own data go, shared data stays (owner)",
+                "tags": ["household"]
+            },
+            "get": {
+                "operationId": "household_get_member",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDetail"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "One member of the household",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/members/{user_id}/make-owner": {
+            "post": {
+                "operationId": "household_make_member_owner",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDirectory"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Hand ownership to a member; the old owner stays on as an admin (owner)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/members/{user_id}/role": {
+            "put": {
+                "operationId": "household_set_member_role",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "User Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDetail"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Make a member an admin, or an admin a member (owner)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/settings": {
+            "get": {
+                "operationId": "household_get_settings",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HouseholdSettings"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "The household's name, places, preferences, restock and location",
+                "tags": ["household"]
+            },
+            "patch": {
+                "operationId": "household_update_settings",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HouseholdSettingsUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HouseholdSettings"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change the household's settings (owner or admin)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/social-readers/{reader}": {
+            "put": {
+                "operationId": "household_set_social_readers",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "reader",
+                        "required": true,
+                        "schema": {
+                            "enum": ["tiktok", "facebook"],
+                            "title": "Reader",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SocialReaderUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HouseholdSettings"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Let recipe links from TikTok or Facebook be read (owner)",
+                "tags": ["household"]
+            }
+        },
+        "/api/v1/household/tokens": {
+            "post": {
+                "operationId": "household_rotate_tokens",
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenRotated"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    }
+                },
+                "summary": "A new household bot token, replacing the old one; shown once (owner)",
+                "tags": ["household"]
             }
         },
         "/api/v1/me": {

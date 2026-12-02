@@ -1133,6 +1133,37 @@
       "spec": {
         "confirm": true
       }
+    },
+    {
+      "args": {
+        "confirm": true
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_account#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Household tokens cannot delete accounts. Sign in as the user instead.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "confirm": true
+      }
     }
   ],
   "domain": "household",

@@ -143,6 +143,7 @@ def test_the_registry_lists_the_domains_ported_so_far() -> None:
         "settings",
         "water",
         "weight",
+        "household",
     ]
 
 
@@ -256,6 +257,26 @@ P7_OPERATIONS = [
     "/api/v1/weight/entries/{entry_id}",
 ]
 
+# What P8's household domain adds.
+P8_OPERATIONS = [
+    "/api/v1/household",
+    "/api/v1/household/agent-permissions",
+    "/api/v1/household/ai-connections",
+    "/api/v1/household/ai-connections/{client_id}",
+    "/api/v1/household/avatars/me",
+    "/api/v1/household/avatars/{user_id}",
+    "/api/v1/household/invites",
+    "/api/v1/household/invites/{invite_id}",
+    "/api/v1/household/members",
+    "/api/v1/household/members/me",
+    "/api/v1/household/members/{user_id}",
+    "/api/v1/household/members/{user_id}/make-owner",
+    "/api/v1/household/members/{user_id}/role",
+    "/api/v1/household/settings",
+    "/api/v1/household/social-readers/{reader}",
+    "/api/v1/household/tokens",
+]
+
 # The OAuth and discovery routes, at the root and left out of the contract: agents
 # speak OAuth to them, not the generated client (Q37).
 P5_ROOT_ROUTES = [
@@ -274,7 +295,9 @@ P5_ROOT_ROUTES = [
 
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
-    assert sorted(app.openapi()["paths"]) == sorted(P5_OPERATIONS + P7_OPERATIONS)
+    assert sorted(app.openapi()["paths"]) == sorted(
+        P5_OPERATIONS + P7_OPERATIONS + P8_OPERATIONS
+    )
 
 
 def test_the_oauth_and_discovery_routes_sit_at_the_root() -> None:

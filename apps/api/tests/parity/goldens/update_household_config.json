@@ -229,6 +229,258 @@
       "spec": {
         "name": "Parity Home (admin)"
       }
+    },
+    {
+      "args": {
+        "name": "Bot Home"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_household_config#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Bot Home. Timezone: America/New_York. Restock off. Plural names: treated as the same food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "effective_timezone": "America/New_York",
+            "name": "Bot Home",
+            "plurals_same_food": true,
+            "preferences": {
+              "budget": null,
+              "constraints": [],
+              "shopping_cadence": null,
+              "social_readers": {
+                "facebook": false,
+                "tiktok": false
+              }
+            },
+            "recipe_search_places": [],
+            "restock_enabled": false,
+            "restock_last_run_on": null,
+            "restock_time": "07:00",
+            "restock_weekday": 6,
+            "timezone": "America/New_York"
+          }
+        }
+      },
+      "rows": {
+        "households": {
+          "updated": [
+            {
+              "changes": {
+                "name": [
+                  "Parity Home (admin)",
+                  "Bot Home"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_household_config#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_household_config",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Bot Home"
+      }
+    },
+    {
+      "args": {
+        "name": "Parity Home"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_household_config#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Parity Home. Timezone: America/New_York. Restock off. Plural names: treated as the same food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "effective_timezone": "America/New_York",
+            "name": "Parity Home",
+            "plurals_same_food": true,
+            "preferences": {
+              "budget": null,
+              "constraints": [],
+              "shopping_cadence": null,
+              "social_readers": {
+                "facebook": false,
+                "tiktok": false
+              }
+            },
+            "recipe_search_places": [],
+            "restock_enabled": false,
+            "restock_last_run_on": null,
+            "restock_time": "07:00",
+            "restock_weekday": 6,
+            "timezone": "America/New_York"
+          }
+        }
+      },
+      "rows": {
+        "households": {
+          "updated": [
+            {
+              "changes": {
+                "name": [
+                  "Bot Home",
+                  "Parity Home"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_household_config#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_household_config",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Parity Home"
+      }
+    },
+    {
+      "args": {
+        "name": "N\u0000ul"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_household_config#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to update household config: invalid byte sequence for encoding \"UTF8\": 0x00",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:update_household_config#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_household_config",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "N\u0000ul"
+      }
+    },
+    {
+      "args": {
+        "preferences": {
+          "budget": "lo\u0000w"
+        }
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_household_config#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to update household config: unsupported Unicode escape sequence",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:update_household_config#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_household_config",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "preferences": {
+          "budget": "lo\u0000w"
+        }
+      }
     }
   ],
   "domain": "household",

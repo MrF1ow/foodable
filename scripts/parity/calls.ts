@@ -1373,6 +1373,18 @@ ok("log_water", { amount_ml: 100, idempotency_key: "k\ud800" });
 ok("log_water", { amount_ml: 100, idempotency_key: "k\udc00" });
 no("delete_water", { id: "x\ud800" });
 
+// ---------- household: the bot token, and text Postgres refuses ----------
+// The household's bot token reads the members and the config and changes the
+// config (then puts the name back); its delete_account refusal is the last call
+// (below), so the two calls above it keep their ids. A NUL in the config's text
+// is refused in the database's words, as the TS adapter words it.
+ok("list_members", {}, { as: "household" });
+ok("get_household_config", {}, { as: "household" });
+ok("update_household_config", { name: "Bot Home" }, { as: "household" });
+ok("update_household_config", { name: "Parity Home" }, { as: "household" });
+no("update_household_config", { name: "N\u0000ul" });
+no("update_household_config", { preferences: { budget: "lo\u0000w" } });
+
 // ---------- recipes: the owner's own removal, last ----------
 ok("delete_recipe", { id: ref("recipe") });
 no("delete_recipe", { id: id("recipe", 1) }, { as: "member" });
@@ -1380,3 +1392,5 @@ no("delete_recipe", { id: id("recipe", 1) }, { as: "member" });
 // ---------- a person leaves, last ----------
 declined("delete_account", { confirm: false }, { as: "member" });
 ok("delete_account", { confirm: true }, { as: "member" });
+// The bot token has no account of its own to delete (it changes no rows).
+no("delete_account", { confirm: true }, { as: "household" });

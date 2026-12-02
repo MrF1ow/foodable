@@ -55,6 +55,9 @@ class Code(StrEnum):
     login_session_expired = "login_session_expired"
     no_household = "no_household"
     unknown_flag = "unknown_flag"
+    # Creating a household (Q68): the viewer has one, or the deploy has its one.
+    already_in_household = "already_in_household"
+    household_exists = "household_exists"
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +93,8 @@ CODES: dict[Code, ErrorSpec] = {
     Code.login_session_expired: ErrorSpec(400, "The sign-in page expired"),
     Code.no_household: ErrorSpec(403, "You are not in a household yet"),
     Code.unknown_flag: ErrorSpec(404, "No flag has that name"),
+    Code.already_in_household: ErrorSpec(403, "You already belong to a household"),
+    Code.household_exists: ErrorSpec(403, "This deploy already has its household"),
 }
 
 

@@ -7,8 +7,13 @@ domain's router and asks it to register its MCP tools.
 
 ``flags`` (P5) is the first; the others arrive from P7 on. ``jobs`` are the domain's
 background jobs, which the api's scheduler runs after the core ones (``core/jobs.py``,
-I11); ``person_removal`` (P8) joins ``Domain`` then, with a default, so a domain
-written before it keeps working.
+I11). ``person_removal`` is the domain's part in removing a person
+(``core/person_removal.py``, Q74): its ``before_lock`` stages run in this list's
+order and its deletes in ``REMOVAL_ORDER`` (TS's), in one transaction. A table TS's
+``deleteAllUserData`` deletes by name gets a step, even when it would cascade (water,
+weight, the profile, and the goals, in the household's hook until the nutrition
+domain gives its own, P10), so both servers lock the person's rows in one order; the
+rest (rules, settings) go with the ``users`` row by their ``on delete cascade`` key.
 """
 
 from collections.abc import Callable
@@ -18,7 +23,11 @@ from fastapi import APIRouter
 from fastmcp import FastMCP
 
 from foodable_api.core.jobs import Job
+from foodable_api.core.person_removal import PersonRemoval, person_rows
 from foodable_api.domains.flags.routes import router as flags_router
+from foodable_api.domains.household import service as household_service
+from foodable_api.domains.household import tools as household_tools
+from foodable_api.domains.household.routes import router as household_router
 from foodable_api.domains.profile import tools as profile_tools
 from foodable_api.domains.profile.routes import router as profile_router
 from foodable_api.domains.rules import tools as rules_tools
@@ -37,12 +46,18 @@ class Domain:
     router: APIRouter | None = None
     register_tools: Callable[[FastMCP], None] | None = None
     jobs: tuple[Job, ...] = ()
+    person_removal: PersonRemoval | None = None
 
 
 DOMAINS: list[Domain] = [
     Domain(name="flags", router=flags_router),
     Domain(
-        name="profile", router=profile_router, register_tools=profile_tools.register
+        name="profile",
+        router=profile_router,
+        register_tools=profile_tools.register,
+        person_removal=PersonRemoval(
+            deletes=(person_rows("profiles", "delete profile"),)
+        ),
     ),
     Domain(name="rules", router=rules_router, register_tools=rules_tools.register),
     Domain(
@@ -50,6 +65,26 @@ DOMAINS: list[Domain] = [
         router=settings_router,
         register_tools=settings_tools.register,
     ),
-    Domain(name="water", router=water_router, register_tools=water_tools.register),
-    Domain(name="weight", router=weight_router, register_tools=weight_tools.register),
+    Domain(
+        name="water",
+        router=water_router,
+        register_tools=water_tools.register,
+        person_removal=PersonRemoval(
+            deletes=(person_rows("water_log", "delete water log"),)
+        ),
+    ),
+    Domain(
+        name="weight",
+        router=weight_router,
+        register_tools=weight_tools.register,
+        person_removal=PersonRemoval(
+            deletes=(person_rows("weight_log", "delete weight log"),)
+        ),
+    ),
+    Domain(
+        name="household",
+        router=household_router,
+        register_tools=household_tools.register,
+        person_removal=household_service.PERSON_REMOVAL,
+    ),
 ]

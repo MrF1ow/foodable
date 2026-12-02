@@ -101,6 +101,66 @@
         }
       },
       "spec": {}
+    },
+    {
+      "args": {},
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_members#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Adam Admin (admin) [user_id: 00000000-0000-4000-8000-010000000002]\nAlice Owner (owner) [user_id: 00000000-0000-4000-8000-010000000001]\nMia Member (member) [user_id: 00000000-0000-4000-8000-010000000003]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "members": [
+              {
+                "display_name": "Adam Admin",
+                "role": "admin",
+                "user_id": "00000000-0000-4000-8000-010000000002"
+              },
+              {
+                "display_name": "Alice Owner",
+                "role": "owner",
+                "user_id": "00000000-0000-4000-8000-010000000001"
+              },
+              {
+                "display_name": "Mia Member",
+                "role": "member",
+                "user_id": "00000000-0000-4000-8000-010000000003"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_members#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_members",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
     }
   ],
   "domain": "household",

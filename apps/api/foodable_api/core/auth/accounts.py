@@ -127,22 +127,41 @@ def _validate_new_login(email_lower: str, password: str) -> None:
         raise ApiError(Code.invalid_email, EMAIL_INVALID_FORMAT)
 
 
-async def sign_up(email: str, password: str) -> str:
-    """Create a login (no household) and return its id."""
+@dataclass(frozen=True, slots=True)
+class NewLogin:
+    """A checked login, its password already hashed (``prepare_login``)."""
+
+    email_lower: str
+    password_hash: str
+
+
+async def prepare_login(email: str, password: str) -> NewLogin:
+    """Checks a new login and hashes its password, before any transaction: the
+    argon2 hash is slow, and must not hold a transaction or a pooled connection."""
     email_lower = normalize_email(email)
     _validate_new_login(email_lower, password)
-    password_hash = await hash_password(password)
+    return NewLogin(email_lower, await hash_password(password))
+
+
+async def insert_login(login: NewLogin) -> str:
+    """Stores a prepared login (no household) and returns its id; inside an open
+    ``run`` it joins that transaction."""
     try:
         async with run(SystemActor()) as tx:
             row = await tx.one(
                 "insert into public.users (email, password_hash) values (%s, %s) "
                 "returning id",
-                (email_lower, password_hash),
+                (login.email_lower, login.password_hash),
                 "insert user",
             )
     except pg_errors.UniqueViolation as error:
         raise ApiError(Code.email_taken, USER_ALREADY_REGISTERED) from error
     return str(row["id"])
+
+
+async def sign_up(email: str, password: str) -> str:
+    """Create a login (no household) and return its id."""
+    return await insert_login(await prepare_login(email, password))
 
 
 async def sign_in(email: str, password: str) -> str:

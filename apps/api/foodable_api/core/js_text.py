@@ -60,13 +60,15 @@ def is_postgres_text(text: str) -> bool:
     return "\x00" not in text and not has_lone_surrogate(text)
 
 
-def _postgres_text(text: str) -> str:
+def postgres_text(text: str) -> str:
+    """``text`` unchanged, or a pydantic ``postgres_text`` error when it holds a NUL
+    (a validator for text a REST body takes; ``PostgresText`` uses it)."""
     if "\x00" in text:
         raise PydanticCustomError("postgres_text", "Text cannot hold a NUL character")
     return text
 
 
-type PostgresText = Annotated[str, AfterValidator(_postgres_text)]
+type PostgresText = Annotated[str, AfterValidator(postgres_text)]
 """A REST body's text that Postgres can store: a NUL is a 422, never a failed
 statement (a 500). A lone surrogate is written as U+FFFD, as Bun.sql writes it
 (``core/db``'s string dumper)."""

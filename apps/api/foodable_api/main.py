@@ -19,7 +19,7 @@ from fastmcp.server.http import RequestContextMiddleware
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.middleware import Middleware
 
-from foodable_api.core import db
+from foodable_api.core import db, person_removal
 from foodable_api.core.auth.bearer import bearer_viewer
 from foodable_api.core.auth.routes import FORM_BODY_MODELS
 from foodable_api.core.auth.routes import router as auth_router
@@ -55,6 +55,14 @@ def create_app(
     # A frozen clock or repeatable ids in the running service is refused, not ignored.
     assert_parity_seams_allowed({**os.environ, "APP_ENV": settings.app_env})
     domains = DOMAINS if domains is None else domains
+    # A person leaves through every domain the app was built with, in their order.
+    person_removal.install(
+        [
+            person_removal.NamedRemoval(d.name, d.person_removal)
+            for d in domains
+            if d.person_removal is not None
+        ]
+    )
     gate = ShutdownGate()
 
     @asynccontextmanager

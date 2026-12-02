@@ -15,7 +15,7 @@ here.
 """
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Any, cast
 
 import pytest
@@ -30,7 +30,7 @@ from tests.support.parity_normalize import (
     normalize_call,
     sort_keys,
 )
-from tests.support.parity_ported import PORTED
+from tests.support.parity_ported import EXPECTED_FAIL, PORTED
 from tests.support.parity_replay import (
     ABSENT,
     INSTANT,
@@ -151,6 +151,52 @@ def _skip_unported(tool: str, ported: frozenset[str]) -> None:
         pytest.skip(f"{tool} is not ported yet")
 
 
+def test_every_expected_failure_names_a_recorded_call_of_a_ported_tool() -> None:
+    recorded = {
+        call["id"]: tool for tool, golden in GOLDENS.items() for call in golden["calls"]
+    }
+    assert sorted(k for k in EXPECTED_FAIL if recorded.get(k) not in PORTED) == []
+
+
+async def held_to_expectation(
+    call_id: str,
+    check: Callable[[], Awaitable[None]],
+    expected: Mapping[str, str] = EXPECTED_FAIL,
+) -> None:
+    """Runs ``check``; a call in ``expected`` must still fail it (a strict expected
+    failure), and fails the test once it answers as recorded, so the entry goes."""
+    reason = expected.get(call_id)
+    if reason is None:
+        await check()
+        return
+    try:
+        await check()
+    except AssertionError as error:
+        pytest.xfail(f"{reason}: {str(error).splitlines()[0]}")
+    pytest.fail(
+        f"{call_id} now answers as recorded: remove it from EXPECTED_FAIL in "
+        f"tests/support/parity_ported.py ({reason})",
+        pytrace=False,
+    )
+
+
+async def test_an_expected_failure_fails_the_run_once_it_answers_as_recorded() -> None:
+    async def matches() -> None:
+        return None
+
+    async def differs() -> None:
+        raise AssertionError("rows")
+
+    expected = {"tool#2": "checked later"}
+    with pytest.raises(pytest.fail.Exception, match="remove it from EXPECTED_FAIL"):
+        await held_to_expectation("tool#2", matches, expected)
+    with pytest.raises(pytest.xfail.Exception, match="checked later: rows"):
+        await held_to_expectation("tool#2", differs, expected)
+    await held_to_expectation("tool#1", matches, expected)
+    with pytest.raises(AssertionError, match="rows"):
+        await held_to_expectation("tool#1", differs, expected)
+
+
 def _canonical(value: Any) -> str:
     return json.dumps(sort_keys(value), indent=1, ensure_ascii=False)
 
@@ -189,24 +235,28 @@ async def test_a_recorded_call_answers_as_recorded(
 ) -> None:
     _skip_unported(tool, ported)
     call = next(c for c in calls if c.id == call_id)
-    got = await (await replays.of(era)).outcome_of(call)
-    args, outcome, rows = normalize_call(
-        INSTANT, got.args, got.outcome, got.rows, minted=minted, index=call.index
-    )
-    golden = call.golden
-    assert _canonical(args) == _canonical(for_era(golden["args"], era)), "args"
-    want_outcome = for_era(golden["outcome"], era)
-    if not _same_outcome(outcome, want_outcome):
-        assert _canonical(outcome) == _canonical(want_outcome), "outcome"
-    assert _canonical(rows) == _canonical(for_era(golden.get("rows") or {}, era)), (
-        "rows"
-    )
-    want_envelope = for_era(golden.get("envelope"), era)
-    if want_envelope is not None or got.envelope:
-        assert (got.envelope or {}) == (want_envelope or {}), "envelope"
-    if "result" in got.outcome:
-        problem = server_info_problem(got.server_info, era, ENVELOPE)
-        assert problem is None, problem
+
+    async def check() -> None:
+        got = await (await replays.of(era)).outcome_of(call)
+        args, outcome, rows = normalize_call(
+            INSTANT, got.args, got.outcome, got.rows, minted=minted, index=call.index
+        )
+        golden = call.golden
+        assert _canonical(args) == _canonical(for_era(golden["args"], era)), "args"
+        want_outcome = for_era(golden["outcome"], era)
+        if not _same_outcome(outcome, want_outcome):
+            assert _canonical(outcome) == _canonical(want_outcome), "outcome"
+        assert _canonical(rows) == _canonical(for_era(golden.get("rows") or {}, era)), (
+            "rows"
+        )
+        want_envelope = for_era(golden.get("envelope"), era)
+        if want_envelope is not None or got.envelope:
+            assert (got.envelope or {}) == (want_envelope or {}), "envelope"
+        if "result" in got.outcome:
+            problem = server_info_problem(got.server_info, era, ENVELOPE)
+            assert problem is None, problem
+
+    await held_to_expectation(call_id, check)
 
 
 def test_the_server_info_check_holds_each_era_to_its_recording() -> None:
