@@ -608,8 +608,8 @@ def test_every_recorded_argument_refusal_has_the_form_core_writes() -> None:
         for tool, call_id, result in recorded_tool_errors()
         if str(result["content"][0]["text"]).startswith("Input validation error")  # pyright: ignore[reportIndexIssue, reportUnknownArgumentType]
     ]
-    # The recording holds 34; fewer would mean the goldens were thinned out.
-    assert len(refusals) == 34
+    # The recording holds 35; fewer would mean the goldens were thinned out.
+    assert len(refusals) == 35
     for tool, call_id, text in refusals:
         shape = validation_shape(text)
         assert shape is not None, call_id

@@ -147,6 +147,7 @@ def test_the_registry_lists_the_domains_ported_so_far() -> None:
         "nutrition",
         "goals",
         "kitchen",
+        "recipes",
         "household",
     ]
 
@@ -316,6 +317,36 @@ P11_OPERATIONS = [
     "/api/v1/kitchen/stores/{store_id}",
 ]
 
+# What P12's recipes domain adds: 25 paths, 32 operations (P12_METHODS).
+P12_OPERATIONS = [
+    "/api/v1/recipes/imports/shared",
+    "/api/v1/recipes/imports/text",
+    "/api/v1/recipes/imports/url",
+    "/api/v1/recipes/plans",
+    "/api/v1/recipes/plans/missing/grocery",
+    "/api/v1/recipes/plans/{plan_id}",
+    "/api/v1/recipes/recipes",
+    "/api/v1/recipes/recipes/{recipe_id}",
+    "/api/v1/recipes/recipes/{recipe_id}/cook",
+    "/api/v1/recipes/recipes/{recipe_id}/draft",
+    "/api/v1/recipes/recipes/{recipe_id}/grocery",
+    "/api/v1/recipes/recipes/{recipe_id}/ingredients",
+    "/api/v1/recipes/recipes/{recipe_id}/foods/{food_id}/grocery",
+    "/api/v1/recipes/recipes/{recipe_id}/ingredients/{ingredient_id}",
+    "/api/v1/recipes/recipes/{recipe_id}/portions/me",
+    "/api/v1/recipes/recipes/{recipe_id}/save",
+    "/api/v1/recipes/recipes/{recipe_id}/variants/me",
+    "/api/v1/recipes/recipes/{recipe_id}/variants/me/changes",
+    "/api/v1/recipes/recipes/{recipe_id}/versions",
+    "/api/v1/recipes/recipes/{recipe_id}/versions/align",
+    "/api/v1/recipes/recipes/{recipe_id}/versions/{user_id}/reset",
+    "/api/v1/recipes/share-views/{token}",
+    "/api/v1/recipes/share-views/{token}/document",
+    "/api/v1/recipes/share-links",
+    "/api/v1/recipes/share-links/{link_id}",
+]
+P12_METHODS = 32
+
 # The OAuth and discovery routes, at the root and left out of the contract: agents
 # speak OAuth to them, not the generated client (Q37).
 P5_ROOT_ROUTES = [
@@ -343,6 +374,13 @@ def test_the_kitchen_serves_12_paths_and_18_operations() -> None:
     assert sum(len(ops) for ops in kitchen.values()) == P11_METHODS
 
 
+def test_the_recipes_domain_serves_25_paths_and_32_operations() -> None:
+    paths = create_app(make_settings(APP_ENV="production")).openapi()["paths"]
+    recipes = {p: ops for p, ops in paths.items() if p.startswith("/api/v1/recipes/")}
+    assert len(recipes) == len(P12_OPERATIONS) == 25
+    assert sum(len(ops) for ops in recipes.values()) == P12_METHODS
+
+
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
     assert sorted(app.openapi()["paths"]) == sorted(
@@ -352,6 +390,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P9_OPERATIONS
         + P10_OPERATIONS
         + P11_OPERATIONS
+        + P12_OPERATIONS
     )
 
 

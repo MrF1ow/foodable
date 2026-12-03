@@ -734,7 +734,7 @@ def describe_undo_conflict(
                     else f"This {label} is used by something else now, so it can't be removed."
                 )
             what = " and ".join(_counted(_table_label(r.table), r.count) for r in by)
-            total = sum(r.count for r in by)
+            total = sum(r.count for r in by)  # js: int sum
             subject = f"The {label} {name}" if name else f"This {label}"
             return (
                 f"{subject} is used by {what} now; "
@@ -2020,7 +2020,7 @@ class _Undoer:
 
 # Used with ``fullmatch`` only: Python's ``$`` also matches before a final newline.
 _UUID = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I | re.A
 )
 
 

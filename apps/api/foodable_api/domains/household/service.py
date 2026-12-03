@@ -862,7 +862,7 @@ PERSON_REMOVAL = person_removal.PersonRemoval(
 
 INVITE_TTL = timedelta(days=7)
 _UUID = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I | re.A
 )
 
 

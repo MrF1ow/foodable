@@ -560,6 +560,2418 @@
       "spec": {
         "from": "next-ish"
       }
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_week_plan#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Week plan {{date:+0}} to {{date:+6}}: 13 planned.\n- Monday {{date:+0}} · breakfast: Pancakes (2 portions) [plan_id: 00000000-0000-4000-8000-0b0000000001] [recipe_id: 00000000-0000-4000-8000-090000000003] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Tuesday {{date:+1}} · dinner: Chicken fried rice (3 portions) [plan_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Wednesday {{date:+2}} · dinner: Pasta pomodoro (1 portion) [plan_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002] [member_id: 00000000-0000-4000-8000-010000000002]\n- Wednesday {{date:+2}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+2}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Thursday {{date:+3}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+3}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Thursday {{date:+3}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+3}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Friday {{date:+4}} · breakfast: Chicken fried rice (3.5 portions) [plan_id: {{id:update_plan#10/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000002]\n- Friday {{date:+4}} · lunch: Pasta pomodoro (3 servings) [plan_id: {{id:update_plan#8/0}}] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Friday {{date:+4}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Friday {{date:+4}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Saturday {{date:+5}} · lunch: Pasta pomodoro (3 servings) [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Saturday {{date:+5}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+5}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Sunday {{date:+6}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+6}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\nMissing for the plan:\n- Flour 900 g [food_id: 00000000-0000-4000-8000-060000000009]\n- Chicken breast 1850 g [food_id: 00000000-0000-4000-8000-060000000004]\n- Olive oil 139.4 ml [food_id: 00000000-0000-4000-8000-060000000008]\n- Spinach 425 g [food_id: 00000000-0000-4000-8000-060000000005]\n- Canned tomatoes 1400 g [food_id: 00000000-0000-4000-8000-060000000007]\n- Pasta 500 g [food_id: 00000000-0000-4000-8000-060000000006]\nNotices (dismiss_notice takes the fields in brackets):\n- Chicken breast, 700 g, missing for Chicken fried rice, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000004] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Spinach, 100 g, missing for Chicken fried rice, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000005] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:+0}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "servings": 2,
+                    "slot": "breakfast"
+                  }
+                ],
+                "weekday": "Monday"
+              },
+              {
+                "date": "{{date:+1}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 3,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Tuesday"
+              },
+              {
+                "date": "{{date:+2}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 1,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Wednesday"
+              },
+              {
+                "date": "{{date:+3}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Thursday"
+              },
+              {
+                "date": "{{date:+4}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 3.5,
+                    "slot": "breakfast"
+                  },
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Friday"
+              },
+              {
+                "date": "{{date:+5}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Saturday"
+              },
+              {
+                "date": "{{date:+6}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Sunday"
+              }
+            ],
+            "from": "{{date:+0}}",
+            "missing": [
+              {
+                "amount": 900,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "needed_by": [
+                  {
+                    "date": "{{date:+0}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1850,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 139.4,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 425,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1400,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 500,
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              }
+            ],
+            "notices": [
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000004",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Chicken breast, 700 g, missing for Chicken fried rice, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000004",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Chicken breast"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000005",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Spinach, 100 g, missing for Chicken fried rice, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000005",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Spinach"
+              }
+            ],
+            "planned_count": 13,
+            "today": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_week_plan#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_week_plan#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Week plan {{date:+0}} to {{date:+6}}: 13 planned.\n- Monday {{date:+0}} · breakfast: Pancakes (2 portions) [plan_id: 00000000-0000-4000-8000-0b0000000001] [recipe_id: 00000000-0000-4000-8000-090000000003] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Tuesday {{date:+1}} · dinner: Chicken fried rice (3 portions) [plan_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Wednesday {{date:+2}} · dinner: Pasta pomodoro (1 portion) [plan_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002] [member_id: 00000000-0000-4000-8000-010000000002]\n- Wednesday {{date:+2}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+2}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Thursday {{date:+3}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+3}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Thursday {{date:+3}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+3}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Friday {{date:+4}} · breakfast: Chicken fried rice (3.5 portions) [plan_id: {{id:update_plan#10/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000002]\n- Friday {{date:+4}} · lunch: Pasta pomodoro (3 servings) [plan_id: {{id:update_plan#8/0}}] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Friday {{date:+4}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Friday {{date:+4}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Saturday {{date:+5}} · lunch: Pasta pomodoro (3 servings) [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Saturday {{date:+5}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+5}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Sunday {{date:+6}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+6}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\nMissing for the plan:\n- Flour 900 g [food_id: 00000000-0000-4000-8000-060000000009]\n- Chicken breast 1850 g [food_id: 00000000-0000-4000-8000-060000000004]\n- Olive oil 139.4 ml [food_id: 00000000-0000-4000-8000-060000000008]\n- Spinach 425 g [food_id: 00000000-0000-4000-8000-060000000005]\n- Canned tomatoes 1400 g [food_id: 00000000-0000-4000-8000-060000000007]\n- Pasta 500 g [food_id: 00000000-0000-4000-8000-060000000006]\nNotices (dismiss_notice takes the fields in brackets):\n- Chicken breast, 700 g, missing for Chicken fried rice, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000004] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Spinach, 100 g, missing for Chicken fried rice, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000005] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:+0}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "servings": 2,
+                    "slot": "breakfast"
+                  }
+                ],
+                "weekday": "Monday"
+              },
+              {
+                "date": "{{date:+1}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 3,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Tuesday"
+              },
+              {
+                "date": "{{date:+2}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 1,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Wednesday"
+              },
+              {
+                "date": "{{date:+3}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Thursday"
+              },
+              {
+                "date": "{{date:+4}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 3.5,
+                    "slot": "breakfast"
+                  },
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Friday"
+              },
+              {
+                "date": "{{date:+5}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Saturday"
+              },
+              {
+                "date": "{{date:+6}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Sunday"
+              }
+            ],
+            "from": "{{date:+0}}",
+            "missing": [
+              {
+                "amount": 900,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "needed_by": [
+                  {
+                    "date": "{{date:+0}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1850,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 139.4,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 425,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1400,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 500,
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              }
+            ],
+            "notices": [
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000004",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Chicken breast, 700 g, missing for Chicken fried rice, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000004",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Chicken breast"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000005",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Spinach, 100 g, missing for Chicken fried rice, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000005",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Spinach"
+              }
+            ],
+            "planned_count": 13,
+            "today": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_week_plan#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "from": "{{date:+1}}"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_week_plan#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Week plan {{date:+1}} to {{date:+7}}: 16 planned.\n- Tuesday {{date:+1}} · dinner: Chicken fried rice (3 portions) [plan_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Wednesday {{date:+2}} · dinner: Pasta pomodoro (1 portion) [plan_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002] [member_id: 00000000-0000-4000-8000-010000000002]\n- Wednesday {{date:+2}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+2}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Thursday {{date:+3}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+3}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Thursday {{date:+3}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+3}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Friday {{date:+4}} · breakfast: Chicken fried rice (3.5 portions) [plan_id: {{id:update_plan#10/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000002]\n- Friday {{date:+4}} · lunch: Pasta pomodoro (3 servings) [plan_id: {{id:update_plan#8/0}}] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Friday {{date:+4}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Friday {{date:+4}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Saturday {{date:+5}} · lunch: Pasta pomodoro (3 servings) [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Saturday {{date:+5}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+5}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Sunday {{date:+6}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+6}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Monday {{date:+7}} · breakfast: Pancakes (4 servings, repeats) [plan_id: rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Monday {{date:+7}} · lunch: Pasta pomodoro (2 servings, repeats) [plan_id: rule:{{id:update_plan#7/0}}:{{date:+7}}] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Monday {{date:+7}} · dinner: Pancakes (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#5/0}}:{{date:+7}}] [recipe_id: 00000000-0000-4000-8000-090000000003]\n- Monday {{date:+7}} · snack: Chicken fried rice (4 servings, repeats) [plan_id: rule:{{id:plan_recipe#4/0}}:{{date:+7}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\nMissing for the plan:\n- Chicken breast 2250 g [food_id: 00000000-0000-4000-8000-060000000004]\n- Eggs 4.9 each [food_id: 00000000-0000-4000-8000-060000000001]\n- Olive oil 174.4 ml [food_id: 00000000-0000-4000-8000-060000000008]\n- Spinach 525 g [food_id: 00000000-0000-4000-8000-060000000005]\n- Canned tomatoes 1800 g [food_id: 00000000-0000-4000-8000-060000000007]\n- Pasta 700 g [food_id: 00000000-0000-4000-8000-060000000006]\n- Flour 1200 g [food_id: 00000000-0000-4000-8000-060000000009]\n- Milk 300 ml [food_id: 00000000-0000-4000-8000-060000000002]\nNotices (dismiss_notice takes the fields in brackets):\n- Chicken breast, 700 g, missing for Chicken fried rice, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000004] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Spinach, 100 g, missing for Chicken fried rice, tomorrow [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000005] [related_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:+1}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 3,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Tuesday"
+              },
+              {
+                "date": "{{date:+2}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 1,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Wednesday"
+              },
+              {
+                "date": "{{date:+3}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Thursday"
+              },
+              {
+                "date": "{{date:+4}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 3.5,
+                    "slot": "breakfast"
+                  },
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Friday"
+              },
+              {
+                "date": "{{date:+5}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Saturday"
+              },
+              {
+                "date": "{{date:+6}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Sunday"
+              },
+              {
+                "date": "{{date:+7}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "breakfast"
+                  },
+                  {
+                    "kcal_per_portion": 515,
+                    "plan_id": "rule:{{id:update_plan#7/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "repeats": true,
+                    "servings": 2,
+                    "slot": "lunch"
+                  },
+                  {
+                    "kcal_per_portion": 317,
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "repeats": true,
+                    "servings": 4,
+                    "slot": "snack"
+                  }
+                ],
+                "weekday": "Monday"
+              }
+            ],
+            "from": "{{date:+1}}",
+            "missing": [
+              {
+                "amount": 2250,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 4.9,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "each",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 174.4,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:update_plan#7/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 525,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "snack"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1800,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:update_plan#7/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 700,
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:update_plan#7/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1200,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "needed_by": [
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 300,
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "needed_by": [
+                  {
+                    "date": "{{date:+3}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+4}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+5}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+6}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:00000000-0000-4000-8000-1b0000000001:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+7}}",
+                    "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+7}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "dinner"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              }
+            ],
+            "notices": [
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000004",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Chicken breast, 700 g, missing for Chicken fried rice, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000004",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Chicken breast"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "tomorrow · chicken fried rice",
+                "detail_tone": "warn",
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000002",
+                  "subject_id": "00000000-0000-4000-8000-060000000005",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Spinach, 100 g, missing for Chicken fried rice, tomorrow",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000001",
+                    "kind": "recipe",
+                    "name": "Chicken fried rice"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000005",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Spinach"
+              }
+            ],
+            "planned_count": 16,
+            "today": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_week_plan#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "from": {
+          "$date": 1
+        }
+      }
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_week_plan#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Week plan {{date:+0}} to {{date:+6}}: 8 planned.\n- Monday {{date:+0}} · breakfast: Pancakes (2 portions) [plan_id: 00000000-0000-4000-8000-0b0000000001] [recipe_id: 00000000-0000-4000-8000-090000000003] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Tuesday {{date:+1}} · dinner: Chicken fried rice (0.4 portions) [plan_id: 00000000-0000-4000-8000-0b0000000002] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000003]\n- Wednesday {{date:+2}} · dinner: Pasta pomodoro (1 portion) [plan_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002] [member_id: 00000000-0000-4000-8000-010000000002]\n- Wednesday {{date:+2}} · dinner: Chicken fried rice (4 servings) [plan_id: {{id:plan_recipe#11/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001]\n- Friday {{date:+4}} · breakfast: Chicken fried rice (0.30000000000000004 portions) [plan_id: {{id:update_plan#10/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000002]\n- Friday {{date:+4}} · lunch: Pasta pomodoro (3 servings) [plan_id: {{id:update_plan#8/0}}] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Saturday {{date:+5}} · lunch: Pasta pomodoro (3 servings) [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Sunday {{date:+6}} · breakfast: Chicken fried rice (0.6000000000000001 portions) [plan_id: {{id:plan_recipe#10/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001] [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000002] [member_id: 00000000-0000-4000-8000-010000000003]\nMissing for the plan:\n- Flour 100 g [food_id: 00000000-0000-4000-8000-060000000009]\n- Chicken breast 530 g [food_id: 00000000-0000-4000-8000-060000000004]\n- Olive oil 19.9 ml [food_id: 00000000-0000-4000-8000-060000000008]\n- Spinach 117.5 g [food_id: 00000000-0000-4000-8000-060000000005]\n- Bread 7 each [food_id: 00000000-0000-4000-8000-06000000000b]\n- Canned tomatoes 1.2 cup [food_id: 00000000-0000-4000-8000-060000000007]\n- Fresh basil 17.5 g [food_id: {{id:add_recipe_ingredient#4/0}}]\n- Pasta 600 g [food_id: 00000000-0000-4000-8000-060000000006]\nNotices (dismiss_notice takes the fields in brackets):\n- Bread, 1 each, missing for Pasta pomodoro, Wednesday [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-06000000000b] [related_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Canned tomatoes, 0.2 cup, missing for Pasta pomodoro, Wednesday [code: plan.missing_ingredient] [subject_kind: food] [subject_id: 00000000-0000-4000-8000-060000000007] [related_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002]\n- Fresh basil, 2.5 g, missing for Pasta pomodoro, Wednesday [code: plan.missing_ingredient] [subject_kind: food] [subject_id: {{id:add_recipe_ingredient#4/0}}] [related_id: 00000000-0000-4000-8000-0b0000000003] [recipe_id: 00000000-0000-4000-8000-090000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              {
+                "date": "{{date:+0}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 317,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "servings": 2,
+                    "slot": "breakfast"
+                  }
+                ],
+                "weekday": "Monday"
+              },
+              {
+                "date": "{{date:+1}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 0.4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Tuesday"
+              },
+              {
+                "date": "{{date:+2}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": null,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 1,
+                    "slot": "dinner"
+                  },
+                  {
+                    "kcal_per_portion": 353,
+                    "plan_id": "{{id:plan_recipe#11/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 4,
+                    "slot": "dinner"
+                  }
+                ],
+                "weekday": "Wednesday"
+              },
+              {
+                "date": "{{date:+3}}",
+                "plans": [],
+                "weekday": "Thursday"
+              },
+              {
+                "date": "{{date:+4}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000002"
+                    ],
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 0.30000000000000004,
+                    "slot": "breakfast"
+                  },
+                  {
+                    "kcal_per_portion": null,
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  }
+                ],
+                "weekday": "Friday"
+              },
+              {
+                "date": "{{date:+5}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": null,
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "servings": 3,
+                    "slot": "lunch"
+                  }
+                ],
+                "weekday": "Saturday"
+              },
+              {
+                "date": "{{date:+6}}",
+                "plans": [
+                  {
+                    "kcal_per_portion": 353,
+                    "member_ids": [
+                      "00000000-0000-4000-8000-010000000001",
+                      "00000000-0000-4000-8000-010000000002",
+                      "00000000-0000-4000-8000-010000000003"
+                    ],
+                    "plan_id": "{{id:plan_recipe#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "servings": 0.6000000000000001,
+                    "slot": "breakfast"
+                  }
+                ],
+                "weekday": "Sunday"
+              }
+            ],
+            "from": "{{date:+0}}",
+            "missing": [
+              {
+                "amount": 100,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "needed_by": [
+                  {
+                    "date": "{{date:+0}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000001",
+                    "recipe_id": "00000000-0000-4000-8000-090000000003",
+                    "recipe_name": "Pancakes",
+                    "slot": "breakfast"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 530,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "{{id:plan_recipe#11/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "{{id:plan_recipe#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 19.9,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "{{id:plan_recipe#11/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "{{id:plan_recipe#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  }
+                ],
+                "unit": "ml",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 117.5,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "needed_by": [
+                  {
+                    "date": "{{date:+1}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000002",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "{{id:plan_recipe#11/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  },
+                  {
+                    "date": "{{date:+6}}",
+                    "plan_id": "{{id:plan_recipe#10/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000001",
+                    "recipe_name": "Chicken fried rice",
+                    "slot": "breakfast"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 7,
+                "display_name": "Bread",
+                "food_id": "00000000-0000-4000-8000-06000000000b",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "each",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 1.2,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "cup",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 17.5,
+                "display_name": "Fresh basil",
+                "food_id": "{{id:add_recipe_ingredient#4/0}}",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              },
+              {
+                "amount": 600,
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "needed_by": [
+                  {
+                    "date": "{{date:+2}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000003",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "dinner"
+                  },
+                  {
+                    "date": "{{date:+4}}",
+                    "plan_id": "{{id:update_plan#8/0}}",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  },
+                  {
+                    "date": "{{date:+5}}",
+                    "plan_id": "00000000-0000-4000-8000-0b0000000004",
+                    "recipe_id": "00000000-0000-4000-8000-090000000002",
+                    "recipe_name": "Pasta pomodoro",
+                    "slot": "lunch"
+                  }
+                ],
+                "unit": "g",
+                "unknown": false,
+                "unmeasured": false
+              }
+            ],
+            "notices": [
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "Wednesday · pasta pomodoro",
+                "detail_tone": null,
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000003",
+                  "subject_id": "00000000-0000-4000-8000-06000000000b",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Bread, 1 each, missing for Pasta pomodoro, Wednesday",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000002",
+                    "kind": "recipe",
+                    "name": "Pasta pomodoro"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-06000000000b",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Bread"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "Wednesday · pasta pomodoro",
+                "detail_tone": null,
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000003",
+                  "subject_id": "00000000-0000-4000-8000-060000000007",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Canned tomatoes, 0.2 cup, missing for Pasta pomodoro, Wednesday",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000002",
+                    "kind": "recipe",
+                    "name": "Pasta pomodoro"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-060000000007",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Canned tomatoes"
+              },
+              {
+                "action": {
+                  "label": "Add"
+                },
+                "can_dismiss": true,
+                "code": "plan.missing_ingredient",
+                "detail": "Wednesday · pasta pomodoro",
+                "detail_tone": null,
+                "dismiss": {
+                  "code": "plan.missing_ingredient",
+                  "related_id": "00000000-0000-4000-8000-0b0000000003",
+                  "subject_id": "{{id:add_recipe_ingredient#4/0}}",
+                  "subject_kind": "food"
+                },
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Missing for planned meals",
+                "message": "Fresh basil, 2.5 g, missing for Pasta pomodoro, Wednesday",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-090000000002",
+                    "kind": "recipe",
+                    "name": "Pasta pomodoro"
+                  }
+                ],
+                "severity": "warn",
+                "subject": {
+                  "id": "{{id:add_recipe_ingredient#4/0}}",
+                  "kind": "food",
+                  "recipe_id": null
+                },
+                "title": "Fresh basil"
+              }
+            ],
+            "planned_count": 8,
+            "today": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_week_plan#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_week_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
     }
   ],
   "domain": "recipes",

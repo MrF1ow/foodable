@@ -392,6 +392,17 @@ async def link_meal(tx: Tx, household_id: str, movement_id: str, meal_id: str) -
         )
 
 
+async def has_movement(tx: Tx, household_id: str, movement_id: str) -> bool:
+    """``hasMovement``: whether the ledger holds this row."""
+    with failing_as("read stock movement"):
+        found = await tx.rows(
+            "select 1 as found from public.stock_movements "
+            "where household_id = %s and id = %s",
+            (household_id, movement_id),
+        )
+        return bool(found)
+
+
 async def list_movements(
     tx: Tx, household_id: str, food_id: str | None = None
 ) -> list[Row]:

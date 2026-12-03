@@ -1376,7 +1376,8 @@ _SOURCE_APP_LABELS = {
 }
 KNOWN_SOURCE_APPS = ("myfitnesspal", "cronometer", "loseit", "macrofactor")
 _UUID = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.IGNORECASE | re.ASCII,
 )
 # TS tests ``/[\uD800-\uDFFF]/`` (no ``u`` flag) on UTF-16 text, so it matches any
 # surrogate half: a lone one, and each half of an astral character (an emoji).

@@ -448,6 +448,536 @@
       "spec": {
         "text": ""
       }
+    },
+    {
+      "args": {
+        "text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss."
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported 🍝 Lemony pasta (serves 2–3) as a draft [id: {{id:import_recipe_from_text#3/0}}]\n\nProblems:\n- Add at least one ingredient.\n- Add the steps.\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [],
+            "mention_warnings": [],
+            "problems": [
+              {
+                "code": "no_ingredients",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add at least one ingredient."
+              },
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "ready_to_save": false,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#3/0}}",
+              "instructions": null,
+              "name": "🍝 Lemony pasta (serves 2–3)",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 1
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [
+                {
+                  "code": "no_ingredients",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add at least one ingredient."
+                },
+                {
+                  "code": "no_instructions",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add the steps."
+                }
+              ],
+              "recipe_id": "{{id:import_recipe_from_text#3/0}}",
+              "source_kind": "text",
+              "source_text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#3/0}}",
+              "instructions": null,
+              "name": "🍝 Lemony pasta (serves 2–3)",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 1
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss."
+      }
+    },
+    {
+      "args": {
+        "ingredients": [
+          {
+            "amount": 2,
+            "food_id": "00000000-0000-4000-8000-06000000000b",
+            "name": "Bread",
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "food_id": "00000000-0000-4000-8000-06000000000a",
+            "name": "Butter",
+            "unit": "tbsp"
+          }
+        ],
+        "name": "Garlic toast",
+        "text": "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+        "yield_portions": 2
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported Garlic toast as a draft [id: {{id:import_recipe_from_text#4/0}}]\nBread 2 each [ingredient_id: {{id:import_recipe_from_text#4/1}}] [food_id: 00000000-0000-4000-8000-06000000000b]\nButter 1 tbsp missing grams_per_ml [ingredient_id: {{id:import_recipe_from_text#4/2}}] [food_id: 00000000-0000-4000-8000-06000000000a]\nProblems:\n- Add the steps.\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [
+              {
+                "amount": 2,
+                "display_name": "Bread",
+                "food_id": "00000000-0000-4000-8000-06000000000b",
+                "id": "{{id:import_recipe_from_text#4/1}}",
+                "missing": [],
+                "note": null,
+                "unit": "each"
+              },
+              {
+                "amount": 1,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "{{id:import_recipe_from_text#4/2}}",
+                "missing": [
+                  "grams_per_ml"
+                ],
+                "note": null,
+                "unit": "tbsp"
+              }
+            ],
+            "mention_warnings": [],
+            "problems": [
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "ready_to_save": false,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#4/0}}",
+              "instructions": null,
+              "name": "Garlic toast",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 2
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [
+                {
+                  "code": "no_instructions",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add the steps."
+                }
+              ],
+              "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+              "source_kind": "text",
+              "source_text": "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#4/2}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+              "sort_order": 1,
+              "unit": "tbsp"
+            },
+            {
+              "amount": 2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Bread",
+              "food_id": "00000000-0000-4000-8000-06000000000b",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#4/1}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+              "sort_order": 0,
+              "unit": "each"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#4/0}}",
+              "instructions": null,
+              "name": "Garlic toast",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "toast": "recipe.id"
+      },
+      "spec": {
+        "ingredients": [
+          {
+            "amount": 2,
+            "food_id": {
+              "$id": [
+                "food",
+                11
+              ]
+            },
+            "name": "Bread",
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "food_id": {
+              "$id": [
+                "food",
+                10
+              ]
+            },
+            "name": "Butter",
+            "unit": "tbsp"
+          }
+        ],
+        "name": "Garlic toast",
+        "text": "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+        "yield_portions": 2
+      }
+    },
+    {
+      "args": {
+        "ingredients": [
+          {
+            "amount": 10,
+            "food_id": "00000000-0000-4000-8000-06000000000a",
+            "name": "Butter",
+            "unit": "g"
+          }
+        ],
+        "instructions": "Pour in 2 % milk. Stir.",
+        "name": "Buttered milk",
+        "text": "Buttered milk\n10 g butter\nPour in 2 % milk. Stir.",
+        "yield_portions": 1
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported Buttered milk as a draft [id: {{id:import_recipe_from_text#5/0}}]\nButter 10 g [ingredient_id: {{id:import_recipe_from_text#5/1}}] [food_id: 00000000-0000-4000-8000-06000000000a]\nDraft: it passes the check and is ready to save. It is deleted on {{date:+7}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.\nThe steps mention foods that are not ingredients. This never blocks anything: ask the user whether to add each one, and call add_recipe_ingredient only if they say yes.\n- The steps mention milk, which isn't an ingredient. (\"Pour in 2 % milk.\") [food_id: 00000000-0000-4000-8000-060000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [
+              {
+                "amount": 10,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "{{id:import_recipe_from_text#5/1}}",
+                "missing": [],
+                "note": null,
+                "unit": "g"
+              }
+            ],
+            "mention_warnings": [
+              {
+                "amount": null,
+                "excerpt": "Pour in 2 % milk.",
+                "food": "milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "key": "milk",
+                "message": "The steps mention milk, which isn't an ingredient.",
+                "note": null
+              }
+            ],
+            "problems": [],
+            "ready_to_save": true,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#5/0}}",
+              "instructions": "Pour in 2 % milk. Stir.",
+              "name": "Buttered milk",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 1
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [],
+              "recipe_id": "{{id:import_recipe_from_text#5/0}}",
+              "source_kind": "text",
+              "source_text": "Buttered milk\n10 g butter\nPour in 2 % milk. Stir.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 10,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#5/1}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#5/0}}",
+              "sort_order": 0,
+              "unit": "g"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#5/0}}",
+              "instructions": "Pour in 2 % milk. Stir.",
+              "name": "Buttered milk",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 1
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ingredients": [
+          {
+            "amount": 10,
+            "food_id": {
+              "$id": [
+                "food",
+                10
+              ]
+            },
+            "name": "Butter",
+            "unit": "g"
+          }
+        ],
+        "instructions": "Pour in 2 % milk. Stir.",
+        "name": "Buttered milk",
+        "text": "Buttered milk\n10 g butter\nPour in 2 % milk. Stir.",
+        "yield_portions": 1
+      }
     }
   ],
   "domain": "recipes",

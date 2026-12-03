@@ -363,6 +363,126 @@
       "spec": {
         "timezone": "Mars\ud800"
       }
+    },
+    {
+      "args": {
+        "timezone": "Europe/London"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_timezone#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone set to Europe/London. Local today is {{date:+0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "timezone": [
+                  "America/New_York",
+                  "Europe/London"
+                ],
+                "updated_at": [
+                  "{{ts:-50d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_timezone#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Europe/London"
+      }
+    },
+    {
+      "args": {
+        "timezone": "America/New_York"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_timezone#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone set to America/New_York. Local today is {{date:+0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "timezone": [
+                  "Europe/London",
+                  "America/New_York"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_timezone#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "America/New_York"
+      }
     }
   ],
   "domain": "profile",

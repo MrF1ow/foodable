@@ -225,6 +225,70 @@
           "4 cloves garlic, minced"
         ]
       }
+    },
+    {
+      "args": {
+        "recipe_id": "{{id:import_recipe_from_text#4/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "verify_recipe#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Garlic toast is still a draft (1 problem): Add the steps.\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "mention_warnings": [],
+            "problems": [
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "ready_to_save": false,
+            "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+            "status": "unverified",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:verify_recipe#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "verify_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$ref": "toast"
+        }
+      }
     }
   ],
   "domain": "recipes",

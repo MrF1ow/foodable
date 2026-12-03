@@ -30,13 +30,7 @@ from foodable_api.core.js_text import js_trim
 from foodable_api.core.notify import Notify, NotifyQueue, notifier_for
 from foodable_api.core.tool_context import ToolContext, current_context
 from foodable_api.domains.foods import service
-from foodable_api.domains.foods.repository import (
-    FoodsStore,
-    household_food_names,
-    list_grocery_line_foods,
-    list_grocery_stores,
-    list_stock_rows,
-)
+from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.schemas import (
     CONVERT_QUANTITY_SPEC,
     GET_FOOD_SPEC,
@@ -64,7 +58,9 @@ from foodable_api.domains.foods.schemas import (
     UpsertFoodArgs,
 )
 from foodable_api.domains.household import service as household
+from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.profile import service as profile
+from foodable_api.domains.recipes import service as recipes
 
 _GRAMS_PER_DRINK = {"us": 14.0, "uk": 7.893}
 _DRINK_LABEL = {"us": "US drinks", "uk": "UK units"}
@@ -104,7 +100,12 @@ async def search_food(args: SearchFoodArgs) -> object:
     async def handle() -> ToolResult:
         household_id = await ctx.caller_household_id()
         async with run(ctx.actor) as tx:
-            names = await household_food_names(tx, household_id)
+            # householdFoodNames: the fridge's item names, then the saved
+            # recipes' ingredient names.
+            names = [
+                *await kitchen.fridge_item_names(tx, household_id),
+                *await recipes.saved_ingredient_names(tx, household_id),
+            ]
         notice = food_source.Notice()
         off_hits: list[dict[str, Any]] = []
         off_error: str | None = None
@@ -525,7 +526,7 @@ async def set_usual_product(args: SetUsualProductArgs) -> object:
                 if purchase is not None:
                     extras: list[str] = []
                     if args.store_id is not None:
-                        stores = await list_grocery_stores(store.tx, household_id)
+                        stores = await kitchen.store_rows(store.tx, household_id)
                         name = next(
                             (
                                 str(s["name"])
@@ -737,15 +738,15 @@ async def list_usuals(_args: ListUsualsArgs) -> object:
                 service.StockRow(
                     str(r["kind"]), r["food_id"], float(r["amount"]), str(r["unit"])
                 )
-                for r in await list_stock_rows(tx, household_id)
+                for r in await kitchen.fridge_stock_rows(tx, household_id)
             ]
             stores = {
                 str(s["id"]): str(s["name"])
-                for s in await list_grocery_stores(tx, household_id)
+                for s in await kitchen.store_rows(tx, household_id)
             }
             lines = [
                 service.ListLine(r["food_id"], bool(r["checked"]))
-                for r in await list_grocery_line_foods(tx, household_id)
+                for r in await kitchen.grocery_line_food_rows(tx, household_id)
             ]
             dismissed = dismissed_key_set(await list_for_household(tx, household_id))
         weekday = int(config["restock_weekday"])

@@ -35,8 +35,6 @@ from tests.support.parity_ported import (
     PARTLY_UNREPLAYED,
     PORTED,
     Unreplayed,
-    without_day_progress,
-    without_unported_meal_entries,
 )
 from tests.support.parity_replay import (
     ABSENT,
@@ -256,36 +254,6 @@ async def test_a_partly_unreplayed_call_is_held_outside_its_mask() -> None:
     )
     # Answering as recorded in full fails too: the entry must go.
     assert "remove it from PARTLY_UNREPLAYED" in await verdict(dict(recorded))
-
-
-def test_the_masks_drop_only_what_the_skipped_calls_decide() -> None:
-    def outcome_of(call_id: str) -> Any:
-        tool = call_id.split("#")[0]
-        call = next(c for c in GOLDENS[tool]["calls"] if c["id"] == call_id)
-        return for_era(call["outcome"], ERAS[0])
-
-    logged = outcome_of("log_meal#9")
-    masked = without_day_progress(logged)
-    text = masked["result"]["content"][0]["text"]
-    assert text.startswith("Meal logged:\n[id: {{id:log_meal#9/0}}]")
-    assert "Daily progress (depends on calls the replay skips)\n\n(Not recorded" in text
-    assert "2037" not in text
-    structured = masked["result"]["structuredContent"]
-    assert [m["description"] for m in structured["meals"]] == [
-        "Imported toast", "Scrambled eggs and toast", "Greek yogurt with honey",
-        "Egg salad", "Household bot lunch", "100 g Pasta",
-    ]  # fmt: skip
-    assert (
-        structured["logged_meal"]
-        == logged["result"]["structuredContent"]["logged_meal"]
-    )
-    listed = without_unported_meal_entries(outcome_of("get_meals#6"))
-    entries = listed["result"]["content"][0]["text"].split("\n\n---\n\n")
-    assert [e.split("\n")[3] for e in entries] == [
-        "Description: Imported toast", "Description: Scrambled eggs and toast",
-        "Description: Greek yogurt with honey", "Description: Egg salad",
-        "Description: 100 g Pasta",
-    ]  # fmt: skip
 
 
 def _canonical(value: Any) -> str:

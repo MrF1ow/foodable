@@ -188,6 +188,982 @@
         },
         "total_portions": 2
       }
+    },
+    {
+      "args": {
+        "log_meals": true,
+        "meal_type": "lunch",
+        "portions_by_member": [
+          {
+            "portions": 1.5,
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          },
+          {
+            "portions": 1,
+            "user_id": "00000000-0000-4000-8000-010000000002"
+          }
+        ],
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "cook_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Adam Admin to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:cook_recipe#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "log_meals": true,
+        "meal_type": "lunch",
+        "portions_by_member": [
+          {
+            "portions": 1.5,
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          },
+          {
+            "portions": 1,
+            "user_id": {
+              "$id": [
+                "user",
+                2
+              ]
+            }
+          }
+        ],
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions_by_member": [
+          {
+            "portions": 1.5,
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          }
+        ],
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "cook_recipe#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cooked 1.5 portions. Shortfall: Chicken breast 150 g [food_id: 00000000-0000-4000-8000-060000000004]; Spinach 37.5 g [food_id: 00000000-0000-4000-8000-060000000005]; Olive oil 5.6 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 1 meal. [id: {{id:cook_recipe#4/5}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "meal_ids": [
+              "{{id:cook_recipe#4/5}}"
+            ],
+            "shortfalls": [
+              {
+                "amount": 150,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "unit": "g"
+              },
+              {
+                "amount": 37.5,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "unit": "g"
+              },
+              {
+                "amount": 5.6,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "unit": "ml"
+              }
+            ],
+            "total_portions": 1.5,
+            "unmeasured": []
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  12,
+                  10.9
+                ],
+                "updated_at": [
+                  "{{ts:-5d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000001"
+            },
+            {
+              "changes": {
+                "amount": [
+                  2000,
+                  1887.5
+                ],
+                "updated_at": [
+                  "{{ts:-20d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000004"
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 528,
+              "carbs_g": 33.2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 16.3,
+              "fiber_g": 1.3,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#4/6}}",
+              "label": "Chicken fried rice",
+              "meal_id": "{{id:cook_recipe#4/5}}",
+              "portions": 1.5,
+              "protein_g": 57.7,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "sort_order": 0,
+              "sugar_g": 0.5,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 528,
+              "carbs_g": 33.2,
+              "description": "1.5 portions Chicken fried rice",
+              "fat_g": 16.3,
+              "fiber_g": 1.3,
+              "id": "{{id:cook_recipe#4/5}}",
+              "idempotency_key": "auto:0fb4479ebacca156eaf7a9a8a651f52443b69e4e5257f389c330dd8810a04d00",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "dinner",
+              "notes": null,
+              "protein_g": 57.7,
+              "servings": null,
+              "sugar_g": 0.5,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -1.1,
+              "food_id": "00000000-0000-4000-8000-060000000001",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000001",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#4/2}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "each"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -112.5,
+              "food_id": "00000000-0000-4000-8000-060000000003",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000004",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#4/0}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000004",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#4/1}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000005",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#4/3}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000008",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#4/4}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "ml"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:cook_recipe#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions_by_member": [
+          {
+            "portions": 1.5,
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          }
+        ],
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "log_meals": true,
+        "meal_type": "lunch",
+        "portions_by_member": [
+          {
+            "portions": 1,
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          }
+        ],
+        "recipe_id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "cook_recipe#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cooked 1 portion. Shortfall: Canned tomatoes 200 g [food_id: 00000000-0000-4000-8000-060000000007]; Olive oil 10 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 1 meal. [id: {{id:cook_recipe#5/3}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "meal_ids": [
+              "{{id:cook_recipe#5/3}}"
+            ],
+            "shortfalls": [
+              {
+                "amount": 200,
+                "display_name": "Canned tomatoes",
+                "food_id": "00000000-0000-4000-8000-060000000007",
+                "unit": "g"
+              },
+              {
+                "amount": 10,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "unit": "ml"
+              }
+            ],
+            "total_portions": 1,
+            "unmeasured": []
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  200,
+                  100
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000008"
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 515.4,
+              "carbs_g": 89.6,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 11.2,
+              "fiber_g": 7,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#5/4}}",
+              "label": "Pasta pomodoro",
+              "meal_id": "{{id:cook_recipe#5/3}}",
+              "portions": 1,
+              "protein_g": 16.2,
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "sort_order": 0,
+              "sugar_g": 11.5,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 515,
+              "carbs_g": 89.6,
+              "description": "1 portion Pasta pomodoro",
+              "fat_g": 11.2,
+              "fiber_g": 7,
+              "id": "{{id:cook_recipe#5/3}}",
+              "idempotency_key": "auto:8d688875016b12493c32d74f0054d8a6ff36bf0ab51d4b3970d8b2744faa3c1a",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "lunch",
+              "notes": null,
+              "protein_g": 16.2,
+              "servings": null,
+              "sugar_g": 11.5,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -100,
+              "food_id": "00000000-0000-4000-8000-060000000006",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000008",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#5/0}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000007",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#5/1}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000008",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#5/2}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "ml"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:cook_recipe#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "log_meals": true,
+        "meal_type": "lunch",
+        "portions_by_member": [
+          {
+            "portions": 1,
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          }
+        ],
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "deduct_stock": true,
+        "portions_by_member": [
+          {
+            "portions": 1,
+            "user_id": "00000000-0000-4000-8000-010000000002"
+          }
+        ],
+        "recipe_id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "cook_recipe#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cooked 1 portion. Shortfall: Flour 0.1 lb [food_id: 00000000-0000-4000-8000-060000000009]. Logged 1 meal. [id: {{id:cook_recipe#6/4}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "meal_ids": [
+              "{{id:cook_recipe#6/4}}"
+            ],
+            "shortfalls": [
+              {
+                "amount": 0.1,
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "unit": "lb"
+              }
+            ],
+            "total_portions": 1,
+            "unmeasured": []
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  10.9,
+                  10.4
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000001"
+            },
+            {
+              "changes": {
+                "amount": [
+                  1500,
+                  1440
+                ],
+                "updated_at": [
+                  "{{ts:-6d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000002"
+            },
+            {
+              "changes": {
+                "amount": [
+                  250,
+                  242.5
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000006"
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#6/5}}",
+              "label": "Pancakes",
+              "meal_id": "{{id:cook_recipe#6/4}}",
+              "portions": 1,
+              "protein_g": 10.8,
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "sort_order": 0,
+              "sugar_g": 3.3,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 333,
+              "carbs_g": 46.2,
+              "description": "1 portion Pancakes",
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "id": "{{id:cook_recipe#6/4}}",
+              "idempotency_key": "auto:63bbed84c0cc64936507f8fe383303b780ebc2f1f2993f205808db20f02d10bf",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "dinner",
+              "notes": null,
+              "protein_g": 10.8,
+              "servings": null,
+              "sugar_g": 3.3,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -0.3,
+              "food_id": "00000000-0000-4000-8000-060000000002",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000002",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#6/1}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": "cup"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -0.5,
+              "food_id": "00000000-0000-4000-8000-060000000001",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000001",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#6/2}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": "each"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -7.5,
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000006",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#6/3}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000009",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#6/0}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": "lb"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:cook_recipe#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "deduct_stock": true,
+        "portions_by_member": [
+          {
+            "portions": 1,
+            "user_id": {
+              "$id": [
+                "user",
+                2
+              ]
+            }
+          }
+        ],
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "log_meals": false,
+        "portions_by_member": [
+          {
+            "portions": 0.1,
+            "user_id": "00000000-0000-4000-8000-010000000001"
+          },
+          {
+            "portions": 0.2,
+            "user_id": "00000000-0000-4000-8000-010000000002"
+          },
+          {
+            "portions": 0.3,
+            "user_id": "00000000-0000-4000-8000-010000000003"
+          }
+        ],
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "cook_recipe#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cooked 0.6000000000000001 portions. Shortfall: Chicken breast 60 g [food_id: 00000000-0000-4000-8000-060000000004]; Spinach 7.5 g [food_id: 00000000-0000-4000-8000-060000000005]; Olive oil 2.3 ml [food_id: 00000000-0000-4000-8000-060000000008].",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "meal_ids": [],
+            "shortfalls": [
+              {
+                "amount": 60,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "unit": "g"
+              },
+              {
+                "amount": 7.5,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "unit": "g"
+              },
+              {
+                "amount": 2.3,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "unit": "ml"
+              }
+            ],
+            "total_portions": 0.6000000000000001,
+            "unmeasured": []
+          }
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  10.4,
+                  9.9
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000001"
+            },
+            {
+              "changes": {
+                "amount": [
+                  1887.5,
+                  1850
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000004"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -0.5,
+              "food_id": "00000000-0000-4000-8000-060000000001",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000001",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#7/2}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "each"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -37.5,
+              "food_id": "00000000-0000-4000-8000-060000000003",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000004",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#7/0}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000004",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#7/1}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000005",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#7/3}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000008",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#7/4}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "ml"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:cook_recipe#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "cook_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "log_meals": false,
+        "portions_by_member": [
+          {
+            "portions": 0.1,
+            "user_id": {
+              "$id": [
+                "user",
+                1
+              ]
+            }
+          },
+          {
+            "portions": 0.2,
+            "user_id": {
+              "$id": [
+                "user",
+                2
+              ]
+            }
+          },
+          {
+            "portions": 0.3,
+            "user_id": {
+              "$id": [
+                "user",
+                3
+              ]
+            }
+          }
+        ],
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
     }
   ],
   "domain": "recipes",

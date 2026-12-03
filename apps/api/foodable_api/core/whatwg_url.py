@@ -16,13 +16,20 @@ for the two special schemes it needs, step for step:
   are resolved;
 - path, query and fragment are percent-encoded with their own sets.
 
+- a host that is not ASCII, or has an ``xn--`` label, goes through UTS 46 as the
+  standard's "domain to ASCII" does (``_domain_to_ascii``), so ``café.example`` is
+  ``xn--caf-dma.example`` as in ``new URL``.
+
 Two deliberate narrowings, both refusing what TS would accept, never the reverse: a
-host that is not ASCII once percent-decoded, or that has an ``xn--`` label, is not
-parsed (it needs UTS 46, which the standard library does not have), and a scheme other
-than ``http`` or ``https`` is not parsed.
+scheme other than ``http`` or ``https`` is not parsed, and neither is an IPv6 address
+that ends in a dotted quad (see ``_parse_ipv6``).
 """
 
+import unicodedata
 from dataclasses import dataclass
+
+import idna
+from idna import core as idna_core
 
 from foodable_api.core.js_text import to_usv
 
@@ -299,31 +306,129 @@ def _serialize_ipv6(address: list[int]) -> str:
     return f"[{out}]"
 
 
+_BIDI_RTL = frozenset({"R", "AL", "AN"})
+
+
+def _decode_a_label(label: str, *, ascii_input: bool) -> str | None:
+    """An ``xn--`` label's Unicode, or None where UTS 46 records an error: not ASCII,
+    not Punycode, empty or all ASCII once decoded, or not a label UTS 46 maps to
+    itself (NFC, every code point valid or a deviation, no dot).
+
+    A decoded label that itself starts with ``xn--`` is refused only when the host
+    was typed with non-ASCII (Bun's parser judges an all-ASCII host without that
+    rule)."""
+    if not label.isascii():
+        return None
+    # RFC 3492 consumes the last delimiter only after a basic code point, so an
+    # encoded part that starts with its only "-" is no Punycode (Python's decoder
+    # would take it).
+    if label.rfind("-") == 4:
+        return None
+    try:
+        decoded = label[4:].encode("ascii").decode("punycode")
+    except UnicodeError:
+        return None
+    if decoded == "" or decoded.isascii() or "." in decoded:
+        return None
+    if _has_unassigned(decoded):
+        return None
+    if not ascii_input and decoded.startswith("xn--"):
+        return None
+    try:
+        unchanged = idna_core.uts46_remap(decoded, std3_rules=False) == decoded
+    except idna.IDNAError:
+        return None
+    return decoded if unchanged else None
+
+
+def _label_is_valid(label: str, bidi_domain: bool) -> bool:
+    """UTS 46's validity criteria a mapped label still has to meet: no leading
+    combining mark, the joiner rules (CheckJoiners) and, in a domain with any
+    right-to-left label, the Bidi Rule (CheckBidi)."""
+    if not label:
+        return True
+    try:
+        idna_core.check_initial_combiner(label)
+        for pos, char in enumerate(label):
+            if char in "\u200c\u200d" and not idna_core.valid_contextj(label, pos):
+                return False
+        if bidi_domain:
+            idna_core.check_bidi(label, check_ltr=True)
+    except idna.IDNAError, ValueError:
+        # ValueError: idna has no data for a code point (one with no name).
+        return False
+    return True
+
+
+def _has_unassigned(text: str) -> bool:
+    """idna's UTS 46 table is newer than Bun's: a code point Python's Unicode has
+    not assigned yet is refused, before and after mapping, as Bun refuses it (a
+    narrowing where Bun's Unicode is newer than Python's)."""
+    return any(unicodedata.category(char) == "Cn" for char in text)
+
+
+def _domain_to_ascii(domain: str) -> str | None:
+    """The URL Standard's "domain to ASCII" with beStrict false: UTS 46 ToASCII,
+    Nontransitional, with CheckHyphens and VerifyDnsLength off, CheckBidi and
+    CheckJoiners on, UseSTD3ASCIIRules off. None where it fails.
+
+    An ASCII domain with no ``xn--`` label is only lowercased, as the standard's
+    shortcut says."""
+    labels = domain.split(".")
+    if domain.isascii() and not any(
+        label.lower().startswith("xn--") for label in labels
+    ):
+        return domain.lower()
+    if _has_unassigned(domain):
+        return None
+    try:
+        mapped = idna_core.uts46_remap(domain, std3_rules=False)
+    except idna.IDNAError:
+        return None
+    if _has_unassigned(mapped):
+        return None
+    unicode_labels: list[str] = []
+    for label in mapped.split("."):
+        if label.startswith("xn--"):
+            decoded = _decode_a_label(label, ascii_input=domain.isascii())
+            if decoded is None:
+                return None
+            label = decoded
+        unicode_labels.append(label)
+    bidi_domain = any(
+        unicodedata.bidirectional(char) in _BIDI_RTL
+        for label in unicode_labels
+        for char in label
+    )
+    if not all(_label_is_valid(label, bidi_domain) for label in unicode_labels):
+        return None
+    return ".".join(
+        label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+        for label in unicode_labels
+    )
+
+
 def _parse_host(text: str) -> str | None:
     if text.startswith("["):
         if not text.endswith("]"):
             return None
         address = _parse_ipv6(text[1:-1])
         return None if address is None else _serialize_ipv6(address)
-    decoded = _percent_decode(text)
-    if not decoded.isascii():
-        return None  # needs UTS 46: refused (see the module docstring)
-    domain = decoded.decode("ascii").lower()
-    if domain == "" or any(char in _FORBIDDEN_DOMAIN for char in domain):
+    domain = _domain_to_ascii(_percent_decode(text).decode("utf-8", errors="replace"))
+    if not domain or any(char in _FORBIDDEN_DOMAIN for char in domain):
         return None
-    if any(label.startswith("xn--") for label in domain.split(".")):
-        return None  # needs UTS 46: refused (see the module docstring)
     if _ends_in_a_number(domain):
         return _parse_ipv4(domain)
     return domain
 
 
-def _parse_path(text: str) -> tuple[str, ...]:
-    """A special URL's path: ``/`` and ``\\`` separate, dot segments resolve."""
+def _parse_path(text: str, start: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """A special URL's path: ``/`` and ``\\`` separate, dot segments resolve.
+    ``start`` is the base's path a relative reference goes on from."""
     segments = text.replace("\\", "/").split("/")
     if segments[0] == "":
         segments = segments[1:]  # the leading separator starts the path
-    path: list[str] = []
+    path: list[str] = list(start)
     for index, raw in enumerate(segments):
         last = index == len(segments) - 1
         lowered = raw.lower()
@@ -409,6 +514,58 @@ def parse(raw: str) -> Url | None:
         query=query,
         fragment=fragment,
     )
+
+
+def join(base: Url, raw: str) -> Url | None:
+    """``new URL(raw, base)`` for an ``http`` or ``https`` base (a redirect's
+    ``Location``); None where it throws or names another scheme. The URL
+    Standard's basic URL parser with a base, for a special base:
+
+    - a scheme other than the base's is an absolute URL (``http:foo`` is
+      ``http://foo/``); the base's own scheme, or none, reads the rest against
+      the base (``https:foo`` and ``https:/foo`` stay on its host);
+    - two leading separators (``/`` or ``\\``, in any mix) start an authority,
+      one starts a path on the base's host, ``?`` keeps the base's path, ``#``
+      its path and query, and anything else replaces the base's last segment;
+    - ``\\`` is a separator in the path only: the query and fragment keep it.
+    """
+    text = to_usv(raw).strip(_C0_OR_SPACE)
+    text = text.replace("\t", "").replace("\n", "").replace("\r", "")
+    found = _scheme(text)
+    if found is not None:
+        scheme, rest = found
+        if scheme != base.scheme:
+            return parse(text)
+        text = rest
+    if text[:2] in _AUTHORITY_STARTS:
+        return parse(f"{base.scheme}:{text}")
+    fragment: str | None = None
+    if "#" in text:
+        text, fragment = text.split("#", 1)
+        fragment = percent_encode(fragment, _FRAGMENT_SET)
+    # The base's query stays only when the reference is no more than a fragment.
+    query = base.query if text == "" else None
+    path = base.path
+    if "?" in text:
+        text, query = text.split("?", 1)
+        query = percent_encode(query, _SPECIAL_QUERY_SET)
+    if text.startswith(("/", "\\")):
+        path = _parse_path(text)
+    elif text:
+        path = _parse_path(text, base.path[:-1])
+    return Url(
+        scheme=base.scheme,
+        username=base.username,
+        password=base.password,
+        host=base.host,
+        port=base.port,
+        path=path,
+        query=query,
+        fragment=fragment,
+    )
+
+
+_AUTHORITY_STARTS = frozenset({"//", "\\\\", "/\\", "\\/"})
 
 
 def _split_port(authority: str) -> tuple[str, str | None]:

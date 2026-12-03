@@ -100,6 +100,7 @@ def _probed_hooks(real: RealDb, seen: list[tuple[str, str, str]]) -> list[NamedR
             PersonRemoval(
                 before_lock=_lock_probe(real, seen, "first.before_lock"),
                 deletes=(RowsDelete("meals", _lock_probe(real, seen, "first.meals")),),
+                before_user=_lock_probe(real, seen, "first.before_user"),
             ),
         ),
         NamedRemoval(
@@ -123,7 +124,8 @@ async def test_removal_hooks_run_before_lock_first_and_deletes_in_typescript_ord
 ) -> None:
     """``before_lock`` stages in registry order ahead of every lock; the member row
     locked next when the owner removes someone; the deletes in deleteAllUserData's
-    order whatever the registry's; the users row only by the final delete."""
+    order whatever the registry's; ``before_user`` stages after them (deleteAuthUser's
+    slot); the users row only by the final delete."""
     seen: list[tuple[str, str, str]] = []
     hooks = _probed_hooks(seeded, seen)
     if path == "delete_account":
@@ -136,6 +138,7 @@ async def test_removal_hooks_run_before_lock_first_and_deletes_in_typescript_ord
         ("second.before_lock", "free", "free"),
         ("second.water_log", member, "free"),
         ("first.meals", member, "free"),
+        ("first.before_user", member, "free"),
     ]
     assert (
         count(seeded, "select count(*) from public.users where id = %s", MEMBER_ID) == 0
@@ -206,7 +209,14 @@ async def test_create_app_installs_the_registry_s_hooks_in_its_order(
     auth_app(seeded)
     expected = [d.name for d in DOMAINS if d.person_removal is not None]
     assert [h.domain for h in person_removal.installed()] == expected
-    assert expected == ["profile", "water", "weight", "nutrition", "household"]
+    assert expected == [
+        "profile",
+        "water",
+        "weight",
+        "nutrition",
+        "recipes",
+        "household",
+    ]
 
 
 async def test_the_p7_domains_rows_go_with_the_person_by_cascade(

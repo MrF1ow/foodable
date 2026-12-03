@@ -20,12 +20,7 @@ from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.core.js_text import js_trim
 from foodable_api.core.notify import NotifyQueue, notifier_for
 from foodable_api.domains.foods import service
-from foodable_api.domains.foods.repository import (
-    FoodsStore,
-    list_grocery_line_foods,
-    list_grocery_stores,
-    list_stock_rows,
-)
+from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.schemas import (
     FoodDetailOut,
     FoodList,
@@ -36,6 +31,7 @@ from foodable_api.domains.foods.schemas import (
     UsualProductSet,
 )
 from foodable_api.domains.household import service as household
+from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.profile import service as profile
 
 router = APIRouter(prefix="/api/v1/foods", tags=["foods"])
@@ -245,15 +241,15 @@ async def list_usuals(
             service.StockRow(
                 str(r["kind"]), r["food_id"], float(r["amount"]), str(r["unit"])
             )
-            for r in await list_stock_rows(tx, household_id)
+            for r in await kitchen.fridge_stock_rows(tx, household_id)
         ]
         stores = {
             str(s["id"]): str(s["name"])
-            for s in await list_grocery_stores(tx, household_id)
+            for s in await kitchen.store_rows(tx, household_id)
         }
         lines = [
             service.ListLine(r["food_id"], bool(r["checked"]))
-            for r in await list_grocery_line_foods(tx, household_id)
+            for r in await kitchen.grocery_line_food_rows(tx, household_id)
         ]
         dismissed = dismissed_key_set(await list_for_household(tx, household_id))
     weekday = int(config["restock_weekday"])

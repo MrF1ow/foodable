@@ -277,6 +277,533 @@
           ]
         }
       }
+    },
+    {
+      "args": {
+        "action": "amount",
+        "amount": 150,
+        "ingredient_id": "00000000-0000-4000-8000-0a0000000006",
+        "member_id": "00000000-0000-4000-8000-010000000001",
+        "recipe_id": "00000000-0000-4000-8000-090000000002",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_variant#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your version has its own amount. [ingredient_id: 00000000-0000-4000-8000-0a0000000006] [override_id: {{id:set_recipe_variant#5/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_variant_overrides": {
+          "inserted": [
+            {
+              "action": "amount",
+              "amount": 150,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_recipe_variant#5/0}}",
+              "ingredient_id": "00000000-0000-4000-8000-0a0000000006",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "g",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_variant#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "action": "amount",
+        "amount": 150,
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            6
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "unit": "g"
+      }
+    },
+    {
+      "args": {
+        "action": "food",
+        "food_id": "00000000-0000-4000-8000-06000000000a",
+        "ingredient_id": "00000000-0000-4000-8000-0a0000000008",
+        "member_id": "00000000-0000-4000-8000-010000000001",
+        "recipe_id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_variant#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your version uses Butter instead. [ingredient_id: 00000000-0000-4000-8000-0a0000000008] [override_id: {{id:set_recipe_variant#6/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_variant_overrides": {
+          "inserted": [
+            {
+              "action": "food",
+              "amount": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_recipe_variant#6/0}}",
+              "ingredient_id": "00000000-0000-4000-8000-0a0000000008",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_variant#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "action": "food",
+        "food_id": {
+          "$id": [
+            "food",
+            10
+          ]
+        },
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            8
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "action": "add",
+        "amount": 50,
+        "food_id": "00000000-0000-4000-8000-060000000005",
+        "member_id": "00000000-0000-4000-8000-010000000001",
+        "recipe_id": "00000000-0000-4000-8000-090000000002",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_variant#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your version adds Spinach. [override_id: {{id:set_recipe_variant#7/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_variant_overrides": {
+          "inserted": [
+            {
+              "action": "add",
+              "amount": 50,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Spinach",
+              "food_id": "00000000-0000-4000-8000-060000000005",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_recipe_variant#7/0}}",
+              "ingredient_id": null,
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": "g",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_variant#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "action": "add",
+        "amount": 50,
+        "food_id": {
+          "$id": [
+            "food",
+            5
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "unit": "g"
+      }
+    },
+    {
+      "args": {
+        "action": "remove",
+        "ingredient_id": "00000000-0000-4000-8000-0a0000000007",
+        "member_id": "00000000-0000-4000-8000-010000000001",
+        "recipe_id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_variant#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your version leaves it out. [ingredient_id: 00000000-0000-4000-8000-0a0000000007] [override_id: {{id:set_recipe_variant#8/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_variant_overrides": {
+          "inserted": [
+            {
+              "action": "remove",
+              "amount": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_recipe_variant#8/0}}",
+              "ingredient_id": "00000000-0000-4000-8000-0a0000000007",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "unit": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_variant#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "action": "remove",
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            7
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "action": "amount",
+        "amount": 0.5,
+        "ingredient_id": "00000000-0000-4000-8000-0a0000000009",
+        "member_id": "00000000-0000-4000-8000-010000000002",
+        "recipe_id": "00000000-0000-4000-8000-090000000003",
+        "unit": "lb"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_variant#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "The version of 00000000-0000-4000-8000-010000000002 has its own amount. [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [override_id: {{id:set_recipe_variant#9/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_variant_overrides": {
+          "inserted": [
+            {
+              "action": "amount",
+              "amount": 0.5,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_recipe_variant#9/0}}",
+              "ingredient_id": "00000000-0000-4000-8000-0a0000000009",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": "lb",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_variant#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "action": "amount",
+        "amount": 0.5,
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            9
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            2
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        },
+        "unit": "lb"
+      }
+    },
+    {
+      "args": {
+        "action": "amount",
+        "amount": 1,
+        "ingredient_id": "00000000-0000-4000-8000-0a000000000a",
+        "member_id": "00000000-0000-4000-8000-010000000002",
+        "recipe_id": "00000000-0000-4000-8000-090000000003",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_variant#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "The version of 00000000-0000-4000-8000-010000000002 has its own amount. [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [override_id: {{id:set_recipe_variant#10/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_variant_overrides": {
+          "inserted": [
+            {
+              "action": "amount",
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": null,
+              "food_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_recipe_variant#10/0}}",
+              "ingredient_id": "00000000-0000-4000-8000-0a000000000a",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "unit": "cup",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_variant#10/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_variant",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "action": "amount",
+        "amount": 1,
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            10
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            2
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        },
+        "unit": "cup"
+      }
     }
   ],
   "domain": "recipes",

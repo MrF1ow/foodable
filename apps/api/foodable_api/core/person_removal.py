@@ -9,14 +9,16 @@ reaches another's repository (I2), so each domain that holds a person's rows giv
 household service runs them all, in the order TS's removal takes its locks:
 
 1. every ``before_lock`` stage, in registry order: what must happen before any of the
-   person's rows are locked (the recipes domain waits for any align of a recipe the
-   person has a version of, P12; without it an align and the removal wait on each
-   other);
+   person's rows are locked;
 2. the member row (``for update``), when the owner removes someone
    (``removeHouseholdMemberAccount`` locks it first too);
 3. every ``deletes`` step, in ``REMOVAL_ORDER``, the order of ``deleteAllUserData``'s
    statements, whatever domain gives it (steps of one table keep registry order);
-4. the ``users`` row itself, last, with what cascades from it.
+4. every ``before_user`` stage, in registry order: what ``deleteAuthUser`` does just
+   before it deletes the ``users`` row (the recipes domain waits for any align of a
+   recipe the person has a version of, P12: an align holds the person's version rows
+   and then needs their ``users`` row, so without it the two wait on each other);
+5. the ``users`` row itself, last, with what cascades from it.
 
 Taking the locks in TS's order means a removal on this server and the same removal
 on the TS server at once wait on each other, as two TS removals do, instead of
@@ -82,10 +84,11 @@ def person_rows(table: str, context: str) -> RowsDelete:
 
 @dataclass(frozen=True, slots=True)
 class PersonRemoval:
-    """A domain's part in removing a person; either part may be left out."""
+    """A domain's part in removing a person; any part may be left out."""
 
     before_lock: Stage | None = None
     deletes: tuple[RowsDelete, ...] = ()
+    before_user: Stage | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,7 +143,7 @@ async def run_removal(
     hooks: Sequence[NamedRemoval],
     lock: Callable[[Tx], Awaitable[None]] | None = None,
 ) -> None:
-    """Steps 1 to 3 above inside ``tx``; the caller deletes the ``users`` row."""
+    """Steps 1 to 4 above inside ``tx``; the caller deletes the ``users`` row."""
     steps = ordered_deletes(hooks)
     for named in hooks:
         if named.hook.before_lock is not None:
@@ -149,3 +152,6 @@ async def run_removal(
         await lock(tx)
     for step in steps:
         await step.stage(tx, user_id)
+    for named in hooks:
+        if named.hook.before_user is not None:
+            await named.hook.before_user(tx, user_id)

@@ -1407,8 +1407,15 @@ async def test_an_undo_that_touches_a_recipe_needs_the_recipe_check(
         await rec.tx.execute("delete from public.recipes where id = %s", (recipe,))
 
     _, entry = await with_agent_action(OWNER, "delete_recipe", "x", write)
-    with pytest.raises(RecipeCheckUnavailableError):
-        await undo_now(entry.id)
+    # The recipes domain installs its check when it is imported; without one an
+    # undo that touches a recipe is refused, not let through unchecked.
+    installed = vars(guard)["_recipe_check"]
+    guard.install_recipe_check(None)
+    try:
+        with pytest.raises(RecipeCheckUnavailableError):
+            await undo_now(entry.id)
+    finally:
+        guard.install_recipe_check(installed)
     assert kitchen.scalar("select count(*) from public.recipes") == 0
 
     checks: list[str] = []
@@ -1430,7 +1437,7 @@ async def test_an_undo_that_touches_a_recipe_needs_the_recipe_check(
     try:
         assert (await undo_now(entry.id)).status == "undone"
     finally:
-        guard.install_recipe_check(None)
+        guard.install_recipe_check(installed)
     # Read before the put-back; a recipe the undo brings back whole is not checked
     # again (it was not a saved recipe a moment ago).
     assert checks == [recipe]

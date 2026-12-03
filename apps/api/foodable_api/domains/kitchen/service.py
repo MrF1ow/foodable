@@ -25,6 +25,7 @@ is written under the family's advisory lock (``insert_line_unless_listed``), so 
 adds make one line.
 """
 
+import hashlib
 import logging
 import math
 import re
@@ -543,6 +544,15 @@ async def list_locations(tx: Tx, household_id: str) -> list[Location]:
     return [location_from_row(r) for r in await repo.list_locations(tx, household_id)]
 
 
+async def lock_items(tx: Tx, household_id: str, ids: Sequence[str]) -> None:
+    """Row locks on these fridge items in the kitchen's one global order (by id),
+    for another domain's write that draws from several items in one transaction
+    (recipes' cook): step 1 of ``repository.lock_items``'s order, taken before any
+    amount is read. A TypeScript write that read its amounts first can still
+    deadlock against it until P19 (see ``repository.lock_items``)."""
+    await repo.lock_items(tx, household_id, ids)
+
+
 async def list_items(tx: Tx, household_id: str) -> list[Item]:
     return [item_from_row(r) for r in await repo.list_items(tx, household_id)]
 
@@ -1022,6 +1032,32 @@ async def apply_movement(actor: Actor, inp: MovementInput) -> Applied:
     expiry first, never below zero, and reports what it could not take."""
     async with run(actor) as tx:
         return await apply_movement_in(tx, inp)
+
+
+def cook_movement_id(
+    household_id: str, recipe_id: str, submit_key: str, ordinal: int
+) -> str:
+    """``cookMovementId``: the id of the ``ordinal``-th ledger row a cook records
+    under ``submit_key``. The same submit names the same rows, so a repeat finds
+    them instead of taking the ingredients a second time."""
+    digest = hashlib.sha256(
+        f"cook\0{household_id}\0{recipe_id}\0{submit_key}\0{ordinal}".encode()
+    ).hexdigest()
+    # Shaped like a version-5 uuid, as TS shapes it.
+    variant = f"{(int(digest[16:18], 16) & 0x3F) | 0x80:02x}"
+    return (
+        f"{digest[0:8]}-{digest[8:12]}-5{digest[13:16]}-"
+        f"{variant}{digest[18:20]}-{digest[20:32]}"
+    )
+
+
+def cook_claim_id(household_id: str, recipe_id: str, submit_key: str) -> str:
+    """``cookClaimId``: the row whose presence says that cook already ran."""
+    return cook_movement_id(household_id, recipe_id, submit_key, 0)
+
+
+async def has_movement(tx: Tx, household_id: str, movement_id: str) -> bool:
+    return await repo.has_movement(tx, household_id, movement_id)
 
 
 async def apply_movement_in(tx: Tx, inp: MovementInput) -> Applied:
@@ -2247,6 +2283,12 @@ async def all_sections(tx: Tx, stores: Sequence[Store]) -> list[Section]:
 
 async def preferences(tx: Tx, household_id: str) -> Prefs:
     return prefs_from_json(await repo.grocery_preferences(tx, household_id))
+
+
+async def insert_line(tx: Tx, line: Line) -> Line:
+    """``GroceryListStore.insertLine``: write a line as given (the recipe domain's
+    grocery writes come through here, never through the table)."""
+    return line_from_row(await repo.insert_line(tx, line_to_row(line)))
 
 
 async def update_line(tx: Tx, line: Line) -> Line | None:

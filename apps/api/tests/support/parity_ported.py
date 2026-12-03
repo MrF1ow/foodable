@@ -18,10 +18,9 @@ calls the replay skips wrote: only that part is masked, everything else is held 
 the golden strictly.
 """
 
-import copy
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 PORTED: frozenset[str] = frozenset(
     {
@@ -109,6 +108,37 @@ PORTED: frozenset[str] = frozenset(
         "delete_store",
         "reorder_stores",
         "set_store_sections",
+        # P12: recipes (recipes, ingredients, versions, imports and drafts, the
+        # week plan, cooking, sharing)
+        "add_recipe_to_grocery",
+        "get_week_plan",
+        "plan_recipe",
+        "unplan_recipe",
+        "update_plan",
+        "add_plan_missing_to_groceries",
+        "create_share_link",
+        "list_share_links",
+        "revoke_share_link",
+        "import_shared_recipe",
+        "cook_recipe",
+        "create_recipe",
+        "log_recipe_portion",
+        "get_recipe",
+        "import_recipe_from_text",
+        "import_recipe_from_url",
+        "save_recipe",
+        "verify_recipe",
+        "list_recipes",
+        "update_recipe",
+        "delete_recipe",
+        "discard_recipe_draft",
+        "add_recipe_ingredient",
+        "update_recipe_ingredient",
+        "remove_recipe_ingredient",
+        "reorder_recipe_ingredients",
+        "set_recipe_portion",
+        "set_recipe_variant",
+        "clear_recipe_variant",
     }
 )
 
@@ -117,80 +147,6 @@ EXPECTED_FAIL: dict[str, str] = {
     # that holds them has its removal hook, the replay would answer differently.
     "delete_account#2": "checked from P13 when every hook exists (Q74)",
 }
-
-
-# ---- calls that read what unported calls wrote
-
-# The day these read holds a meal that an unported tool wrote earlier in the
-# recording (log_recipe_portion#1, P12): the replay skips that call, so the day
-# lacks it. eat_fridge_item#1's meal (100 g Pasta) runs since P11 and is compared.
-UNPORTED_MEAL_IDS = ("{{id:log_recipe_portion#",)
-UNPORTED_MEAL_NAMES = frozenset({"1 portion Chicken fried rice"})
-UNREPLAYED = "(depends on calls the replay skips)"
-_ENTRY_BREAK = "\n\n---\n\n"
-
-
-def _content(outcome: Any) -> tuple[dict[str, Any], dict[str, Any]] | None:
-    """The result and its one content block, when the outcome has them."""
-    if not isinstance(outcome, dict):
-        return None
-    result = cast(dict[str, Any], outcome).get("result")
-    if not isinstance(result, dict):
-        return None
-    found = cast(dict[str, Any], result)
-    content = found.get("content")
-    if not isinstance(content, list) or len(cast(list[Any], content)) != 1:
-        return None
-    return found, cast(list[dict[str, Any]], content)[0]
-
-
-def without_unported_meal_entries(outcome: Any) -> Any:
-    """``get_meals``' list without the entries the skipped calls wrote."""
-    masked = copy.deepcopy(outcome)
-    found = _content(masked)
-    if found is not None:
-        _, block = found
-        entries = str(block.get("text", "")).split(_ENTRY_BREAK)
-        block["text"] = _ENTRY_BREAK.join(
-            e for e in entries if not any(m in e for m in UNPORTED_MEAL_IDS)
-        )
-    return masked
-
-
-def without_day_progress(outcome: Any) -> Any:
-    """``log_meal``'s answer without what the day's other meals decide: the
-    "Daily progress" block, the day's totals, and the skipped calls' meals in the
-    day's list. The logged meal, its rows and every other line stay compared."""
-    masked = copy.deepcopy(outcome)
-    found = _content(masked)
-    if found is None:
-        return masked
-    result, block = found
-    text = str(block.get("text", ""))
-    start = text.find("\n\nDaily progress (")
-    if start >= 0:
-        end = text.find("\n\n", start + 2)
-        block["text"] = (
-            text[:start]
-            + f"\n\nDaily progress {UNREPLAYED}"
-            + (text[end:] if end >= 0 else "")
-        )
-    structured = result.get("structuredContent")
-    if isinstance(structured, dict):
-        if "totals" in structured:
-            structured["totals"] = UNREPLAYED
-        meals = cast(dict[str, Any], structured).get("meals")
-        if isinstance(meals, list):
-            structured["meals"] = [
-                m
-                for m in cast(list[Any], meals)
-                if not (
-                    isinstance(m, dict)
-                    and cast(dict[str, Any], m).get("description")
-                    in UNPORTED_MEAL_NAMES
-                )
-            ]
-    return masked
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,13 +160,5 @@ class Unreplayed:
     mask: Callable[[Any], Any]
 
 
-PARTLY_UNREPLAYED: dict[str, Unreplayed] = {
-    "get_meals#6": Unreplayed(
-        "checked from P12, once log_recipe_portion runs",
-        without_unported_meal_entries,
-    ),
-    "log_meal#9": Unreplayed(
-        "checked from P12, once log_recipe_portion runs",
-        without_day_progress,
-    ),
-}
+# P12 cleared get_meals#6 and log_meal#9: log_recipe_portion now replays.
+PARTLY_UNREPLAYED: dict[str, Unreplayed] = {}

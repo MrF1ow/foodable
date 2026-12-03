@@ -553,9 +553,26 @@ describe("the protocol an agent speaks is recorded raw (C13)", () => {
 
 describe("every write is seen to write (C16)", () => {
     // A call that is recorded as ok but changes no row would let a port that
-    // never writes pass. The two that remain write nothing by contract.
+    // never writes pass. The ones listed here write nothing by contract.
     const BY_DESIGN = new Map([
         ["bulk_import_meals#1", "a dry run: it says it writes nothing"],
+        [
+            "add_plan_missing_to_groceries#4",
+            "a repeat: every missing food is already on the list",
+        ],
+        [
+            "plan_recipe#7",
+            "a repeat of an earlier plan: it says it is already planned",
+        ],
+        [
+            "update_plan#9",
+            "a move onto the day and slot the plan already has: it says nothing changed",
+        ],
+        [
+            "update_recipe#4",
+            "blank notes on a recipe whose notes are already empty",
+        ],
+        ["verify_recipe#4", "a check of a draft that still lacks its steps"],
         [
             "verify_recipe#1",
             "a check of a draft whose recorded problems do not change (#3 removes an unresolved line)",
@@ -619,6 +636,11 @@ describe("every write is seen to write (C16)", () => {
     });
 
     test("the settings are set to a value the seed does not have, then put back", () => {
+        // Later pairs of the same kind: the admin's zone set to London for a
+        // suggested meal at 14:00 local, then put back.
+        const later: Record<string, string[]> = {
+            set_timezone: ["set_timezone#8", "set_timezone#9"],
+        };
         for (const [tool, calls] of [
             ["set_timezone", 2],
             ["set_widget_display", 2],
@@ -631,9 +653,10 @@ describe("every write is seen to write (C16)", () => {
                     c.expect === "ok" &&
                     changesSomething(c.rows as Record<string, RowDiff>),
             );
-            expect(writes.map((c) => c.id)).toEqual(
-                Array.from({ length: calls }, (_, i) => `${tool}#${i + 1}`),
-            );
+            expect(writes.map((c) => c.id)).toEqual([
+                ...Array.from({ length: calls }, (_, i) => `${tool}#${i + 1}`),
+                ...(later[tool] ?? []),
+            ]);
         }
     });
 });

@@ -320,6 +320,294 @@
           ]
         }
       }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000001",
+        "portion_count": 0.1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_portion#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Set portion 0.1 for 00000000-0000-4000-8000-010000000001.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_portions": {
+          "updated": [
+            {
+              "changes": {
+                "portion_count": [
+                  1.5,
+                  0.1
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000001|00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_portion#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        },
+        "portion_count": 0.1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000002",
+        "portion_count": 0.2,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_portion#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Set portion 0.2 for 00000000-0000-4000-8000-010000000002.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_portions": {
+          "updated": [
+            {
+              "changes": {
+                "portion_count": [
+                  2,
+                  0.2
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000001|00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_portion#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            2
+          ]
+        },
+        "portion_count": 0.2,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000003",
+        "portion_count": 0.3,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_portion#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Set portion 0.3 for 00000000-0000-4000-8000-010000000003.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_portions": {
+          "updated": [
+            {
+              "changes": {
+                "portion_count": [
+                  1.5,
+                  0.3
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000001|00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_portion#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "portion_count": 0.3,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "member_id": "00000000-0000-4000-8000-010000000003",
+        "portion_count": 1.5,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_recipe_portion#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Set portion 1.5 for 00000000-0000-4000-8000-010000000003.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_portions": {
+          "updated": [
+            {
+              "changes": {
+                "portion_count": [
+                  0.3,
+                  1.5
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000001|00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_recipe_portion#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "portion_count": 1.5,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
     }
   ],
   "domain": "recipes",

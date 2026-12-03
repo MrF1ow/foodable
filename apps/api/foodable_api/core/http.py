@@ -22,7 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import ApiError, Code, problem_response
 from foodable_api.core.js_number import math_round
-from foodable_api.core.js_text import SurrogateMarks, text_decoder_decode
+from foodable_api.core.js_text import SurrogateMarks, js_trim, text_decoder_decode
 
 logger = logging.getLogger("foodable.http")
 
@@ -35,7 +35,7 @@ CONTENT_SECURITY_POLICY = (
     "img-src 'self' data:; worker-src 'self'; manifest-src 'self'; "
     "frame-ancestors 'none'"
 )
-LOOPBACK_ORIGIN = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+LOOPBACK_ORIGIN = r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$"
 CORS_METHODS = ["GET", "POST", "DELETE", "OPTIONS"]
 CORS_EXPOSED_HEADERS = ["Mcp-Session-Id", "Mcp-Protocol-Version", "Content-Type"]
 CORS_MAX_AGE = 86400
@@ -253,7 +253,7 @@ def _is_json_content_type(header: str | None) -> bool:
     """The SDK's ``isJsonContentType``: the media type, parameters ignored."""
     if header is None:
         return False
-    return header.split(";", 1)[0].strip().lower() == "application/json"
+    return js_trim(header.split(";", 1)[0]).lower() == "application/json"
 
 
 def _bare_constant_answer(headers: Headers) -> tuple[int, bytes]:
@@ -477,7 +477,7 @@ class CorsMiddleware:
         requested = request.get("access-control-request-headers", "")
         if requested:
             headers["Access-Control-Allow-Headers"] = ",".join(
-                name.strip() for name in requested.split(",")
+                js_trim(name) for name in requested.split(",")
             )
             _vary(headers, "Access-Control-Request-Headers")
         return response

@@ -448,6 +448,20 @@ const affectsApiTests = (p: string) =>
  *   db/grocery.ts and db/foods.ts, ids from domain/ids.ts), undo the api's guarded
  *   kitchen writes with the TS guard, and run the restock check as
  *   restock-runner.ts does (domain/restock.ts);
+ * - the recipes tests (apps/api/tests/domains/recipes/) run recipe, version,
+ *   portion, plan and draft writes on a twin with TS's createRecipe,
+ *   addRecipeIngredientById, setPersonPortion and importRecipeFromText
+ *   (domain/recipes.ts), setRecipeVariant (domain/recipe-variants.ts) and
+ *   planRecipe (domain/plan.ts), over db/recipes.ts and db/plans.ts, and import
+ *   links and text and align versions with TS's importRecipeFromUrl,
+ *   importRecipeFromSharedText (domain/recipe-import.ts, over db/fetch-memory.ts
+ *   and db/social-readers.ts), alignChange and resetVariant, and read a share
+ *   link and its portable document as web/routes/share-links-load.ts does
+ *   (domain/sharing.ts over db/share-links.ts), and cook through TS's web cook
+ *   sheet (the app from index.ts, signed in with site-session.ts's
+ *   mintSiteSession) to compare the REST cook with it;
+ * - the safe fetcher test (apps/api/tests/core/test_safe_fetch.py) decodes pages
+ *   through fetch-safe.ts's createSafeFetcher;
  * A change to one of these, or to anything they import, can break that, and on a
  * PR only check-changed decides whether the api tests run. check-changed.test.ts
  * keeps this list equal to what the Python tests import; a phase that ports a
@@ -458,6 +472,7 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/actor.ts",
     "apps/server/src/db/agent-actions.ts",
     "apps/server/src/db/avatars.ts",
+    "apps/server/src/db/fetch-memory.ts",
     "apps/server/src/db/foods.ts",
     "apps/server/src/db/fridge.ts",
     "apps/server/src/db/grocery.ts",
@@ -465,9 +480,13 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/invites.ts",
     "apps/server/src/db/notifications.ts",
     "apps/server/src/db/nutrition.ts",
+    "apps/server/src/db/plans.ts",
     "apps/server/src/db/profiles.ts",
+    "apps/server/src/db/recipes.ts",
     "apps/server/src/db/rules.ts",
     "apps/server/src/db/settings.ts",
+    "apps/server/src/db/share-links.ts",
+    "apps/server/src/db/social-readers.ts",
     "apps/server/src/db/sql.ts",
     "apps/server/src/db/stock.ts",
     "apps/server/src/db/tokens.ts",
@@ -480,24 +499,33 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/domain/import.ts",
     "apps/server/src/domain/insights.ts",
     "apps/server/src/domain/notifications.ts",
+    "apps/server/src/domain/plan.ts",
     "apps/server/src/domain/product-score-display.ts",
     "apps/server/src/domain/product-score.ts",
     "apps/server/src/domain/quantity.ts",
+    "apps/server/src/domain/recipe-import.ts",
+    "apps/server/src/domain/recipe-variants.ts",
+    "apps/server/src/domain/recipes.ts",
     "apps/server/src/domain/restock.ts",
     "apps/server/src/domain/rules.ts",
     "apps/server/src/domain/settings.ts",
+    "apps/server/src/domain/sharing.ts",
     "apps/server/src/domain/stock.ts",
     "apps/server/src/domain/tz.ts",
     "apps/server/src/domain/units.ts",
+    "apps/server/src/fetch-safe.ts",
     "apps/server/src/food-search.ts",
     "apps/server/src/foods.ts",
     "apps/server/src/household-token.ts",
     "apps/server/src/household.ts",
+    "apps/server/src/index.ts",
     "apps/server/src/mcp/server.ts",
     "apps/server/src/mcp/shared.ts",
     "apps/server/src/meal-write.ts",
     "apps/server/src/normalize.ts",
     "apps/server/src/restock-runner.ts",
+    "apps/server/src/site-session.ts",
+    "apps/server/src/web/routes/share-links-load.ts",
     "apps/server/src/weight-write.ts",
 ];
 /** What those modules load outside the import graph: their npm packages. */

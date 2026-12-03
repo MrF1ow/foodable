@@ -10,6 +10,9 @@ server does.
   stays as it is.
 * ``to_integer_or_infinity`` is the spec's ``ToIntegerOrInfinity`` (``Date.UTC`` reads
   its fields through it).
+* ``js_sum`` is ``xs.reduce((a, b) => a + b, 0)``: a plain left fold. Python's
+  ``sum()`` over floats is compensated, so it can differ in the last digit
+  (``0.1 + 0.2 + 0.3`` is ``0.6000000000000001`` in JS and ``0.6`` from ``sum``).
 * ``js_json`` is JSON data with its numbers as ``JSON.stringify`` writes them, for a
   jsonb column or a cached payload: Postgres keeps a numeric's scale, so ``1.0`` and
   ``1`` are stored, and read back, differently.
@@ -20,6 +23,7 @@ the nearest double (and as an infinity past the largest).
 
 import math
 import re
+from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, cast
 
@@ -149,6 +153,14 @@ def to_integer_or_infinity(value: float) -> float:
     if math.isinf(value):
         return value
     return float(math.trunc(value))
+
+
+def js_sum(values: Iterable[float]) -> float:
+    """``values.reduce((a, b) => a + b, 0)``: added left to right, uncompensated."""
+    total = 0.0
+    for v in values:
+        total += v
+    return total
 
 
 def is_integer(value: float) -> bool:

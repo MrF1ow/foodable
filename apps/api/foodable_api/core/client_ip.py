@@ -28,6 +28,8 @@ from typing import Literal
 
 from starlette.requests import Request
 
+from foodable_api.core.js_text import js_trim
+
 type ClientIpSource = Literal["socket", "x-real-ip", "x-forwarded-for"]
 
 ORIGIN_SECRET_HEADER = "x-foodable-origin-secret"  # noqa: S105 - a header name
@@ -106,12 +108,12 @@ class ClientIpConfig:
 
 
 def _parse_cidrs(raw: str) -> tuple[Network, ...]:
-    if raw.strip().lower() == "none":
+    if js_trim(raw).lower() == "none":
         return ()
     networks: list[Network] = []
     for part in raw.split(","):
         try:
-            networks.append(ipaddress.ip_network(part.strip()))
+            networks.append(ipaddress.ip_network(js_trim(part)))
         except ValueError:
             raise ClientIpConfigError(
                 "Invalid TRUSTED_PROXY_CIDRS (expected comma-separated CIDR ranges "
@@ -172,9 +174,9 @@ def normalize_ip(raw: str | None) -> str | None:
     """
     if raw is None:
         return None
-    s = raw.strip()
+    s = js_trim(raw)
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
-        s = s[1:-1].strip()
+        s = js_trim(s[1:-1])
     if not s or s.lower() in _OBSCURED:
         return None
     if s.startswith("["):
@@ -201,15 +203,15 @@ def _origin_secret_matches(configured: str, provided: str | None) -> bool:
     if provided is None:
         return False
     a = hashlib.sha256(configured.encode()).digest()
-    b = hashlib.sha256(provided.strip().encode()).digest()
+    b = hashlib.sha256(js_trim(provided).encode()).digest()
     return hmac.compare_digest(a, b)
 
 
 def _from_xff(headers: Mapping[str, str], hops: int) -> str | None:
     entries = [
-        part.strip()
+        js_trim(part)
         for part in (headers.get("x-forwarded-for") or "").split(",")
-        if part.strip()
+        if js_trim(part)
     ]
     if len(entries) < hops:
         return None

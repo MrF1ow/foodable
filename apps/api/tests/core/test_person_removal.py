@@ -9,7 +9,8 @@ key fails the seed check until the seed covers it), and the removals are TS's ow
 code (``removeHouseholdMemberAccount``, the ``delete_account`` tool through
 ``handleMcp``) against the api's route and tool, the person's meals and meal items
 among them (the nutrition hook deletes the meals in TS's slot; their items go by
-cascade). Left out until the recipes hook (P12): recipe portions (no foreign key).
+cascade), and their recipe portions (no foreign key; the recipes hook deletes them in
+TS's slot, after waiting for any align of a recipe the person has a version of).
 """
 
 import json
@@ -58,6 +59,7 @@ ACCEPTED_GAPS: dict[tuple[str, str], str] = {}
 UNKEYED: list[tuple[str, str]] = [
     ("tool_analytics", "user_id"),
     ("member_avatars", "user_id"),
+    ("recipe_portions", "user_id"),
 ]
 
 PEOPLE = {OWNER_ID: 1, ADMIN_ID: 2, MEMBER_ID: 3}
@@ -285,6 +287,11 @@ def _seed_person(conn: psycopg.Connection, person: str) -> None:
             "slot, created_by) values (%(id)s, %(h)s, %(recipe)s, ('2026-11-0' || %(n)s)::date, "
             "'dinner', %(p)s)",
             {"id": _id(16, n)},
+        ),
+        (
+            "insert into public.recipe_portions (recipe_id, household_id, user_id, "
+            "portion_count) values (%(recipe)s, %(h)s, %(p)s, 1.5)",
+            {},
         ),
         (
             "insert into public.recipe_favourites (household_id, user_id, recipe_id) "

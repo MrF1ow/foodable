@@ -8,8 +8,8 @@ domain's router and asks it to register its MCP tools.
 ``flags`` (P5) is the first; the others arrive from P7 on. ``jobs`` are the domain's
 background jobs, which the api's scheduler runs after the core ones (``core/jobs.py``,
 I11). ``person_removal`` is the domain's part in removing a person
-(``core/person_removal.py``, Q74): its ``before_lock`` stages run in this list's
-order and its deletes in ``REMOVAL_ORDER`` (TS's), in one transaction. A table TS's
+(``core/person_removal.py``, Q74): its ``before_lock`` and ``before_user`` stages run
+in this list's order and its deletes in ``REMOVAL_ORDER`` (TS's), in one transaction. A table TS's
 ``deleteAllUserData`` deletes by name gets a step, even when it would cascade (water,
 weight, the profile, the meals, and the goals, in the household's hook in TS's
 slot), so both servers lock the person's rows in one order; the
@@ -39,6 +39,10 @@ from foodable_api.domains.nutrition import tools as nutrition_tools
 from foodable_api.domains.nutrition.routes import router as nutrition_router
 from foodable_api.domains.profile import tools as profile_tools
 from foodable_api.domains.profile.routes import router as profile_router
+from foodable_api.domains.recipes import repository as recipes_repository
+from foodable_api.domains.recipes import tools as recipes_tools
+from foodable_api.domains.recipes.jobs import DRAFT_SWEEP_JOB, FETCH_MEMORY_SWEEP_JOB
+from foodable_api.domains.recipes.routes import router as recipes_router
 from foodable_api.domains.rules import tools as rules_tools
 from foodable_api.domains.rules.routes import router as rules_router
 from foodable_api.domains.settings import tools as settings_tools
@@ -103,6 +107,19 @@ DOMAINS: list[Domain] = [
         router=kitchen_router,
         register_tools=kitchen_tools.register,
         jobs=(RESTOCK_JOB,),
+    ),
+    Domain(
+        name="recipes",
+        router=recipes_router,
+        register_tools=recipes_tools.register,
+        jobs=(DRAFT_SWEEP_JOB, FETCH_MEMORY_SWEEP_JOB),
+        person_removal=PersonRemoval(
+            deletes=(person_rows("recipe_portions", "delete recipe portions"),),
+            # Just before the users row goes (TS's deleteAuthUser): an align of a
+            # recipe the person has a version of and the removal would otherwise
+            # wait on each other.
+            before_user=recipes_repository.lock_aligns_for_person,
+        ),
     ),
     Domain(
         name="household",

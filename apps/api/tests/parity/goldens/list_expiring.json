@@ -149,6 +149,146 @@
       "spec": {
         "days": 0
       }
+    },
+    {
+      "args": {
+        "days": 7
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_expiring#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Milk 1500 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 10.9 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "featured": null,
+            "items": [
+              {
+                "amount": 1500,
+                "days_left": 1,
+                "display_name": "Milk",
+                "expires_on": "{{date:+1}}",
+                "id": "00000000-0000-4000-8000-070000000002",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "ml"
+              },
+              {
+                "amount": 10.9,
+                "days_left": 2,
+                "display_name": "Eggs",
+                "expires_on": "{{date:+2}}",
+                "id": "00000000-0000-4000-8000-070000000001",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "each"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_expiring#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_expiring",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 7
+      }
+    },
+    {
+      "args": {
+        "days": 3
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_expiring#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Milk 1440 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 10.4 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "featured": null,
+            "items": [
+              {
+                "amount": 1440,
+                "days_left": 1,
+                "display_name": "Milk",
+                "expires_on": "{{date:+1}}",
+                "id": "00000000-0000-4000-8000-070000000002",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "ml"
+              },
+              {
+                "amount": 10.4,
+                "days_left": 2,
+                "display_name": "Eggs",
+                "expires_on": "{{date:+2}}",
+                "id": "00000000-0000-4000-8000-070000000001",
+                "location": "Fridge",
+                "recipe": null,
+                "unit": "each"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_expiring#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_expiring",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 3
+      }
     }
   ],
   "domain": "kitchen",

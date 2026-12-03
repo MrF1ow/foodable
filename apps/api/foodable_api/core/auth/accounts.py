@@ -67,7 +67,7 @@ _warned_policies: set[str] = set()
 
 def parse_signup_policy(raw: str | None) -> SignupPolicy:
     """``FOODABLE_SIGNUP_POLICY``: closed (the default), invite or open."""
-    value = (raw or "").strip().lower()
+    value = js_trim(raw or "").lower()
     for policy in SIGNUP_POLICIES:
         if value == policy:
             return policy

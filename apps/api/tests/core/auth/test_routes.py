@@ -1399,18 +1399,19 @@ async def test_revoke_all_also_clears_a_leftover_v1_cookie(
 
 
 # A zero-width space before the port, and "localhost" in fullwidth letters.
-_TS_ONLY_HOSTS = (
+_UTS46_HOSTS = (
     "http://localhost" + chr(0x200B) + ":9/cb",
     "http://" + "".join(chr(ord(c) + 0xFEE0) for c in "localhost") + ":9/cb",
 )
 
 
-@pytest.mark.parametrize("uri", _TS_ONLY_HOSTS)
-async def test_a_ts_written_session_whose_callback_the_api_cannot_send_to_is_refused_unspent(
+@pytest.mark.parametrize("uri", _UTS46_HOSTS)
+async def test_a_ts_written_session_with_a_uts46_callback_is_sent_where_ts_sends_it(
     real_db: RealDb, app: Any, uri: str
 ) -> None:
-    # TS allows these (its parser does UTS 46); the api refuses non-ASCII hosts. A
-    # session TS wrote with one is refused before it is spent or a code is stored.
+    # Both parsers map these hosts through UTS 46 to "localhost": TS's
+    # isAllowedRedirectUri allows them and its new URL sends the code to
+    # http://localhost:9/cb, and so does the api.
     await set_password(real_db, MEMBER_ID)
     await put_login_session(
         "ts-made", LoginSession("st", uri, CLIENT_ID, "mcp", CHALLENGE)
@@ -1425,11 +1426,7 @@ async def test_a_ts_written_session_whose_callback_the_api_cannot_send_to_is_ref
             },
         )
     assert res.status_code == 303
-    assert res.headers["location"] == "/login?error=login_session_expired"
-    assert real_db.scalar("select count(*) from public.auth_codes") == 0
-    assert (
-        real_db.scalar(
-            "select count(*) from public.oauth_login_sessions where id = 'ts-made'"
-        )
-        == 1
+    assert re.fullmatch(
+        r"http://localhost:9/cb\?code=[0-9a-f-]{36}&state=st", res.headers["location"]
     )
+    assert real_db.scalar("select count(*) from public.auth_codes") == 1

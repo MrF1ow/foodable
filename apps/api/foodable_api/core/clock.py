@@ -69,7 +69,7 @@ def assert_parity_seams_allowed(env: Mapping[str, str] | None = None) -> None:
     )
 
 
-_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _parsed_from: str | None = None
 _parsed_at = datetime.min.replace(tzinfo=UTC)
 

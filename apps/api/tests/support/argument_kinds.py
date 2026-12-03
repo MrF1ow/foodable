@@ -56,8 +56,14 @@ from tests.support.bun_eval import bun_eval
 _TS_KINDS = """
 const { McpServer } = await import("@modelcontextprotocol/server");
 const { registerTools } = await import(server + "/src/mcp/server.ts");
+const { defaultViewerFlags } = await import(server + "/src/viewer-flags.ts");
 const mcp = new McpServer({ name: "kinds", version: "0" }, { capabilities: { tools: {}, resources: {} } });
-registerTools(mcp, { kind: "user", userId: "u1" }, true, null);
+const auth = { kind: "user", userId: "u1" };
+// Every flag on, so a flag-gated tool (create_share_link) is registered too.
+const allOn = Object.fromEntries(
+    Object.entries(defaultViewerFlags(auth)).map(([k, v]) => [k, typeof v === "boolean" ? true : v]),
+);
+registerTools(mcp, auth, true, null, undefined, "http://localhost", true, allOn);
 const registered = mcp._registeredTools;
 const kind = (schema) => {
     const def = schema._zod.def;
@@ -116,6 +122,11 @@ const kind = (schema) => {
             return { type: "object", fields: fields(schema) };
         case "record":
             return { type: "record", key: kind(def.keyType), value: kind(def.valueType) };
+        case "pipe":
+            // z.preprocess(fn, schema): what runs first, then the schema.
+            return { type: "pipe", in: kind(def.in), out: kind(def.out) };
+        case "transform":
+            return { type: "transform" };
         default:
             return { type: "unknown:" + def.type };
     }
@@ -184,7 +195,7 @@ def _constraints(metadata: list[Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for meta in metadata:
         name = getattr(meta, "__name__", type(meta).__name__)
-        if name in _ZOD_MARKERS:
+        if name in _ZOD_MARKERS or hasattr(meta, "ZOD_PIPE_OUT"):
             continue
         if type(meta) in _BOUNDS:
             key = _BOUNDS[type(meta)]
@@ -215,6 +226,14 @@ def _base_kind(annotation: Any, metadata: list[Any]) -> dict[str, Any]:
 
 def _plain_kind(inner: Any, metadata: list[Any]) -> dict[str, Any]:
     """The zod-shaped kind the type and the zod markers make."""
+    for meta in metadata:
+        # ``z.preprocess(fn, schema)``: a function first, then ``ZOD_PIPE_OUT``.
+        if (out_marker := getattr(meta, "ZOD_PIPE_OUT", None)) is not None:
+            return {
+                "type": "pipe",
+                "in": {"type": "transform"},
+                "out": _plain_kind(inner, [out_marker]),
+            }
     for meta in metadata:
         if isinstance(meta, CoerceNumber):
             out: dict[str, Any] = {"type": "number", "coerce": True, "int": meta.int}

@@ -604,6 +604,1116 @@
           ]
         }
       }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002",
+        "member_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pasta pomodoro yield 2, portion 1 [id: 00000000-0000-4000-8000-090000000002]\nPer portion: 284 kcal, incomplete (Butter: set grams per millilitre)\nThis is that member's own version of the recipe (4 changes from the base); it leaves out Canned tomatoes [ingredient_id: 00000000-0000-4000-8000-0a0000000007].\nPasta 75 g [ingredient_id: 00000000-0000-4000-8000-0a0000000006] [food_id: 00000000-0000-4000-8000-060000000006]\nButter 10 ml [ingredient_id: 00000000-0000-4000-8000-0a0000000008] [food_id: 00000000-0000-4000-8000-06000000000a]\nSpinach 25 g [override_id: {{id:set_recipe_variant#7/0}}] [food_id: 00000000-0000-4000-8000-060000000005]\nMethod:\n1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.\nVerification: verified\nCooking one portion takes from the fridge:\n- Pasta 100 → 25 g [id: 00000000-0000-4000-8000-070000000008]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 25,
+                  "before": 100,
+                  "display_name": "Pasta",
+                  "food_id": "00000000-0000-4000-8000-060000000006",
+                  "from_item_id": "00000000-0000-4000-8000-070000000008",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 10,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "unit": "ml",
+                  "unknown_factor": true
+                },
+                {
+                  "amount": 25,
+                  "display_name": "Spinach",
+                  "food_id": "00000000-0000-4000-8000-060000000005",
+                  "unit": "g",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 150,
+                "change": "amount",
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "id": "00000000-0000-4000-8000-0a0000000006",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 75,
+                "person_amount": 75,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 20,
+                "change": "food",
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a0000000008",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 10,
+                "person_amount": 10,
+                "product": null,
+                "unit": "ml"
+              },
+              {
+                "amount": 50,
+                "change": "add",
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "id": "{{id:set_recipe_variant#7/0}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 25,
+                "person_amount": 25,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 284,
+              "carbs_g": 57.2,
+              "fat_g": 1.2,
+              "fiber_g": 3,
+              "incomplete": true,
+              "protein_g": 10.5,
+              "sugar_g": 2.1
+            },
+            "mention_warnings": [],
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.missing_grams_per_ml",
+                "detail": "missing conversion — Recipe",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Recipes",
+                "message": "Butter: set grams per millilitre",
+                "related": [],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-0a0000000008",
+                  "kind": "recipe_ingredient",
+                  "recipe_id": "00000000-0000-4000-8000-090000000002"
+                },
+                "title": "Butter"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 5,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "steps": [
+              "Boil the pasta.",
+              "Simmer the tomatoes with olive oil, then toss with the pasta."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "dinner",
+              "vegetarian"
+            ],
+            "variant": {
+              "override_count": 4,
+              "removed": [
+                {
+                  "display_name": "Canned tomatoes",
+                  "id": "00000000-0000-4000-8000-0a0000000007"
+                }
+              ]
+            },
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000003",
+        "member_id": "00000000-0000-4000-8000-010000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 10.9 → 10.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 10,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1440,
+                  "before": 1500,
+                  "display_name": "Milk",
+                  "food_id": "00000000-0000-4000-8000-060000000002",
+                  "from_item_id": "00000000-0000-4000-8000-070000000002",
+                  "unit": "ml"
+                },
+                {
+                  "after": 10.4,
+                  "before": 10.9,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 242.5,
+                  "before": 250,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "from_item_id": "00000000-0000-4000-8000-070000000006",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 0.1,
+                  "display_name": "Flour",
+                  "food_id": "00000000-0000-4000-8000-060000000009",
+                  "unit": "lb",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000003",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 0.5,
+                "change": "amount",
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "id": "00000000-0000-4000-8000-0a0000000009",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 0.1,
+                "person_amount": 0.1,
+                "product": null,
+                "unit": "lb"
+              },
+              {
+                "amount": 1,
+                "change": "amount",
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "id": "00000000-0000-4000-8000-0a000000000a",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.3,
+                "person_amount": 0.3,
+                "product": null,
+                "unit": "cup"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a000000000b",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.5,
+                "person_amount": 0.5,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 30,
+                "change": null,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a000000000c",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 7.5,
+                "person_amount": 7.5,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "incomplete": false,
+              "protein_g": 10.8,
+              "sugar_g": 3.3
+            },
+            "mention_warnings": [],
+            "name": "Pancakes",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.allergen",
+                "detail": "Adam Admin",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "over",
+                "group_key": "household",
+                "group_label": "Household",
+                "message": "Contains milk — Adam Admin.",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ],
+                "severity": "block",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-090000000003",
+                  "kind": "recipe",
+                  "recipe_id": null
+                },
+                "title": "milk"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Whisk flour, milk and eggs.",
+              "Fry in butter until golden on both sides."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "breakfast"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": []
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 10.9 → 10.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 10,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1440,
+                  "before": 1500,
+                  "display_name": "Milk",
+                  "food_id": "00000000-0000-4000-8000-060000000002",
+                  "from_item_id": "00000000-0000-4000-8000-070000000002",
+                  "unit": "ml"
+                },
+                {
+                  "after": 10.4,
+                  "before": 10.9,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 242.5,
+                  "before": 250,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "from_item_id": "00000000-0000-4000-8000-070000000006",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 0.1,
+                  "display_name": "Flour",
+                  "food_id": "00000000-0000-4000-8000-060000000009",
+                  "unit": "lb",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000003",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 0.5,
+                "change": "amount",
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "id": "00000000-0000-4000-8000-0a0000000009",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 0.1,
+                "person_amount": 0.1,
+                "product": null,
+                "unit": "lb"
+              },
+              {
+                "amount": 1,
+                "change": "amount",
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "id": "00000000-0000-4000-8000-0a000000000a",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.3,
+                "person_amount": 0.3,
+                "product": null,
+                "unit": "cup"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a000000000b",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.5,
+                "person_amount": 0.5,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 30,
+                "change": null,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a000000000c",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 7.5,
+                "person_amount": 7.5,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "incomplete": false,
+              "protein_g": 10.8,
+              "sugar_g": 3.3
+            },
+            "mention_warnings": [],
+            "name": "Pancakes",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.allergen",
+                "detail": "Adam Admin",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "over",
+                "group_key": "household",
+                "group_label": "Household",
+                "message": "Contains milk — Adam Admin.",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ],
+                "severity": "block",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-090000000003",
+                  "kind": "recipe",
+                  "recipe_id": null
+                },
+                "title": "milk"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Whisk flour, milk and eggs.",
+              "Fry in butter until golden on both sides."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "breakfast"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": []
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pasta pomodoro yield 2, portion 1 [id: 00000000-0000-4000-8000-090000000002]\nPer portion: 363.5 kcal, incomplete (Butter has no amount (to taste), so it isn't counted.; Fresh basil: no nutrition — add it, or pick a usual product)\nThis is that member's own version of the recipe (4 changes from the base); it leaves out Canned tomatoes [ingredient_id: 00000000-0000-4000-8000-0a0000000007].\nPasta 75 g [ingredient_id: 00000000-0000-4000-8000-0a0000000006] [food_id: 00000000-0000-4000-8000-060000000006]\nButter to taste [ingredient_id: 00000000-0000-4000-8000-0a0000000008] [food_id: 00000000-0000-4000-8000-06000000000a]\nFresh basil 2.5 g [ingredient_id: {{id:add_recipe_ingredient#4/1}}] [food_id: {{id:add_recipe_ingredient#4/0}}]\nBread 1 each [ingredient_id: {{id:add_recipe_ingredient#5/0}}] [food_id: 00000000-0000-4000-8000-06000000000b]\nSpinach 25 g [override_id: {{id:set_recipe_variant#7/0}}] [food_id: 00000000-0000-4000-8000-060000000005]\nMethod:\n1. １. Boil the pasta.\n2. ２. Toss with the sauce.\nVerification: verified\nCooking one portion takes from the fridge:\n- Pasta 100 → 25 g [id: 00000000-0000-4000-8000-070000000008]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 25,
+                  "before": 100,
+                  "display_name": "Pasta",
+                  "food_id": "00000000-0000-4000-8000-060000000006",
+                  "from_item_id": "00000000-0000-4000-8000-070000000008",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 2.5,
+                  "display_name": "Fresh basil",
+                  "food_id": "{{id:add_recipe_ingredient#4/0}}",
+                  "unit": "g",
+                  "unknown_factor": false
+                },
+                {
+                  "amount": 1,
+                  "display_name": "Bread",
+                  "food_id": "00000000-0000-4000-8000-06000000000b",
+                  "unit": "each",
+                  "unknown_factor": false
+                },
+                {
+                  "amount": 25,
+                  "display_name": "Spinach",
+                  "food_id": "00000000-0000-4000-8000-060000000005",
+                  "unit": "g",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": [
+                {
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a"
+                }
+              ]
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 150,
+                "change": "amount",
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "id": "00000000-0000-4000-8000-0a0000000006",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 75,
+                "person_amount": 75,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": null,
+                "change": "food",
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a0000000008",
+                "missing": false,
+                "note": "to taste",
+                "per_portion_amount": null,
+                "person_amount": null,
+                "product": null,
+                "unit": null
+              },
+              {
+                "amount": 5,
+                "change": null,
+                "display_name": "Fresh basil",
+                "food_id": "{{id:add_recipe_ingredient#4/0}}",
+                "id": "{{id:add_recipe_ingredient#4/1}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 2.5,
+                "person_amount": 2.5,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Bread",
+                "food_id": "00000000-0000-4000-8000-06000000000b",
+                "id": "{{id:add_recipe_ingredient#5/0}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 1,
+                "person_amount": 1,
+                "product": null,
+                "unit": "each"
+              },
+              {
+                "amount": 50,
+                "change": "add",
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "id": "{{id:set_recipe_variant#7/0}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 25,
+                "person_amount": 25,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "１. Boil the pasta.\n２. Toss with the sauce.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 363.5,
+              "carbs_g": 71.9,
+              "fat_g": 2.2,
+              "fiber_g": 3.8,
+              "incomplete": true,
+              "protein_g": 13.2,
+              "sugar_g": 3.6
+            },
+            "mention_warnings": [],
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "notices": [
+              {
+                "action": {
+                  "label": "Pick usual product"
+                },
+                "can_dismiss": false,
+                "code": "recipe.no_nutrition",
+                "detail": "Recipe",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Recipes",
+                "message": "Fresh basil: no nutrition — add it, or pick a usual product",
+                "related": [],
+                "severity": "warn",
+                "subject": {
+                  "id": "{{id:add_recipe_ingredient#4/1}}",
+                  "kind": "recipe_ingredient",
+                  "recipe_id": "00000000-0000-4000-8000-090000000002"
+                },
+                "title": "Fresh basil"
+              },
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.no_amount",
+                "detail": "to taste — Recipe",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "dim",
+                "group_key": "recipe_gaps",
+                "group_label": "Recipes",
+                "message": "Butter has no amount (to taste), so it isn't counted.",
+                "related": [],
+                "severity": "info",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-0a0000000008",
+                  "kind": "recipe_ingredient",
+                  "recipe_id": "00000000-0000-4000-8000-090000000002"
+                },
+                "title": "Butter"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 5,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "steps": [
+              "１. Boil the pasta.",
+              "２. Toss with the sauce."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "variant": {
+              "override_count": 4,
+              "removed": [
+                {
+                  "display_name": "Canned tomatoes",
+                  "id": "00000000-0000-4000-8000-0a0000000007"
+                }
+              ]
+            },
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1440 → 1368 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 9.9 → 9.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 242.5 → 235 g [id: 00000000-0000-4000-8000-070000000006]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 10,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1368,
+                  "before": 1440,
+                  "display_name": "Milk",
+                  "food_id": "00000000-0000-4000-8000-060000000002",
+                  "from_item_id": "00000000-0000-4000-8000-070000000002",
+                  "unit": "ml"
+                },
+                {
+                  "after": 9.4,
+                  "before": 9.9,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 235,
+                  "before": 242.5,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "from_item_id": "00000000-0000-4000-8000-070000000006",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 0.1,
+                  "display_name": "Flour",
+                  "food_id": "00000000-0000-4000-8000-060000000009",
+                  "unit": "lb",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000003",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 0.5,
+                "change": "amount",
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "id": "00000000-0000-4000-8000-0a0000000009",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 0.1,
+                "person_amount": 0.1,
+                "product": null,
+                "unit": "lb"
+              },
+              {
+                "amount": 1,
+                "change": "amount",
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "id": "00000000-0000-4000-8000-0a000000000a",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.3,
+                "person_amount": 0.3,
+                "product": null,
+                "unit": "cup"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a000000000b",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.5,
+                "person_amount": 0.5,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 30,
+                "change": null,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a000000000c",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 7.5,
+                "person_amount": 7.5,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "incomplete": false,
+              "protein_g": 10.8,
+              "sugar_g": 3.3
+            },
+            "mention_warnings": [],
+            "name": "Pancakes",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.allergen",
+                "detail": "Adam Admin",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "over",
+                "group_key": "household",
+                "group_label": "Household",
+                "message": "Contains milk — Adam Admin.",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ],
+                "severity": "block",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-090000000003",
+                  "kind": "recipe",
+                  "recipe_id": null
+                },
+                "title": "milk"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Whisk flour, milk and eggs.",
+              "Fry in butter until golden on both sides."
+            ],
+            "suggested_meal_type": "lunch",
+            "tags": [
+              "breakfast"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": []
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
     }
   ],
   "domain": "recipes",

@@ -30,7 +30,7 @@ from psycopg import sql
 from foodable_api.core import whatwg_url
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import Tx, advisory_xact_lock, run
-from foodable_api.core.js_text import to_usv
+from foodable_api.core.js_text import js_trim, to_usv
 
 TOKEN_TTL = timedelta(days=365)
 TOKEN_EXPIRES_IN_SECONDS = 365 * 24 * 60 * 60
@@ -49,7 +49,8 @@ LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "[::1]"})
 # JS's does not.
 _PKCE_CHALLENGE = re.compile(r"[A-Za-z0-9\-._~]{43,128}")
 _UUID = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.IGNORECASE | re.ASCII,
 )
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 # oauth_tokens.client_id is text (it may hold the deploy-wide id) and
@@ -67,7 +68,7 @@ _BEARER_LOOKUP_SQL = (
 
 def extra_redirect_uris(raw: str | None) -> tuple[str, ...]:
     """``ALLOWED_REDIRECT_URIS``: more exact callbacks, comma separated."""
-    return tuple(part.strip() for part in (raw or "").split(",") if part.strip())
+    return tuple(js_trim(part) for part in (raw or "").split(",") if js_trim(part))
 
 
 # No real callback comes near this; refusing first keeps a 1 MiB body from holding the

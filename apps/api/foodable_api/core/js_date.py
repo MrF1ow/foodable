@@ -175,12 +175,25 @@ _SPACED_PADDING = " \t\n\f\r"
 _NUMERIC_YMD = re.compile(
     r"(?P<year>\d{4})[/-](?P<month>\d{1,2})[/-](?P<day>\d{1,2})", re.ASCII
 )
-_NUMERIC_MDY = re.compile(r"(?P<month>\d{1,2})/(?P<day>\d{1,2})/(?P<year>\d{4})")
+_NUMERIC_MDY = re.compile(
+    r"(?P<month>\d{1,2})/(?P<day>\d{1,2})/(?P<year>\d{4})", re.ASCII
+)
+# The separators between a month's name, the day and the year, as Bun 1.4.4 reads
+# them (probed over every space-like code point): after a digit, the JS whitespace
+# set less U+0085, U+180E, U+2028 and U+2029; after a month's name, those four too.
+# Bun's fallback parser skips still more after a name (even "Jan#5, 2024"); the api
+# leaves those None, a narrowing.
+_JSC_SPACE = "[\t\n\v\f\r\x1c-\x1f \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]"
+_JSC_SPACE_AFTER_NAME = "[\t\n\v\f\r\x1c-\x1f \x85\u00a0\u1680\u180e\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
 _NAMED_MDY = re.compile(
-    r"(?P<name>[A-Za-z]{3,})\.?\s+(?P<day>\d{1,2})(?:,\s*|\s+)(?P<year>\d{4})"
+    rf"(?P<name>[A-Za-z]{{3,}})\.?{_JSC_SPACE_AFTER_NAME}+(?P<day>\d{{1,2}})"
+    rf"(?:,{_JSC_SPACE}*|{_JSC_SPACE}+)(?P<year>\d{{4}})",
+    re.ASCII,
 )
 _NAMED_DMY = re.compile(
-    r"(?P<day>\d{1,2})\s+(?P<name>[A-Za-z]{3,})\.?,?\s+(?P<year>\d{4})"
+    rf"(?P<day>\d{{1,2}}){_JSC_SPACE}+(?P<name>[A-Za-z]{{3,}})\.?,?{_JSC_SPACE_AFTER_NAME}+"
+    r"(?P<year>\d{4})",
+    re.ASCII,
 )
 _MONTH_NAMES = (
     "january",

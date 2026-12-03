@@ -27,6 +27,7 @@ from foodable_api.core.client_ip import (
     ClientIpConfigError,
     parse_client_ip_config,
 )
+from foodable_api.core.js_text import js_trim
 
 MIN_SESSION_SECRET_LEN = 32
 AppEnv = Literal["production", "local", "test"]
@@ -45,7 +46,7 @@ def _text(env: Mapping[str, str], name: str) -> str | None:
     value = env.get(name)
     if value is None:
         return None
-    value = value.strip()
+    value = js_trim(value)
     return value or None
 
 
@@ -56,7 +57,7 @@ def _raw(env: Mapping[str, str], name: str) -> str | None:
 
 def _list(env: Mapping[str, str], name: str) -> tuple[str, ...]:
     raw = env.get(name) or ""
-    return tuple(part.strip() for part in raw.split(",") if part.strip())
+    return tuple(js_trim(part) for part in raw.split(",") if js_trim(part))
 
 
 @dataclass(frozen=True, slots=True)

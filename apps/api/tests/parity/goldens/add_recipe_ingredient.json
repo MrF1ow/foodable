@@ -290,6 +290,240 @@
         },
         "unit": "g"
       }
+    },
+    {
+      "args": {
+        "amount": 5,
+        "name": "Fresh basil",
+        "new_food": true,
+        "recipe_id": "00000000-0000-4000-8000-090000000002",
+        "unit": "g"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_recipe_ingredient#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Fresh basil 5 g [ingredient_id: {{id:add_recipe_ingredient#4/1}}] [food_id: {{id:add_recipe_ingredient#4/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "ingredient": {
+              "amount": 5,
+              "display_name": "Fresh basil",
+              "food_id": "{{id:add_recipe_ingredient#4/0}}",
+              "id": "{{id:add_recipe_ingredient#4/1}}",
+              "note": null,
+              "unit": "g"
+            },
+            "similar_foods": [],
+            "status": "ok"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:add_recipe_ingredient#4/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Fresh basil",
+              "normalized_name": "fresh basil",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 5,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Fresh basil",
+              "food_id": "{{id:add_recipe_ingredient#4/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:add_recipe_ingredient#4/1}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "sort_order": 3,
+              "unit": "g"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:add_recipe_ingredient#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 5,
+        "name": "Fresh basil",
+        "new_food": true,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "unit": "g"
+      }
+    },
+    {
+      "args": {
+        "amount": 2,
+        "food_id": "00000000-0000-4000-8000-06000000000b",
+        "recipe_id": "00000000-0000-4000-8000-090000000002",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "add_recipe_ingredient#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added Bread 2 each [ingredient_id: {{id:add_recipe_ingredient#5/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "ingredient": {
+              "amount": 2,
+              "display_name": "Bread",
+              "food_id": "00000000-0000-4000-8000-06000000000b",
+              "id": "{{id:add_recipe_ingredient#5/0}}",
+              "note": null,
+              "unit": "each"
+            },
+            "similar_foods": [],
+            "status": "ok"
+          }
+        }
+      },
+      "rows": {
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Bread",
+              "food_id": "00000000-0000-4000-8000-06000000000b",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:add_recipe_ingredient#5/0}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "sort_order": 4,
+              "unit": "each"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:add_recipe_ingredient#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "add_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 2,
+        "food_id": {
+          "$id": [
+            "food",
+            11
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "unit": "each"
+      }
     }
   ],
   "domain": "recipes",

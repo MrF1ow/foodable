@@ -128,3 +128,18 @@ def test_date_utc_and_to_iso_string_are_bun_s() -> None:
 def test_printing_an_invalid_date_raises_what_javascript_raises() -> None:
     with pytest.raises(js_date.InvalidDateError, match="Invalid Date"):
         js_date.iso_string(js_date.utc(275761))
+
+
+@pytest.mark.usefixtures("new_york")
+def test_named_month_dates_take_the_separators_bun_takes() -> None:
+    # JSC skips its own whitespace set between parts, and a wider one right after
+    # a month name (NEL, U+180E, the line and paragraph separators).
+    spaces = [" ", "\t", "\n", "\v", "\f", "\r", "\u00a0", "\u2028", "\u3000",
+              "\u0085", "\u001c", "\ufeff", "\u2029", "\u180e", "\u2003"]  # fmt: skip
+    forms = ["Nov{S}1, 2026", "Nov{S}1,{S}2026", "1{S}Nov{S}2026", "1{S}Nov,{S}2026",
+             "Nov.{S}1{S}2026", "Nov 1,{S}{S}2026"]  # fmt: skip
+    corpus = [f.replace("{S}", s) for s in spaces for f in forms]
+    got = bun_eval(PARSE, corpus, tz="America/New_York")
+    mine = [js_date.parse_ms(s) for s in corpus]
+    diffs = [(s, a, b) for s, a, b in zip(corpus, mine, got, strict=True) if a != b]
+    assert diffs == []

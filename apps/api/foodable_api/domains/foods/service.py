@@ -31,7 +31,13 @@ from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.ids import new_id
 from foodable_api.core.js_date import parse as parse_date
 from foodable_api.core.js_number import math_round, number_to_string
-from foodable_api.core.js_text import JS_SPACE_RUN, js_length, js_trim
+from foodable_api.core.js_text import (
+    JS_SPACE_RUN,
+    JS_WS,
+    JS_WS_BODY,
+    js_length,
+    js_trim,
+)
 from foodable_api.core.notify import NotificationEvent, Notify
 from foodable_api.core.quantity import (
     ConversionRow,
@@ -1154,9 +1160,11 @@ async def parse_usual_purchase(
             out.usual_store_id = None
         else:
             store_id = js_trim(str(raw))
+            # Kitchen owns the stores; imported here, as kitchen imports foods.
+            from foodable_api.domains.kitchen import service as kitchen
+
             ids = {
-                str(s["id"])
-                for s in await repo.list_grocery_stores(store.tx, household_id)
+                str(s["id"]) for s in await kitchen.store_rows(store.tx, household_id)
             }
             if store_id not in ids:
                 raise FoodsInputError("Unknown store.")
@@ -1455,6 +1463,182 @@ async def find_or_create_manual_food(
         if entries:
             raise SimilarFoodsError(entries)
     return await insert_food(store, new_food(household_id, kind, trimmed))
+
+
+# ---- recipe import's name lookup (``ingredientLookupVariants``)
+
+_LOOKUP_SIZE_WORDS = frozenset(
+    {
+        "extra",
+        "extra-large",
+        "jumbo",
+        "large",
+        "lg",
+        "md",
+        "med",
+        "medium",
+        "sm",
+        "small",
+        "x-large",
+        "xl",
+    }
+)
+_LOOKUP_PREP_WORDS = frozenset(
+    {
+        "beaten",
+        "chopped",
+        "crushed",
+        "cubed",
+        "diced",
+        "drained",
+        "fresh",
+        "grated",
+        "halved",
+        "julienned",
+        "melted",
+        "minced",
+        "peeled",
+        "quartered",
+        "rinsed",
+        "seeded",
+        "shredded",
+        "sliced",
+        "softened",
+        "thawed",
+        "trimmed",
+    }
+)
+_PARENTHETICAL = re.compile(r"\([^()]*\)")
+_WS = JS_WS_BODY
+# JS: no "." matches a line break; "\\w" is ASCII.
+_COMMA_PREP = re.compile(
+    rf"^([^\n\r\u2028\u2029]+?),[{_WS}]*([A-Za-z0-9_-]+)[{_WS}]*\Z"
+)
+
+
+def _strip_parentheticals(name: str) -> str:
+    s = name
+    prev = ""
+    while s != prev:
+        prev = s
+        s = _PARENTHETICAL.sub(" ", s)
+    return js_trim(JS_SPACE_RUN.sub(" ", s))
+
+
+def _lookup_token_key(token: str) -> str:
+    return re.sub(r"[,.;:]+\Z", "", token.lower())
+
+
+def _size_or_prep(token: str) -> bool:
+    key = _lookup_token_key(token)
+    return key in _LOOKUP_SIZE_WORDS or key in _LOOKUP_PREP_WORDS
+
+
+def _strip_leading(tokens: list[str]) -> list[str] | None:
+    if not tokens:
+        return None
+    if _size_or_prep(tokens[0]):
+        return tokens[1:]
+    if (
+        len(tokens) >= 2
+        and _lookup_token_key(tokens[0]) == "extra"
+        and _size_or_prep(tokens[1])
+    ):
+        return tokens[2:]
+    return None
+
+
+def _strip_trailing(tokens: list[str]) -> list[str] | None:
+    if not tokens:
+        return None
+    return tokens[:-1] if _size_or_prep(tokens[-1]) else None
+
+
+def _strip_comma_prep(name: str) -> str | None:
+    found = _COMMA_PREP.match(name)
+    if not found:
+        return None
+    prep = _lookup_token_key(found.group(2))
+    if prep not in _LOOKUP_PREP_WORDS and prep not in _LOOKUP_SIZE_WORDS:
+        return None
+    return js_trim(found.group(1))
+
+
+def _gradual_variants(name: str) -> list[str]:
+    variants: list[str] = []
+    seen: set[str] = set()
+
+    def push(text: str) -> None:
+        t = js_trim(text)
+        if not t or t in seen:
+            return
+        seen.add(t)
+        variants.append(t)
+
+    comma = _strip_comma_prep(name)
+    if comma:
+        push(comma)
+    base = comma if comma is not None else name
+    tokens = [t for t in JS_SPACE_RUN.split(base) if t]
+    while True:
+        nxt = _strip_leading(tokens)
+        if nxt is None:
+            nxt = _strip_trailing(tokens)
+        if not nxt:
+            break
+        tokens = nxt
+        push(" ".join(tokens))
+    return variants
+
+
+def ingredient_lookup_variants(raw: str, *, plurals: bool) -> list[str]:
+    """``ingredientLookupVariants``: the names recipe import tries, narrowest last."""
+    trimmed = js_trim(raw)
+    if not trimmed:
+        return []
+    variants: list[str] = []
+
+    def push(name: str) -> None:
+        t = js_trim(name)
+        if t and t not in variants:
+            variants.append(t)
+
+    push(trimmed)
+    no_parens = _strip_parentheticals(trimmed)
+    push(no_parens)
+    for step in _gradual_variants(no_parens):
+        push(step)
+    most = variants[-1] if variants else no_parens
+    if plurals:
+        free = plural_free_food_key(most)
+        if free:
+            push(free)
+    return variants
+
+
+async def find_or_create_manual_food_for_recipe_import(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    on_similar: Literal["ask", "create"] = "create",
+) -> Food:
+    """``findOrCreateManualFoodForRecipeImport``: an import's line links to an
+    existing food by its narrowed names before it creates one."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise FoodsInputError(
+            "Enter a supply name." if kind == "supply" else "Enter a food name."
+        )
+    plurals = await store.plurals_same_food(household_id)
+    for variant in ingredient_lookup_variants(trimmed, plurals=plurals):
+        found = await find_manual_food(store, household_id, kind, variant)
+        if found is not None:
+            return found
+    return await find_or_create_manual_food(
+        store, household_id, kind, trimmed, on_similar=on_similar
+    )
 
 
 def _manual_food_in_listed(
@@ -2233,10 +2417,12 @@ _OFF_COUNT_UNITS = frozenset(
 _COUNT_SERVING_WORD = re.compile(
     r"\b(egg|eggs|cookie|cookies|slice|slices|piece|pieces|each|unit|capsule"
     r"|tablet|bar|bars)\b",
-    re.IGNORECASE,
+    re.IGNORECASE | re.ASCII,
 )
 _LEADING_NUMBER = re.compile(r"^([0-9]+(?:\.[0-9]+)?)")
-_GRAMS_IN_LABEL = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*g\b", re.IGNORECASE)
+_GRAMS_IN_LABEL = re.compile(
+    rf"([0-9]+(?:\.[0-9]+)?){JS_WS}*g\b", re.IGNORECASE | re.ASCII
+)
 
 
 def map_off_allergen_tags(tags: object) -> list[str]:
@@ -2455,7 +2641,7 @@ async def _refresh_known_barcode(
 # ---------------------------------------------------------------------------
 # Restock stamps (``markUsualRestocked``)
 
-_CALENDAR_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_CALENDAR_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})\Z", re.ASCII)
 
 
 def _calendar_day(raw: str) -> str | None:
@@ -3386,7 +3572,7 @@ class ListLine:
 
 
 def _parse_day(iso: str) -> int | None:
-    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", iso)
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", iso, re.ASCII)
     if not m:
         return None
     try:

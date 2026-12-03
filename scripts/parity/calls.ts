@@ -1459,6 +1459,412 @@ declined("upsert_food", { name: "Rice white", brand: "Acme" });
 declined("upsert_food", { name: "Tomato", brand: "Acme" });
 declined("upsert_food", { name: "Spinach", brand: "Acme" });
 
+// ---------- recipes, the plan, cooking and portions, wider ----------
+// Repeats, overlaps, moves and swaps; each person's version, read and cooked;
+// the grocery list for named people; messy imports. Nothing here names Mia or
+// acts as her (the admin stands in for "a member"), and nothing touches the
+// owner's Overnight oats, so the removals below record what they did before.
+const BEN = id("user", 2); // the admin
+ok(
+    "plan_recipe",
+    {
+        recipe_id: id("recipe", 2),
+        date: date(1),
+        slot: "lunch",
+        repeat: "days",
+        days: [2, 4],
+    },
+    { save: { pDays: "plan.plan_id" } },
+);
+ok(
+    "plan_recipe",
+    {
+        recipe_id: id("recipe", 1),
+        date: date(2),
+        slot: "snack",
+        repeat: "weekdays",
+    },
+    { save: { pWeekdays: "plan.plan_id" } },
+);
+ok(
+    "plan_recipe",
+    {
+        recipe_id: id("recipe", 3),
+        date: date(3),
+        slot: "dinner",
+        repeat: "daily",
+    },
+    { save: { pDaily: "plan.plan_id" } },
+);
+ok(
+    "plan_recipe",
+    {
+        recipe_id: id("recipe", 2),
+        date: date(4),
+        slot: "breakfast",
+        repeat: "once",
+        member_ids: [ALICE, BEN],
+    },
+    { save: { pNamed: "plan.plan_id" } },
+);
+// The same plan again is one plan; a repeat over the daily dinner overlaps it.
+ok("plan_recipe", {
+    recipe_id: id("recipe", 2),
+    date: date(4),
+    slot: "breakfast",
+    member_ids: [ALICE, BEN],
+});
+no("plan_recipe", {
+    recipe_id: id("recipe", 3),
+    date: date(4),
+    slot: "dinner",
+    repeat: "weekly",
+});
+no("plan_recipe", {
+    recipe_id: id("recipe", 1),
+    date: date(-1),
+    slot: "lunch",
+});
+// A plan for named people counts their portions: its servings are not set.
+no("update_plan", { plan_id: ref("pNamed"), servings: 5 });
+ok(
+    "update_plan",
+    { plan_id: ref("pDays"), repeat: "weekly" },
+    { save: { pWeekly: "plan.plan_id" } },
+);
+ok(
+    "update_plan",
+    { plan_id: ref("pWeekly"), repeat: "days", days: [1, 5] },
+    { save: { pDays2: "plan.plan_id" } },
+);
+// Servings for one day of a repeat.
+ok("update_plan", { plan_id: ref("pDays2"), servings: 3 });
+// Moved onto the seed's own Pasta pomodoro lunch: already planned there.
+ok("update_plan", { plan_id: ref("pNamed"), date: date(5), slot: "lunch" });
+ok(
+    "update_plan",
+    { plan_id: ref("pNamed"), recipe_id: id("recipe", 1) },
+    { save: { pSwapped: "plan.plan_id" } },
+);
+no("update_plan", { plan_id: ref("pSwapped"), date: date(-2) });
+no("update_plan", { plan_id: ref("pSwapped"), slot: "brunch" });
+ok("get_week_plan", {});
+ok("get_week_plan", {}, { as: "admin" });
+ok("get_week_plan", { from: date(1) }, { as: "admin" });
+ok("add_plan_missing_to_groceries", {});
+ok("add_plan_missing_to_groceries", {});
+// Logging a meal for another person is that person's own agent's to do.
+no("cook_recipe", {
+    recipe_id: id("recipe", 1),
+    portions_by_member: [
+        { user_id: ALICE, portions: 1.5 },
+        { user_id: BEN, portions: 1 },
+    ],
+    log_meals: true,
+    meal_type: "lunch",
+});
+ok("cook_recipe", {
+    recipe_id: id("recipe", 1),
+    portions_by_member: [{ user_id: ALICE, portions: 1.5 }],
+});
+ok("cook_recipe", {
+    recipe_id: id("recipe", 2),
+    portions_by_member: [{ user_id: ALICE, portions: 1 }],
+    log_meals: true,
+    meal_type: "lunch",
+});
+ok(
+    "log_recipe_portion",
+    { recipe_id: id("recipe", 3), portions: 1, meal_type: "breakfast" },
+    { as: "admin" },
+);
+ok("list_expiring", { days: 7 });
+ok("unplan_recipe", { plan_id: ref("pDaily"), scope: "series" });
+ok("unplan_recipe", { plan_id: ref("pWeekdays"), scope: "series" });
+// Every kind of change to one person's version, and an amount in lb and cups.
+ok("set_recipe_variant", {
+    recipe_id: id("recipe", 2),
+    member_id: ALICE,
+    action: "amount",
+    ingredient_id: id("ingredient", 6),
+    amount: 150,
+    unit: "g",
+});
+ok("set_recipe_variant", {
+    recipe_id: id("recipe", 2),
+    member_id: ALICE,
+    action: "food",
+    ingredient_id: id("ingredient", 8),
+    food_id: id("food", 10),
+});
+ok("set_recipe_variant", {
+    recipe_id: id("recipe", 2),
+    member_id: ALICE,
+    action: "add",
+    food_id: id("food", 5),
+    amount: 50,
+    unit: "g",
+});
+ok("set_recipe_variant", {
+    recipe_id: id("recipe", 2),
+    member_id: ALICE,
+    action: "remove",
+    ingredient_id: id("ingredient", 7),
+});
+ok("set_recipe_variant", {
+    recipe_id: id("recipe", 3),
+    member_id: BEN,
+    action: "amount",
+    ingredient_id: id("ingredient", 9),
+    amount: 0.5,
+    unit: "lb",
+});
+ok("set_recipe_variant", {
+    recipe_id: id("recipe", 3),
+    member_id: BEN,
+    action: "amount",
+    ingredient_id: id("ingredient", 10),
+    amount: 1,
+    unit: "cup",
+});
+ok("get_recipe", { id: id("recipe", 2), member_id: ALICE });
+ok("get_recipe", { id: id("recipe", 3), member_id: BEN });
+ok("get_recipe", { id: id("recipe", 3) }, { as: "admin" });
+ok(
+    "cook_recipe",
+    {
+        recipe_id: id("recipe", 3),
+        portions_by_member: [{ user_id: BEN, portions: 1 }],
+        deduct_stock: true,
+    },
+    { as: "admin" },
+);
+ok("add_recipe_to_grocery", {
+    recipe_id: id("recipe", 3),
+    store_id: id("store", 2),
+    member_ids: [ALICE, BEN],
+});
+ok("add_recipe_to_grocery", {
+    recipe_id: id("recipe", 1),
+    store_id: id("store", 1),
+    total_portions: 13,
+});
+ok("update_recipe", {
+    id: id("recipe", 2),
+    tags: ["Dinner", "dinner", "Quick", " quick "],
+});
+ok("update_recipe", { id: id("recipe", 2), notes: "   " });
+ok("update_recipe_ingredient", {
+    recipe_id: id("recipe", 2),
+    ingredient_id: id("ingredient", 7),
+    amount: 1 / 3,
+    unit: "cup",
+});
+ok("update_recipe_ingredient", {
+    recipe_id: id("recipe", 2),
+    ingredient_id: id("ingredient", 8),
+    amount: null,
+});
+ok("add_recipe_ingredient", {
+    recipe_id: id("recipe", 2),
+    name: "Fresh basil",
+    amount: 5,
+    unit: "g",
+    new_food: true,
+});
+ok("add_recipe_ingredient", {
+    recipe_id: id("recipe", 2),
+    food_id: id("food", 11),
+    amount: 2,
+    unit: "each",
+});
+ok("import_recipe_from_text", {
+    text: "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+});
+ok(
+    "import_recipe_from_text",
+    {
+        text: "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+        name: "Garlic toast",
+        yield_portions: 2,
+        ingredients: [
+            { name: "Bread", amount: 2, unit: "each", food_id: id("food", 11) },
+            {
+                name: "Butter",
+                amount: 1,
+                unit: "tbsp",
+                food_id: id("food", 10),
+            },
+        ],
+    },
+    { save: { toast: "recipe.id" } },
+);
+ok("verify_recipe", { recipe_id: ref("toast") });
+ok("import_shared_recipe", {
+    document: JSON.stringify({
+        version: 1,
+        name: "Milky tea",
+        portions: 2,
+        instructions: null,
+        tags: [],
+        ingredients: [
+            {
+                food_name: "Oat milk",
+                amount: 200,
+                unit: "ml",
+                food: {
+                    calories: 46,
+                    protein_g: 1,
+                    carbs_g: 6.7,
+                    fat_g: 1.5,
+                    fiber_g: 0.8,
+                    sugar_g: 4,
+                    saturated_fat_g: 0.2,
+                    alcohol_g: null,
+                    caffeine_mg: null,
+                    grams_per_ml: 1.03,
+                    grams_per_each: null,
+                    nutrition_basis: "100ml",
+                },
+            },
+            {
+                food_name: "Tea leaves",
+                amount: null,
+                unit: null,
+                food: {
+                    calories: null,
+                    protein_g: null,
+                    carbs_g: null,
+                    fat_g: null,
+                    fiber_g: null,
+                    sugar_g: null,
+                    saturated_fat_g: null,
+                    alcohol_g: null,
+                    caffeine_mg: null,
+                    grams_per_ml: null,
+                    grams_per_each: null,
+                },
+            },
+        ],
+    }),
+});
+ok("log_recipe_portion", { recipe_id: id("recipe", 1), portions: 0.001 });
+ok("log_recipe_portion", {
+    recipe_id: id("recipe", 1),
+    portions: 1,
+    logged_at: iso(-86400),
+});
+ok(
+    "log_recipe_portion",
+    { recipe_id: id("recipe", 2), portions: 0.25 },
+    { as: "admin" },
+);
+ok("list_recipes", {});
+ok("list_expiring", { days: 3 });
+
+// ---------- recipes: JS's number and text rules ----------
+// Totals are JS left folds: portions of 0.1, 0.2 and 0.3 add up to
+// 0.6000000000000001, not 0.6. Mia's portion is put back to what it was, so
+// the removals below record what they did before.
+ok("set_recipe_portion", {
+    recipe_id: id("recipe", 1),
+    member_id: id("user", 1),
+    portion_count: 0.1,
+});
+ok("set_recipe_portion", {
+    recipe_id: id("recipe", 1),
+    member_id: BEN,
+    portion_count: 0.2,
+});
+ok("set_recipe_portion", {
+    recipe_id: id("recipe", 1),
+    member_id: MIA,
+    portion_count: 0.3,
+});
+ok(
+    "plan_recipe",
+    {
+        recipe_id: id("recipe", 1),
+        date: date(6),
+        slot: "breakfast",
+        member_ids: [id("user", 1), BEN, MIA],
+    },
+    { save: { pTenths: "plan.plan_id" } },
+);
+// Two plans on one day and slot list in the order they were planned: the
+// seed's Pasta pomodoro dinner first.
+ok("plan_recipe", {
+    recipe_id: id("recipe", 1),
+    date: date(2),
+    slot: "dinner",
+});
+ok("get_week_plan", {});
+ok("add_recipe_to_grocery", {
+    recipe_id: id("recipe", 1),
+    store_id: id("store", 1),
+    member_ids: [id("user", 1), BEN, MIA],
+});
+ok("cook_recipe", {
+    recipe_id: id("recipe", 1),
+    portions_by_member: [
+        { user_id: id("user", 1), portions: 0.1 },
+        { user_id: BEN, portions: 0.2 },
+        { user_id: MIA, portions: 0.3 },
+    ],
+    log_meals: false,
+});
+ok("unplan_recipe", { plan_id: ref("pTenths") });
+ok("set_recipe_portion", {
+    recipe_id: id("recipe", 1),
+    member_id: MIA,
+    portion_count: 1.5,
+});
+// A repeat of the same recipe in the way only on a day past the first two of
+// the overlap: the Fridays of a weekday lunch that starts on a Tuesday.
+ok(
+    "plan_recipe",
+    {
+        recipe_id: id("recipe", 3),
+        date: date(1),
+        slot: "lunch",
+        repeat: "weekdays",
+    },
+    { save: { pLunches: "plan.plan_id" } },
+);
+no("plan_recipe", {
+    recipe_id: id("recipe", 3),
+    date: date(1),
+    slot: "lunch",
+    repeat: "days",
+    days: [5],
+});
+ok("unplan_recipe", { plan_id: ref("pLunches"), scope: "series" });
+// Digits JS's \d does not read, and a space JS's \s reads (U+202F).
+ok("update_recipe", {
+    id: id("recipe", 2),
+    instructions: "\uff11. Boil the pasta.\n\uff12. Toss with the sauce.",
+});
+ok("get_recipe", { id: id("recipe", 2) });
+ok("import_recipe_from_text", {
+    text: "Buttered milk\n10 g butter\nPour in 2\u202f% milk. Stir.",
+    name: "Buttered milk",
+    yield_portions: 1,
+    instructions: "Pour in 2\u202f% milk. Stir.",
+    ingredients: [
+        { name: "Butter", amount: 10, unit: "g", food_id: id("food", 10) },
+    ],
+});
+// The messy lines again, where they are parsed: a link with its caption.
+ok("import_recipe_from_url", {
+    url: "https://www.instagram.com/p/PARITY3/",
+    text: "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1–2 cloves garlic\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+    credit: "@parity",
+});
+// A suggested meal at 14:00 local time is lunch: the admin in London.
+ok("set_timezone", { timezone: "Europe/London" }, { as: "admin" });
+ok("get_recipe", { id: id("recipe", 3) }, { as: "admin" });
+ok("set_timezone", { timezone: "America/New_York" }, { as: "admin" });
+
 // ---------- recipes: the owner's own removal, last ----------
 ok("delete_recipe", { id: ref("recipe") });
 no("delete_recipe", { id: id("recipe", 1) }, { as: "member" });

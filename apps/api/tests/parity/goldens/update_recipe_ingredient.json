@@ -122,6 +122,164 @@
           "$ref": "recipe"
         }
       }
+    },
+    {
+      "args": {
+        "amount": 0.3333333333333333,
+        "ingredient_id": "00000000-0000-4000-8000-0a0000000007",
+        "recipe_id": "00000000-0000-4000-8000-090000000002",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe_ingredient#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Canned tomatoes 0.333333333333333 cup",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_ingredients": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  400,
+                  0.333333333333333
+                ],
+                "unit": [
+                  "g",
+                  "cup"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0a0000000007"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_recipe_ingredient#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 0.3333333333333333,
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            7
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": null,
+        "ingredient_id": "00000000-0000-4000-8000-0a0000000008",
+        "recipe_id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe_ingredient#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Olive oil to taste",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_ingredients": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  20,
+                  null
+                ],
+                "note": [
+                  null,
+                  "to taste"
+                ],
+                "unit": [
+                  "ml",
+                  null
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0a0000000008"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_recipe_ingredient#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": null,
+        "ingredient_id": {
+          "$id": [
+            "ingredient",
+            8
+          ]
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
     }
   ],
   "domain": "recipes",

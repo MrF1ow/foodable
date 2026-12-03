@@ -14,7 +14,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
-from foodable_api.core.js_number import math_round, number_to_string, to_fixed
+from foodable_api.core.js_number import (
+    js_sum,
+    math_round,
+    number_to_string,
+    string_to_number,
+    to_fixed,
+)
 from foodable_api.core.js_text import JS_SPACE_RUN, js_trim
 
 type ScorePart = Literal["nutrition", "processing", "additives", "environment"]
@@ -88,7 +94,7 @@ def _usable_custom_weights(raw: object) -> dict[str, float] | None:
         if weight is None:
             return None
         out[part] = weight
-    return out if sum(out.values()) > 0 else None
+    return out if js_sum(out.values()) > 0 else None
 
 
 def parse_score_choice(raw: object) -> ScoreChoice | None:
@@ -282,7 +288,7 @@ def _configured(weights: Mapping[str, float], part: str) -> float:
 def score_product(quality: ScoreQuality, weights: Mapping[str, float]) -> ProductScore:
     """``scoreProduct``: the weighted 0-100 score, or not_enough_data when under
     half the configured weight has data."""
-    total_configured = sum(_configured(weights, p) for p in SCORE_PARTS)
+    total_configured = js_sum(_configured(weights, p) for p in SCORE_PARTS)
     breakdown: list[BreakdownEntry] = []
     missing: list[ScorePart] = []
     usable: list[tuple[ScorePart, float, float]] = []
@@ -296,7 +302,7 @@ def score_product(quality: ScoreQuality, weights: Mapping[str, float]) -> Produc
             usable.append((part, value, configured))
         breakdown.append(BreakdownEntry(part, value, 0, known, source))
     parts_used = len(SCORE_PARTS) - len(missing)
-    known_configured = sum(c for _, _, c in usable)
+    known_configured = js_sum(c for _, _, c in usable)
     if (
         known_configured <= 0
         or known_configured / total_configured < _MIN_KNOWN_WEIGHT_SHARE
@@ -742,10 +748,8 @@ def _allergen_list(allergens: Sequence[str]) -> str:
 
 
 def _js_number(text: str) -> float:
-    try:
-        return float(text) if text.strip() else 0.0
-    except ValueError:
-        return float("nan")
+    """``Number(text)``."""
+    return string_to_number(text)
 
 
 def notice_sentence(notice: ProductNotice) -> str:

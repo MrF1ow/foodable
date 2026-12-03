@@ -35,22 +35,7 @@ def _weights(rng: random.Random) -> dict[str, float]:
     return {p: rng.choice([0, 1, 5, 33, 50, 100, -10]) for p in ps.SCORE_PARTS}
 
 
-def test_the_product_score_matches_typescript() -> None:
-    rng = random.Random(SEED)  # noqa: S311 - a repeatable corpus
-    cases: list[dict[str, Any]] = [
-        {
-            "quality": _quality(rng),
-            "weights": _weights(rng),
-            "sugar": rng.choice([None, 0, 5, 5.1, 22.5, 30]),
-            "sat": rng.choice([None, 0, 1.5, 3, 5, 5.5]),
-            "levels": rng.choice(
-                [None, {"sugars": "high"}, {"saturated-fat": " LOW "}]
-            ),
-        }
-        for _ in range(500)
-    ]
-    got = bun_eval(
-        """
+_TS_SCORE = """
 const src = server + "/src";
 const s = await import(src + "/domain/product-score.ts");
 const d = await import(src + "/domain/product-score-display.ts");
@@ -65,9 +50,14 @@ return input.map((c) => {
             offNutrientLevels: c.levels }).map((r) => [r.kind, r.level]),
     };
 });
-""",
-        cases,
-    )
+"""
+
+
+def _ts_scores(cases: list[dict[str, Any]]) -> Any:
+    return bun_eval(_TS_SCORE, cases)
+
+
+def _our_scores(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ours: list[dict[str, Any]] = []
     for c in cases:
         q = cast("dict[str, Any]", c["quality"])
@@ -114,4 +104,40 @@ return input.map((c) => {
                 ],
             }
         )
-    assert ours == got
+    return ours
+
+
+def test_the_product_score_matches_typescript() -> None:
+    rng = random.Random(SEED)  # noqa: S311 - a repeatable corpus
+    cases: list[dict[str, Any]] = [
+        {
+            "quality": _quality(rng),
+            "weights": _weights(rng),
+            "sugar": rng.choice([None, 0, 5, 5.1, 22.5, 30]),
+            "sat": rng.choice([None, 0, 1.5, 3, 5, 5.5]),
+            "levels": rng.choice(
+                [None, {"sugars": "high"}, {"saturated-fat": " LOW "}]
+            ),
+        }
+        for _ in range(500)
+    ]
+    assert _our_scores(cases) == _ts_scores(cases)
+
+
+def test_float_weights_score_as_typescripts_left_fold() -> None:
+    """``scoreProduct`` totals its weights with ``reduce``, a plain left fold;
+    Python's ``sum`` is compensated and differs in the last digit, which shows in
+    each part's weight and can flip a score past not_enough_data."""
+    rng = random.Random(SEED + 1)  # noqa: S311 - a repeatable corpus
+    cases: list[dict[str, Any]] = [
+        {
+            "quality": _quality(rng),
+            "weights": {p: rng.choice([0.0, rng.uniform(0, 1), rng.uniform(0, 100)])
+                        for p in ps.SCORE_PARTS},
+            "sugar": None,
+            "sat": None,
+            "levels": None,
+        }
+        for _ in range(20_000)
+    ]  # fmt: skip
+    assert _our_scores(cases) == _ts_scores(cases)
