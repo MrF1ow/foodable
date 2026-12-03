@@ -673,10 +673,6 @@ async def household_score_default(tx: Tx, household_id: str) -> object:
 #   list_grocery_stores      kitchen (stores)     db/settings.ts listStores    P11
 #   household_food_names     kitchen and recipes  mcp/shared.ts                P11, P12
 #                                                 householdFoodNames
-#   meal_totals              nutrition (meals)    db/nutrition.ts              P10
-#                                                 getMealsByDate + sumMeals
-#   goals_for_date           nutrition (goals)    db/nutrition.ts              P10
-#                                                 getGoalsForDate
 
 
 async def list_stock_rows(tx: Tx, household_id: str) -> list[dict[str, Any]]:
@@ -732,89 +728,3 @@ async def household_food_names(tx: Tx, household_id: str) -> list[str]:
             (household_id, household_id),
         )
     return [str(r["display_name"]) for r in found]
-
-
-DAILY_GOAL_FIELDS = (
-    "daily_calories",
-    "daily_protein_g",
-    "daily_carbs_g",
-    "daily_fat_g",
-    "daily_fiber_g",
-    "daily_sugar_g",
-    "daily_alcohol_g",
-    "daily_caffeine_mg",
-    "daily_water_ml",
-)
-MEAL_TOTAL_FIELDS = (
-    "calories",
-    "protein_g",
-    "carbs_g",
-    "fat_g",
-    "fiber_g",
-    "sugar_g",
-    "alcohol_g",
-    "caffeine_mg",
-)
-
-
-async def meal_totals(
-    tx: Tx, user_id: str, start_iso: str, end_iso: str
-) -> dict[str, float]:
-    """``sumMeals(getMealsByDate(...))``: a person's meals logged in ``[start, end)``
-    summed oldest first, as TS adds them (floats summed in another order differ in
-    the last bit); a null adds nothing. Owner: nutrition. Moves in P10."""
-    with failing_as("get meals"):
-        found = await tx.rows(
-            "select calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, alcohol_g, "
-            "caffeine_mg from public.meals where user_id = %s and logged_at >= %s "
-            "and logged_at < %s order by logged_at asc",
-            (user_id, start_iso, end_iso),
-        )
-    totals: dict[str, float] = dict.fromkeys(MEAL_TOTAL_FIELDS, 0.0)
-    for row in found:
-        for key in MEAL_TOTAL_FIELDS:
-            value = row[key]
-            if value is not None:
-                totals[key] += float(value)
-    return totals
-
-
-async def goals_for_date(
-    tx: Tx, user_id: str, date: str
-) -> dict[str, float | None] | None:
-    """``getGoalsForDate``'s daily targets (``goalsForDate``): the standing goals
-    with the day's override laid over them field by field, or ``None`` with
-    neither. Owner: nutrition (goals). Moves in P10."""
-    with failing_as("get goals"):
-        defaults = await tx.maybe_one(
-            "select daily_calories, daily_protein_g, daily_carbs_g, daily_fat_g, "
-            "daily_fiber_g, daily_sugar_g, daily_alcohol_g, daily_caffeine_mg, "
-            "daily_water_ml from public.nutrition_goals where user_id = %s",
-            (user_id,),
-            "get goals",
-        )
-    with failing_as("get goal day"):
-        override = await tx.maybe_one(
-            "select daily_calories, daily_protein_g, daily_carbs_g, daily_fat_g, "
-            "daily_fiber_g, daily_sugar_g, daily_alcohol_g, daily_caffeine_mg, "
-            "daily_water_ml from public.nutrition_goal_days where user_id = %s and date = %s::date",
-            (user_id, date),
-            "get goal day",
-        )
-
-    def num(value: object) -> float | None:
-        return None if value is None else float(value)  # pyright: ignore[reportArgumentType]
-
-    if override is None:
-        if defaults is None:
-            return None
-        return {f: num(defaults[f]) for f in DAILY_GOAL_FIELDS}
-    resolved = {
-        f: num(override[f])
-        if override[f] is not None
-        else num(defaults and defaults[f])
-        for f in DAILY_GOAL_FIELDS
-    }
-    if defaults is None and all(v is None for v in resolved.values()):
-        return None
-    return resolved

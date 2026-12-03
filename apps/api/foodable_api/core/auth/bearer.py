@@ -127,6 +127,18 @@ async def _widgets_enabled(user_id: str) -> bool:
     return True if value is None else bool(value)
 
 
+async def _has_goals(user_id: str) -> bool:
+    """``getNutritionGoals(userId) !== null``: whether the person has standing goals,
+    which links log_meal and update_meal to the meal-logged card."""
+    async with run(SystemActor()) as tx:
+        row = await tx.maybe_one(
+            "select 1 as found from public.nutrition_goals where user_id = %s",
+            (user_id,),
+            "get goals",
+        )
+    return row is not None
+
+
 async def bearer_viewer(request: Request) -> McpViewer:
     """The ``/mcp`` viewer for a request's bearer (``core/mcp.py``).
 
@@ -135,8 +147,7 @@ async def bearer_viewer(request: Request) -> McpViewer:
     tools act for (the actor and the OAuth app's name), the token kind, the api-scope
     flags of the household, and the person's widget setting. As ``buildMcpServer``
     has it, the household token has widgets on and counts as having goals (it has no
-    single member to read them for); a person's goals arrive with the goals port
-    (P10).
+    single member to read them for); a person has goals once they set standing ones.
     """
     token = bearer_token(request)
     if not token:
@@ -158,6 +169,7 @@ async def bearer_viewer(request: Request) -> McpViewer:
         kind="user",
         flags=await _api_flags(actor.household_id),
         widgets=await _widgets_enabled(lookup.user_id),
+        goals=await _has_goals(lookup.user_id),
         actor=actor,
         client=lookup.client_name,
     )

@@ -206,7 +206,7 @@ async def test_create_app_installs_the_registry_s_hooks_in_its_order(
     auth_app(seeded)
     expected = [d.name for d in DOMAINS if d.person_removal is not None]
     assert [h.domain for h in person_removal.installed()] == expected
-    assert expected == ["profile", "water", "weight", "household"]
+    assert expected == ["profile", "water", "weight", "nutrition", "household"]
 
 
 async def test_the_p7_domains_rows_go_with_the_person_by_cascade(

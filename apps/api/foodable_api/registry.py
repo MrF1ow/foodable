@@ -11,8 +11,8 @@ I11). ``person_removal`` is the domain's part in removing a person
 (``core/person_removal.py``, Q74): its ``before_lock`` stages run in this list's
 order and its deletes in ``REMOVAL_ORDER`` (TS's), in one transaction. A table TS's
 ``deleteAllUserData`` deletes by name gets a step, even when it would cascade (water,
-weight, the profile, and the goals, in the household's hook until the nutrition
-domain gives its own, P10), so both servers lock the person's rows in one order; the
+weight, the profile, the meals, and the goals, in the household's hook in TS's
+slot), so both servers lock the person's rows in one order; the
 rest (rules, settings) go with the ``users`` row by their ``on delete cascade`` key.
 """
 
@@ -27,9 +27,13 @@ from foodable_api.core.person_removal import PersonRemoval, person_rows
 from foodable_api.domains.flags.routes import router as flags_router
 from foodable_api.domains.foods import tools as foods_tools
 from foodable_api.domains.foods.routes import router as foods_router
+from foodable_api.domains.goals import tools as goals_tools
+from foodable_api.domains.goals.routes import router as goals_router
 from foodable_api.domains.household import service as household_service
 from foodable_api.domains.household import tools as household_tools
 from foodable_api.domains.household.routes import router as household_router
+from foodable_api.domains.nutrition import tools as nutrition_tools
+from foodable_api.domains.nutrition.routes import router as nutrition_router
 from foodable_api.domains.profile import tools as profile_tools
 from foodable_api.domains.profile.routes import router as profile_router
 from foodable_api.domains.rules import tools as rules_tools
@@ -84,6 +88,13 @@ DOMAINS: list[Domain] = [
         ),
     ),
     Domain(name="foods", router=foods_router, register_tools=foods_tools.register),
+    Domain(
+        name="nutrition",
+        router=nutrition_router,
+        register_tools=nutrition_tools.register,
+        person_removal=PersonRemoval(deletes=(person_rows("meals", "delete meals"),)),
+    ),
+    Domain(name="goals", router=goals_router, register_tools=goals_tools.register),
     Domain(
         name="household",
         router=household_router,

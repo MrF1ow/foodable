@@ -49,6 +49,7 @@ from foodable_api.core.clock import PARITY_IDS_ENV, PARITY_NOW_ENV, PARITY_RUN_E
 from foodable_api.core.config import Settings
 from foodable_api.core.db import Pools
 from foodable_api.core.flags import CACHE
+from foodable_api.core.js_number import js_json as js_values
 from foodable_api.main import create_app
 from foodable_api.migrate.runner import migrate
 from foodable_api.registry import Domain
@@ -395,7 +396,9 @@ class Snapshotter:
             "select public.parity_snapshot(%s)", (list(EXCLUDED),)
         ).fetchone()
         assert row is not None
-        data = cast(dict[str, list[Row]], row[0])
+        # As the TS recorder's JSON.parse reads them: a whole number is an int, so
+        # numeric(6, 2)'s 150.00 is the golden's 150, not 150.0.
+        data = cast(dict[str, list[Row]], js_values(row[0]))
         out: Snapshot = {}
         for table, rows in data.items():
             cols = self._keys.get(table)

@@ -51,7 +51,9 @@ from foodable_api.core.quantity import (
 )
 from foodable_api.domains.foods import repository as repo
 from foodable_api.domains.foods.repository import FoodsStore
+from foodable_api.domains.goals import service as goals_service
 from foodable_api.domains.household import repository as household_repo
+from foodable_api.domains.nutrition import service as nutrition
 from foodable_api.domains.profile import service as profile
 from foodable_api.domains.rules import repository as rules_repo
 from foodable_api.domains.rules.service import ALLERGEN_OTHER, NAMED_ALLERGENS
@@ -1405,6 +1407,110 @@ async def similar_foods_for_new_name(
         trimmed, foods, aliases, kind=kind, branded=branded, keep_resolved=True
     )
     return [SimilarEntry(trimmed, candidates)] if candidates else []
+
+
+def store_of(tx: Tx) -> FoodsStore:
+    """The catalog store bound to ``tx``, for another domain's flow that resolves
+    foods inside its own transaction (a meal's items)."""
+    return FoodsStore(tx)
+
+
+async def find_manual_food(
+    store: FoodsStore, household_id: str, kind: FoodKind, name: str
+) -> Food | None:
+    """``findManualFood``: the food ``find_or_create_manual_food`` would return
+    without creating one."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        return None
+    existing = await _existing_by_name_or_alias(
+        store, household_id, kind, normalize_food_name(trimmed)
+    )
+    if existing is not None:
+        return existing
+    return await _find_by_loose_key(store, household_id, kind, trimmed)
+
+
+async def find_or_create_manual_food(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    on_similar: Literal["ask", "create"] = "create",
+) -> Food:
+    """``findOrCreateManualFood``: the household's food by that name (or alias, or
+    loose key), else a new one; with ``ask``, a name close to existing foods is
+    refused with ``SimilarFoodsError`` instead."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise FoodsInputError(
+            "Enter a supply name." if kind == "supply" else "Enter a food name."
+        )
+    found = await find_manual_food(store, household_id, kind, trimmed)
+    if found is not None:
+        return found
+    if on_similar == "ask":
+        entries = await similar_foods_for_names(store, household_id, kind, [trimmed])
+        if entries:
+            raise SimilarFoodsError(entries)
+    return await insert_food(store, new_food(household_id, kind, trimmed))
+
+
+def _manual_food_in_listed(
+    listed: Sequence[Food],
+    aliases: Mapping[str, Sequence[str]],
+    kind: FoodKind,
+    name: str,
+    plurals: bool,
+) -> Food | None:
+    """``findManualFoodInListed``: ``find_manual_food`` over a catalog already read."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        return None
+    normalized = normalize_food_name(trimmed)
+    for food in listed:
+        if (
+            food.kind == kind
+            and not food.archived_at
+            and food.normalized_name == normalized
+        ):
+            return food
+    for food in listed:
+        if food.kind != kind or food.archived_at:
+            continue
+        if any(normalize_food_name(a) == normalized for a in aliases.get(food.id, ())):
+            return food
+    matches = _loose_matches(listed, kind, trimmed, plurals)
+    if not matches:
+        return None
+    return copy_food(sorted(matches, key=_prefer_loose)[0])
+
+
+async def similar_foods_for_names(
+    store: FoodsStore, household_id: str, kind: FoodKind, names: Sequence[str]
+) -> list[SimilarEntry]:
+    """``similarFoodsForNames``: the names that would create a new food and have
+    similar ones in the catalog. Writes nothing."""
+    listed = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    plurals = await store.plurals_same_food(household_id)
+    seen: set[str] = set()
+    entries: list[SimilarEntry] = []
+    for raw in names:
+        trimmed = js_trim(raw)
+        if not trimmed:
+            continue
+        norm = normalize_food_name(trimmed)
+        if norm in seen:
+            continue
+        seen.add(norm)
+        if _manual_food_in_listed(listed, aliases, kind, trimmed, plurals):
+            continue
+        candidates = similar_foods(trimmed, listed, aliases, kind=kind)
+        if candidates:
+            entries.append(SimilarEntry(trimmed, candidates))
+    return entries
 
 
 # ---------------------------------------------------------------------------
@@ -3579,11 +3685,8 @@ async def _member_remaining(
     found = await profile.get_profile(actor, member_id)
     tz = profile.timezone_of(found) or "UTC"
     day = profile.today_in_tz(tz)
-    start = profile.js_iso(profile.from_ms(profile.zoned_day_start_utc(day, tz)))
-    end = profile.js_iso(profile.from_ms(profile.zoned_next_day_start_utc(day, tz)))
-    async with run(actor) as tx:
-        totals = await repo.meal_totals(tx, member_id, start, end)
-        goals = await repo.goals_for_date(tx, member_id, day)
+    totals = await nutrition.day_totals(actor, member_id, day, tz)
+    goals = await goals_service.goals_for_date(actor, member_id, day)
     show_alcohol = caller_shows_alcohol and profile.alcohol_enabled_of(found)
     return todays_remaining(goals, totals, show_alcohol)
 

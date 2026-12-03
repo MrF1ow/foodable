@@ -35,7 +35,7 @@ from foodable_api.core.guard import (
 )
 from foodable_api.core.mcp import current_caller
 from foodable_api.core.permissions import Denied, Target, can
-from foodable_api.core.zod import JSON_NULL, ZodString, coerces
+from foodable_api.core.zod import JSON_NULL, ZodString, coerces, optional_coerce
 
 NOT_A_MEMBER = "not a household member"
 OAUTH_USER_MISMATCH = "user_id must match the signed-in user"
@@ -71,8 +71,18 @@ class ToolArgs(BaseModel):
             for name, field in cls.model_fields.items()
             if name not in cls.NULLABLE and not coerces(field.metadata)
         }
+        # ``z.coerce.number().optional()`` reads null as ``Number(null)``, 0.
+        zero = {
+            (field.alias or name)
+            for name, field in cls.model_fields.items()
+            if name not in cls.NULLABLE and optional_coerce(field.annotation)
+        }
         return {
-            key: _NULL if value is None and key in refusing else value
+            key: 0
+            if value is None and key in zero
+            else _NULL
+            if value is None and key in refusing
+            else value
             for key, value in given.items()
         }
 

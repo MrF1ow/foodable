@@ -55,9 +55,11 @@ from psycopg.types.json import Jsonb
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
 from foodable_api.core.db import (
+    OpenTransactionError,
     Tx,
     advisory_xact_lock_shared,
     error_message,
+    in_transaction,
     run,
     top_level_only,
 )
@@ -1837,6 +1839,7 @@ async def run_destructive[T](
     *,
     target: str | None = None,
     others_action: str | None = None,
+    joins_open_run: bool = False,
 ) -> DestructiveRun[T]:
     """Runs a destructive write through the household's agent-action guard.
 
@@ -1846,12 +1849,25 @@ async def run_destructive[T](
     queues the household's event notifications; they are sent only after the guard's
     transaction has committed, so a write that is refused, raises or changes nothing
     sends none. It is refused inside an open ``run`` (``OpenTransactionError``): a
-    nested call would join that transaction and flush before it commits."""
-    top_level_only(
-        "run_destructive",
-        "the write and its record would join the caller's transaction, and the "
-        "notifications would go out before it commits.",
-    )
+    nested call would join that transaction and flush before it commits.
+
+    ``joins_open_run`` is the exception, for a tool whose guarded steps must commit
+    or roll back together (TS's ``inTransaction`` around ``runDestructive``): the
+    write and its record join the caller's open ``run`` and commit with it, and the
+    caller rolls them back by raising, for a ``Refused`` step too. Such a write may
+    not notify (``OpenTransactionError``): its events would go out before the
+    caller commits. A step that changed nothing still records nothing."""
+    if not joins_open_run:
+        top_level_only(
+            "run_destructive",
+            "the write and its record would join the caller's transaction, and the "
+            "notifications would go out before it commits.",
+        )
+    elif not in_transaction():
+        raise OpenTransactionError(
+            "run_destructive(joins_open_run=True) was called outside an open run(): "
+            "open the caller's run first."
+        )
     person = await acting_person(caller.actor)
     household_id = person.household_id
     if (
@@ -1883,6 +1899,12 @@ async def run_destructive[T](
 
     async def guarded(rec: SnapshotRecorder) -> DestructiveWrite[T]:
         done = await write(rec, household_id, queue.notify)
+        if joins_open_run and queue.held:
+            raise OpenTransactionError(
+                "run_destructive(joins_open_run=True): a write that joins the "
+                "caller's run may not queue notifications; they would go out "
+                "before the caller commits."
+            )
         # Raising rolls the transaction back: a call that changed nothing leaves no
         # entry behind.
         if not done.changed:

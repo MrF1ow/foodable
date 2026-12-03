@@ -2020,3 +2020,58 @@ def test_names_are_trimmed_as_typescript_trims_them(tmp_path: Path) -> None:
         for name in names
     ]
     assert api == ts["names"]
+
+
+class _RollbackError(Exception):
+    pass
+
+
+async def test_run_destructive_joining_the_caller_s_run_rolls_back_with_it(
+    kitchen: RealDb,
+) -> None:
+    """``joins_open_run``: two guarded steps in one caller transaction (TS's
+    ``inTransaction`` around ``runDestructive``) commit or roll back together, each
+    recorded as its own action."""
+    first, second = add_line(kitchen, "Apples"), add_line(kitchen, "Bread")
+    actor = UserActor(MEMBER_ID, HOUSEHOLD_ID)
+    caller = ToolCaller(actor, client="Claude")
+
+    async def delete_then_fail() -> None:
+        async with db.run(actor):
+            one = await run_destructive(
+                caller, "delete_grocery_line", deleting(first), joins_open_run=True
+            )
+            assert not one.refused
+            raise _RollbackError
+
+    with pytest.raises(_RollbackError):
+        await delete_then_fail()
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 2
+    assert kitchen.scalar("select count(*) from public.agent_actions") == 0
+
+    async with db.run(actor):
+        for line in (first, second):
+            done = await run_destructive(
+                caller, "delete_grocery_line", deleting(line), joins_open_run=True
+            )
+            assert not done.refused
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
+    assert kitchen.scalar("select count(*) from public.agent_actions") == 2
+
+
+async def test_run_destructive_joining_a_run_refuses_a_write_that_notifies(
+    kitchen: RealDb,
+) -> None:
+    """A joined step would send its notifications before the caller commits."""
+    line = add_line(kitchen)
+    actor = UserActor(MEMBER_ID, HOUSEHOLD_ID)
+    with pytest.raises(db.OpenTransactionError, match="notif"):
+        async with db.run(actor):
+            await run_destructive(
+                ToolCaller(actor, client="Claude"),
+                "delete_grocery_line",
+                deleting(line, events=1),
+                joins_open_run=True,
+            )
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 1
+    assert notification_count(kitchen) == 0

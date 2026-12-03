@@ -102,8 +102,9 @@ def wall_fields(
     ms: float, tz: str, method: str = "formatToParts"
 ) -> tuple[int, int, int, int, int, int]:
     """``(year, month, day, hour, minute, second)`` of the wall clock in ``tz`` at
-    time value ``ms``; ``method`` names the ``Intl`` call in the NaN error."""
-    if math.isnan(ms):
+    time value ``ms``; ``method`` names the ``Intl`` call in the NaN error. A time
+    value past +-8.64e15 is NaN too, as ``new Date(ms)`` clips it."""
+    if math.isnan(js_date.time_clip(ms)):
         raise IntlRangeError(f"date value is not finite in DateTimeFormat {method}()")
     seconds = math.floor(ms / 1000)
     year = js_date.fields(seconds * 1000.0)[0]

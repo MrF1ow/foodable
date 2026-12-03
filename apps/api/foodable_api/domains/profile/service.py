@@ -299,7 +299,7 @@ def parse_logged_at(raw: str | None, tz: str) -> ParsedLoggedAt | str:
     )
 
 
-def _failure_reason(reason: str, tz: str) -> str:
+def logged_at_failure_reason(reason: str, tz: str) -> str:
     if reason == "local_date_absent_in_zone":
         return f"that local date does not exist in timezone {tz}"
     return _FAILURES[reason]
@@ -319,7 +319,7 @@ def resolve_write_logged_at(
     if isinstance(parsed, str):
         raise LoggedAtError(
             f"logged_at is invalid ({js_string(raw)}): "
-            f"{_failure_reason(parsed, tz)}. {LOGGED_AT_FIX}",
+            f"{logged_at_failure_reason(parsed, tz)}. {LOGGED_AT_FIX}",
             False,
         )
     if parsed.from_bare_date and parsed.local_date is not None:

@@ -21,7 +21,8 @@ The issues a check raises are one pydantic error of type ``zod`` carrying them a
 
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, cast
+from types import UnionType
+from typing import Annotated, Any, TypeAliasType, Union, cast, get_args, get_origin
 
 from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
@@ -80,7 +81,7 @@ class CoerceNumber:
 
     def check(self, raw: Any) -> float | int:
         value = to_number(raw)
-        if (name := _non_finite(value)) is not None:
+        if (name := non_finite_name(value)) is not None:
             raise zod_error([f"Invalid input: expected number, received {name}"])
         issues: list[str] = []
         if self.int:
@@ -136,6 +137,23 @@ def coerces(metadata: list[Any]) -> bool:
     return any(isinstance(m, CoerceNumber) for m in metadata)
 
 
+def optional_coerce(annotation: Any) -> bool:
+    """Whether ``annotation`` is ``X | None`` with ``X`` a ``z.coerce`` number: zod's
+    ``z.coerce.number().optional()``, which reads a JSON ``null`` as 0 (only a left-out
+    argument is ``undefined``)."""
+    members = (
+        get_args(annotation) if get_origin(annotation) in (Union, UnionType) else ()
+    )
+    if type(None) not in members:
+        return False
+    for member in members:
+        while isinstance(member, TypeAliasType):
+            member = member.__value__
+        if get_origin(member) is Annotated and coerces(list(get_args(member)[1:])):
+            return True
+    return False
+
+
 def _boolean(value: Any) -> bool:
     if isinstance(value, bool):
         return value
@@ -160,7 +178,7 @@ type Boolean = Annotated[bool, _Boolean]
 """``z.boolean()``."""
 
 
-def _non_finite(value: float) -> str | None:
+def non_finite_name(value: float) -> str | None:
     """How zod names a non-finite number, or ``None`` for a finite one."""
     if value != value:
         return "NaN"
@@ -178,7 +196,7 @@ def _number(value: Any) -> float | int:
     # (which /mcp refuses as invalid JSON first, ``core/http``); an integer literal
     # beyond double range stays an int here and is Infinity to JSON.parse. z.number()
     # refuses them all.
-    if (name := _non_finite(to_number(value))) is not None:
+    if (name := non_finite_name(to_number(value))) is not None:
         raise zod_error([f"Invalid input: expected number, received {name}"])
     return value
 

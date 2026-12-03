@@ -1,0 +1,2802 @@
+"""A person's meals and what they add up to (``db/nutrition.ts``' meals half,
+``meal-write.ts``, ``domain/meals.ts``, ``domain/import.ts``, ``search.ts``, the
+nutrition tools and ``mcp/shared.ts``' meal helpers).
+
+**The one meal write path.** ``insert_meal`` is how every meal is written: by
+``log_meal``, by ``bulk_import_meals`` and the import widget's commit (through
+``run_import``), and by the kitchen (eat, cook) and recipe (log a portion) ports,
+which call it with a ``MealWrite`` built by ``meal_write_from_items``. A meal built
+from items keeps its items as write-time snapshots (``meal_items``) and its totals
+are their null-aware sum: null is unknown, never zero.
+
+Timestamps resolve through ``profile.parse_logged_at`` (``resolve_write_timestamp``
+for one meal, ``resolve_logged_at`` for an import row).
+"""
+
+import math
+import re
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any, Literal
+
+from fastmcp.tools.base import ToolResult
+from psycopg import errors as pg_errors
+
+from foodable_api.core import clock, js_date
+from foodable_api.core import insights as ins
+from foodable_api.core.actor import Actor
+from foodable_api.core.collation import locale_compare, sort_key
+from foodable_api.core.db import DatabaseError, Tx, run
+from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.guard import (
+    DestructiveWrite,
+    Refused,
+    SnapshotRecorder,
+    ToolCaller,
+    run_destructive,
+    uncaptured_note,
+    with_undo,
+)
+from foodable_api.core.ids import new_id
+from foodable_api.core.js_number import math_round, number_to_string, string_to_number
+from foodable_api.core.js_text import JS_SPACE_RUN, js_length, js_trim, json_stringify
+from foodable_api.core.mcp import text_result
+from foodable_api.core.notify import Notify
+from foodable_api.core.quantity import (
+    Factors,
+    dimension_of,
+    is_quantity_unit,
+    nutrition_scale_amount,
+    to_grams,
+)
+from foodable_api.domains.foods import service as foods
+from foodable_api.domains.goals import service as goals
+from foodable_api.domains.nutrition import repository
+from foodable_api.domains.profile import service as profile
+from foodable_api.domains.water import service as water
+from foodable_api.domains.weight import service as weight
+
+type Row = dict[str, Any]
+type Alcohol = str | None
+"""The viewer's drink unit when they track alcohol, else None (shown nowhere)."""
+
+NUTRIENTS = repository.MEAL_TOTAL_FIELDS
+MAX_MEALS_PER_USER = 200_000
+
+
+def js(value: float | int) -> str:
+    """A number as a JS template literal prints it."""
+    return number_to_string(float(value))
+
+
+def r1(value: float) -> float:
+    """``Math.round(n * 10) / 10``."""
+    return math_round(value * 10) / 10
+
+
+def _text(text: str, structured: Any = None) -> ToolResult:
+    return text_result(text, structured)
+
+
+# ---------------------------------------------------------------------------
+# Who is looking (``buildMcpServer``'s per-request display settings)
+
+
+@dataclass(frozen=True, slots=True)
+class Display:
+    """The token owner's display settings: their drink unit when they track
+    alcohol, the nutrients they switched off, and whether widgets are on. The
+    household token tracks no alcohol, hides nothing and shows widgets."""
+
+    alcohol: Alcohol = None
+    hidden_nutrients: tuple[str, ...] = ()
+    widgets: bool = True
+
+
+async def display_for(actor: Actor) -> Display:
+    user_id = getattr(actor, "user_id", None)
+    if not isinstance(user_id, str):
+        return Display()
+    found = await profile.get_profile(actor, user_id)
+    alcohol = (
+        (profile.drink_unit_of(found) or "us")
+        if profile.alcohol_enabled_of(found)
+        else None
+    )
+    stored = found.get("hidden_nutrients") if found else None
+    hidden = tuple(
+        n
+        for n in profile.HIDEABLE_NUTRIENTS
+        if isinstance(stored, list) and n in stored
+    )
+    return Display(alcohol, hidden, profile.widgets_enabled_of(found))
+
+
+# ---------------------------------------------------------------------------
+# Totals and their display (``mcp/shared.ts``)
+
+
+def empty_totals() -> dict[str, float]:
+    return {**dict.fromkeys(NUTRIENTS, 0.0), "water_ml": 0}
+
+
+def sum_meals(meals: Iterable[Row]) -> dict[str, float]:
+    """``sumMeals``: oldest first, a null adds nothing."""
+    totals = empty_totals()
+    for m in meals:
+        for key in NUTRIENTS:
+            v = m.get(key)
+            if v is not None:
+                totals[key] += v
+    return totals
+
+
+def nutrient_presence(meals: Sequence[Row]) -> dict[str, bool]:
+    return {
+        k: ins.day_carries(meals, k)
+        for k in ("fiber_g", "sugar_g", "alcohol_g", "caffeine_mg")
+    }
+
+
+_ALL_RECORDED: dict[str, bool] = dict.fromkeys(
+    ("fiber_g", "sugar_g", "alcohol_g", "caffeine_mg"), True
+)
+
+
+def sum_water(entries: Iterable[Row]) -> int:
+    return sum(int(e["amount_ml"]) for e in entries)
+
+
+def meal_breakdown(
+    meals: Iterable[Row], date_tz: str | None, alcohol: Alcohol
+) -> list[dict[str, Any]]:
+    """``mealBreakdown``: each meal's figures for the widgets' macro rings."""
+
+    def g(m: Row, key: str) -> float:
+        return r1(m.get(key) or 0)
+
+    return [
+        {
+            "description": m["description"],
+            "meal_type": m.get("meal_type"),
+            "date": ins.date_in_tz(m["logged_at"], date_tz) if date_tz else None,
+            "calories": math_round(m.get("calories") or 0),
+            "protein_g": g(m, "protein_g"),
+            "carbs_g": g(m, "carbs_g"),
+            "fat_g": g(m, "fat_g"),
+            "fiber_g": g(m, "fiber_g"),
+            "sugar_g": g(m, "sugar_g"),
+            "alcohol_g": g(m, "alcohol_g") if alcohol else None,
+            "caffeine_mg": None
+            if m.get("caffeine_mg") is None
+            else r1(m["caffeine_mg"]),
+        }
+        for m in meals
+    ]
+
+
+def totals_payload_of(
+    totals: Mapping[str, float], alcohol: Alcohol, caffeine_recorded: bool
+) -> dict[str, Any]:
+    return {
+        "calories": math_round(totals["calories"]),
+        "protein_g": r1(totals["protein_g"]),
+        "carbs_g": r1(totals["carbs_g"]),
+        "fat_g": r1(totals["fat_g"]),
+        "fiber_g": r1(totals["fiber_g"]),
+        "sugar_g": r1(totals["sugar_g"]),
+        "alcohol_g": r1(totals["alcohol_g"]) if alcohol else None,
+        "caffeine_mg": r1(totals["caffeine_mg"]) if caffeine_recorded else None,
+        "water_ml": totals["water_ml"],
+    }
+
+
+def trends_day_payload_of(bucket: ins.DailyBucket, alcohol: Alcohol) -> dict[str, Any]:
+    totals = totals_payload_of(
+        {
+            **{k: bucket.value(k) for k in NUTRIENTS},
+            "water_ml": bucket.water_ml,
+        },
+        alcohol,
+        ins.day_carries(bucket.meals, "caffeine_mg"),
+    )
+    carries = {
+        k: ins.day_carries(bucket.meals, k) for k in ("fiber_g", "sugar_g", "alcohol_g")
+    }
+    return {
+        "date": bucket.date,
+        **totals,
+        "fiber_g": totals["fiber_g"] if carries["fiber_g"] else None,
+        "sugar_g": totals["sugar_g"] if carries["sugar_g"] else None,
+        "alcohol_g": None
+        if totals["alcohol_g"] is None
+        else totals["alcohol_g"]
+        if carries["alcohol_g"]
+        else None,
+    }
+
+
+def format_goal_line(
+    label: str,
+    unit: str,
+    actual: float,
+    target: float | None,
+    direction: goals.Direction = "floor",
+    actual_text: str | None = None,
+) -> str:
+    """``formatGoalLine``."""
+    rounded = r1(actual)
+    if target is None or not goals.has_active_target(target, direction):
+        return (
+            f"{label}: {actual_text if actual_text is not None else js(rounded) + unit}"
+        )
+    shown = actual_text if actual_text is not None else js(rounded)
+    delta = r1(target - actual)
+    if direction == "ceiling":
+        pct = f"{js(math_round(actual / target * 100))}%, " if target > 0 else ""
+        state = (
+            f"{js(abs(delta))}{unit} over"
+            if delta < 0
+            else "clear"
+            if target == 0
+            else "under"
+        )
+        return f"{label}: {shown} / {js(target)}{unit} limit ({pct}{state})"
+    pct = math_round(actual / target * 100)
+    delta_str = (
+        f"{js(delta)}{unit} to go" if delta > 0 else f"{js(abs(delta))}{unit} over"
+    )
+    return f"{label}: {shown} / {js(target)}{unit} ({js(pct)}%, {delta_str})"
+
+
+def _recorded_goal_line(
+    label: str,
+    unit: str,
+    actual: float,
+    target: float | None,
+    recorded: bool,
+    direction: goals.Direction,
+) -> str | None:
+    if recorded:
+        return format_goal_line(label, unit, actual, target, direction)
+    if target is None or not goals.has_active_target(target, direction):
+        return None
+    noun = "limit" if direction == "ceiling" else "target"
+    return f"{label}: not recorded / {js(target)}{unit} {noun}"
+
+
+def format_progress(
+    totals: Mapping[str, float],
+    day_goals: Mapping[str, Any] | None,
+    alcohol: Alcohol,
+    present: Mapping[str, bool] = _ALL_RECORDED,
+) -> str:
+    """``formatProgress``: the day's figures against its goals, line by line."""
+
+    def target(name: str) -> float | None:
+        return day_goals.get(name) if day_goals else None
+
+    lines: list[str | None] = [
+        format_goal_line(
+            "Calories", " kcal", totals["calories"], target("daily_calories")
+        ),
+        format_goal_line(
+            "Protein", "g", totals["protein_g"], target("daily_protein_g")
+        ),
+        format_goal_line("Carbs", "g", totals["carbs_g"], target("daily_carbs_g")),
+        format_goal_line("Fat", "g", totals["fat_g"], target("daily_fat_g")),
+        _recorded_goal_line(
+            "Fiber",
+            "g",
+            totals["fiber_g"],
+            target("daily_fiber_g"),
+            present["fiber_g"],
+            "floor",
+        ),
+        _recorded_goal_line(
+            "Sugar",
+            "g",
+            totals["sugar_g"],
+            target("daily_sugar_g"),
+            present["sugar_g"],
+            "ceiling",
+        ),
+    ]
+    if alcohol:
+        lines.append(
+            format_goal_line(
+                "Alcohol",
+                "g",
+                totals["alcohol_g"],
+                target("daily_alcohol_g"),
+                "ceiling",
+                goals.format_alcohol(totals["alcohol_g"], alcohol),
+            )
+        )
+    lines.append(
+        _recorded_goal_line(
+            "Caffeine",
+            " mg",
+            math_round(totals["caffeine_mg"]),
+            target("daily_caffeine_mg"),
+            present["caffeine_mg"],
+            "ceiling",
+        )
+    )
+    lines.append(
+        format_goal_line("Water", " ml", totals["water_ml"], target("daily_water_ml"))
+    )
+    return "\n".join(line for line in lines if line is not None)
+
+
+def range_averages(
+    per_day: Sequence[tuple[Sequence[Row], Mapping[str, float]]],
+) -> tuple[dict[str, float], dict[str, int]]:
+    """``rangeAverages``: per logged day; fiber, sugar, alcohol and caffeine over
+    only the days that record them."""
+    sums = empty_totals()
+    for _, totals in per_day:
+        for k in ("calories", "protein_g", "carbs_g", "fat_g", "water_ml"):
+            sums[k] += totals[k]
+    by_day = [meals for meals, _ in per_day]
+    covered = {
+        k: ins.covered_daily_average(by_day, k)
+        for k in ("fiber_g", "sugar_g", "alcohol_g", "caffeine_mg")
+    }
+    n = len(per_day) or 1
+    averages = {
+        "calories": sums["calories"] / n,
+        "protein_g": sums["protein_g"] / n,
+        "carbs_g": sums["carbs_g"] / n,
+        "fat_g": sums["fat_g"] / n,
+        **{k: (avg if avg is not None else 0.0) for k, (avg, _) in covered.items()},
+        "water_ml": math_round(sums["water_ml"] / n),
+    }
+    return averages, {k: days for k, (_, days) in covered.items()}
+
+
+def logged_day_average_note(logged_days: int, days_in_range: float) -> str:
+    if logged_days >= days_in_range:
+        return ""
+    return (
+        f"\n\n(Daily averages are per logged day — {logged_days} of the "
+        f"{js(days_in_range)} days in range. get_trends averages over all "
+        f"{js(days_in_range)} calendar days instead, so its daily figures will be "
+        "lower.)"
+    )
+
+
+def format_meal(meal: Mapping[str, Any], alcohol: Alcohol = None) -> str:
+    """``formatMeal``: the meal's lines, as every meal tool prints them."""
+
+    def item_line(item: Mapping[str, Any]) -> str:
+        portions, amount, unit = (
+            item.get("portions"),
+            item.get("amount"),
+            item.get("unit"),
+        )
+        if portions is not None:
+            qty: str | None = f"{js(portions)} portion{'' if portions == 1 else 's'}"
+        elif amount is not None and unit:
+            qty = f"{js(amount)} {unit}"
+        else:
+            qty = None
+        kcal = (
+            f" — {js(item['calories'])} kcal"
+            if item.get("calories") is not None
+            else ""
+        )
+        return f"Item: {item['label']}{f' ({qty})' if qty else ''}{kcal}"
+
+    def grams(key: str, label: str) -> str | None:
+        v = meal.get(key)
+        return f"{label}: {js(v)}g" if v is not None else None
+
+    parts: list[str | None] = [
+        foods.id_tag(str(meal["id"])).lstrip(),
+        f"Time: {meal['logged_at']}",
+        f"Type: {meal['meal_type']}" if meal.get("meal_type") else None,
+        f"Description: {meal['description']}",
+        f"Calories: {js(meal['calories'])}"
+        if meal.get("calories") is not None
+        else None,
+        grams("protein_g", "Protein"),
+        grams("carbs_g", "Carbs"),
+        grams("fat_g", "Fat"),
+        grams("fiber_g", "Fiber"),
+        grams("sugar_g", "Sugar"),
+        f"Alcohol: {goals.format_alcohol(meal['alcohol_g'], alcohol)}"
+        if alcohol and meal.get("alcohol_g") is not None
+        else None,
+        f"Caffeine: {goals.format_mg(meal['caffeine_mg'])}"
+        if meal.get("caffeine_mg") is not None
+        else None,
+        *(item_line(i) for i in _items(meal)),
+        f"Notes: {meal['notes']}" if meal.get("notes") else None,
+    ]
+    return "\n".join(p for p in parts if p)
+
+
+def missing_nutrient_note(meal: Mapping[str, Any]) -> str:
+    missing = [k for k in ("fiber_g", "sugar_g") if meal.get(k) is None]
+    if not missing:
+        return ""
+    return (
+        f"\n\n(Not recorded on this meal: {', '.join(missing)}. A missing value is "
+        "not a zero — it leaves the whole day out of that nutrient's totals, "
+        "averages and goal line. Estimate the value from the ingredients (0 where "
+        "the food genuinely has none) and fill it in with update_meal, id "
+        f"{meal['id']}.)"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Meals built from foods and recipes (``domain/meals.ts``, ``meal-write.ts``)
+
+
+class MealItemsError(ApiError):
+    """An item list that cannot become a meal, in the words the caller is told."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(Code.invalid_input, message)
+
+
+@dataclass(frozen=True, slots=True)
+class MealItemSpec:
+    """One item of a meal: a catalog food (``food_id``, or a ``name`` found or
+    created), or a recipe's ``portions``."""
+
+    food_id: str | None = None
+    recipe_id: str | None = None
+    name: str | None = None
+    amount: float | None = None
+    unit: str | None = None
+    portions: float | None = None
+    new_food: bool | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeMealSource:
+    """A recipe's figures for ``portions`` of it, as the recipes domain works them
+    out for the person whose meal it is (``macrosForPerson``)."""
+
+    recipe_id: str
+    name: str
+    nutrients: Mapping[str, float | None]
+    incomplete: bool
+
+
+type RecipePortion = Callable[
+    [Tx, str, str, float, str | None], Awaitable[RecipeMealSource | None]
+]
+"""``(tx, household_id, recipe_id, portions, for_user_id)``: the recipe's figures
+for those portions, or None for no such recipe; it raises ``MealItemsError`` for a
+draft that cannot be logged."""
+
+_recipe_portion: RecipePortion | None = None
+
+
+def install_recipe_portion(source: RecipePortion | None) -> None:
+    """The recipes domain plugs in how a recipe portion is worked out; until it does,
+    a recipe item is an unknown recipe."""
+    global _recipe_portion
+    _recipe_portion = source
+
+
+def _round_amount(amount: float) -> float:
+    return math_round(amount * 10) / 10
+
+
+def _empty_nutrients() -> dict[str, float | None]:
+    return dict.fromkeys(NUTRIENTS, None)
+
+
+def _scale_from_100(value: float | None, scale: float) -> float | None:
+    return None if value is None else _round_amount(value * (scale / 100))
+
+
+def _food_nutrients(food: foods.Food, scale: float | None) -> dict[str, float | None]:
+    if scale is None:
+        return _empty_nutrients()
+    return {k: _scale_from_100(getattr(food, k), scale) for k in NUTRIENTS}
+
+
+def _all_null(n: Mapping[str, float | None]) -> bool:
+    return all(n[k] is None for k in NUTRIENTS)
+
+
+def sum_item_nutrients(items: Iterable[Mapping[str, Any]]) -> dict[str, float | None]:
+    """``sumItemNutrients``: a nutrient is null only when every item's is."""
+    totals = _empty_nutrients()
+    for item in items:
+        for key in NUTRIENTS:
+            value = item[key]
+            if value is None:
+                continue
+            totals[key] = _round_amount((totals[key] or 0) + value)
+    return totals
+
+
+def _parse_positive(value: float | None, label: str) -> float | None:
+    if value is None:
+        return None
+    if not math.isfinite(value) or value <= 0:
+        raise MealItemsError(f"Enter a {label} greater than zero.")
+    return value
+
+
+def _factors(food: foods.Food | None) -> Factors | None:
+    if food is None:
+        return None
+    return Factors(food.grams_per_each, food.grams_per_ml, food.nutrition_basis)
+
+
+def _default_unit(food: foods.Food | None) -> str:
+    unit = (js_trim(food.default_unit) if food and food.default_unit else "") or "g"
+    if (
+        food is not None
+        and food.nutrition_basis == "100ml"
+        and is_quantity_unit(unit)
+        and dimension_of(unit) == "mass"
+    ):
+        return "ml"
+    return unit
+
+
+def _snapshot_food_item(
+    spec: MealItemSpec, food: foods.Food | None, sort_order: int
+) -> dict[str, Any]:
+    amount = _parse_positive(spec.amount, "amount")
+    unit = (js_trim(spec.unit) if spec.unit else "") or _default_unit(food)
+    grams = None if amount is None else to_grams(amount, unit, _factors(food))
+    scale = (
+        None if amount is None else nutrition_scale_amount(amount, unit, _factors(food))
+    )
+    nutrients = _food_nutrients(food, scale) if food else _empty_nutrients()
+    label = (
+        (js_trim(spec.name) if spec.name else "")
+        or (food.name if food else "")
+        or (f"{js(amount)} {unit}" if amount is not None else "Food")
+    )
+    unknown = food is None or scale is None or _all_null(nutrients)
+    return {
+        "food_id": food.id
+        if food
+        else (js_trim(spec.food_id) if spec.food_id else None),
+        "recipe_id": None,
+        "label": label,
+        "amount": amount,
+        "unit": unit,
+        "grams": grams,
+        "portions": None,
+        **nutrients,
+        "sort_order": sort_order,
+        "unknown": unknown,
+    }
+
+
+def _snapshot_recipe_item(
+    spec: MealItemSpec, source: RecipeMealSource, portions: float, sort_order: int
+) -> dict[str, Any]:
+    nutrients = {k: source.nutrients.get(k) for k in NUTRIENTS}
+    return {
+        "food_id": None,
+        "recipe_id": source.recipe_id,
+        "label": (js_trim(spec.name) if spec.name else "") or source.name,
+        "amount": None,
+        "unit": None,
+        "grams": None,
+        "portions": portions,
+        **nutrients,
+        "sort_order": sort_order,
+        "unknown": source.incomplete or _all_null(nutrients),
+    }
+
+
+def _unknown_item_label(
+    item: Mapping[str, Any], by_id: Mapping[str, foods.Food]
+) -> str:
+    food = by_id.get(item["food_id"]) if item.get("food_id") else None
+    unit = item.get("unit")
+    if (
+        food is not None
+        and food.nutrition_basis == "100ml"
+        and unit is not None
+        and is_quantity_unit(unit)
+        and dimension_of(unit) != "volume"
+        and not ((food.grams_per_ml or 0) > 0)
+    ):
+        return f"{item['label']} (a per-100 ml food: log it in ml, or set its grams per ml)"
+    return str(item["label"])
+
+
+def item_list_digest(specs: Sequence[MealItemSpec]) -> str:
+    """``itemListDigest``: ``JSON.stringify`` of the resolved items, so a retried
+    write of the same list lands on the same idempotency key."""
+
+    def value(v: float | None) -> str:
+        return json_stringify("") if v is None else number_to_string(float(v))
+
+    rows = [
+        "{"
+        f'"food_id":{json_stringify(js_trim(s.food_id) if s.food_id is not None else "")},'
+        f'"recipe_id":{json_stringify(js_trim(s.recipe_id) if s.recipe_id is not None else "")},'
+        f'"name":{json_stringify(js_trim(s.name or "").lower())},'
+        f'"amount":{value(s.amount)},'
+        f'"unit":{json_stringify(js_trim(s.unit or "").lower())},'
+        f'"portions":{value(s.portions)}'
+        "}"
+        for s in specs
+    ]
+    return "[" + ",".join(rows) + "]"
+
+
+def description_from_items(items: Iterable[Mapping[str, Any]]) -> str:
+    def one(item: Mapping[str, Any]) -> str:
+        portions = item.get("portions")
+        if portions is not None:
+            return (
+                f"{js(portions)} portion{'' if portions == 1 else 's'} {item['label']}"
+            )
+        if item.get("amount") is not None and item.get("unit"):
+            return f"{js(item['amount'])} {item['unit']} {item['label']}"
+        return str(item["label"])
+
+    return " + ".join(one(i) for i in items)
+
+
+@dataclass(frozen=True, slots=True)
+class ItemsWrite:
+    """``mealWriteFromItems``: what a meal built from items writes."""
+
+    totals: dict[str, float]
+    """The non-null totals (a null total is left out, as TS's ``?? undefined``)."""
+    items: list[dict[str, Any]]
+    item_digest: str
+    unknown_note: str
+    description: str
+
+
+async def meal_write_from_items(
+    actor: Actor,
+    household_id: str,
+    items: Sequence[MealItemSpec],
+    on_similar: Literal["ask", "create"] | None = None,
+    for_user_id: str | None = None,
+) -> ItemsWrite:
+    """Resolve each item through the catalog (a name finds or creates a manual
+    food), snapshot its nutrition now, and sum the totals. Raises
+    ``MealItemsError`` for a list that cannot be logged and
+    ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask`` and a name is close to
+    foods the household has.
+
+    Each catalog step commits on its own, as TS's autocommit foods store does: a
+    food created for a named item stays when a later item fails, so the next call
+    answers alike on both servers. The meal and its items are written later, in
+    one transaction of their own (``insert_meal``, ``update_meal``)."""
+    if (on_similar or "create") == "ask":
+        names = [
+            js_trim(s.name or "")
+            for s in items
+            if not js_trim(s.recipe_id or "")
+            and not js_trim(s.food_id or "")
+            and s.new_food is not True
+            and js_trim(s.name or "")
+        ]
+        if names:
+            async with run(actor) as tx:
+                entries = await foods.similar_foods_for_names(
+                    foods.store_of(tx), household_id, "food", names
+                )
+            if entries:
+                raise foods.SimilarFoodsError(entries)
+    resolved: list[MealItemSpec] = []
+    food_ids: list[str] = []
+    for spec in items:
+        recipe_id = js_trim(spec.recipe_id) if spec.recipe_id is not None else None
+        if recipe_id:
+            resolved.append(_with(spec, recipe_id=recipe_id))
+            continue
+        food_id = js_trim(spec.food_id) if spec.food_id is not None else None
+        if food_id:
+            try:
+                async with run(actor) as tx:
+                    food = await foods.find_food_by_id(
+                        foods.store_of(tx), household_id, food_id
+                    )
+            except foods.FoodsInputError as error:
+                raise MealItemsError(error.detail or "") from error
+            food_ids.append(food.id)
+            resolved.append(_with(spec, food_id=food.id, name=spec.name or food.name))
+            continue
+        name = js_trim(spec.name or "")
+        if not name:
+            raise MealItemsError("Each item needs a food, a recipe, or a name.")
+        async with run(actor) as tx:
+            food = await foods.find_or_create_manual_food(
+                foods.store_of(tx), household_id, "food", name, on_similar="create"
+            )
+        food_ids.append(food.id)
+        resolved.append(_with(spec, food_id=food.id, name=food.name))
+    async with run(actor) as tx:
+        effective = await foods.effective_foods_by_ids(
+            foods.store_of(tx), household_id, food_ids
+        )
+        by_id = {fid: eff.food for fid, eff in effective.items()}
+        snapshots: list[dict[str, Any]] = []
+        if not resolved:
+            raise MealItemsError("Add at least one food or recipe item.")
+        for index, spec in enumerate(resolved):
+            if spec.recipe_id:
+                portions = _parse_positive(spec.portions, "portion count") or 1.0
+                source = (
+                    await _recipe_portion(
+                        tx, household_id, spec.recipe_id, portions, for_user_id
+                    )
+                    if _recipe_portion is not None
+                    else None
+                )
+                if source is None:
+                    raise MealItemsError("Unknown recipe.")
+                snapshots.append(_snapshot_recipe_item(spec, source, portions, index))
+                continue
+            assert spec.food_id is not None  # noqa: S101
+            food = by_id.get(spec.food_id)
+            if food is None:
+                raise MealItemsError("Unknown food.")
+            snapshots.append(_snapshot_food_item(spec, food, index))
+    totals = sum_item_nutrients(snapshots)
+    unknown = [_unknown_item_label(s, by_id) for s in snapshots if s["unknown"]]
+    return ItemsWrite(
+        totals={k: v for k, v in totals.items() if v is not None},
+        items=[
+            {"household_id": household_id, **{k: s[k] for k in ITEM_FIELDS}}
+            for s in snapshots
+        ],
+        item_digest=item_list_digest(resolved),
+        unknown_note=f"\n\nNutrition unknown for: {', '.join(unknown)}."
+        if unknown
+        else "",
+        description=description_from_items(snapshots),
+    )
+
+
+ITEM_FIELDS = (
+    "food_id",
+    "recipe_id",
+    "label",
+    "amount",
+    "unit",
+    "grams",
+    "portions",
+    *NUTRIENTS,
+    "sort_order",
+)
+
+
+def _with(spec: MealItemSpec, **changes: Any) -> MealItemSpec:
+    return replace(spec, **changes)
+
+
+def caller_sent_totals(fields: Mapping[str, Any]) -> bool:
+    return any(fields.get(k) is not None for k in NUTRIENTS)
+
+
+COMPUTED_TOTALS_WARNING = (
+    "Item nutrition was computed from the food list; the calories and macros you "
+    "sent were ignored."
+)
+
+
+# ---------------------------------------------------------------------------
+# The meal log (``db/nutrition.ts``)
+
+
+@dataclass(slots=True)
+class MealWrite:
+    """``MealInput``: a meal to write. A nutrient left None is unknown."""
+
+    description: str
+    meal_type: str | None = None
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+    servings: float | None = None
+    logged_at: str | None = None
+    notes: str | None = None
+    idempotency_key: str | None = None
+    items: list[dict[str, Any]] | None = None
+    item_digest: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Inserted:
+    meal: Row
+    deduplicated: bool
+
+
+def _stored_integer(value: float | None) -> float | None:
+    """``toStoredInteger``: ``Math.round``. A total that overflowed to infinity
+    stays a float, so Postgres refuses it ("integer out of range") as it refuses
+    TS's, and nothing is written."""
+    if value is None:
+        return None
+    rounded = math_round(value)
+    return int(rounded) if math.isfinite(rounded) else rounded
+
+
+def _part(value: Any) -> str | float | None:
+    return value if value is None or isinstance(value, str) else float(value)
+
+
+def meal_idempotency_key(user_id: str, meal: MealWrite, logged_at: str) -> str:
+    """``mealIdempotencyKey``: the content's digest, so a replayed write finds the
+    first one (the parts and their order are frozen)."""
+    parts: list[str | float | None] = [
+        user_id,
+        meal.description,
+        meal.meal_type,
+        _part(meal.calories),
+        _part(meal.protein_g),
+        _part(meal.carbs_g),
+        _part(meal.fat_g),
+        meal.notes,
+        logged_at,
+    ]
+    if meal.item_digest:
+        parts.append(meal.item_digest)
+    return water.derive_idempotency_key(parts)
+
+
+async def insert_meal(actor: Actor, user_id: str, write: MealWrite) -> Inserted:
+    """``insertMeal``: write the meal (and its items) unless its idempotency key
+    already wrote one, which is then returned as ``deduplicated``."""
+    meal = replace(write, calories=_stored_integer(write.calories))
+    logged_at = (
+        meal.logged_at if meal.logged_at is not None else profile.js_iso(clock.now())
+    )
+    key = (
+        meal.idempotency_key
+        if meal.idempotency_key is not None
+        else meal_idempotency_key(user_id, meal, logged_at)
+    )
+    async with run(actor) as tx:
+        existing = await repository.by_key(tx, user_id, key)
+        if existing is not None:
+            existing["items"] = await repository.items_of(tx, user_id, [existing["id"]])
+            return Inserted(existing, True)
+        row = {
+            "id": new_id(),
+            "user_id": user_id,
+            "description": weight.decode_escape_sequences(meal.description),
+            "meal_type": meal.meal_type,
+            **{k: getattr(meal, k) for k in NUTRIENTS},
+            "servings": math_round(meal.servings * 100) / 100
+            if meal.servings is not None and not write.items
+            else None,
+            "logged_at": logged_at,
+            "notes": weight.decode_escape_sequences(meal.notes)
+            if meal.notes is not None
+            else None,
+            "idempotency_key": key,
+        }
+        try:
+            async with tx.connection.transaction():
+                saved = await repository.insert(tx, row)
+        except DatabaseError as error:
+            if not isinstance(error.__cause__, pg_errors.UniqueViolation):
+                raise
+            raced = await repository.by_key(tx, user_id, key, "resolve idempotent meal")
+            if raced is None:
+                raise
+            raced["items"] = await repository.items_of(tx, user_id, [raced["id"]])
+            return Inserted(raced, True)
+        if write.items:
+            saved["items"] = await repository.replace_items(
+                tx, user_id, saved["id"], write.items, new_id
+            )
+        return Inserted(saved, False)
+
+
+_UNSET: Any = object()
+
+
+@dataclass(slots=True)
+class MealPatch:
+    """``Partial<MealInput>``: only the fields set (not ``_UNSET``) change."""
+
+    description: Any = _UNSET
+    meal_type: Any = _UNSET
+    calories: Any = _UNSET
+    protein_g: Any = _UNSET
+    carbs_g: Any = _UNSET
+    fat_g: Any = _UNSET
+    fiber_g: Any = _UNSET
+    sugar_g: Any = _UNSET
+    alcohol_g: Any = _UNSET
+    caffeine_mg: Any = _UNSET
+    servings: Any = _UNSET
+    logged_at: Any = _UNSET
+    notes: Any = _UNSET
+    items: Any = _UNSET
+    item_digest: Any = _UNSET
+
+    def given(self, name: str) -> bool:
+        return getattr(self, name) is not _UNSET
+
+    def get(self, name: str) -> Any:
+        value = getattr(self, name)
+        return None if value is _UNSET else value
+
+
+def _updated_key(user_id: str, existing: Row, patch: MealPatch) -> str | None:
+    """``updatedMealIdempotencyKey``: a server-derived key follows the content."""
+    if not str(existing.get("idempotency_key") or "").startswith("auto:"):
+        return None
+
+    def kept(name: str) -> Any:
+        return patch.get(name) if patch.given(name) else existing.get(name)
+
+    calories = (
+        _stored_integer(patch.get("calories"))
+        if patch.given("calories")
+        else existing.get("calories")
+    )
+
+    def either(name: str) -> Any:
+        given = patch.get(name)
+        return given if given is not None else existing.get(name)
+
+    merged = MealWrite(
+        description=either("description"),
+        meal_type=either("meal_type"),
+        calories=calories,
+        protein_g=kept("protein_g"),
+        carbs_g=kept("carbs_g"),
+        fat_g=kept("fat_g"),
+        notes=either("notes"),
+        item_digest=patch.get("item_digest"),
+    )
+    logged_at = (
+        patch.get("logged_at")
+        if patch.get("logged_at") is not None
+        else profile.js_iso(profile.parse_instant(existing["logged_at"]))
+    )
+    return meal_idempotency_key(user_id, merged, logged_at)
+
+
+async def update_meal(
+    actor: Actor, user_id: str, meal_id: str, patch: MealPatch
+) -> Row:
+    """``updateMeal``: change the given fields; items given replace the meal's."""
+    async with run(actor) as tx:
+        existing = await repository.by_id(tx, user_id, meal_id, "update meal")
+        if existing is None:
+            raise ApiError(Code.not_found, "Failed to update meal: meal not found")
+        update: dict[str, Any] = {}
+        if patch.given("description"):
+            update["description"] = weight.decode_escape_sequences(patch.description)
+        if patch.given("meal_type"):
+            update["meal_type"] = patch.meal_type
+        if patch.given("calories"):
+            update["calories"] = _stored_integer(patch.calories)
+        for key in NUTRIENTS[1:]:
+            if patch.given(key):
+                update[key] = getattr(patch, key)
+        if patch.given("logged_at"):
+            update["logged_at"] = patch.logged_at
+        if patch.given("notes"):
+            update["notes"] = (
+                weight.decode_escape_sequences(patch.notes)
+                if patch.notes is not None
+                else None
+            )
+        if patch.given("servings"):
+            update["servings"] = (
+                None
+                if patch.servings is None
+                else math_round(patch.servings * 100) / 100
+            )
+        elif existing.get("servings") is not None and (
+            patch.given("items") or any(patch.given(k) for k in NUTRIENTS)
+        ):
+            update["servings"] = None
+        new_key = _updated_key(user_id, existing, patch)
+        if new_key is not None:
+            update["idempotency_key"] = new_key
+        saved = (
+            await repository.update(tx, user_id, meal_id, update)
+            if update
+            else existing
+        )
+        if patch.get("items") is not None:
+            saved["items"] = await repository.replace_items(
+                tx, user_id, saved["id"], patch.items, new_id
+            )
+        else:
+            saved["items"] = await repository.items_of(tx, user_id, [saved["id"]])
+        return saved
+
+
+@dataclass(frozen=True, slots=True)
+class Logged:
+    """A meal written by ``log_meal`` or ``edit_meal``; ``notes`` are what the
+    caller is told about the figures (each starts with a blank line)."""
+
+    meal: Row
+    deduplicated: bool
+    notes: list[str]
+
+
+def _item_notes(fields: Mapping[str, Any], computed: ItemsWrite) -> list[str]:
+    notes: list[str] = []
+    if caller_sent_totals(fields):
+        notes.append(f"\n\n{COMPUTED_TOTALS_WARNING}")
+    if computed.unknown_note:
+        notes.append(computed.unknown_note)
+    return notes
+
+
+async def log_meal(
+    actor: Actor,
+    user_id: str,
+    write: MealWrite,
+    items: Sequence[MealItemSpec] | None,
+    household_id_of: Callable[[], Awaitable[str]],
+    on_similar: Literal["ask", "create"] = "ask",
+) -> Logged:
+    """Log a meal: free text as given, or built from ``items`` (foods and recipe
+    portions), whose snapshot totals replace any figures in ``write``. The one
+    write path behind ``log_meal``, the web's log sheet and the kitchen and recipe
+    domains. ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask`` and a named
+    item is close to a catalog food."""
+    notes: list[str] = []
+    if items:
+        computed = await meal_write_from_items(
+            actor, await household_id_of(), items, on_similar, user_id
+        )
+        notes = _item_notes({k: getattr(write, k) for k in NUTRIENTS}, computed)
+        write = MealWrite(
+            description=write.description,
+            meal_type=write.meal_type,
+            notes=write.notes,
+            idempotency_key=write.idempotency_key,
+            logged_at=write.logged_at,
+            **computed.totals,
+            items=computed.items,
+            item_digest=computed.item_digest,
+        )
+    inserted = await insert_meal(actor, user_id, write)
+    return Logged(inserted.meal, inserted.deduplicated, notes)
+
+
+async def edit_meal(
+    actor: Actor,
+    user_id: str,
+    meal_id: str,
+    given: Mapping[str, Any],
+    items: Sequence[MealItemSpec] | None,
+    household_id_of: Callable[[], Awaitable[str]],
+) -> Logged:
+    """Change the fields in ``given``; with ``items``, the meal's items and totals
+    are rebuilt from them (``update_meal``'s path)."""
+    patch = dict(given)
+    notes: list[str] = []
+    if items:
+        computed = await meal_write_from_items(
+            actor, await household_id_of(), items, None, user_id
+        )
+        notes = _item_notes(given, computed)
+        patch = {
+            **patch,
+            "description": given["description"]
+            if given.get("description") is not None
+            else computed.description,
+            **computed.totals,
+            "items": computed.items,
+            "item_digest": computed.item_digest,
+        }
+    meal = await update_meal(actor, user_id, meal_id, MealPatch(**patch))
+    return Logged(meal, False, notes)
+
+
+async def get_meal(actor: Actor, user_id: str, meal_id: str) -> Row | None:
+    """``getMealById``: the meal with its items, or None."""
+    async with run(actor) as tx:
+        meal = await repository.by_id(tx, user_id, meal_id)
+    if meal is None:
+        return None
+    async with run(actor) as tx:
+        return (await repository.attach_items(tx, user_id, [meal]))[0]
+
+
+async def delete_meal(actor: Actor, user_id: str, meal_id: str) -> bool:
+    async with run(actor) as tx:
+        return await repository.delete(tx, user_id, meal_id)
+
+
+def _window(start: str, end: str, tz: str) -> tuple[str, str]:
+    lower = profile.js_iso(profile.zoned_day_start_utc(start, tz))
+    upper = profile.js_iso(profile.zoned_next_day_start_utc(end, tz))
+    return lower, upper
+
+
+async def meals_between(
+    actor: Actor, user_id: str, start: str, end: str, tz: str, *, items: bool = True
+) -> list[Row]:
+    """``getMealsInRange``: the meals from the start of local day ``start`` to the
+    end of ``end``, oldest first, with their items."""
+    lower, upper = _window(start, end, tz)
+    async with run(actor) as tx:
+        meals = await repository.in_window(tx, user_id, lower, upper)
+    if not items:
+        return meals
+    async with run(actor) as tx:
+        return await repository.attach_items(tx, user_id, meals)
+
+
+def days_of(meals: Sequence[Row], tz: str) -> list[dict[str, Any]]:
+    """Each local day with a meal: its count and totals, oldest first; a nutrient
+    no meal of the day recorded is None, not zero (the web's day sheet)."""
+    by_day: dict[str, list[Row]] = {}
+    for meal in meals:
+        by_day.setdefault(ins.date_in_tz(meal["logged_at"], tz), []).append(meal)
+    out: list[dict[str, Any]] = []
+    for day, day_meals in by_day.items():
+        totals: dict[str, Any] = dict(sum_meals(day_meals))
+        for key, carried in nutrient_presence(day_meals).items():
+            if not carried:
+                totals[key] = None
+        out.append({"date": day, "meal_count": len(day_meals), **totals})
+    return out
+
+
+async def day_totals(
+    actor: Actor, user_id: str, date: str, tz: str
+) -> dict[str, float]:
+    """``sumMeals(getMealsByDate(...))``: the day's meal totals, oldest first, a null
+    adding nothing (``water_ml`` is 0)."""
+    lower, upper = _window(date, date, tz)
+    async with run(actor) as tx:
+        rows = await repository.totals_in_window(tx, user_id, lower, upper)
+    return sum_meals(rows)
+
+
+async def count_meals(actor: Actor, user_id: str) -> int:
+    async with run(actor) as tx:
+        return await repository.count(tx, user_id)
+
+
+def tokenize_query(query: str) -> list[str]:
+    return [t for t in JS_SPACE_RUN.split(query.lower()) if t][:5]
+
+
+async def search_meals(
+    actor: Actor, user_id: str, queries: Sequence[str], limit: int, since_iso: str
+) -> list[Row]:
+    """``searchMeals``: meals whose description or notes hold every word of one of
+    the queries, newest first."""
+    tokenized = [t for t in (tokenize_query(q) for q in queries) if t]
+    if not tokenized:
+        return []
+    merged: list[Row] = []
+    seen: set[str] = set()
+    async with run(actor) as tx:
+        for tokens in tokenized:
+            for column in ("description", "notes"):
+                for meal in await repository.search(
+                    tx, user_id, tokens, column, limit, since_iso
+                ):
+                    if meal["id"] not in seen:
+                        seen.add(meal["id"])
+                        merged.append(meal)
+    # Newest first, ties in the order found (a stable sort, as JS's).
+    # ``localeCompare``: ICU orders '.' before '+', so a fractional second sorts
+    # after the whole second it starts, unlike a code-unit compare.
+    merged.sort(key=lambda m: sort_key(str(m["logged_at"])), reverse=True)
+    async with run(actor) as tx:
+        return await repository.attach_items(tx, user_id, merged[:limit])
+
+
+# ---------------------------------------------------------------------------
+# search_meals' answer (``search.ts``)
+
+
+def _normalize_description(description: str) -> str:
+    text = JS_SPACE_RUN.sub(" ", js_trim(description.lower()))
+    return re.sub(r"[.,!]+$", "", text)
+
+
+def _median(values: list[float]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    return (
+        ordered[mid] if len(ordered) % 2 == 1 else (ordered[mid - 1] + ordered[mid]) / 2
+    )
+
+
+def _median_of(
+    meals: Sequence[Row], key: str, rounding: Callable[[float], float]
+) -> float | None:
+    m = _median([v for v in (meal.get(key) for meal in meals) if v is not None])
+    return None if m is None else rounding(m)
+
+
+def _items(meal: Mapping[str, Any]) -> list[Row]:
+    items: list[Row] | None = meal.get("items")
+    return items or []
+
+
+def _variation_key(meal: Row) -> str:
+    items = _items(meal)
+    with_food = [i["food_id"] for i in items if i.get("food_id")]
+    if with_food and len(with_food) == len(items):
+        return "foods:" + "\0".join(sorted(set(with_food)))
+    return "text:" + _normalize_description(meal["description"])
+
+
+@dataclass(slots=True)
+class _Variation:
+    label: str
+    count: int
+    last_logged_at: str
+    typical: dict[str, float | None] = field(default_factory=dict[str, float | None])
+
+
+def _variations(meals: Sequence[Row]) -> list[_Variation]:
+    groups: dict[str, list[Row]] = {}
+    for meal in meals:
+        groups.setdefault(_variation_key(meal), []).append(meal)
+    out: list[_Variation] = []
+    for group in groups.values():
+        newest = group[0]
+        for b in group[1:]:
+            if locale_compare(str(b["logged_at"]), str(newest["logged_at"])) > 0:
+                newest = b
+        typical = {
+            "calories": _median_of(group, "calories", math_round),
+            "protein_g": _median_of(group, "protein_g", r1),
+            "carbs_g": _median_of(group, "carbs_g", r1),
+            "fat_g": _median_of(group, "fat_g", r1),
+            "fiber_g": _median_of(group, "fiber_g", r1),
+            "sugar_g": _median_of(group, "sugar_g", r1),
+            "caffeine_mg": _median_of(group, "caffeine_mg", math_round),
+        }
+        out.append(
+            _Variation(
+                newest["description"], len(group), str(newest["logged_at"]), typical
+            )
+        )
+    # Most logged first, then the most recently logged (stable sorts).
+    out.sort(key=lambda v: sort_key(v.last_logged_at), reverse=True)
+    out.sort(key=lambda v: v.count, reverse=True)
+    return out
+
+
+def _format_variation(v: _Variation, index: int, tz: str) -> str:
+    parts = [
+        f"{index + 1}. {v.label} — logged {v.count}×, last on "  # noqa: RUF001
+        f"{ins.date_in_tz(v.last_logged_at, tz)}"
+    ]
+    t = v.typical
+    named = [
+        ("protein_g", "g protein"),
+        ("carbs_g", "g carbs"),
+        ("fat_g", "g fat"),
+        ("fiber_g", "g fiber"),
+        ("sugar_g", "g sugar"),
+        ("caffeine_mg", " mg caffeine"),
+    ]
+    macros = [f"{js(t[k])}{label}" for k, label in named if t[k] is not None]  # type: ignore[arg-type]
+    if t["calories"] is not None:
+        tail = f" ({', '.join(macros)})" if macros else ""
+        parts.append(f"typically ~{js(t['calories'])} kcal{tail}")
+    elif macros:
+        parts.append(f"typically {', '.join(macros)}, no calorie figure logged")
+    else:
+        parts.append("(no macros logged)")
+    return ", ".join(parts)
+
+
+def _format_recent(meal: Row, tz: str) -> str:
+    kind = f" {meal['meal_type']}" if meal.get("meal_type") else ""
+    kcal = f" — {js(meal['calories'])} kcal" if meal.get("calories") is not None else ""
+    return (
+        f"- {ins.date_in_tz(meal['logged_at'], tz)}{kind}: {meal['description']}"
+        f"{kcal} [id: {meal['id']}]"
+    )
+
+
+def format_meal_search_results(
+    meals: Sequence[Row], queries: Sequence[str], tz: str
+) -> str:
+    label = " / ".join(f'"{q}"' for q in queries)
+    variations = _variations(meals)
+    shown = variations[:10]
+    hidden = len(variations) - len(shown)
+    more = (
+        [f"(…and {hidden} more variation{'' if hidden == 1 else 's'})"]
+        if hidden > 0
+        else []
+    )
+    sections = [
+        f"Found {len(meals)} past meal{'' if len(meals) == 1 else 's'} matching {label}.",
+        "\n".join(
+            [
+                "Variations (by frequency):",
+                *(_format_variation(v, i, tz) for i, v in enumerate(shown)),
+                *more,
+            ]
+        ),
+        "\n".join(
+            [
+                "Most recent matching entries:",
+                *(_format_recent(m, tz) for m in meals[:5]),
+            ]
+        ),
+        "When logging from a photo, present these variations to the user as options "
+        "before logging. Reuse the figures above for a repeat of the same meal — and "
+        "where a variation shows no fiber or sugar, that is missing data rather than "
+        "a zero, so estimate those two when you log the repeat instead of leaving them "
+        "out again.",
+    ]
+    return "\n\n".join(sections)
+
+
+# ---------------------------------------------------------------------------
+# Bulk import (``domain/import.ts``): validated rows, then the one write path
+
+MAX_ROWS_PER_CALL = 50
+MAX_CALORIES = 20_000
+MAX_MACRO_G = 5_000
+MAX_ALCOHOL_G = 500
+MAX_CAFFEINE_MG = 5_000
+_MAX_DESCRIPTION_CHARS = 2_000
+_MAX_NOTES_CHARS = 4_000
+_MAX_PAST_MS = 20 * 365.25 * 24 * 3600 * 1000
+_MAX_FUTURE_MS = 48 * 3600 * 1000
+_KCAL_TOLERANCE_FRACTION = 0.005
+_MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
+_BLANK_TOKENS = frozenset({"", "-", "--", "n/a", "na", "null", "none"})
+_SOURCE_APP_LABELS = {
+    "myfitnesspal": "MyFitnessPal",
+    "cronometer": "Cronometer",
+    "loseit": "Lose It!",
+    "lose-it": "Lose It!",
+    "macrofactor": "MacroFactor",
+    "nutritionix": "Nutritionix",
+    "fatsecret": "FatSecret",
+}
+KNOWN_SOURCE_APPS = ("myfitnesspal", "cronometer", "loseit", "macrofactor")
+_UUID = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE
+)
+# TS tests ``/[\uD800-\uDFFF]/`` (no ``u`` flag) on UTF-16 text, so it matches any
+# surrogate half: a lone one, and each half of an astral character (an emoji).
+_SURROGATE_HALF = re.compile("[\ud800-\udfff\U00010000-\U0010ffff]")
+
+type RowStatus = Literal[
+    "created",
+    "deduplicated",
+    "failed",
+    "would_create",
+    "would_deduplicate",
+    "not_attempted",
+]
+
+
+@dataclass(slots=True)
+class ImportRow:
+    """One row of a file to import; a field left None was not sent."""
+
+    source_line: float
+    description: str | None = None
+    logged_at: str | None = None
+    timezone: str | None = None
+    meal_type: str | None = None
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+    notes: str | None = None
+    client_row_id: str | None = None
+    source_id: str | None = None
+
+
+@dataclass(slots=True)
+class BulkImport:
+    meals: list[ImportRow]
+    expected_row_count: float
+    expected_total_kcal: float | None = None
+    dry_run: bool = False
+    on_error: Literal["continue", "abort"] = "continue"
+    rows_skipped: float = 0
+    unmapped_columns: list[str] = field(default_factory=list[str])
+    source_app: str | None = None
+
+
+def _row_error(
+    code: str, field_name: str | None, message: str, fix: str | None
+) -> dict[str, Any]:
+    return {
+        "code": code,
+        "field": field_name,
+        "message": message,
+        "suggested_fix": fix,
+        "retryable": True,
+    }
+
+
+def normalize_source_id(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    text = js_trim(raw).lower()
+    return text if _UUID.fullmatch(text) else None
+
+
+def _bad_timestamp(raw: str | None, reason: str, fix: str) -> dict[str, Any]:
+    shown = "is missing" if raw is None else f"is invalid ({json_stringify(raw)})"
+    return _row_error(
+        "invalid_logged_at", "logged_at", f"logged_at {shown}: {reason}", fix
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Timestamp:
+    iso: str
+    from_bare_date: bool
+    used_profile_timezone: bool
+
+
+def resolve_logged_at(
+    raw: str | None, tz: str, now_ms: float
+) -> _Timestamp | dict[str, Any]:
+    """``resolveLoggedAt``: an import row's ``logged_at`` placed in ``tz``, within
+    20 years back and 48 hours ahead; else the row's error."""
+    parsed = profile.parse_logged_at(raw, tz)
+    if isinstance(parsed, str):
+        if parsed == "missing":
+            return _bad_timestamp(
+                raw,
+                "a bulk import must date every row, or every undated row would land "
+                "on today",
+                profile.LOGGED_AT_FIX,
+            )
+        assert raw is not None  # noqa: S101
+        reason = profile.logged_at_failure_reason(parsed, tz)
+        return _bad_timestamp(js_trim(raw), reason, profile.LOGGED_AT_FIX)
+    assert raw is not None  # noqa: S101
+    t = parsed.instant
+    if t < now_ms - _MAX_PAST_MS:
+        return _bad_timestamp(
+            js_trim(raw),
+            "more than 20 years in the past",
+            "Check for a two-digit or mis-parsed year.",
+        )
+    if t > now_ms + _MAX_FUTURE_MS:
+        return _bad_timestamp(
+            js_trim(raw),
+            "more than 48 hours in the future",
+            "Check for a day/month swap or a mis-parsed year.",
+        )
+    return _Timestamp(
+        profile.js_iso(t), parsed.from_bare_date, parsed.used_profile_timezone
+    )
+
+
+def normalize_meal_type(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    v = js_trim(raw).lower()
+    if v in _BLANK_TOKENS:
+        return None
+    if v in _MEAL_TYPES:
+        return v
+    if v == "snacks":
+        return "snack"
+    if v == "breakfasts":
+        return "breakfast"
+    return "snack"
+
+
+def infer_meal_type(iso: str, tz: str) -> str:
+    """By the local time of day: before 10:30 breakfast, 15:00 lunch, 21:30 dinner."""
+    _, _, _, hour, minute, _ = ins.tz_names.wall_fields(ins.instant_ms(iso), tz)
+    h = hour + minute / 60
+    if h < 10.5:
+        return "breakfast"
+    if h < 15:
+        return "lunch"
+    if h < 21.5:
+        return "dinner"
+    return "snack"
+
+
+def synthesize_description(
+    meal_type: str, inferred: bool, source_app: str | None
+) -> str | None:
+    if inferred:
+        return None
+    slot = meal_type[:1].upper() + meal_type[1:]
+    label = _SOURCE_APP_LABELS.get(js_trim(source_app or "").lower())
+    return (
+        f"{slot} (imported from {label})"
+        if label
+        else f"{slot} (imported, no food detail in source)"
+    )
+
+
+def _check_macro(
+    name: str, value: float | None, most: float, unit: str
+) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not math.isfinite(value):
+        return _row_error(
+            "value_not_finite",
+            name,
+            f"{name} is not a finite number; got {js(value)}",
+            "Omit the field when the source cell is empty.",
+        )
+    if value < 0 or value > most:
+        too_big = value > most
+        return _row_error(
+            "value_out_of_range" if too_big else "negative_value",
+            name,
+            f"{name} must be at most {js(most)} {unit}; got {js(value)}"
+            if too_big
+            else f"{name} must be at least 0; got {js(value)}",
+            "Check for a unit mix-up or a stray digit in the source column."
+            if too_big
+            else "Omit the field rather than sending a negative value.",
+        )
+    return None
+
+
+def _unstorable(text: str) -> bool:
+    return "\0" in text or _SURROGATE_HALF.search(text) is not None
+
+
+_CODEPOINT = re.compile(r"\\u\{([0-9a-fA-F]+)\}")
+_UNIT = re.compile(r"\\u([0-9a-fA-F]{4})")
+_HEX_BYTE = re.compile(r"\\x([0-9a-fA-F]{2})")
+
+
+def _decode_keeping_surrogates(text: str) -> str:
+    """``decodeEscapeSequences`` with a lone surrogate it leaves kept as one (the
+    write path's ``weight.decode_escape_sequences`` replaces it), so a row that
+    would store one is refused here, as TS refuses it."""
+    if "\\" not in text:
+        return text
+    text = _CODEPOINT.sub(
+        lambda m: (
+            m.group(0) if int(m.group(1), 16) > 0x10FFFF else chr(int(m.group(1), 16))
+        ),
+        text,
+    )
+    text = _UNIT.sub(lambda m: chr(int(m.group(1), 16)), text)
+    text = _HEX_BYTE.sub(lambda m: chr(int(m.group(1), 16)), text)
+    # Surrogate pairs the escapes spelled out become the one character they are.
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "surrogatepass")
+
+
+@dataclass(slots=True)
+class _Valid:
+    index: int
+    source_line: float
+    client_row_id: str | None
+    write: MealWrite
+    source_id: str | None
+    meal_type_inferred: bool
+    description_synthesized: bool
+    from_bare_date: bool
+    used_profile_tz: bool
+    used_row_timezone: bool
+
+
+@dataclass(slots=True)
+class _Invalid:
+    index: int
+    source_line: float
+    client_row_id: str | None
+    error: dict[str, Any]
+
+
+def _is_integer(value: float) -> bool:
+    return math.isfinite(value) and value == math.floor(value)
+
+
+def validate_row(
+    row: ImportRow, index: int, tz: str, now_ms: float, source_app: str | None
+) -> _Valid | _Invalid:
+    """``validateRow``: the row as a meal to write, or the first thing wrong with
+    it."""
+
+    def fail(error: dict[str, Any]) -> _Invalid:
+        return _Invalid(index, row.source_line, row.client_row_id, error)
+
+    if not _is_integer(row.source_line) or row.source_line < 1:
+        return fail(
+            _row_error(
+                "invalid_source_line",
+                "source_line",
+                f"source_line must be an integer >= 1; got {js(row.source_line)}",
+                "Send the 1-based line number of this row in the original file.",
+            )
+        )
+    row_tz = js_trim(row.timezone) if row.timezone is not None else None
+    effective_tz, used_row_timezone = tz, False
+    if row_tz:
+        if not ins.tz_names.validate_tz(row_tz):
+            return fail(
+                _row_error(
+                    "invalid_timezone",
+                    "timezone",
+                    f"timezone {json_stringify(row_tz)} is not a recognized IANA "
+                    "identifier",
+                    'Use a value like "Europe/Kyiv", or remove the column so this row '
+                    "falls back to the account's timezone.",
+                )
+            )
+        effective_tz, used_row_timezone = row_tz, True
+    ts = resolve_logged_at(row.logged_at, effective_tz, now_ms)
+    if isinstance(ts, dict):
+        return fail(ts)
+    meal_type = normalize_meal_type(row.meal_type)
+    inferred = meal_type is None
+    if meal_type is None:
+        meal_type = infer_meal_type(ts.iso, effective_tz)
+    synthesized = False
+    description = js_trim(row.description) if row.description is not None else None
+    if not description:
+        synthetic = synthesize_description(meal_type, inferred, source_app)
+        if synthetic is None:
+            return fail(
+                _row_error(
+                    "missing_description",
+                    "description",
+                    "description is required and could not be synthesized: this row "
+                    "has neither a food name nor a meal type from the source file",
+                    "Map a food-name column, or supply meal_type so the row can be "
+                    "labelled by meal.",
+                )
+            )
+        description, synthesized = synthetic, True
+    decoded = _decode_keeping_surrogates(description)
+    notes = None if row.notes is None else _decode_keeping_surrogates(row.notes)
+    if js_length(decoded) > _MAX_DESCRIPTION_CHARS:
+        return fail(
+            _row_error(
+                "text_too_long",
+                "description",
+                f"description must be at most {_MAX_DESCRIPTION_CHARS} characters; got "
+                f"{js_length(decoded)}",
+                "Move detail into notes.",
+            )
+        )
+    if notes is not None and js_length(notes) > _MAX_NOTES_CHARS:
+        return fail(
+            _row_error(
+                "text_too_long",
+                "notes",
+                f"notes must be at most {_MAX_NOTES_CHARS} characters; got "
+                f"{js_length(notes)}",
+                "Trim the source text.",
+            )
+        )
+    if _unstorable(decoded) or (notes is not None and _unstorable(notes)):
+        return fail(
+            _row_error(
+                "unstorable_text",
+                "description" if _unstorable(decoded) else "notes",
+                "text contains a null byte or an unpaired surrogate, which cannot be "
+                "stored",
+                "Strip control characters from the source before importing.",
+            )
+        )
+    for name, most, unit in (
+        ("calories", MAX_CALORIES, "kcal"),
+        ("protein_g", MAX_MACRO_G, "g"),
+        ("carbs_g", MAX_MACRO_G, "g"),
+        ("fat_g", MAX_MACRO_G, "g"),
+        ("fiber_g", MAX_MACRO_G, "g"),
+        ("sugar_g", MAX_MACRO_G, "g"),
+        ("alcohol_g", MAX_ALCOHOL_G, "g"),
+        ("caffeine_mg", MAX_CAFFEINE_MG, "mg"),
+    ):
+        if (error := _check_macro(name, getattr(row, name), most, unit)) is not None:
+            return fail(error)
+    write = MealWrite(
+        description=description,
+        meal_type=meal_type,
+        logged_at=ts.iso,
+        calories=_stored_integer(row.calories),
+        **{k: getattr(row, k) for k in NUTRIENTS[1:]},
+        notes=row.notes,
+    )
+    return _Valid(
+        index,
+        row.source_line,
+        row.client_row_id,
+        write,
+        normalize_source_id(row.source_id),
+        inferred,
+        synthesized,
+        ts.from_bare_date,
+        ts.used_profile_timezone,
+        used_row_timezone and ts.used_profile_timezone,
+    )
+
+
+def _sha256_hex(parts: Sequence[str | float | None]) -> str:
+    """``sha256Hex``: the parts NUL-joined (a missing one empty), as Bun hashes a
+    JS string."""
+    return water.derive_idempotency_key(list(parts)).removeprefix("auto:")
+
+
+def row_content_digest(user_id: str, write: MealWrite) -> str:
+    return _sha256_hex(
+        [
+            user_id,
+            write.description,
+            write.meal_type,
+            _part(write.calories),
+            _part(write.protein_g),
+            _part(write.carbs_g),
+            _part(write.fat_g),
+            write.notes,
+            write.logged_at,
+        ]
+    )
+
+
+def assign_idempotency_keys(user_id: str, rows: Sequence[_Valid]) -> int:
+    """``import:<basis>:<ordinal>`` on each row (the basis its source id, else its
+    content); the count of rows that repeat an earlier one."""
+    seen: dict[str, int] = {}
+    duplicates = 0
+    for row in rows:
+        basis = (
+            f"src:{row.source_id}"
+            if row.source_id is not None
+            else row_content_digest(user_id, row.write)
+        )
+        ordinal = seen.get(basis, 0)
+        seen[basis] = ordinal + 1
+        if ordinal > 0:
+            duplicates += 1
+        row.write.idempotency_key = f"import:{basis}:{ordinal}"
+    return duplicates
+
+
+def check_batch(args: BulkImport) -> tuple[list[dict[str, Any]], list[str]]:
+    """``checkBatch``: the whole call's integrity (row count, line order, calorie
+    control total): its errors and warnings."""
+    rows = args.meals
+    errors: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    if len(rows) != args.expected_row_count:
+        errors.append(
+            _row_error(
+                "row_count_mismatch",
+                "expected_row_count",
+                f"expected_row_count is {js(args.expected_row_count)} but {len(rows)} "
+                "rows were sent",
+                "expected_row_count must count the rows in THIS call, not the whole "
+                "file.",
+            )
+        )
+    previous: float = 0
+    gaps: float = 0
+    for i, row in enumerate(rows):
+        line = row.source_line
+        if not _is_integer(line) or line < 1:
+            continue
+        if i > 0:
+            if line == previous:
+                errors.append(
+                    _row_error(
+                        "duplicate_source_line",
+                        "source_line",
+                        f"source_line {js(line)} appears more than once",
+                        "Every row must carry its own line number from the source "
+                        "file.",
+                    )
+                )
+            elif line < previous:
+                errors.append(
+                    _row_error(
+                        "source_line_out_of_order",
+                        "source_line",
+                        f"source_line {js(line)} follows {js(previous)}; rows must be "
+                        "in file order",
+                        "Send rows in the order they appear.",
+                    )
+                )
+            elif line > previous + 1:
+                gaps += line - previous - 1
+        previous = line
+    skipped = args.rows_skipped
+    if gaps > skipped:
+        warnings.append(
+            f"{js(gaps)} source line(s) are missing between the rows sent, but "
+            f"rows_skipped is {js(skipped)}. Some rows may have been dropped."
+        )
+    without = sum(1 for r in rows if r.calories is None)
+    if args.expected_total_kcal is None:
+        warnings.append(
+            "No expected_total_kcal was supplied, so the calorie control total was "
+            "not verified."
+        )
+    elif without > 0:
+        warnings.append(
+            f"Calorie control total not verified: {without} row(s) have no calories."
+        )
+    else:
+        total: float = 0
+        for r in rows:
+            total += r.calories or 0
+        tolerance = max(1, _KCAL_TOLERANCE_FRACTION * args.expected_total_kcal)
+        if abs(total - args.expected_total_kcal) > tolerance:
+            errors.append(
+                _row_error(
+                    "kcal_total_mismatch",
+                    "expected_total_kcal",
+                    f"expected_total_kcal is {js(args.expected_total_kcal)} but the "
+                    f"rows sum to {js(total)}",
+                    "Recompute the total from the source file rows in this call.",
+                )
+            )
+    if args.unmapped_columns:
+        warnings.append(
+            "Unmapped source columns were reported and not imported: "
+            f"{', '.join(args.unmapped_columns)}."
+        )
+    return errors, warnings
+
+
+@dataclass(slots=True)
+class ImportResult:
+    status: Literal["success", "partial_success", "failed"]
+    dry_run: bool
+    summary: dict[str, float]
+    warnings: list[str]
+    results: list[dict[str, Any]]
+
+
+def _empty_summary(total: int, skipped: float) -> dict[str, float]:
+    return {
+        "total": total,
+        "created": 0,
+        "deduplicated": 0,
+        "would_create": 0,
+        "failed": 0,
+        "not_attempted": 0,
+        "duplicate_rows_in_file": 0,
+        "rows_without_calories": 0,
+        "skipped_by_caller": skipped,
+    }
+
+
+def _result_row(
+    v: _Valid | _Invalid, status: RowStatus, meal_id: str | None
+) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "index": v.index,
+        "source_line": v.source_line,
+        "client_row_id": v.client_row_id,
+        "status": status,
+        "meal_id": meal_id,
+    }
+    if isinstance(v, _Valid):
+        return {
+            **base,
+            "description": v.write.description,
+            "logged_at": v.write.logged_at,
+            "meal_type": v.write.meal_type,
+            "meal_type_inferred": v.meal_type_inferred,
+            "description_synthesized": v.description_synthesized,
+            "logged_at_from_bare_date": v.from_bare_date,
+            "error": None,
+        }
+    return {
+        **base,
+        "description": None,
+        "logged_at": None,
+        "meal_type": None,
+        "meal_type_inferred": False,
+        "description_synthesized": False,
+        "logged_at_from_bare_date": False,
+        "error": v.error,
+    }
+
+
+type Insert = Callable[[MealWrite], Awaitable[Inserted]]
+
+
+async def run_import(
+    actor: Actor,
+    user_id: str,
+    args: BulkImport,
+    tz: str,
+    tz_configured: bool,
+    now_ms: float,
+    insert: Insert,
+) -> ImportResult:
+    """``runImport``: validate every row, then write the valid ones through
+    ``insert`` (``insert_meal``), each keyed so a re-import is a no-op."""
+    rows = args.meals
+    dry_run = args.dry_run
+    summary = _empty_summary(len(rows), args.rows_skipped)
+    summary["rows_without_calories"] = sum(1 for r in rows if r.calories is None)
+    if not rows or len(rows) > MAX_ROWS_PER_CALL:
+        return ImportResult(
+            "failed",
+            dry_run,
+            summary,
+            [
+                f"A single call must carry 1 to {MAX_ROWS_PER_CALL} rows; got "
+                f"{len(rows)}. Split the file into chunks, keeping all rows for one "
+                "calendar date together."
+            ],
+            [],
+        )
+    batch_errors, batch_warnings = check_batch(args)
+    if batch_errors:
+        return ImportResult(
+            "failed",
+            dry_run,
+            summary,
+            [*batch_warnings, *(e["message"] for e in batch_errors)],
+            [],
+        )
+    validations = [
+        validate_row(row, i, tz, now_ms, args.source_app) for i, row in enumerate(rows)
+    ]
+    ok_rows = [v for v in validations if isinstance(v, _Valid)]
+    summary["failed"] = len(validations) - len(ok_rows)
+    warnings = list(batch_warnings)
+    if inferred := sum(1 for v in ok_rows if v.meal_type_inferred):
+        warnings.append(
+            f"{inferred} row(s) had no meal type in the source; it was inferred from "
+            "the time of day."
+        )
+    if synthesized := sum(1 for v in ok_rows if v.description_synthesized):
+        warnings.append(
+            f"{synthesized} row(s) had no food name in the source; a placeholder "
+            "description was used."
+        )
+    if bare := sum(1 for v in ok_rows if v.from_bare_date):
+        warnings.append(
+            f"{bare} row(s) had a date but no time; they were logged at local noon."
+        )
+    tz_dependent = sum(
+        1 for v in ok_rows if v.used_profile_tz and not v.used_row_timezone
+    )
+    if not tz_configured and tz_dependent > 0:
+        warnings.append(
+            f"Your timezone is not set, so {tz_dependent} row(s) without an explicit "
+            "UTC offset were placed using UTC. If you set a different timezone later, "
+            "those meals will move — by the offset for times of day, and to an "
+            "adjacent day for anything logged near midnight. Set your timezone first "
+            "and re-import for accurate results."
+        )
+    if args.on_error == "abort" and summary["failed"] > 0:
+        summary["not_attempted"] = len(ok_rows)
+        return ImportResult(
+            "failed",
+            dry_run,
+            summary,
+            warnings,
+            [
+                _result_row(
+                    v, "not_attempted" if isinstance(v, _Valid) else "failed", None
+                )
+                for v in validations
+            ],
+        )
+    duplicates = assign_idempotency_keys(user_id, ok_rows)
+    summary["duplicate_rows_in_file"] = duplicates
+    if duplicates > 0:
+        warnings.append(
+            f"{duplicates} row(s) are exact duplicates of another row in this batch; "
+            "each was imported as a separate meal."
+        )
+    keys = [v.write.idempotency_key or "" for v in ok_rows]
+    source_ids = list(dict.fromkeys(v.source_id for v in ok_rows if v.source_id))
+    async with run(actor) as tx:
+        existing = await repository.existing_keys(tx, user_id, keys)
+    uuids = [i for i in source_ids if _UUID.fullmatch(i)]
+    async with run(actor) as tx:
+        existing_ids = await repository.existing_ids(tx, user_id, uuids)
+
+    def stored_id(v: _Valid) -> str | None:
+        return (
+            v.source_id
+            if v.source_id is not None and v.source_id in existing_ids
+            else None
+        )
+
+    matched = 0
+    by_index: dict[int, dict[str, Any]] = {
+        v.index: _result_row(v, "failed", None)
+        for v in validations
+        if isinstance(v, _Invalid)
+    }
+    if dry_run:
+        for v in ok_rows:
+            stored = stored_id(v)
+            if stored is not None:
+                matched += 1
+            if stored is not None or v.write.idempotency_key in existing:
+                summary["deduplicated"] += 1
+                by_index[v.index] = _result_row(v, "would_deduplicate", stored)
+            else:
+                summary["would_create"] += 1
+                by_index[v.index] = _result_row(v, "would_create", None)
+    else:
+        aborted = False
+        for v in ok_rows:
+            if aborted:
+                summary["not_attempted"] += 1
+                by_index[v.index] = _result_row(v, "not_attempted", None)
+                continue
+            stored = stored_id(v)
+            if stored is not None:
+                matched += 1
+                summary["deduplicated"] += 1
+                by_index[v.index] = _result_row(v, "deduplicated", stored)
+                continue
+            try:
+                inserted = await insert(v.write)
+            except Exception as error:
+                summary["failed"] += 1
+                by_index[v.index] = {
+                    **_result_row(v, "failed", None),
+                    "error": {
+                        "code": "insert_failed",
+                        "field": None,
+                        "message": f"Database write failed: {_error_text(error)}",
+                        "suggested_fix": "Re-call with this row; rows already "
+                        "imported will be skipped.",
+                        "retryable": True,
+                    },
+                }
+                if args.on_error == "abort":
+                    aborted = True
+                continue
+            summary["deduplicated" if inserted.deduplicated else "created"] += 1
+            by_index[v.index] = _result_row(
+                v,
+                "deduplicated" if inserted.deduplicated else "created",
+                str(inserted.meal["id"]),
+            )
+    if matched > 0:
+        warnings.append(
+            f"{matched} row(s) are meals you already have — they were matched by the "
+            "id in the file and left untouched, not written again."
+        )
+    landed = summary["created"] + summary["deduplicated"] + summary["would_create"]
+    status: Literal["success", "partial_success", "failed"] = (
+        "failed"
+        if landed == 0
+        else "partial_success"
+        if summary["failed"] > 0
+        else "success"
+    )
+    return ImportResult(
+        status,
+        dry_run,
+        summary,
+        warnings,
+        [
+            by_index.get(i) or _result_row(validations[i], "failed", None)
+            for i in range(len(rows))
+        ],
+    )
+
+
+def _error_text(error: Exception) -> str:
+    if isinstance(error, ApiError):
+        return error.detail or ""
+    return str(error)
+
+
+def serialize_import_result(result: ImportResult) -> dict[str, Any]:
+    return {
+        "status": result.status,
+        "dry_run": result.dry_run,
+        "summary": dict(result.summary),
+        "warnings": list(result.warnings),
+        "results": [dict(r) for r in result.results],
+    }
+
+
+def build_summary_text(result: ImportResult) -> str:
+    """``buildSummaryText``: the import's outcome in a few lines."""
+    s = result.summary
+    prefix = "Dry run: " if result.dry_run else ""
+    if not result.results:
+        return "\n".join(
+            [
+                f"{prefix}Nothing was imported: the batch failed its integrity check.",
+                *(f"Note: {w}" for w in result.warnings),
+            ]
+        )
+    lines: list[str] = []
+    if result.dry_run:
+        lines.append(
+            f"{prefix}{js(s['would_create'])} of {js(s['total'])} row(s) would be "
+            "imported"
+            + (
+                f", {js(s['deduplicated'])} already logged"
+                if s["deduplicated"] > 0
+                else ""
+            )
+            + (f", {js(s['failed'])} would fail" if s["failed"] > 0 else "")
+            + ". Nothing was written."
+        )
+    else:
+        lines.append(
+            f"Imported {js(s['created'])} of {js(s['total'])} row(s)"
+            + (
+                f", {js(s['deduplicated'])} already logged (skipped)"
+                if s["deduplicated"] > 0
+                else ""
+            )
+            + (f", {js(s['failed'])} failed" if s["failed"] > 0 else "")
+            + (
+                f", {js(s['not_attempted'])} not attempted"
+                if s["not_attempted"] > 0
+                else ""
+            )
+            + "."
+        )
+    failures = [r for r in result.results if r["error"] is not None]
+    if failures:
+        for f in failures[:5]:
+            fix = f["error"].get("suggested_fix")
+            lines.append(
+                f"  line {js(f['source_line'])}: {f['error']['message']}"
+                + (f" {fix}" if fix else "")
+            )
+        if len(failures) > 5:
+            lines.append(f"  ...and {len(failures) - 5} more.")
+        lines.append(
+            "Re-call with only the corrected rows; rows already imported will be "
+            "skipped automatically."
+        )
+    lines.extend(f"Note: {w}" for w in result.warnings)
+    return "\n".join(lines)
+
+
+def import_meal_id_lines(result: ImportResult) -> str:
+    rows = [r for r in result.results if r["meal_id"]]
+    if not rows:
+        return ""
+    return "\n" + "\n".join(
+        f"Line {js(r['source_line'])}: {r['status']}{foods.id_tag(r['meal_id'])}"
+        for r in rows
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class OverLimit:
+    """The import would take the person past ``MAX_MEALS_PER_USER``."""
+
+    result: ImportResult
+
+
+async def import_meals(
+    actor: Actor, user_id: str, args: BulkImport
+) -> ImportResult | OverLimit:
+    """``bulk_import_meals`` and the import widget's commit: the growth bound, then
+    ``run_import`` writing through ``insert_meal``."""
+    found = await profile.get_profile(actor, user_id)
+    tz = profile.timezone_of(found)
+    existing = await count_meals(actor, user_id)
+    if existing + len(args.meals) > MAX_MEALS_PER_USER:
+        summary = _empty_summary(len(args.meals), args.rows_skipped)
+        return OverLimit(
+            ImportResult(
+                "failed",
+                args.dry_run,
+                summary,
+                [
+                    f"This import would exceed the maximum of {MAX_MEALS_PER_USER} "
+                    f"stored meals (you have {existing}). Delete some history first."
+                ],
+                [],
+            )
+        )
+
+    async def insert(write: MealWrite) -> Inserted:
+        return await insert_meal(actor, user_id, write)
+
+    return await run_import(
+        actor, user_id, args, tz or "UTC", tz is not None, clock.now_ms(), insert
+    )
+
+
+def start_import_payload(
+    tz: str, tz_configured: bool, widgets: bool, alcohol: Alcohol, user_id: str
+) -> dict[str, Any]:
+    return {
+        "tz": tz,
+        "tz_configured": tz_configured,
+        "today": profile.today_in_tz(tz),
+        "max_rows_per_call": MAX_ROWS_PER_CALL,
+        "import_tool_name": "bulk_import_meals",
+        "known_source_apps": list(KNOWN_SOURCE_APPS),
+        "widgets_enabled": widgets,
+        "drink_unit": alcohol,
+        "user_id": user_id,
+    }
+
+
+# ---------------------------------------------------------------------------
+# The read tools' answers (``mcp/tools/nutrition-insights.ts``, ``goals.ts``)
+
+
+async def _water_between(
+    actor: Actor, user_id: str, start: str, end: str, tz: str
+) -> list[Row]:
+    return await water.entries_between(actor, user_id, start, end, tz)
+
+
+def _meals_word(n: int) -> str:
+    return f"{n} meal{'' if n == 1 else 's'}"
+
+
+def _by_date(meals: Iterable[Row], tz: str) -> dict[str, list[Row]]:
+    out: dict[str, list[Row]] = {}
+    for meal in meals:
+        out.setdefault(ins.date_in_tz(meal["logged_at"], tz), []).append(meal)
+    return out
+
+
+async def meals_text(
+    actor: Actor,
+    user_id: str,
+    date: str | None,
+    start: str | None,
+    end: str | None,
+    alcohol: Alcohol,
+) -> str:
+    """``get_meals``: a day's meals, or a range's by day."""
+    tz = await profile.user_timezone(actor, user_id)
+    first, last, single = profile.resolve_date_window(
+        date, start, end, profile.today_in_tz(tz)
+    )
+    meals = await meals_between(actor, user_id, first, last, tz)
+    if not meals:
+        if single:
+            return (
+                "No meals logged today."
+                if first == profile.today_in_tz(tz)
+                else f"No meals logged on {first}."
+            )
+        return f"No meals found between {first} and {last}."
+    if single:
+        return "\n\n---\n\n".join(format_meal(m, alcohol) for m in meals)
+    sections = [
+        f"## {day} ({_meals_word(len(day_meals))})\n\n"
+        + "\n\n---\n\n".join(format_meal(m, alcohol) for m in day_meals)
+        for day, day_meals in sorted(_by_date(meals, tz).items())
+    ]
+    return "\n\n===\n\n".join(sections)
+
+
+async def search_text(
+    actor: Actor, user_id: str, queries: Sequence[str], days: int, limit: int
+) -> str:
+    tz = await profile.user_timezone(actor, user_id)
+    since = profile.js_iso(clock.now_ms() - days * 24 * 60 * 60 * 1000)
+    meals = await search_meals(actor, user_id, queries, limit, since)
+    if not meals:
+        label = " / ".join(f'"{q}"' for q in queries)
+        return (
+            f"No past meals matching {label} in the last {days} days. If logging from "
+            "a photo, proceed with your own portion assumptions — but with no past "
+            "variations to draw on, you have MORE to ask about, not less. Interview "
+            "the user one question per message about the amount eaten and about "
+            "ingredients the photo cannot show (oil, butter, sugar, sauce, what a "
+            "drink was made with) before calling log_meal."
+        )
+    return format_meal_search_results(meals, queries, tz)
+
+
+@dataclass(frozen=True, slots=True)
+class Progress:
+    section: str
+    structured: dict[str, Any]
+
+
+async def meal_progress(
+    actor: Actor,
+    user_id: str,
+    meal: Row | None,
+    action: Literal["logged", "updated"],
+    display: Display,
+    *,
+    logged_at_iso: str | None = None,
+    status: Literal["ok", "similar_foods"] = "ok",
+    similar: list[dict[str, Any]] | None = None,
+) -> Progress:
+    """``buildMealProgress``: the day's running totals against its goals, for the
+    text and the meal-logged card."""
+    tz = profile.timezone_of(await profile.get_profile(actor, user_id)) or "UTC"
+    anchor = meal["logged_at"] if meal is not None else logged_at_iso
+    assert anchor is not None  # noqa: S101
+    date = ins.date_in_tz(anchor, tz)
+    meals = await meals_between(actor, user_id, date, date, tz)
+    water_entries = await _water_between(actor, user_id, date, date, tz)
+    day_goals = await goals.goals_for_date(actor, user_id, date)
+    totals = sum_meals(meals)
+    totals["water_ml"] = sum_water(water_entries)
+    present = nutrient_presence(meals)
+    alcohol = display.alcohol
+    section = (
+        f"\n\nDaily progress ({date}):\n{format_progress(totals, day_goals, alcohol, present)}"
+        if day_goals
+        else "\n\nNo nutrition goals set — use the set_nutrition_goals tool to track "
+        "progress against daily targets."
+    )
+    logged = (
+        {
+            "description": meal["description"],
+            "meal_type": meal.get("meal_type"),
+            **{k: meal.get(k) for k in NUTRIENTS},
+            "alcohol_g": meal.get("alcohol_g") if alcohol else None,
+        }
+        if meal is not None
+        else None
+    )
+    structured = {
+        "action": action,
+        "status": status,
+        "similar_foods": similar or [],
+        "date": date,
+        "drink_unit": alcohol,
+        "hidden_nutrients": list(display.hidden_nutrients),
+        "logged_meal": logged,
+        "has_goals": day_goals is not None,
+        "goals": goals.goals_payload_of(day_goals, alcohol),
+        "totals": totals_payload_of(totals, alcohol, present["caffeine_mg"]),
+        "meals": meal_breakdown(meals, None, alcohol),
+    }
+    return Progress(section, structured)
+
+
+async def summary_result(
+    actor: Actor, user_id: str, start: str, end: str, display: Display
+) -> ToolResult:
+    """``get_nutrition_summary``: per-day progress over the range, its averages, and
+    the summary card's data."""
+    alcohol = display.alcohol
+    diff = _date_diff(start, end)
+    days_in_range: float = max(1, diff + 1) if not math.isnan(diff) else math.nan
+    tz = await profile.user_timezone(actor, user_id)
+    meals = await meals_between(actor, user_id, start, end, tz)
+    water_entries = await _water_between(actor, user_id, start, end, tz)
+    _, for_date = await goals.goals_for_range(actor, user_id, start, end)
+    goals_payload = goals.goals_payload_of(for_date(end), alcohol)
+    if not meals and not water_entries:
+        return _text(
+            f"No meals or water logged between {start} and {end}.",
+            {
+                "start_date": start,
+                "end_date": end,
+                "logged_days": 0,
+                "days_in_range": days_in_range,
+                "drink_unit": alcohol,
+                "hidden_nutrients": list(display.hidden_nutrients),
+                "goals": goals_payload,
+                "averages": totals_payload_of(empty_totals(), alcohol, False),
+                "recorded_days": {
+                    "fiber_g": 0,
+                    "sugar_g": 0,
+                    "alcohol_g": 0 if alcohol else None,
+                    "caffeine_mg": 0,
+                },
+                "days": [],
+                "meals": [],
+            },
+        )
+    by_date = _by_date(meals, tz)
+    water_by_date: dict[str, int] = {}
+    for entry in water_entries:
+        day = ins.date_in_tz(entry["logged_at"], tz)
+        water_by_date[day] = water_by_date.get(day, 0) + int(entry["amount_ml"])
+        by_date.setdefault(day, [])
+    sections: list[str] = []
+    days: list[dict[str, Any]] = []
+    per_day: list[tuple[Sequence[Row], Mapping[str, float]]] = []
+    for day, day_meals in sorted(by_date.items()):
+        totals = sum_meals(day_meals)
+        totals["water_ml"] = water_by_date.get(day, 0)
+        present = nutrient_presence(day_meals)
+        sections.append(
+            f"## {day} ({_meals_word(len(day_meals))})\n"
+            f"{format_progress(totals, for_date(day), alcohol, present)}"
+        )
+        days.append(
+            {
+                "date": day,
+                "meal_count": len(day_meals),
+                **totals_payload_of(totals, alcohol, present["caffeine_mg"]),
+            }
+        )
+        per_day.append((day_meals, totals))
+    raw_averages, recorded = range_averages(per_day)
+    averages = totals_payload_of(raw_averages, alcohol, recorded["caffeine_mg"] > 0)
+    partial = [
+        f"{label} {recorded[key]}"
+        for key, label, shown in (
+            ("fiber_g", "fiber", True),
+            ("sugar_g", "sugar", True),
+            ("alcohol_g", "alcohol", bool(alcohol)),
+            ("caffeine_mg", "caffeine", True),
+        )
+        if shown and 0 < recorded[key] < len(days)
+    ]
+    coverage = (
+        f"\n\n(Averaged over the days that record each figure, not all {len(days)}: "
+        f"{', '.join(partial)}.)"
+        if partial
+        else ""
+    )
+    # ``Math.max(0, NaN)`` is NaN, and ``i <= NaN`` never holds: no days to check.
+    span = range(0) if math.isnan(diff) else range(int(max(0, diff)) + 1)
+    no_goals = all(for_date(shift_local_date(start, i)) is None for i in span)
+    footer = (
+        coverage
+        + logged_day_average_note(len(days), days_in_range)
+        + (
+            "\n\n(Tip: set daily targets with set_nutrition_goals to see progress "
+            "percentages.)"
+            if no_goals
+            else ""
+        )
+    )
+    return _text(
+        "\n\n".join(sections) + footer,
+        {
+            "start_date": start,
+            "end_date": end,
+            "logged_days": len(days),
+            "days_in_range": days_in_range,
+            "drink_unit": alcohol,
+            "hidden_nutrients": list(display.hidden_nutrients),
+            "goals": goals_payload,
+            "averages": averages,
+            "recorded_days": {
+                "fiber_g": recorded["fiber_g"],
+                "sugar_g": recorded["sugar_g"],
+                "alcohol_g": recorded["alcohol_g"] if alcohol else None,
+                "caffeine_mg": recorded["caffeine_mg"],
+            },
+            "days": days,
+            "meals": meal_breakdown(meals, tz, alcohol),
+        },
+    )
+
+
+def shift_local_date(date: str, days: int) -> str:
+    """``shiftLocalDate``: ``YYYY-MM-DD`` moved by whole days ("Invalid date string"
+    for fewer than three parts, Bun's ``RangeError: Invalid Date`` for a date that
+    is not one)."""
+    parts = date.split("-")
+    if len(parts) < 3:
+        raise ApiError(Code.invalid_input, f"Invalid date string: {date}")
+    y, m, d = (string_to_number(p) for p in parts[:3])
+    ms = js_date.utc(y, m - 1, d) + days * 86_400_000
+    if math.isnan(ms):
+        raise ApiError(Code.invalid_input, str(js_date.InvalidDateError()))
+    return js_date.iso_string(ms)[:10]
+
+
+def _date_diff(start: str, end: str) -> float:
+    """``dateDiffDays``, NaN for a date that is not one (as TS carries it on)."""
+    ms = js_date.parse(f"{end}T00:00:00Z") - js_date.parse(f"{start}T00:00:00Z")
+    return math_round(ms / 86_400_000)
+
+
+def _default_range(window: int) -> int:
+    return window if window in (7, 14, 30) else 30
+
+
+async def trends_result(
+    actor: Actor, user_id: str, days: int | None, end_date: str | None, display: Display
+) -> ToolResult:
+    alcohol = display.alcohol
+    tz = profile.timezone_of(await profile.get_profile(actor, user_id)) or "UTC"
+    end = end_date if end_date is not None else profile.today_in_tz(tz)
+    window = days if days is not None else 30
+    series = max(window, 30)
+    start = shift_local_date(end, -(series - 1))
+    meals = await meals_between(actor, user_id, start, end, tz)
+    water_entries = await _water_between(actor, user_id, start, end, tz)
+    _, for_date = await goals.goals_for_range(actor, user_id, start, end)
+    buckets = ins.build_daily_buckets(meals, water_entries, start, end, tz)
+    text = ins.compute_trends(ins.gate_alcohol(buckets[-window:], alcohol), for_date)
+    return _text(
+        text,
+        {
+            "end_date": end,
+            "default_range": _default_range(window),
+            "drink_unit": alcohol,
+            "hidden_nutrients": list(display.hidden_nutrients),
+            "goals": goals.goals_payload_of(for_date(end), alcohol),
+            "days": [trends_day_payload_of(b, alcohol) for b in buckets[-30:]],
+        },
+    )
+
+
+async def patterns_text(
+    actor: Actor, user_id: str, days: int | None, end_date: str | None
+) -> str:
+    tz = await profile.user_timezone(actor, user_id)
+    end = end_date if end_date is not None else profile.today_in_tz(tz)
+    window = days if days is not None else 30
+    start = shift_local_date(end, -(window - 1))
+    meals = await meals_between(actor, user_id, start, end, tz)
+    water_entries = await _water_between(actor, user_id, start, end, tz)
+    return ins.compute_meal_patterns(
+        ins.build_daily_buckets(meals, water_entries, start, end, tz), tz
+    )
+
+
+def _daily_weights(entries: Iterable[Row], tz: str) -> dict[str, tuple[float, int]]:
+    sums: dict[str, tuple[float, int]] = {}
+    for e in entries:
+        day = ins.date_in_tz(e["logged_at"], tz)
+        total, count = sums.get(day, (0.0, 0))
+        sums[day] = (total + e["weight_g"], count + 1)
+    return sums
+
+
+def compute_weight_trend(
+    entries: Sequence[Row],
+    start: str,
+    end: str,
+    tz: str,
+    target_g: float | None,
+    unit: profile.WeightUnit,
+) -> str:
+    """``computeWeightTrend``: one average per day, its moving averages, range and
+    the way to the target."""
+    days = sorted(
+        (
+            (day, total / count)
+            for day, (total, count) in _daily_weights(entries, tz).items()
+        ),
+        key=lambda d: d[0],
+    )
+    if not days:
+        return f"No weight logged between {start} and {end}."
+
+    def fmt(g: float) -> str:
+        return weight.format_weight(g, unit)
+
+    def fmt_delta(g: float) -> str:
+        sign = "+" if g > 0 else "-" if g < 0 else ""
+        return f"{sign}{js(weight.from_grams(abs(g), unit))} {unit}"
+
+    def trailing(n: int) -> float | None:
+        cutoff = ins.add_days(end, -(n - 1))
+        vals = [avg for day, avg in days if day >= cutoff]
+        return ins.mean(vals) if vals else None
+
+    first, last = days[0], days[-1]
+    min_day = days[0]
+    for d in days[1:]:
+        if not min_day[1] <= d[1]:
+            min_day = d
+    max_day = days[0]
+    for d in days[1:]:
+        if not max_day[1] >= d[1]:
+            max_day = d
+    word = "day" if len(days) == 1 else "days"
+    sections = [
+        f"Weight trend — {start} to {end} ({len(days)} logged {word})",
+        f"Latest: {fmt(last[1])} (on {last[0]})\n"
+        f"Change over range: {fmt_delta(last[1] - first[1])} (from {fmt(first[1])} on "
+        f"{first[0]})",
+    ]
+    moving = ["Moving averages (smoothed):"]
+    for n in (7, 14, 30):
+        if (avg := trailing(n)) is not None:
+            moving.append(f"  {n}-day: {fmt(avg)}")
+    sections.append("\n".join(moving))
+    sections.append(
+        f"Range:\n  Min: {fmt(min_day[1])} (on {min_day[0]})\n"
+        f"  Max: {fmt(max_day[1])} (on {max_day[0]})"
+    )
+    if target_g is not None and target_g > 0:
+        delta = last[1] - target_g
+        remaining = weight.from_grams(abs(delta), unit)
+        if remaining == 0:
+            line = f"At target ({fmt(target_g)})."
+        else:
+            direction = "to lose" if delta > 0 else "to gain"
+            line = (
+                f"{js(remaining)} {unit} {direction} to reach target of {fmt(target_g)}"
+            )
+        sections.append(f"Goal:\n  {line}")
+    else:
+        sections.append(
+            "(Tip: set a target weight with set_nutrition_goals to track progress "
+            "toward a goal.)"
+        )
+    return "\n\n".join(sections)
+
+
+async def weight_trends_result(
+    actor: Actor, user_id: str, days: int | None, end_date: str | None
+) -> ToolResult:
+    found = await profile.get_profile(actor, user_id)
+    tz = profile.timezone_of(found) or "UTC"
+    unit: profile.WeightUnit = profile.weight_unit_of(found) or "kg"
+    end = end_date if end_date is not None else profile.today_in_tz(tz)
+    window = days if days is not None else 30
+    series = max(window, 30)
+    fetch_start = shift_local_date(end, -(series - 1))
+    requested_start = shift_local_date(end, -(window - 1))
+    entries = await weight.entries_between(actor, user_id, fetch_start, end, tz)
+    standing = await goals.get_goals(actor, user_id)
+    target_g = standing.get("target_weight_g") if standing else None
+    text_entries = (
+        entries
+        if window >= 30
+        else [
+            e for e in entries if ins.date_in_tz(e["logged_at"], tz) >= requested_start
+        ]
+    )
+    cutoff = shift_local_date(end, -29)
+    widget_days = sorted(
+        (
+            {"date": day, "weight": weight.from_grams(total / count, unit)}
+            for day, (total, count) in _daily_weights(entries, tz).items()
+            if day >= cutoff
+        ),
+        key=lambda d: d["date"],
+    )
+    return _text(
+        compute_weight_trend(text_entries, requested_start, end, tz, target_g, unit),
+        {
+            "end_date": end,
+            "unit": unit,
+            "target": weight.from_grams(target_g, unit)
+            if target_g is not None
+            else None,
+            "default_range": _default_range(window),
+            "days": widget_days,
+        },
+    )
+
+
+async def goal_progress_result(
+    actor: Actor, user_id: str, date: str | None, display: Display
+) -> ToolResult:
+    """``get_goal_progress``: the day's totals against its goals, with the latest
+    weight against the target."""
+    alcohol = display.alcohol
+    found = await profile.get_profile(actor, user_id)
+    tz = profile.timezone_of(found) or "UTC"
+    day = date if date is not None else profile.today_in_tz(tz)
+    meals = await meals_between(actor, user_id, day, day, tz)
+    water_entries = await _water_between(actor, user_id, day, day, tz)
+    day_goals = await goals.goals_for_date(actor, user_id, day)
+    latest = await goals.latest_weight(actor, user_id)
+    unit: profile.WeightUnit = profile.weight_unit_of(found) or "kg"
+    totals = sum_meals(meals)
+    totals["water_ml"] = sum_water(water_entries)
+    present = nutrient_presence(meals)
+    entries_word = "y" if len(water_entries) == 1 else "ies"
+    header = (
+        f"Progress for {day} ({_meals_word(len(meals))}, {len(water_entries)} water "
+        f"entr{entries_word})"
+    )
+    body = format_progress(totals, day_goals, alcohol, present)
+    target = day_goals.get("target_weight_g") if day_goals else None
+    weight_line = ""
+    if latest:
+        logged_on = ins.date_in_tz(latest["logged_at"], tz)
+        current = weight.format_weight(latest["weight_g"], unit)
+        if target is not None:
+            delta = latest["weight_g"] - target
+            remaining = weight.from_grams(abs(delta), unit)
+            goal_str = (
+                "at target"
+                if remaining == 0
+                else f"{js(remaining)} {unit} {'to lose' if delta > 0 else 'to gain'}"
+            )
+            weight_line = (
+                f"\nWeight: {current} / {weight.format_weight(target, unit)} target "
+                f"({goal_str}, last logged {logged_on})"
+            )
+        else:
+            weight_line = f"\nWeight: {current} (last logged {logged_on})"
+    elif target is not None:
+        weight_line = (
+            f"\nWeight: no entries yet (target {weight.format_weight(target, unit)}). "
+            "Log one with log_weight."
+        )
+    footer = (
+        ""
+        if day_goals
+        else "\n\n(Tip: set daily targets with set_nutrition_goals to see progress "
+        "percentages.)"
+    )
+    weight_payload = (
+        {
+            "current": weight.from_grams(latest["weight_g"], unit) if latest else None,
+            "target": weight.from_grams(target, unit) if target is not None else None,
+            "unit": unit,
+            "logged_on": ins.date_in_tz(latest["logged_at"], tz) if latest else None,
+        }
+        if latest or target is not None
+        else None
+    )
+    return _text(
+        f"{header}\n{body}{weight_line}{footer}",
+        {
+            "date": day,
+            "drink_unit": alcohol,
+            "hidden_nutrients": list(display.hidden_nutrients),
+            "meal_count": len(meals),
+            "water_entries": len(water_entries),
+            "goals": goals.goals_payload_of(day_goals, alcohol),
+            "totals": totals_payload_of(totals, alcohol, present["caffeine_mg"]),
+            "weight": weight_payload,
+            "meals": meal_breakdown(meals, None, alcohol),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# delete_meal behind the guard
+
+
+async def delete_meal_as_agent(
+    caller: ToolCaller, user_id: str, meal_id: str
+) -> ToolResult | str:
+    """``delete_meal``: refused when the household's or the person's switch is off;
+    undoable for 24 hours (the meal and its items) when it deletes one."""
+
+    async def write(
+        rec: SnapshotRecorder, _household_id: str, _notify: Notify
+    ) -> DestructiveWrite[bool]:
+        meal = await get_meal(caller.actor, user_id, meal_id)
+        report = await rec.capture_cascade("meals", [{"id": meal_id}])
+        deleted = await delete_meal(caller.actor, user_id, meal_id)
+        name = (
+            f'"{meal["description"]}"' if meal and meal.get("description") else meal_id
+        )
+        return DestructiveWrite(
+            value=deleted,
+            summary=f"Deleted meal {name}{uncaptured_note(report.uncaptured)}",
+            changed=deleted,
+        )
+
+    done = await run_destructive(caller, "delete_meal", write, target=user_id)
+    if isinstance(done, Refused):
+        return done.result
+    text = (
+        f"Meal {meal_id} deleted."
+        if done.value
+        else f"No meal found with id {meal_id}."
+    )
+    return with_undo(text, done.undo)

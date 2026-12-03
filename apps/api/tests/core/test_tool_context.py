@@ -6,13 +6,16 @@ each lookup runs against the real schema as the caller, so row level security ha
 say as it does on the Bun server.
 """
 
+from typing import Annotated, Any, ClassVar
+
 import pytest
 from pydantic import ValidationError
 
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.errors import ApiError
 from foodable_api.core.guard import ToolCaller
-from foodable_api.core.tool_context import PersonArgs, ToolContext
+from foodable_api.core.tool_context import PersonArgs, ToolArgs, ToolContext
+from foodable_api.core.zod import CoerceNumber
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -23,6 +26,7 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
+from tests.support.bun_eval import bun_eval
 
 UNKNOWN_ID = "00000000-0000-4000-8000-0100000186a0"
 OTHERS = (
@@ -219,3 +223,35 @@ def test_a_refused_null_is_named_null_as_zod_names_it() -> None:
     with pytest.raises(ValidationError) as caught:
         PersonArgs.model_validate({"user_id": None})
     assert "Invalid input: expected string, received null" in str(caught.value)
+
+
+class _Coerced(ToolArgs):
+    NULLABLE: ClassVar[frozenset[str]] = frozenset({"cleared"})
+
+    amount: Annotated[float, CoerceNumber(ge=0)] | None = None
+    portions: Annotated[float, CoerceNumber(gt=0)] | None = None
+    cleared: Annotated[float, CoerceNumber(ge=0)] | None = None
+
+
+def test_null_for_an_optional_coerced_number_is_zero_as_zod_reads_it() -> None:
+    # z.coerce.number().optional() reads null as Number(null), 0; .nullable() keeps it.
+    got = bun_eval(
+        """const { z } = await import("zod");
+        const schema = z.object({
+            amount: z.coerce.number().min(0).optional(),
+            portions: z.coerce.number().positive().optional(),
+            cleared: z.coerce.number().min(0).nullable().optional(),
+        });
+        return input.map((v) => {
+            const r = schema.safeParse(v);
+            return r.success ? r.data : r.error.issues.map((i) => i.path.join("."));
+        });""",
+        [{"amount": None}, {"portions": None}, {"cleared": None}],
+    )
+    mine: list[Any] = []
+    for value in ({"amount": None}, {"portions": None}, {"cleared": None}):
+        try:
+            mine.append(_Coerced.model_validate(value).model_dump(exclude_unset=True))
+        except ValidationError as error:
+            mine.append([str(e["loc"][0]) for e in error.errors()])
+    assert mine == got == [{"amount": 0}, ["portions"], {"cleared": None}]

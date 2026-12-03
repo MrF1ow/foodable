@@ -50,6 +50,7 @@ from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.server.middleware.middleware import CallNext
+from fastmcp.tools import base as _fastmcp_tool_base
 from fastmcp.tools.base import Tool, ToolResult
 from mcp import MCPError
 from pydantic import BaseModel, Field, PrivateAttr, ValidationError
@@ -68,7 +69,7 @@ from foodable_api.core.errors import (
 from foodable_api.core.guard import ToolCaller
 from foodable_api.core.http import SURROGATE_MARKS
 from foodable_api.core.js_text import SurrogateMarks, has_lone_surrogate, to_usv
-from foodable_api.core.zod import coerces
+from foodable_api.core.zod import coerces, non_finite_name
 from foodable_api.version import version
 
 if TYPE_CHECKING:
@@ -366,8 +367,26 @@ class RecordedTool(Tool):
         if parsed is None:
             return tool_error(validation_text(self.name, issues))
         try:
+            kept = _KEEP_NON_FINITE.set(True)
+            try:
+                answer = await self._handler(parsed)
+            finally:
+                _KEEP_NON_FINITE.reset(kept)
+            if (unfit := self._unfit_output(answer)) is not None:
+                return unfit
+            if isinstance(answer, ToolResult) and _non_finite_numbers(
+                answer.structured_content, ()
+            ):
+                # No output check to fail (no outputSchema, or an error answer):
+                # FastMCP's own refusal, as before.
+                answer = ToolResult(
+                    content=answer.content,
+                    structured_content=answer.structured_content,
+                    meta=answer.meta,
+                    is_error=answer.is_error,
+                )
             # A plain answer is serialized here, so its surrogates are marked first.
-            return self.convert_result(_sendable(await self._handler(parsed), marks))
+            return self.convert_result(_sendable(answer, marks))
         except ApiError as error:
             return to_tool_result(error)
         except Exception as error:
@@ -375,6 +394,78 @@ class RecordedTool(Tool):
             # error has, and the traceback to the log (the agent gets the message only).
             logger.exception("[mcp] %s raised an unexpected error", self.name)
             return unexpected_tool_result(error)
+
+    def _unfit_output(self, answer: object) -> ToolResult | None:
+        """The SDK's output check, for the one way a ported answer can fail it: a
+        number its ``z.number()`` refuses (NaN or an infinity, which JSON cannot
+        carry). The call is then an error with the SDK's words."""
+        if self.recorded[_viewer_kind.get()].output_schema is None:
+            return None
+        if isinstance(answer, ToolResult):
+            if answer.is_error:
+                return None
+            answer = answer.structured_content
+        issues = [
+            f"{path}: Invalid input: expected number, received {name}" if path
+            else f"Invalid input: expected number, received {name}"
+            for path, name in _non_finite_numbers(answer, ())
+        ]  # fmt: skip
+        if not issues:
+            return None
+        return tool_error(
+            f"Output validation error: Invalid structured content for tool "
+            f"{self.name}: {', '.join(issues)}"
+        )
+
+
+_KEEP_NON_FINITE: ContextVar[bool] = ContextVar("keep_non_finite", default=False)
+_fastmcp_reject_nonfinite = _fastmcp_tool_base._reject_nonfinite  # pyright: ignore[reportPrivateUsage]
+
+
+def _reject_nonfinite_outside_handlers(value: Any, path: str = "$") -> None:
+    """FastMCP refuses a NaN or an infinity as a ``ToolResult`` is built, which is
+    inside a tool's handler, so its words would answer. While a ``RecordedTool``
+    handler runs the number is kept instead, and ``RecordedTool`` refuses it after
+    the handler has answered, as the SDK's output check does, whichever way the
+    tool built its result."""
+    if not _KEEP_NON_FINITE.get():
+        _fastmcp_reject_nonfinite(value, path)
+
+
+_fastmcp_tool_base._reject_nonfinite = _reject_nonfinite_outside_handlers  # pyright: ignore[reportPrivateUsage]
+
+
+def text_result(text: str, structured: object = None) -> ToolResult:
+    """A text answer with its ``structuredContent``. One holding a NaN or an
+    infinity is kept as it is (FastMCP's ``ToolResult`` refuses it as it is built,
+    inside the handler) so that ``RecordedTool`` refuses it as the SDK's output
+    check does, after the handler has answered."""
+    content = [mt.TextContent(type="text", text=text)]
+    if _non_finite_numbers(structured, ()):
+        return ToolResult.model_construct(
+            content=content, structured_content=structured, meta=None, is_error=False
+        )
+    return ToolResult(content=content, structured_content=structured)
+
+
+def _non_finite_numbers(value: object, at: tuple[str, ...]) -> list[tuple[str, str]]:
+    """``(path, zod's name for it)`` of each NaN or infinity in ``value``."""
+    if isinstance(value, float):
+        name = non_finite_name(value)
+        return [] if name is None else [(".".join(at), name)]
+    if isinstance(value, Mapping):
+        items = cast("Mapping[object, object]", value).items()
+        return [
+            found for k, v in items for found in _non_finite_numbers(v, (*at, str(k)))
+        ]
+    if isinstance(value, list | tuple):
+        listed = cast("Sequence[object]", value)
+        return [
+            found
+            for i, v in enumerate(listed)
+            for found in _non_finite_numbers(v, (*at, str(i)))
+        ]
+    return []
 
 
 class _WireResult(mt.CallToolResult):

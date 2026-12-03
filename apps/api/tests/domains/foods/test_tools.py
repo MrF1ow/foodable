@@ -288,3 +288,21 @@ async def test_lookups_are_served_by_the_fixture_transport_only(seeded: RealDb) 
     async with httpx.AsyncClient(transport=source.transport) as client:
         with pytest.raises(NetworkOffError):
             await client.get("https://example.com/")
+
+
+async def test_an_answer_with_an_infinite_number_fails_the_output_check_in_sdk_words(
+    seeded: RealDb,
+) -> None:
+    """convert_quantity builds its own result: an amount that converts to infinity
+    is refused as the SDK's output check refuses it, not with FastMCP's words."""
+    for args in (
+        {"amount": 1e306, "unit": "kg", "to_unit": "g"},
+        {"amount": 1e306, "unit": "kg", "to_unit": "g", "food_id": EGGS},
+    ):
+        answer = await call_tool(OWNER, "convert_quantity", args)
+        assert answer.get("isError") is True
+        assert text(answer) == (
+            "Output validation error: Invalid structured content for tool "
+            "convert_quantity: amount: Invalid input: expected number, received "
+            "Infinity"
+        )

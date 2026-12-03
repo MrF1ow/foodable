@@ -433,6 +433,13 @@ const affectsApiTests = (p: string) =>
  *   read odd product bodies and bodies that are not JSON with foods.ts's
  *   fetchProductFromOFF and fetchProductsByNameFromOFF and bucket their failures
  *   with analytics.ts's categorizeError;
+ * - the nutrition tests (apps/api/tests/domains/nutrition/, tests/core/
+ *   test_insights.py) log the same meals through TS's mealWriteFromItems
+ *   (meal-write.ts) and insertMeal and read both servers' meals back, resolve
+ *   logged_at as domain/tz.ts and domain/import.ts do over a generated corpus,
+ *   round-trip meals.csv through domain/export.ts's buildMealsCsv and
+ *   domain/csv.ts's parser, and render trends and patterns as domain/insights.ts
+ *   does;
  * - the argument kinds test (apps/api/tests/parity/test_argument_kinds.py) reads
  *   every ported tool's zod input schema from mcp/server.ts's registerTools.
  * A change to one of these, or to anything they import, can break that, and on a
@@ -456,8 +463,12 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/sql.ts",
     "apps/server/src/db/tokens.ts",
     "apps/server/src/domain/agent-actions.ts",
+    "apps/server/src/domain/csv.ts",
+    "apps/server/src/domain/export.ts",
     "apps/server/src/domain/food-quantity.ts",
     "apps/server/src/domain/foods.ts",
+    "apps/server/src/domain/import.ts",
+    "apps/server/src/domain/insights.ts",
     "apps/server/src/domain/notifications.ts",
     "apps/server/src/domain/product-score-display.ts",
     "apps/server/src/domain/product-score.ts",
@@ -472,6 +483,7 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/household.ts",
     "apps/server/src/mcp/server.ts",
     "apps/server/src/mcp/shared.ts",
+    "apps/server/src/meal-write.ts",
     "apps/server/src/normalize.ts",
     "apps/server/src/weight-write.ts",
 ];

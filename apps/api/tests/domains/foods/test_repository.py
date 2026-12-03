@@ -11,7 +11,7 @@ from foodable_api.core.actor import UserActor
 from foodable_api.core.db import run
 from foodable_api.core.quantity import ServingLine
 from foodable_api.domains.foods import service
-from foodable_api.domains.foods.repository import FoodsStore, meal_totals
+from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import Additive, FoodQuality, UsualAmount
 from tests.core.conftest import HOUSEHOLD_ID, OWNER_ID, RealDb, seed_household
 from tests.support.ts_server import run_ts, user_actor
@@ -273,33 +273,3 @@ async def test_a_number_either_server_writes_is_stored_the_same(
     # What Postgres makes of TS's float8, written out: 15 significant digits.
     assert row(inserted.id)["calories"] == "0.3"
     assert row(inserted.id)["alcohol_g"] == "9007199254740990"
-
-
-_TS_MEAL_SUM = """
-const { getMealsByDate } = await import(src + "/db/nutrition.ts");
-const { sumMeals } = await import(src + "/mcp/shared.ts");
-return sumMeals(await getMealsByDate(input.userId, "2026-11-30", "UTC")).protein_g;
-"""
-
-
-async def test_a_day_s_meals_are_summed_in_logged_order_as_typescript_sums_them(
-    real_db: RealDb, tmp_path: Path
-) -> None:
-    # Floats summed in another order differ in the last bit: logged first to last,
-    # 0.1 + 0.2 + 0.3 is 0.6000000000000001; stored last to first, 0.6.
-    seed_household(real_db)
-    for hour, protein in ((12, 0.3), (10, 0.2), (8, 0.1)):
-        real_db.execute(
-            "insert into public.meals (user_id, description, logged_at, protein_g) "
-            "values (%s, 'Snack', %s, %s)",
-            (OWNER_ID, f"2026-11-30T{hour:02d}:00:00Z", protein),
-        )
-    async with run(OWNER) as tx:
-        # Whatever plan Postgres picks: a heap scan reads the rows as stored.
-        await tx.execute("set local enable_indexscan = off")
-        await tx.execute("set local enable_bitmapscan = off")
-        totals = await meal_totals(
-            tx, OWNER_ID, "2026-11-30T00:00:00.000Z", "2026-12-01T00:00:00.000Z"
-        )
-    ts = _ts(real_db, tmp_path, _TS_MEAL_SUM, userId=OWNER_ID)
-    assert totals["protein_g"] == ts == 0.6000000000000001

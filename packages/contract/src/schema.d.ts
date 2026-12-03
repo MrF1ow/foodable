@@ -162,6 +162,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/goals/daily-goals/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in person's standing goals and those of a day (today) */
+        get: operations["goals_get_daily_goals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the signed-in person's standing goals */
+        patch: operations["goals_update_daily_goals"];
+        trace?: never;
+    };
     "/api/v1/household": {
         parameters: {
             query?: never;
@@ -472,6 +490,60 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nutrition/day-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each logged day's totals over one local day or a range of days */
+        get: operations["nutrition_list_day_totals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nutrition/meals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meals for one local day (today by default) or a range of days */
+        get: operations["nutrition_list_meals"];
+        put?: never;
+        /** Log a meal for the signed-in person */
+        post: operations["nutrition_create_meal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nutrition/meals/{meal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the signed-in person's meals, with its items */
+        get: operations["nutrition_get_meal"];
+        put?: never;
+        post?: never;
+        /** Delete one of the signed-in person's meals */
+        delete: operations["nutrition_delete_meal"];
+        options?: never;
+        head?: never;
+        /** Change one of the signed-in person's meals */
+        patch: operations["nutrition_update_meal"];
         trace?: never;
     };
     "/api/v1/profile/profiles/me": {
@@ -863,6 +935,7 @@ export interface components {
             /** Connections */
             connections: components["schemas"]["AiConnection"][];
         };
+        AlcoholG: number;
         /**
          * Allergen
          * @description A person's allergen as written (``member_allergens``).
@@ -909,6 +982,8 @@ export interface components {
             updated_at: string;
         };
         Boolean: boolean;
+        CaffeineMg: number;
+        Calories: number;
         /**
          * Code
          * @description Every error the api can report. Codes are snake_case; the value is the name.
@@ -942,6 +1017,29 @@ export interface components {
             | "already_in_household"
             | "household_exists"
             | "lookup_failed";
+        /** DayTotals */
+        DayTotals: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number;
+            /** Carbs G */
+            carbs_g: number;
+            /** Date */
+            date: string;
+            /** Fat G */
+            fat_g: number;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Meal Count */
+            meal_count: number;
+            /** Protein G */
+            protein_g: number;
+            /** Sugar G */
+            sugar_g: number | null;
+        };
         /**
          * Dislike
          * @description A food a person dislikes, as written (``member_dislikes``).
@@ -1224,6 +1322,81 @@ export interface components {
             /** Traces Tags */
             traces_tags: string[] | null;
         };
+        /**
+         * Goals
+         * @description A person's standing daily goals: calories, macros and water are targets to
+         *     reach; sugar, alcohol and caffeine limits to stay under (0 is a real limit).
+         *     Null is not set.
+         */
+        Goals: {
+            /** Daily Alcohol G */
+            daily_alcohol_g: number | null;
+            /** Daily Caffeine Mg */
+            daily_caffeine_mg: number | null;
+            /** Daily Calories */
+            daily_calories: number | null;
+            /** Daily Carbs G */
+            daily_carbs_g: number | null;
+            /** Daily Fat G */
+            daily_fat_g: number | null;
+            /** Daily Fiber G */
+            daily_fiber_g: number | null;
+            /** Daily Protein G */
+            daily_protein_g: number | null;
+            /** Daily Sugar G */
+            daily_sugar_g: number | null;
+            /** Daily Water Ml */
+            daily_water_ml: number | null;
+            /** Goal Name */
+            goal_name: string | null;
+            /** Goal Note */
+            goal_note: string | null;
+            /** Goals Set On */
+            goals_set_on: string | null;
+            /** Target Weight G */
+            target_weight_g: number | null;
+        };
+        /**
+         * GoalsUpdate
+         * @description The standing goals to change: only the fields sent change, null clears one.
+         *     At least one daily target must be left (a floor of 0 is none, a limit of 0
+         *     is one). Changing a target records today as the day the goals were set.
+         */
+        GoalsUpdate: {
+            /** Daily Alcohol G */
+            daily_alcohol_g?: number | null;
+            /** Daily Caffeine Mg */
+            daily_caffeine_mg?: number | null;
+            /** Daily Calories */
+            daily_calories?: number | null;
+            /** Daily Carbs G */
+            daily_carbs_g?: number | null;
+            /** Daily Fat G */
+            daily_fat_g?: number | null;
+            /** Daily Fiber G */
+            daily_fiber_g?: number | null;
+            /** Daily Protein G */
+            daily_protein_g?: number | null;
+            /** Daily Sugar G */
+            daily_sugar_g?: number | null;
+            /** Daily Water Ml */
+            daily_water_ml?: number | null;
+            goal_name?: components["schemas"]["PostgresText"] | null;
+            goal_note?: components["schemas"]["PostgresText"] | null;
+            /** Target Weight G */
+            target_weight_g?: number | null;
+        };
+        /**
+         * GoalsView
+         * @description The standing goals (null before any are set), and those that apply on
+         *     ``date`` (the day's override laid over them).
+         */
+        GoalsView: {
+            /** Date */
+            date: string;
+            for_date: components["schemas"]["Goals"] | null;
+            goals: components["schemas"]["Goals"] | null;
+        };
         /** HouseholdCreate */
         HouseholdCreate: {
             display_name: components["schemas"]["PostgresText"];
@@ -1347,6 +1520,7 @@ export interface components {
             /** Redirect Host */
             redirect_host: string | null;
         };
+        MacroG: number;
         /** @enum {string} */
         ManagedRole: "admin" | "member";
         /** Me */
@@ -1385,6 +1559,175 @@ export interface components {
             email: string | null;
             /** Id */
             id: string;
+        };
+        /**
+         * MealCreate
+         * @description A meal to log: free text with its figures, or ``items`` (foods and recipe
+         *     portions) whose snapshot totals replace any figures sent.
+         */
+        MealCreate: {
+            alcohol_g?: components["schemas"]["AlcoholG"] | null;
+            caffeine_mg?: components["schemas"]["CaffeineMg"] | null;
+            calories?: components["schemas"]["Calories"] | null;
+            carbs_g?: components["schemas"]["MacroG"] | null;
+            description: components["schemas"]["PostgresText"];
+            fat_g?: components["schemas"]["MacroG"] | null;
+            fiber_g?: components["schemas"]["MacroG"] | null;
+            idempotency_key?: components["schemas"]["PostgresText"] | null;
+            /** Items */
+            items?: components["schemas"]["MealItemIn"][] | null;
+            logged_at?: components["schemas"]["PostgresText"] | null;
+            /**
+             * Meal Type
+             * @enum {string}
+             */
+            meal_type: "breakfast" | "lunch" | "dinner" | "snack";
+            notes?: components["schemas"]["PostgresText"] | null;
+            protein_g?: components["schemas"]["MacroG"] | null;
+            sugar_g?: components["schemas"]["MacroG"] | null;
+        };
+        /** MealItemIn */
+        MealItemIn: {
+            /** Amount */
+            amount?: number | null;
+            food_id?: components["schemas"]["PostgresText"] | null;
+            name?: components["schemas"]["PostgresText"] | null;
+            /** New Food */
+            new_food?: boolean | null;
+            /** Portions */
+            portions?: number | null;
+            recipe_id?: components["schemas"]["PostgresText"] | null;
+            unit?: components["schemas"]["PostgresText"] | null;
+        };
+        /** MealItemOut */
+        MealItemOut: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Amount */
+            amount: number | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Food Id */
+            food_id: string | null;
+            /** Grams */
+            grams: number | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Portions */
+            portions: number | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Recipe Id */
+            recipe_id: string | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** Unit */
+            unit: string | null;
+        };
+        /**
+         * MealList
+         * @description A person's meals over local days ``start`` to ``end`` (inclusive), oldest
+         *     first.
+         */
+        MealList: {
+            /** End */
+            end: string;
+            /** Meals */
+            meals: components["schemas"]["MealOut"][];
+            /** Start */
+            start: string;
+        };
+        /**
+         * MealOut
+         * @description A logged meal: its totals are the null-aware sum of its items when it has
+         *     any (null is unknown, never zero), else what was logged.
+         */
+        MealOut: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Description */
+            description: string;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Id */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string | null;
+            /** Items */
+            items?: components["schemas"]["MealItemOut"][];
+            /** Logged At */
+            logged_at: string;
+            /** Meal Type */
+            meal_type: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            /** Notes */
+            notes: string | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Servings */
+            servings: number | null;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** User Id */
+            user_id: string;
+        };
+        /**
+         * MealUpdate
+         * @description The meal's fields to change: a field left out is kept, ``null`` clears one
+         *     that may be unknown (a nutrient, the notes). A meal always keeps a description
+         *     and a meal type, so neither may be ``null``.
+         */
+        MealUpdate: {
+            alcohol_g?: components["schemas"]["AlcoholG"] | null;
+            caffeine_mg?: components["schemas"]["CaffeineMg"] | null;
+            calories?: components["schemas"]["Calories"] | null;
+            carbs_g?: components["schemas"]["MacroG"] | null;
+            /** Description */
+            description?: components["schemas"]["PostgresText"];
+            fat_g?: components["schemas"]["MacroG"] | null;
+            fiber_g?: components["schemas"]["MacroG"] | null;
+            /** Items */
+            items?: components["schemas"]["MealItemIn"][] | null;
+            logged_at?: components["schemas"]["PostgresText"] | null;
+            /**
+             * Meal Type
+             * @enum {string}
+             */
+            meal_type?: "breakfast" | "lunch" | "dinner" | "snack";
+            notes?: components["schemas"]["PostgresText"] | null;
+            protein_g?: components["schemas"]["MacroG"] | null;
+            sugar_g?: components["schemas"]["MacroG"] | null;
+        };
+        /**
+         * MealWritten
+         * @description The meal as saved; ``deduplicated`` when an idempotent retry found it, and
+         *     ``warnings`` for figures that were ignored or are unknown.
+         */
+        MealWritten: {
+            /** Deduplicated */
+            deduplicated: boolean;
+            meal: components["schemas"]["MealOut"];
+            /** Warnings */
+            warnings: string[];
         };
         /** MemberCheck */
         MemberCheck: {
@@ -1470,6 +1813,19 @@ export interface components {
         NotificationSettings: {
             /** Settings */
             settings: components["schemas"]["NotificationSetting"][];
+        };
+        /**
+         * NutritionSummary
+         * @description Per-day totals over local days ``start`` to ``end`` (days with a log only);
+         *     a nutrient no meal of the day recorded is null, not zero.
+         */
+        NutritionSummary: {
+            /** Days */
+            days: components["schemas"]["DayTotals"][];
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
         };
         /**
          * PersonRule
@@ -2452,6 +2808,106 @@ export interface operations {
             };
             /** @description You are not in a household yet */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    goals_get_daily_goals: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    goals_update_daily_goals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3627,6 +4083,353 @@ export interface operations {
             };
             /** @description Sign in required */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_list_day_totals: {
+        parameters: {
+            query?: {
+                date?: string | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NutritionSummary"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_list_meals: {
+        parameters: {
+            query?: {
+                date?: string | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_create_meal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealCreate"];
+            };
+        };
+        responses: {
+            /** @description Already logged: an idempotent replay found this meal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_get_meal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_delete_meal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_update_meal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

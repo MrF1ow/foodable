@@ -201,3 +201,19 @@ async def test_the_viewer_carries_the_caller_its_app_and_its_widget_setting(
     )
     for nobody in (None, "not-a-token"):
         assert (await bearer_viewer(bearer_request(nobody))).actor is None
+
+
+async def test_a_person_has_goals_once_they_set_standing_ones(real_db: RealDb) -> None:
+    """``buildMcpServer`` links the meal-logged card for a person only when
+    ``getNutritionGoals`` finds their goals; the household token always has it."""
+    seed_household(real_db)
+    member = ts_store_token(real_db, MEMBER_ID)
+    owner = ts_store_token(real_db, OWNER_ID)
+    ts_rotate_household_token(real_db)
+    real_db.execute(
+        "insert into public.nutrition_goals (user_id, daily_calories) values (%s, 2000)",
+        (OWNER_ID,),
+    )
+    assert (await bearer_viewer(bearer_request(owner))).goals is True
+    assert (await bearer_viewer(bearer_request(member))).goals is False
+    assert (await bearer_viewer(bearer_request(HOUSEHOLD_TOKEN))).goals is True

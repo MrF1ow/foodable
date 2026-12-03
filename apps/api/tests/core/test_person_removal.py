@@ -7,10 +7,9 @@ golden seeds no invites, tokens or foods of the person. Here the person has a ro
 every table that references ``public.users`` (read off the catalog, so a new foreign
 key fails the seed check until the seed covers it), and the removals are TS's own
 code (``removeHouseholdMemberAccount``, the ``delete_account`` tool through
-``handleMcp``) against the api's route and tool. Left out, as accepted gaps until
-their phases: the person's meals and meal items (an api removal is refused while
-they exist, P10) and recipe portions (no foreign key; the api leaves them until the
-recipes hook, P12).
+``handleMcp``) against the api's route and tool, the person's meals and meal items
+among them (the nutrition hook deletes the meals in TS's slot; their items go by
+cascade). Left out until the recipes hook (P12): recipe portions (no foreign key).
 """
 
 import json
@@ -53,10 +52,7 @@ APP_HOOKS = [
 ]
 
 # Foreign keys to public.users the seed leaves empty, each with why.
-ACCEPTED_GAPS: dict[tuple[str, str], str] = {
-    ("meals", "user_id"): "an api removal is refused while meals exist (P10)",
-    ("meal_items", "user_id"): "a meal item needs a meal (P10)",
-}
+ACCEPTED_GAPS: dict[tuple[str, str], str] = {}
 
 # The person's tables with no foreign key to public.users, seeded too.
 UNKEYED: list[tuple[str, str]] = [
@@ -157,6 +153,18 @@ def _seed_person(conn: psycopg.Connection, person: str) -> None:
             "insert into public.nutrition_goal_days (id, household_id, user_id, date, "
             "daily_calories) values (%(id)s, %(h)s, %(p)s, '2026-11-01', 1800)",
             {"id": _id(3, n)},
+        ),
+        (
+            "insert into public.meals (id, user_id, description, logged_at, calories, "
+            "idempotency_key) values (%(id)s, %(p)s, 'Eggs', %(past)s, 143, "
+            "'k-' || %(n)s)",
+            {"id": _id(5, n)},
+        ),
+        (
+            "insert into public.meal_items (id, meal_id, user_id, household_id, "
+            "food_id, label, amount, unit, calories, sort_order) values (%(id)s, "
+            "%(meal)s, %(p)s, %(h)s, %(food)s, 'Eggs', 2, 'each', 143, 0)",
+            {"id": _id(6, n), "meal": _id(5, n)},
         ),
         (
             "insert into public.tool_analytics (id, user_id, tool_name, success, "
@@ -324,10 +332,37 @@ def _seed_person(conn: psycopg.Connection, person: str) -> None:
         conn.execute(statement, {**p, **extra})
 
 
+# Every person-keyed table the removal deletes from, by name or by cascade: a
+# trigger logs each deleted row's table, in order, so the snapshots compare the
+# order the two servers deleted in, not only what is left.
+_LOGGED = (*person_removal.REMOVAL_ORDER, "meal_items", "nutrition_goal_days", "users")
+
+
+def _log_deletes(conn: psycopg.Connection) -> None:
+    conn.execute(
+        "create table public.test_removal_log (seq bigserial primary key, "
+        "tbl text not null)"
+    )
+    conn.execute(
+        "create function public.test_log_delete() returns trigger "
+        "language plpgsql security definer as $$ begin "
+        "insert into public.test_removal_log (tbl) values (tg_table_name); "
+        "return old; end $$"
+    )
+    for table in _LOGGED:
+        conn.execute(
+            sql.SQL(
+                "create trigger test_log_delete after delete on public.{} "
+                "for each row execute function public.test_log_delete()"
+            ).format(sql.Identifier(table))
+        )
+
+
 def _seed(conn: psycopg.Connection, leaving: str) -> None:
     _seed_shared(conn)
     for person in PEOPLE:
         _seed_person(conn, person)
+    _log_deletes(conn)
     # One token per household: issued by the person who leaves.
     conn.execute(
         "insert into public.household_mcp_tokens (household_id, token_hash, "

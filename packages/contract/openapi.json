@@ -129,6 +129,11 @@
                 "title": "AiConnectionList",
                 "type": "object"
             },
+            "AlcoholG": {
+                "maximum": 500.0,
+                "minimum": 0.0,
+                "type": "number"
+            },
             "Allergen": {
                 "description": "A person's allergen as written (``member_allergens``).",
                 "properties": {
@@ -243,6 +248,16 @@
             "Boolean": {
                 "type": "boolean"
             },
+            "CaffeineMg": {
+                "maximum": 5000.0,
+                "minimum": 0.0,
+                "type": "number"
+            },
+            "Calories": {
+                "maximum": 20000.0,
+                "minimum": 0.0,
+                "type": "number"
+            },
             "Code": {
                 "description": "Every error the api can report. Codes are snake_case; the value is the name.",
                 "enum": [
@@ -276,6 +291,92 @@
                 ],
                 "title": "Code",
                 "type": "string"
+            },
+            "DayTotals": {
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Alcohol G"
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Caffeine Mg"
+                    },
+                    "calories": {
+                        "title": "Calories",
+                        "type": "number"
+                    },
+                    "carbs_g": {
+                        "title": "Carbs G",
+                        "type": "number"
+                    },
+                    "date": {
+                        "title": "Date",
+                        "type": "string"
+                    },
+                    "fat_g": {
+                        "title": "Fat G",
+                        "type": "number"
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fiber G"
+                    },
+                    "meal_count": {
+                        "title": "Meal Count",
+                        "type": "integer"
+                    },
+                    "protein_g": {
+                        "title": "Protein G",
+                        "type": "number"
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sugar G"
+                    }
+                },
+                "required": [
+                    "date",
+                    "meal_count",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "fiber_g",
+                    "sugar_g",
+                    "alcohol_g",
+                    "caffeine_mg"
+                ],
+                "title": "DayTotals",
+                "type": "object"
             },
             "Dislike": {
                 "description": "A food a person dislikes, as written (``member_dislikes``).",
@@ -1367,6 +1468,360 @@
                 "title": "FoodQualityOut",
                 "type": "object"
             },
+            "Goals": {
+                "description": "A person's standing daily goals: calories, macros and water are targets to\nreach; sugar, alcohol and caffeine limits to stay under (0 is a real limit).\nNull is not set.",
+                "properties": {
+                    "daily_alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Alcohol G"
+                    },
+                    "daily_caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Caffeine Mg"
+                    },
+                    "daily_calories": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Calories"
+                    },
+                    "daily_carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Carbs G"
+                    },
+                    "daily_fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Fat G"
+                    },
+                    "daily_fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Fiber G"
+                    },
+                    "daily_protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Protein G"
+                    },
+                    "daily_sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Sugar G"
+                    },
+                    "daily_water_ml": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Water Ml"
+                    },
+                    "goal_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Goal Name"
+                    },
+                    "goal_note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Goal Note"
+                    },
+                    "goals_set_on": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Goals Set On"
+                    },
+                    "target_weight_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Target Weight G"
+                    }
+                },
+                "required": [
+                    "daily_calories",
+                    "daily_protein_g",
+                    "daily_carbs_g",
+                    "daily_fat_g",
+                    "daily_fiber_g",
+                    "daily_sugar_g",
+                    "daily_alcohol_g",
+                    "daily_caffeine_mg",
+                    "daily_water_ml",
+                    "target_weight_g",
+                    "goal_name",
+                    "goal_note",
+                    "goals_set_on"
+                ],
+                "title": "Goals",
+                "type": "object"
+            },
+            "GoalsUpdate": {
+                "description": "The standing goals to change: only the fields sent change, null clears one.\nAt least one daily target must be left (a floor of 0 is none, a limit of 0\nis one). Changing a target records today as the day the goals were set.",
+                "properties": {
+                    "daily_alcohol_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 9999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Alcohol G"
+                    },
+                    "daily_caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "maximum": 99999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Caffeine Mg"
+                    },
+                    "daily_calories": {
+                        "anyOf": [
+                            {
+                                "maximum": 20000.0,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Calories"
+                    },
+                    "daily_carbs_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 9999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Carbs G"
+                    },
+                    "daily_fat_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 9999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Fat G"
+                    },
+                    "daily_fiber_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 9999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Fiber G"
+                    },
+                    "daily_protein_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 9999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Protein G"
+                    },
+                    "daily_sugar_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 9999.99,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Sugar G"
+                    },
+                    "daily_water_ml": {
+                        "anyOf": [
+                            {
+                                "maximum": 2147483647.0,
+                                "minimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Water Ml"
+                    },
+                    "goal_name": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "goal_note": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "target_weight_g": {
+                        "anyOf": [
+                            {
+                                "maximum": 500000.0,
+                                "minimum": 20000.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Target Weight G"
+                    }
+                },
+                "title": "GoalsUpdate",
+                "type": "object"
+            },
+            "GoalsView": {
+                "description": "The standing goals (null before any are set), and those that apply on\n``date`` (the day's override laid over them).",
+                "properties": {
+                    "date": {
+                        "title": "Date",
+                        "type": "string"
+                    },
+                    "for_date": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Goals"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "goals": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Goals"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["goals", "date", "for_date"],
+                "title": "GoalsView",
+                "type": "object"
+            },
             "HouseholdCreate": {
                 "properties": {
                     "display_name": {
@@ -1760,6 +2215,11 @@
                 "title": "LoginSessionView",
                 "type": "object"
             },
+            "MacroG": {
+                "maximum": 5000.0,
+                "minimum": 0.0,
+                "type": "number"
+            },
             "ManagedRole": {
                 "enum": ["admin", "member"],
                 "type": "string"
@@ -1884,6 +2344,783 @@
                 },
                 "required": ["id", "email", "display_name"],
                 "title": "MeUser",
+                "type": "object"
+            },
+            "MealCreate": {
+                "description": "A meal to log: free text with its figures, or ``items`` (foods and recipe\nportions) whose snapshot totals replace any figures sent.",
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AlcoholG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CaffeineMg"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Calories"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "description": {
+                        "$ref": "#/components/schemas/PostgresText",
+                        "minLength": 1
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText",
+                                "maxLength": 255,
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "items": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/MealItemIn"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Items"
+                    },
+                    "logged_at": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "meal_type": {
+                        "enum": ["breakfast", "lunch", "dinner", "snack"],
+                        "title": "Meal Type",
+                        "type": "string"
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["meal_type", "description"],
+                "title": "MealCreate",
+                "type": "object"
+            },
+            "MealItemIn": {
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "exclusiveMinimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "new_food": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "New Food"
+                    },
+                    "portions": {
+                        "anyOf": [
+                            {
+                                "exclusiveMinimum": 0.0,
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Portions"
+                    },
+                    "recipe_id": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "MealItemIn",
+                "type": "object"
+            },
+            "MealItemOut": {
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Alcohol G"
+                    },
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Caffeine Mg"
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Calories"
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Carbs G"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fat G"
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fiber G"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "grams": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Grams"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "label": {
+                        "title": "Label",
+                        "type": "string"
+                    },
+                    "portions": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Portions"
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protein G"
+                    },
+                    "recipe_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recipe Id"
+                    },
+                    "sort_order": {
+                        "title": "Sort Order",
+                        "type": "integer"
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sugar G"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    }
+                },
+                "required": [
+                    "id",
+                    "food_id",
+                    "recipe_id",
+                    "label",
+                    "amount",
+                    "unit",
+                    "grams",
+                    "portions",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "fiber_g",
+                    "sugar_g",
+                    "alcohol_g",
+                    "caffeine_mg",
+                    "sort_order"
+                ],
+                "title": "MealItemOut",
+                "type": "object"
+            },
+            "MealList": {
+                "description": "A person's meals over local days ``start`` to ``end`` (inclusive), oldest\nfirst.",
+                "properties": {
+                    "end": {
+                        "title": "End",
+                        "type": "string"
+                    },
+                    "meals": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealOut"
+                        },
+                        "title": "Meals",
+                        "type": "array"
+                    },
+                    "start": {
+                        "title": "Start",
+                        "type": "string"
+                    }
+                },
+                "required": ["start", "end", "meals"],
+                "title": "MealList",
+                "type": "object"
+            },
+            "MealOut": {
+                "description": "A logged meal: its totals are the null-aware sum of its items when it has\nany (null is unknown, never zero), else what was logged.",
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Alcohol G"
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Caffeine Mg"
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Calories"
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Carbs G"
+                    },
+                    "description": {
+                        "title": "Description",
+                        "type": "string"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fat G"
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fiber G"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Idempotency Key"
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealItemOut"
+                        },
+                        "title": "Items",
+                        "type": "array"
+                    },
+                    "logged_at": {
+                        "title": "Logged At",
+                        "type": "string"
+                    },
+                    "meal_type": {
+                        "anyOf": [
+                            {
+                                "enum": [
+                                    "breakfast",
+                                    "lunch",
+                                    "dinner",
+                                    "snack"
+                                ],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Meal Type"
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Notes"
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protein G"
+                    },
+                    "servings": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Servings"
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sugar G"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "user_id",
+                    "logged_at",
+                    "meal_type",
+                    "description",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "fiber_g",
+                    "sugar_g",
+                    "alcohol_g",
+                    "caffeine_mg",
+                    "servings",
+                    "notes",
+                    "idempotency_key"
+                ],
+                "title": "MealOut",
+                "type": "object"
+            },
+            "MealUpdate": {
+                "description": "The meal's fields to change: a field left out is kept, ``null`` clears one\nthat may be unknown (a nutrient, the notes). A meal always keeps a description\nand a meal type, so neither may be ``null``.",
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AlcoholG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CaffeineMg"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Calories"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "description": {
+                        "$ref": "#/components/schemas/PostgresText",
+                        "minLength": 1,
+                        "title": "Description"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "items": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/MealItemIn"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Items"
+                    },
+                    "logged_at": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "meal_type": {
+                        "enum": ["breakfast", "lunch", "dinner", "snack"],
+                        "title": "Meal Type",
+                        "type": "string"
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacroG"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "MealUpdate",
+                "type": "object"
+            },
+            "MealWritten": {
+                "description": "The meal as saved; ``deduplicated`` when an idempotent retry found it, and\n``warnings`` for figures that were ignored or are unknown.",
+                "properties": {
+                    "deduplicated": {
+                        "title": "Deduplicated",
+                        "type": "boolean"
+                    },
+                    "meal": {
+                        "$ref": "#/components/schemas/MealOut"
+                    },
+                    "warnings": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Warnings",
+                        "type": "array"
+                    }
+                },
+                "required": ["meal", "deduplicated", "warnings"],
+                "title": "MealWritten",
                 "type": "object"
             },
             "MemberCheck": {
@@ -2099,6 +3336,29 @@
                 },
                 "required": ["settings"],
                 "title": "NotificationSettings",
+                "type": "object"
+            },
+            "NutritionSummary": {
+                "description": "Per-day totals over local days ``start`` to ``end`` (days with a log only);\na nutrient no meal of the day recorded is null, not zero.",
+                "properties": {
+                    "days": {
+                        "items": {
+                            "$ref": "#/components/schemas/DayTotals"
+                        },
+                        "title": "Days",
+                        "type": "array"
+                    },
+                    "end": {
+                        "title": "End",
+                        "type": "string"
+                    },
+                    "start": {
+                        "title": "Start",
+                        "type": "string"
+                    }
+                },
+                "required": ["start", "end", "days"],
+                "title": "NutritionSummary",
                 "type": "object"
             },
             "PersonRule": {
@@ -4141,6 +5401,130 @@
                 "tags": ["foods"]
             }
         },
+        "/api/v1/goals/daily-goals/me": {
+            "get": {
+                "operationId": "goals_get_daily_goals",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GoalsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The signed-in person's standing goals and those of a day (today)",
+                "tags": ["goals"]
+            },
+            "patch": {
+                "operationId": "goals_update_daily_goals",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GoalsUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GoalsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change the signed-in person's standing goals",
+                "tags": ["goals"]
+            }
+        },
         "/api/v1/household": {
             "post": {
                 "operationId": "household_create_household",
@@ -5480,6 +6864,493 @@
                 },
                 "summary": "Sign out everywhere: end every session of the signed-in person",
                 "tags": ["me"]
+            }
+        },
+        "/api/v1/nutrition/day-totals": {
+            "get": {
+                "operationId": "nutrition_list_day_totals",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "From"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "To"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NutritionSummary"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Each logged day's totals over one local day or a range of days",
+                "tags": ["nutrition"]
+            }
+        },
+        "/api/v1/nutrition/meals": {
+            "get": {
+                "operationId": "nutrition_list_meals",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "From"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "To"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Meals for one local day (today by default) or a range of days",
+                "tags": ["nutrition"]
+            },
+            "post": {
+                "operationId": "nutrition_create_meal",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MealCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Already logged: an idempotent replay found this meal"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Log a meal for the signed-in person",
+                "tags": ["nutrition"]
+            }
+        },
+        "/api/v1/nutrition/meals/{meal_id}": {
+            "delete": {
+                "operationId": "nutrition_delete_meal",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "meal_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Meal Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Delete one of the signed-in person's meals",
+                "tags": ["nutrition"]
+            },
+            "get": {
+                "operationId": "nutrition_get_meal",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "meal_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Meal Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "One of the signed-in person's meals, with its items",
+                "tags": ["nutrition"]
+            },
+            "patch": {
+                "operationId": "nutrition_update_meal",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "meal_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Meal Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MealUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change one of the signed-in person's meals",
+                "tags": ["nutrition"]
             }
         },
         "/api/v1/profile/profiles/me": {
