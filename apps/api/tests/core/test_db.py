@@ -841,3 +841,31 @@ async def test_rls_sweep_an_app_actor_reaches_only_its_own_household(
             (OTHER_HOUSEHOLD_ID,),
         )
     assert changed == []
+
+
+# ---- TCP keepalives (P11, from P6): a replica cut off mid-run frees its locks ----
+
+
+async def test_every_pool_connection_has_tcp_keepalives_both_ways(pools: Pools) -> None:
+    """A job's transaction runs on a pool connection and may hold a row or advisory
+    lock (the restock runner's ``grocery-line`` lock). The server probes the client
+    and drops a dead one within about a minute, and the client probes the server, as
+    on the jobs' lock connection and the migration runner's."""
+    for pool in (pools.owner, pools.app):
+        async with pool.connection() as conn:
+            cursor = await conn.execute(
+                "select current_setting('tcp_keepalives_idle') as idle, "
+                "current_setting('tcp_keepalives_interval') as interval, "
+                "current_setting('tcp_keepalives_count') as count, "
+                "current_setting('tcp_user_timeout') as user_timeout, "
+                "current_setting('client_connection_check_interval') as check"
+            )
+            assert await cursor.fetchone() == {
+                "idle": "30",
+                "interval": "10",
+                "count": "3",
+                "user_timeout": "60000",
+                "check": "2s",
+            }
+            info = conn.info.get_parameters()
+            assert (info["keepalives"], info["keepalives_idle"]) == ("1", "30")

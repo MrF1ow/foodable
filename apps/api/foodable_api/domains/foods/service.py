@@ -15,7 +15,7 @@ The flows take a ``FoodsStore`` (``repository.py``) bound to one transaction.
 import copy
 import re
 from calendar import monthrange
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import cmp_to_key
@@ -2181,6 +2181,319 @@ async def refresh_food_quality_by_barcode(
 
 
 # ---------------------------------------------------------------------------
+# A food from a barcode (``findOrCreateFoodByBarcode*``)
+
+_OFF_ALLERGEN_MAP = {
+    "peanut": "peanut",
+    "peanuts": "peanut",
+    "tree-nut": "tree_nut",
+    "tree-nuts": "tree_nut",
+    "nuts": "tree_nut",
+    "nut": "tree_nut",
+    "milk": "milk",
+    "lactose": "milk",
+    "egg": "egg",
+    "eggs": "egg",
+    "wheat": "wheat",
+    "gluten": "wheat",
+    "soy": "soy",
+    "soya": "soy",
+    "soybean": "soy",
+    "soybeans": "soy",
+    "fish": "fish",
+    "shellfish": "shellfish",
+    "crustaceans": "shellfish",
+    "crustacean": "shellfish",
+    "molluscs": "shellfish",
+    "mollusks": "shellfish",
+    "sesame": "sesame",
+    "sesame-seeds": "sesame",
+}
+_OFF_COUNT_UNITS = frozenset(
+    {
+        "",
+        "each",
+        "unit",
+        "units",
+        "pcs",
+        "pc",
+        "piece",
+        "pieces",
+        "serving",
+        "servings",
+        "x",
+        "count",
+        "counts",
+        "item",
+        "items",
+        "egg",
+        "eggs",
+    }
+)
+_COUNT_SERVING_WORD = re.compile(
+    r"\b(egg|eggs|cookie|cookies|slice|slices|piece|pieces|each|unit|capsule"
+    r"|tablet|bar|bars)\b",
+    re.IGNORECASE,
+)
+_LEADING_NUMBER = re.compile(r"^([0-9]+(?:\.[0-9]+)?)")
+_GRAMS_IN_LABEL = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*g\b", re.IGNORECASE)
+
+
+def map_off_allergen_tags(tags: object) -> list[str]:
+    """``mapOffAllergenTags``: OFF's allergen tags as the household's codes."""
+    if not isinstance(tags, list):
+        return []
+    seen: dict[str, None] = {}
+    for tag in cast(list[object], tags):
+        if not isinstance(tag, str):
+            continue
+        slug = js_trim(tag).lower()
+        slug = slug.removeprefix("en:").replace("_", "-")
+        mapped = _OFF_ALLERGEN_MAP.get(slug)
+        if mapped:
+            seen[mapped] = None
+    return list(seen)
+
+
+def _count_from_serving_label(serving: str | None) -> float | None:
+    if not serving or not _COUNT_SERVING_WORD.search(serving):
+        return None
+    match = _LEADING_NUMBER.match(js_trim(serving))
+    return float(match.group(1)) if match else 1.0
+
+
+def _grams_from_serving_label(serving: str | None) -> float | None:
+    if not serving:
+        return None
+    match = _GRAMS_IN_LABEL.search(serving)
+    if not match:
+        return None
+    grams = float(match.group(1))
+    return grams if grams > 0 else None
+
+
+def grams_per_each_from_off(hit: Mapping[str, Any]) -> float | None:
+    """``gramsPerEachFromOff``: a count serving's grams per piece, else None."""
+    unit = js_trim(str(hit.get("serving_quantity_unit") or "")).lower()
+    raw = hit.get("serving_quantity")
+    qty = (
+        float(raw)
+        if isinstance(raw, int | float)
+        and not isinstance(raw, bool)
+        and raw == raw
+        and abs(raw) != float("inf")
+        else None
+    )
+    serving = hit.get("serving")
+    count = _count_from_serving_label(serving if isinstance(serving, str) else None)
+    if count is None or not count > 0:
+        return None
+    if unit in ("g", "gr", "gram", "grams") and qty is not None and qty > 0:
+        return math_round((qty / count) * 10) / 10
+    if unit in _OFF_COUNT_UNITS and qty is not None and qty > 0 and qty >= 5:
+        return math_round((qty / count) * 10) / 10
+    labeled = _grams_from_serving_label(serving if isinstance(serving, str) else None)
+    if labeled is None:
+        return None
+    return math_round((labeled / count) * 10) / 10
+
+
+def off_quality_miss_stamp(fetched_at: str) -> FoodQuality:
+    """``offQualityMissStamp``: OFF was asked and had no product."""
+    return FoodQuality(fetched_at=fetched_at)
+
+
+def off_quality_is_empty_miss(q: FoodQuality) -> bool:
+    return (
+        q.nutriscore_grade is None
+        and q.nova_group is None
+        and q.ecoscore_grade is None
+        and q.additives is None
+        and q.allergens_tags is None
+        and q.traces_tags is None
+        and q.ingredients_analysis_tags is None
+        and q.labels_tags is None
+    )
+
+
+type BarcodeLookup = Callable[[str], Awaitable[Mapping[str, Any] | None]]
+
+
+async def find_or_create_food_by_barcode_from_hit(
+    store: FoodsStore,
+    household_id: str,
+    normalized: str,
+    hit: Mapping[str, Any],
+    *,
+    name_match: bool = True,
+) -> tuple[Food, bool]:
+    """``findOrCreateFoodByBarcodeFromHit``: the household's food for this barcode,
+    its OFF id, or its name (and brand, for a branded product of its own), else a
+    new food from the hit. Returns the food and whether it was created."""
+    existing_id = await store.get_barcode_food_id(household_id, normalized)
+    if existing_id:
+        existing = await get_food(store, household_id, existing_id)
+        if existing is not None and not existing.archived_at:
+            return await apply_hit_quality(store, existing, hit), False
+    by_off_row = await store.get_by_off_source_id(household_id, normalized)
+    if by_off_row is not None:
+        by_off = food_from_row(by_off_row)
+        await store.set_barcode(household_id, normalized, by_off.id)
+        return await apply_hit_quality(store, by_off, hit), False
+    name = str(hit.get("name") or "")
+    brand = hit.get("brand")
+    branded_own_row = name_match is False and normalize_brand(brand) is not None
+    by_name = (
+        await find_food_by_name_and_brand(store, household_id, "food", name, brand)
+        if branded_own_row
+        else await _existing_by_name_or_alias(
+            store, household_id, "food", normalize_food_name(name)
+        )
+    )
+    if by_name is not None:
+        await store.set_barcode(household_id, normalized, by_name.id)
+        return await apply_hit_quality(store, by_name, hit), False
+    allergens = hit.get("allergens")
+    created = await insert_food(
+        store,
+        new_food(
+            household_id,
+            "food",
+            name,
+            brand=brand,
+            **catalog_nutrition_from_off(hit),
+            off_nutrient_levels=filter_off_nutrient_levels(hit.get("nutrient_levels")),
+            grams_per_each=grams_per_each_from_off(hit),
+            serving=serving_from_off(hit),
+            nutrition_basis=hit.get("nutrition_basis")
+            if hit.get("per_100") is not None
+            else None,
+            nutrition_source="openfoodfacts",
+            allergens=[str(a) for a in cast(list[object], allergens)]
+            if isinstance(allergens, list)
+            else map_off_allergen_tags(hit.get("allergens_tags")),
+            off_source_id=normalized,
+            off_quality=food_quality_from_hit(hit),
+        ),
+    )
+    await store.set_barcode(household_id, normalized, created.id)
+    return created, True
+
+
+async def find_or_create_food_by_barcode(
+    store: FoodsStore,
+    household_id: str,
+    barcode: str,
+    lookup: BarcodeLookup | None = None,
+) -> Food:
+    """``findOrCreateFoodByBarcode``: a known barcode's food (filling its OFF
+    quality once when it has none), else the food the OFF hit makes."""
+
+    async def default_lookup(code: str) -> Mapping[str, Any] | None:
+        return await food_source.lookup_barcode(code, household_id)
+
+    look = lookup or default_lookup
+    normalized = food_source.normalize_barcode(barcode)
+    if not normalized:
+        raise FoodsInputError("Enter a valid barcode.")
+    existing_id = await store.get_barcode_food_id(household_id, normalized)
+    if existing_id:
+        existing = await get_food(store, household_id, existing_id)
+        if existing is not None and not existing.archived_at:
+            return await _refresh_known_barcode(store, existing, normalized, look)
+    try:
+        hit = await look(normalized)
+    except Exception as err:
+        raise FoodsInputError(
+            "Couldn't reach Open Food Facts. Try again in a moment, or add the "
+            "food by name."
+        ) from err
+    if hit is None:
+        raise FoodsInputError("Unknown barcode.")
+    food, _created = await find_or_create_food_by_barcode_from_hit(
+        store, household_id, normalized, hit
+    )
+    return food
+
+
+async def _refresh_known_barcode(
+    store: FoodsStore, existing: Food, normalized: str, look: BarcodeLookup
+) -> Food:
+    """A food made before the serving and basis columns asks OFF once."""
+    needs_fill = (
+        existing.off_nutrient_levels is None
+        or existing.saturated_fat_g is None
+        or (existing.nutrition_basis is None and basis_adoptable(existing))
+    )
+    needs_lookup = existing.off_quality is None or (
+        needs_fill and not off_quality_is_empty_miss(existing.off_quality)
+    )
+    if not needs_lookup:
+        return existing
+    try:
+        hit = await look(normalized)
+        if hit is not None:
+            return await apply_hit_quality(store, existing, hit)
+        if existing.off_quality is None:
+            stamped = await set_food_quality(
+                store,
+                existing.household_id,
+                existing.id,
+                off_quality_miss_stamp(iso_now()),
+                only_if_unset=True,
+            )
+            return (
+                stamped
+                or await get_food(store, existing.household_id, existing.id)
+                or existing
+            )
+        return existing
+    except Exception:
+        return await get_food(store, existing.household_id, existing.id) or existing
+
+
+# ---------------------------------------------------------------------------
+# Restock stamps (``markUsualRestocked``)
+
+_CALENDAR_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+
+
+def _calendar_day(raw: str) -> str | None:
+    text = js_trim(raw)
+    match = _CALENDAR_DAY.match(text) if text.isascii() else None
+    if match is None:
+        return None
+    try:
+        date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    except ValueError:
+        return None
+    return text
+
+
+async def mark_usual_restocked(
+    store: FoodsStore, household_id: str, food_id: str, on: str
+) -> Food | None:
+    """``markUsualRestocked``: stamps the plain food's last restock day, which
+    only moves forward. None when the food is gone."""
+    day = _calendar_day(on)
+    if day is None:
+        raise FoodsInputError("Enter the date as YYYY-MM-DD.")
+    food = await get_food(store, household_id, food_id)
+    if food is None or food.archived_at:
+        return None
+    plain = (
+        await get_food(store, household_id, food.generic_food_id)
+        if food.generic_food_id
+        else food
+    )
+    if plain is None or plain.archived_at:
+        return None
+    if plain.last_restocked_on is not None and plain.last_restocked_on >= day:
+        return plain
+    return await save_food(store, replace(plain, last_restocked_on=day))
+
+
+# ---------------------------------------------------------------------------
 # Possible duplicates (``duplicatePairs``, ``possibleDuplicates``)
 
 
@@ -3307,6 +3620,64 @@ def usuals_list(
         return by_due or locale_compare(a["name"], b["name"])
 
     return sorted(rows, key=cmp_to_key(order))
+
+
+@dataclass(frozen=True, slots=True)
+class DueUsual:
+    """A usual due for the list (``DueUsual``): why, in words, and what made it due."""
+
+    food: EffectiveFood
+    reason: str
+    trigger: Literal["schedule", "low"]
+
+
+def is_restock_usual(food: Food) -> bool:
+    """``isUsualFood``: a plain, live food with a schedule or added when low."""
+    return (
+        not food.generic_food_id
+        and not food.archived_at
+        and (food.restock_schedule is not None or food.restock_when_low)
+    )
+
+
+def usuals_due(
+    usuals: Sequence[EffectiveFood],
+    stock: Sequence[StockRow],
+    today: str,
+    restock_day: int,
+    foods_by_id: Mapping[str, EffectiveFood],
+) -> list[DueUsual]:
+    """``usualsDue``: by schedule on the restock day, or any day because stock is low
+    (only for a usual added when low). Paused usuals are never due; a schedule wins
+    over low. The rules ``usuals_list`` reads too."""
+    if _parse_day(today) is None:
+        return []
+    restock_day_today = is_restock_day_on(today, restock_day)
+    out: list[DueUsual] = []
+    for eff in usuals:
+        food = eff.food
+        if food.restock_paused or food.archived_at or food.generic_food_id:
+            continue
+        if restock_day_today:
+            reason = _schedule_due_reason(food, today)
+            if reason is not None:
+                out.append(DueUsual(eff, reason, "schedule"))
+                continue
+        if food.restock_when_low:
+            low = _low_reason(food, stock, foods_by_id)
+            if low is not None:
+                out.append(DueUsual(eff, low, "low"))
+    return out
+
+
+def running_low_dismissed(food: Food, dismissed: set[str]) -> bool:
+    """Whether the usual's running-low notice is dismissed (until its next restock)."""
+    return _running_low_dismissed(food, dismissed)
+
+
+def days_between(start: str, end: str) -> int | None:
+    """Whole calendar days from ``start`` to ``end`` (``daysBetween``)."""
+    return _days_between(start, end)
 
 
 def food_display_name_of(product: ProductRef) -> str:

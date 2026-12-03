@@ -273,7 +273,7 @@ def test_the_masks_drop_only_what_the_skipped_calls_decide() -> None:
     structured = masked["result"]["structuredContent"]
     assert [m["description"] for m in structured["meals"]] == [
         "Imported toast", "Scrambled eggs and toast", "Greek yogurt with honey",
-        "Egg salad", "Household bot lunch",
+        "Egg salad", "Household bot lunch", "100 g Pasta",
     ]  # fmt: skip
     assert (
         structured["logged_meal"]
@@ -284,6 +284,7 @@ def test_the_masks_drop_only_what_the_skipped_calls_decide() -> None:
     assert [e.split("\n")[3] for e in entries] == [
         "Description: Imported toast", "Description: Scrambled eggs and toast",
         "Description: Greek yogurt with honey", "Description: Egg salad",
+        "Description: 100 g Pasta",
     ]  # fmt: skip
 
 

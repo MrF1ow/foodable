@@ -146,6 +146,7 @@ def test_the_registry_lists_the_domains_ported_so_far() -> None:
         "foods",
         "nutrition",
         "goals",
+        "kitchen",
         "household",
     ]
 
@@ -299,6 +300,22 @@ P10_OPERATIONS = [
     "/api/v1/nutrition/meals/{meal_id}",
 ]
 
+# What P11's kitchen domain adds: 12 paths, 18 operations (P11_METHODS).
+P11_OPERATIONS = [
+    "/api/v1/kitchen/fridge-items",
+    "/api/v1/kitchen/fridge-items/{item_id}",
+    "/api/v1/kitchen/fridge-items/{item_id}/discard",
+    "/api/v1/kitchen/fridge-items/{item_id}/eat",
+    "/api/v1/kitchen/fridge-locations",
+    "/api/v1/kitchen/grocery-lines",
+    "/api/v1/kitchen/grocery-lines/clear-checked",
+    "/api/v1/kitchen/grocery-lines/put-away",
+    "/api/v1/kitchen/grocery-lines/{line_id}",
+    "/api/v1/kitchen/grocery-lines/{line_id}/put-away",
+    "/api/v1/kitchen/stores",
+    "/api/v1/kitchen/stores/{store_id}",
+]
+
 # The OAuth and discovery routes, at the root and left out of the contract: agents
 # speak OAuth to them, not the generated client (Q37).
 P5_ROOT_ROUTES = [
@@ -315,10 +332,26 @@ P5_ROOT_ROUTES = [
 ]
 
 
+# The kitchen's 18 operations on those 12 paths.
+P11_METHODS = 18
+
+
+def test_the_kitchen_serves_12_paths_and_18_operations() -> None:
+    paths = create_app(make_settings(APP_ENV="production")).openapi()["paths"]
+    kitchen = {p: ops for p, ops in paths.items() if p.startswith("/api/v1/kitchen/")}
+    assert len(kitchen) == len(P11_OPERATIONS) == 12
+    assert sum(len(ops) for ops in kitchen.values()) == P11_METHODS
+
+
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
     assert sorted(app.openapi()["paths"]) == sorted(
-        P5_OPERATIONS + P7_OPERATIONS + P8_OPERATIONS + P9_OPERATIONS + P10_OPERATIONS
+        P5_OPERATIONS
+        + P7_OPERATIONS
+        + P8_OPERATIONS
+        + P9_OPERATIONS
+        + P10_OPERATIONS
+        + P11_OPERATIONS
     )
 
 

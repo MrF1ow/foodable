@@ -114,6 +114,8 @@ const kind = (schema) => {
         }
         case "object":
             return { type: "object", fields: fields(schema) };
+        case "record":
+            return { type: "record", key: kind(def.keyType), value: kind(def.valueType) };
         default:
             return { type: "unknown:" + def.type };
     }
@@ -234,6 +236,9 @@ def _plain_kind(inner: Any, metadata: list[Any]) -> dict[str, Any]:
                 out["min"] = meta.min
             if meta.max is not None:
                 out["max"] = meta.max
+            if meta.trim:
+                # zod's ``.trim()`` is an ``overwrite`` check.
+                out["check:overwrite"] = True
             return out
     if inner is str:
         return {"type": "string"}
@@ -242,6 +247,13 @@ def _plain_kind(inner: Any, metadata: list[Any]) -> dict[str, Any]:
     if get_origin(inner) is list:
         (item,) = get_args(inner)
         return {"type": "array", "item": _field_kind(item, [], nullable_ok=True)}
+    if get_origin(inner) is dict:
+        key, value = get_args(inner)
+        return {
+            "type": "record",
+            "key": _field_kind(key, [], nullable_ok=True),
+            "value": _field_kind(value, [], nullable_ok=True),
+        }
     if isinstance(inner, type) and issubclass(inner, BaseModel):
         return {"type": "object", "fields": model_argument_kinds(inner)}
     # A plain int, float or bool is pydantic's lax type, which no zod type matches.

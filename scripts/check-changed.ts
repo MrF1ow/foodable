@@ -442,6 +442,12 @@ const affectsApiTests = (p: string) =>
  *   does;
  * - the argument kinds test (apps/api/tests/parity/test_argument_kinds.py) reads
  *   every ported tool's zod input schema from mcp/server.ts's registerTools.
+ * - the kitchen tests (apps/api/tests/domains/kitchen/) run stock moves, put-away
+ *   and tosses on a twin with TS's applyMovement, discardFridgeItem and
+ *   putAwayGroceryLines (domain/stock.ts over db/stock.ts, db/fridge.ts,
+ *   db/grocery.ts and db/foods.ts, ids from domain/ids.ts), undo the api's guarded
+ *   kitchen writes with the TS guard, and run the restock check as
+ *   restock-runner.ts does (domain/restock.ts);
  * A change to one of these, or to anything they import, can break that, and on a
  * PR only check-changed decides whether the api tests run. check-changed.test.ts
  * keeps this list equal to what the Python tests import; a phase that ports a
@@ -453,6 +459,8 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/agent-actions.ts",
     "apps/server/src/db/avatars.ts",
     "apps/server/src/db/foods.ts",
+    "apps/server/src/db/fridge.ts",
+    "apps/server/src/db/grocery.ts",
     "apps/server/src/db/household.ts",
     "apps/server/src/db/invites.ts",
     "apps/server/src/db/notifications.ts",
@@ -461,20 +469,24 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/rules.ts",
     "apps/server/src/db/settings.ts",
     "apps/server/src/db/sql.ts",
+    "apps/server/src/db/stock.ts",
     "apps/server/src/db/tokens.ts",
     "apps/server/src/domain/agent-actions.ts",
     "apps/server/src/domain/csv.ts",
     "apps/server/src/domain/export.ts",
     "apps/server/src/domain/food-quantity.ts",
     "apps/server/src/domain/foods.ts",
+    "apps/server/src/domain/ids.ts",
     "apps/server/src/domain/import.ts",
     "apps/server/src/domain/insights.ts",
     "apps/server/src/domain/notifications.ts",
     "apps/server/src/domain/product-score-display.ts",
     "apps/server/src/domain/product-score.ts",
     "apps/server/src/domain/quantity.ts",
+    "apps/server/src/domain/restock.ts",
     "apps/server/src/domain/rules.ts",
     "apps/server/src/domain/settings.ts",
+    "apps/server/src/domain/stock.ts",
     "apps/server/src/domain/tz.ts",
     "apps/server/src/domain/units.ts",
     "apps/server/src/food-search.ts",
@@ -485,6 +497,7 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/mcp/shared.ts",
     "apps/server/src/meal-write.ts",
     "apps/server/src/normalize.ts",
+    "apps/server/src/restock-runner.ts",
     "apps/server/src/weight-write.ts",
 ];
 /** What those modules load outside the import graph: their npm packages. */

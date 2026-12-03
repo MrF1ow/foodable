@@ -81,6 +81,34 @@ PORTED: frozenset[str] = frozenset(
         # P10: goals
         "set_nutrition_goals",
         "get_goal_progress",
+        # P11: kitchen (fridge, the stock ledger, grocery lines, stores)
+        "get_fridge",
+        "add_fridge_location",
+        "delete_fridge_location",
+        "add_fridge_item",
+        "update_fridge_item",
+        "delete_fridge_item",
+        "list_expiring",
+        "eat_fridge_item",
+        "discard_fridge_item",
+        "move_fridge_items",
+        "delete_fridge_items",
+        "list_grocery_lines",
+        "add_grocery_line",
+        "check_grocery_line",
+        "delete_grocery_line",
+        "clear_checked_grocery_lines",
+        "put_away_grocery_lines",
+        "clear_grocery_list",
+        "move_grocery_lines",
+        "update_grocery_line",
+        "delete_grocery_lines",
+        "list_stores",
+        "create_store",
+        "update_store",
+        "delete_store",
+        "reorder_stores",
+        "set_store_sections",
     }
 )
 
@@ -93,11 +121,11 @@ EXPECTED_FAIL: dict[str, str] = {
 
 # ---- calls that read what unported calls wrote
 
-# The day these read holds meals that unported tools wrote earlier in the
-# recording (log_recipe_portion#1, P12; eat_fridge_item#1, P11): the replay skips
-# those calls, so the day lacks them (724 kcal).
-UNPORTED_MEAL_IDS = ("{{id:log_recipe_portion#", "{{id:eat_fridge_item#")
-UNPORTED_MEAL_NAMES = frozenset({"1 portion Chicken fried rice", "100 g Pasta"})
+# The day these read holds a meal that an unported tool wrote earlier in the
+# recording (log_recipe_portion#1, P12): the replay skips that call, so the day
+# lacks it. eat_fridge_item#1's meal (100 g Pasta) runs since P11 and is compared.
+UNPORTED_MEAL_IDS = ("{{id:log_recipe_portion#",)
+UNPORTED_MEAL_NAMES = frozenset({"1 portion Chicken fried rice"})
 UNREPLAYED = "(depends on calls the replay skips)"
 _ENTRY_BREAK = "\n\n---\n\n"
 
@@ -178,11 +206,11 @@ class Unreplayed:
 
 PARTLY_UNREPLAYED: dict[str, Unreplayed] = {
     "get_meals#6": Unreplayed(
-        "checked from P12, once eat_fridge_item and log_recipe_portion run",
+        "checked from P12, once log_recipe_portion runs",
         without_unported_meal_entries,
     ),
     "log_meal#9": Unreplayed(
-        "checked from P12, once eat_fridge_item and log_recipe_portion run",
+        "checked from P12, once log_recipe_portion runs",
         without_day_progress,
     ),
 }

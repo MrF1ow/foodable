@@ -458,6 +458,232 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kitchen/fridge-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is in the house, place by place, with expiry notices */
+        get: operations["kitchen_list_fridge_items"];
+        put?: never;
+        /**
+         * Put an amount of a food or supply in a place, through the ledger
+         * @description A name like a catalog food's is 409 ``conflict`` with the foods it may be
+         *     in ``detail``: send the ``food_id`` meant, or ``new_food`` to make a new one.
+         */
+        post: operations["kitchen_create_fridge_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/fridge-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take the whole item out, through the ledger */
+        delete: operations["kitchen_delete_fridge_item"];
+        options?: never;
+        head?: never;
+        /** Set an item's amount (recorded as an adjustment) or move it */
+        patch: operations["kitchen_update_fridge_item"];
+        trace?: never;
+    };
+    "/api/v1/kitchen/fridge-items/{item_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toss some of an item (all of it by default), through the ledger */
+        post: operations["kitchen_discard_fridge_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/fridge-items/{item_id}/eat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Eat some of an item (all of it by default) and log the meal */
+        post: operations["kitchen_eat_fridge_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/fridge-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The household's places, in their order */
+        get: operations["kitchen_list_fridge_locations"];
+        put?: never;
+        /** Add a place (owner or admin) */
+        post: operations["kitchen_create_fridge_location"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/grocery-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The grocery list, store by store and section by section */
+        get: operations["kitchen_list_grocery_lines"];
+        put?: never;
+        /**
+         * Put a food or supply on the list, at its store and section
+         * @description A name like a catalog food's is 409 ``conflict``, as for a fridge item.
+         */
+        post: operations["kitchen_create_grocery_line"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/grocery-lines/clear-checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take every ticked line off the list */
+        post: operations["kitchen_clear_checked_grocery_lines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/grocery-lines/put-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put lines away into the fridge together, all or nothing
+         * @description As the web's put-away sheet: every line is checked before anything is
+         *     written, and a line that cannot be put away (unknown, "to taste" with no
+         *     amount, an unknown place or product) is 422 with nothing written.
+         */
+        post: operations["kitchen_put_away_grocery_lines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/grocery-lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take a line off the list */
+        delete: operations["kitchen_delete_grocery_line"];
+        options?: never;
+        head?: never;
+        /** Tick a line off, or back on */
+        patch: operations["kitchen_update_grocery_line"];
+        trace?: never;
+    };
+    "/api/v1/kitchen/grocery-lines/{line_id}/put-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put one line away, with the product and amount bought
+         * @description A line the household does not hold is 404; one that cannot be put away is
+         *     422 with the reason in ``detail``, and nothing is written.
+         */
+        post: operations["kitchen_put_away_grocery_line"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The household's stores in order, with their sections */
+        get: operations["kitchen_list_stores"];
+        put?: never;
+        /** Add a store with its sections (owner or admin) */
+        post: operations["kitchen_create_store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One store with its sections */
+        get: operations["kitchen_get_store"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1323,6 +1549,153 @@ export interface components {
             traces_tags: string[] | null;
         };
         /**
+         * FridgeItemCreate
+         * @description What to put in a place: a catalog ``food_id``, a ``barcode`` or a ``name``
+         *     (``new_food`` makes a new catalog food even when the name is like one).
+         */
+        FridgeItemCreate: {
+            /** Amount */
+            amount: number;
+            barcode?: components["schemas"]["Str"] | null;
+            /** Food Id */
+            food_id?: string | null;
+            /** @default food */
+            kind: components["schemas"]["ItemKind"];
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            name?: components["schemas"]["Str"] | null;
+            /**
+             * New Food
+             * @default false
+             */
+            new_food: boolean;
+            unit?: components["schemas"]["Str"] | null;
+        };
+        /** FridgeItemDiscard */
+        FridgeItemDiscard: {
+            /** Amount */
+            amount?: number | null;
+        };
+        /** FridgeItemDiscarded */
+        FridgeItemDiscarded: {
+            item: components["schemas"]["FridgeItemOut"] | null;
+            shortfall: components["schemas"]["ShortfallOut"] | null;
+        };
+        /** FridgeItemEat */
+        FridgeItemEat: {
+            /** Amount */
+            amount?: number | null;
+            /** Meal Type */
+            meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+        };
+        /**
+         * FridgeItemEaten
+         * @description What is left of the item (``null`` once it is gone) and the meal logged.
+         */
+        FridgeItemEaten: {
+            item: components["schemas"]["FridgeItemOut"] | null;
+            /** Meal Id */
+            meal_id: string | null;
+            shortfall: components["schemas"]["ShortfallOut"] | null;
+        };
+        /**
+         * FridgeItemList
+         * @description A page of the fridge, place by place, then oldest expiry first.
+         */
+        FridgeItemList: {
+            /** Items */
+            items: components["schemas"]["FridgeItemView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * FridgeItemOut
+         * @description One fridge item as the ledger left it.
+         */
+        FridgeItemOut: {
+            /** Amount */
+            amount: number;
+            /** Display Name */
+            display_name: string;
+            /** Expires On */
+            expires_on: string | null;
+            /** Food Id */
+            food_id: string | null;
+            /** Id */
+            id: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Location Id */
+            location_id: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * FridgeItemUpdate
+         * @description A new amount (in ``unit``, else the item's own) and/or a new place.
+         */
+        FridgeItemUpdate: {
+            /** Amount */
+            amount?: number | null;
+            /** Location Id */
+            location_id?: string | null;
+            unit?: components["schemas"]["Str"] | null;
+        };
+        /**
+         * FridgeItemView
+         * @description An item as the fridge page lists it: its place's name, the days left before
+         *     it expires and its notices.
+         */
+        FridgeItemView: {
+            /** Amount */
+            amount: number;
+            /** Days Left */
+            days_left: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Expires On */
+            expires_on: string | null;
+            /** Food Id */
+            food_id: string | null;
+            /** Id */
+            id: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Location */
+            location: string;
+            /** Location Id */
+            location_id: string;
+            /** Notices */
+            notices: components["schemas"]["NoticeOut"][];
+            /** Unit */
+            unit: string;
+        };
+        /** FridgeLocationCreate */
+        FridgeLocationCreate: {
+            /** Name */
+            name: string;
+        };
+        /** FridgeLocationList */
+        FridgeLocationList: {
+            /** Locations */
+            locations: components["schemas"]["FridgeLocationOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * FridgeLocationOut
+         * @description A place things are kept (the fridge, the pantry).
+         */
+        FridgeLocationOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sort Order */
+            sort_order: number;
+        };
+        /**
          * Goals
          * @description A person's standing daily goals: calories, macros and water are targets to
          *     reach; sugar, alcohol and caffeine limits to stay under (0 is a real limit).
@@ -1396,6 +1769,117 @@ export interface components {
             date: string;
             for_date: components["schemas"]["Goals"] | null;
             goals: components["schemas"]["Goals"] | null;
+        };
+        /**
+         * GroceryLineCreate
+         * @description A food (``food_id``, ``barcode`` or ``name``) or a supply; the store,
+         *     section and amount are picked as the tool picks them when left out.
+         */
+        GroceryLineCreate: {
+            /** Amount */
+            amount?: number | null;
+            barcode?: components["schemas"]["Str"] | null;
+            /** Food Id */
+            food_id?: string | null;
+            /** @default food */
+            kind: components["schemas"]["ItemKind"];
+            name?: components["schemas"]["Str"] | null;
+            /**
+             * New Food
+             * @default false
+             */
+            new_food: boolean;
+            /** Section Id */
+            section_id?: string | null;
+            /** Store Id */
+            store_id?: string | null;
+            unit?: components["schemas"]["Str"] | null;
+        };
+        /**
+         * GroceryLineList
+         * @description A page of the list, store by store and section by section.
+         */
+        GroceryLineList: {
+            /** Lines */
+            lines: components["schemas"]["GroceryLineView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * GroceryLineOut
+         * @description One line of the grocery list.
+         */
+        GroceryLineOut: {
+            /** Amount */
+            amount: number;
+            /** Checked */
+            checked: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Food Id */
+            food_id: string | null;
+            /** Id */
+            id: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Note */
+            note: string | null;
+            /** Section Id */
+            section_id: string;
+            /** Source */
+            source: string;
+            /** Source Fridge Item Id */
+            source_fridge_item_id: string | null;
+            /** Store Id */
+            store_id: string;
+            /** Unit */
+            unit: string;
+        };
+        /** GroceryLineUpdate */
+        GroceryLineUpdate: {
+            /** Checked */
+            checked: boolean;
+        };
+        /**
+         * GroceryLineView
+         * @description A line as the grocery page lists it, with what the fridge already has, the
+         *     usual product and the line's notices.
+         */
+        GroceryLineView: {
+            /** Already Have */
+            already_have: string | null;
+            /** Amount */
+            amount: number;
+            /** Checked */
+            checked: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Notices */
+            notices: components["schemas"]["NoticeOut"][];
+            /** Product Name */
+            product_name: string | null;
+            /** Section Id */
+            section_id: string;
+            /** Source */
+            source: string;
+            /** Source Fridge Item Id */
+            source_fridge_item_id: string | null;
+            /** Store */
+            store: string;
+            /** Store Id */
+            store_id: string;
+            /** Unit */
+            unit: string;
+            /** Usual */
+            usual: boolean;
+        };
+        /** GroceryLinesCleared */
+        GroceryLinesCleared: {
+            /** Deleted */
+            deleted: number;
         };
         /** HouseholdCreate */
         HouseholdCreate: {
@@ -1492,6 +1976,8 @@ export interface components {
             /** Invites */
             invites: components["schemas"]["Invite"][];
         };
+        /** @enum {string} */
+        ItemKind: "food" | "supply";
         /** @enum {string} */
         Kind:
             | "allergens"
@@ -1792,6 +2278,73 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /** NoticeActionOut */
+        NoticeActionOut: {
+            /** Label */
+            label: string;
+        };
+        /** NoticeDismissOut */
+        NoticeDismissOut: {
+            /** Code */
+            code: string;
+            /** Related Id */
+            related_id: string | null;
+            /** Subject Id */
+            subject_id: string;
+            /** Subject Kind */
+            subject_kind: string;
+        };
+        /**
+         * NoticeOut
+         * @description A kitchen notice as the pages show it (``noticeToWire``).
+         */
+        NoticeOut: {
+            action: components["schemas"]["NoticeActionOut"] | null;
+            /** Can Dismiss */
+            can_dismiss: boolean;
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string | null;
+            /** Detail Tone */
+            detail_tone: string | null;
+            dismiss: components["schemas"]["NoticeDismissOut"] | null;
+            /** Dismiss Label */
+            dismiss_label: string;
+            /** Dot Tone */
+            dot_tone: string;
+            /** Group Key */
+            group_key: string;
+            /** Group Label */
+            group_label: string;
+            /** Message */
+            message: string;
+            /** Related */
+            related: components["schemas"]["NoticeRelatedOut"][];
+            /** Severity */
+            severity: string;
+            subject: components["schemas"]["NoticeSubjectOut"];
+            /** Title */
+            title: string;
+        };
+        /** NoticeRelatedOut */
+        NoticeRelatedOut: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+        };
+        /** NoticeSubjectOut */
+        NoticeSubjectOut: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Recipe Id */
+            recipe_id: string | null;
+        };
         /**
          * NotificationSetting
          * @description What a person gets for one kind: the default unless they chose.
@@ -2007,6 +2560,79 @@ export interface components {
             timezone?: components["schemas"]["PostgresText"] | null;
             widgets_enabled?: components["schemas"]["Boolean"] | null;
         };
+        /** PutAwayDone */
+        PutAwayDone: {
+            /** Display Name */
+            display_name: string;
+            /** Fridge Item Id */
+            fridge_item_id: string | null;
+            /** Line Id */
+            line_id: string;
+            /** Product Food Id */
+            product_food_id: string | null;
+        };
+        /** PutAwayFailed */
+        PutAwayFailed: {
+            /** Line Id */
+            line_id: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * PutAwayLineChoice
+         * @description One line's own choices on the put-away sheet: its place, expiry (``null`` or
+         *     blank for none), the product bought and the amount bought (needed for a "to
+         *     taste" line). A field left out falls back to the shared one or the line's own.
+         */
+        PutAwayLineChoice: {
+            /** Amount */
+            amount?: number | null;
+            expires_on?: components["schemas"]["Str"] | null;
+            /**
+             * Line Id
+             * Format: uuid
+             */
+            line_id: string;
+            /** Location Id */
+            location_id?: string | null;
+            /** Product Food Id */
+            product_food_id?: string | null;
+            unit?: components["schemas"]["Str"] | null;
+        };
+        /**
+         * PutAwayMany
+         * @description Lines to put away together, all or nothing: every line is checked first,
+         *     and one that cannot be put away refuses the batch (422) with nothing written.
+         *     ``lines`` carries a line's own choices; ``location_id`` is the shared place.
+         */
+        PutAwayMany: {
+            /** Line Ids */
+            line_ids: string[];
+            /** Lines */
+            lines?: components["schemas"]["PutAwayLineChoice"][];
+            /** Location Id */
+            location_id?: string | null;
+        };
+        /**
+         * PutAwayOne
+         * @description Where to put one line, and the amount bought when it differs.
+         */
+        PutAwayOne: {
+            /** Amount */
+            amount?: number | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Product Food Id */
+            product_food_id?: string | null;
+            unit?: components["schemas"]["Str"] | null;
+        };
+        /** PutAwayOut */
+        PutAwayOut: {
+            /** Failed */
+            failed: components["schemas"]["PutAwayFailed"][];
+            /** Put Away */
+            put_away: components["schemas"]["PutAwayDone"][];
+        };
         /** Ready */
         Ready: {
             /** Migration */
@@ -2085,6 +2711,16 @@ export interface components {
             food_id: string | null;
             /** Name */
             name: string;
+        };
+        /**
+         * ShortfallOut
+         * @description How much was asked for beyond what the item held.
+         */
+        ShortfallOut: {
+            /** Amount */
+            amount: number;
+            /** Unit */
+            unit: string;
         };
         /**
          * SignInForm
@@ -2175,6 +2811,45 @@ export interface components {
             tiktok: boolean;
         };
         /**
+         * StoreCreate
+         * @description A store name; ``sections`` in aisle order (Other is always last), or the
+         *     default aisles when left out.
+         */
+        StoreCreate: {
+            name: components["schemas"]["Str"];
+            /** Sections */
+            sections?: components["schemas"]["Str"][] | null;
+        };
+        /** StoreList */
+        StoreList: {
+            /** Default Store Id */
+            default_store_id: string | null;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Stores */
+            stores: components["schemas"]["StoreOut"][];
+            /** Use Usual Store */
+            use_usual_store: boolean;
+        };
+        /**
+         * StoreOut
+         * @description A store in the household's order, with its sections and line counts.
+         */
+        StoreOut: {
+            /** Id */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Line Count */
+            line_count: number;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Sections */
+            sections: components["schemas"]["StoreSectionOut"][];
+        };
+        /**
          * StoreRule
          * @description A store rule as written (``store_rules``).
          */
@@ -2201,6 +2876,22 @@ export interface components {
             /** Store Name */
             store_name: string;
         };
+        /** StoreSectionOut */
+        StoreSectionOut: {
+            /** Hidden */
+            hidden: boolean;
+            /** Id */
+            id: string;
+            /** Is Other */
+            is_other: boolean;
+            /** Line Count */
+            line_count: number;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+        };
+        Str: string;
         /** TokenRotated */
         TokenRotated: {
             /** Issued At */
@@ -4025,6 +4716,998 @@ export interface operations {
             };
             /** @description Not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_list_fridge_items: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeItemList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_create_fridge_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FridgeItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeItemOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_delete_fridge_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_update_fridge_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FridgeItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeItemOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_discard_fridge_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json":
+                    components["schemas"]["FridgeItemDiscard"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeItemDiscarded"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_eat_fridge_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FridgeItemEat"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeItemEaten"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_list_fridge_locations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeLocationList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_create_fridge_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FridgeLocationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FridgeLocationOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_list_grocery_lines: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryLineList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_create_grocery_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroceryLineCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryLineOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_clear_checked_grocery_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryLinesCleared"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_put_away_grocery_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAwayMany"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PutAwayOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_delete_grocery_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_update_grocery_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroceryLineUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryLineOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_put_away_grocery_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAwayOne"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PutAwayOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_list_stores: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_create_store: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kitchen_get_store: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

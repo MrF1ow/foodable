@@ -106,6 +106,15 @@ def _frozen() -> datetime | None:
     return _parsed_at
 
 
+def frozen_now() -> datetime | None:
+    """The parity run's frozen instant, or None when ``now()`` is the wall clock.
+
+    For a row time the database stamps itself in production (``clock_timestamp()``,
+    one per row, as TS's per-statement ``now()`` is) but must answer the frozen
+    instant in a parity run, as ``clock.sql``'s shadowed ``now()`` does for TS."""
+    return _frozen()
+
+
 def now() -> datetime:
     """The current instant: UTC, whole milliseconds."""
     frozen = _frozen()

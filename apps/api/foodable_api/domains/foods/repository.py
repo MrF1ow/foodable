@@ -354,6 +354,18 @@ class FoodsStore:
             )
         return row is not None and row["plurals_same_food"] is True
 
+    async def get_by_off_source_id(
+        self, household_id: str, off_source_id: str
+    ) -> dict[str, Any] | None:
+        """``getByOffSourceId``: the live food made from that Open Food Facts id."""
+        with failing_as("match food source"):
+            return await self.tx.maybe_one(
+                f"select {FOOD_COLS} from public.foods where household_id = %s "  # noqa: S608 - fixed text
+                "and off_source_id = %s and archived_at is null",
+                (household_id, off_source_id),
+                "match food source",
+            )
+
     async def get_by_normalized_name(
         self, household_id: str, kind: str, normalized: str
     ) -> dict[str, Any] | None:
@@ -367,13 +379,12 @@ class FoodsStore:
         return found[0] if found else None
 
     async def count_food_refs(self, household_id: str) -> dict[str, int]:
+        from foodable_api.domains.kitchen import service as kitchen
+
         tables = (
-            "fridge_items",
-            "grocery_lines",
             "recipe_ingredients",
             "recipe_variant_overrides",
             "meal_items",
-            "stock_movements",
         )
         union = " union all ".join(
             f"select food_id from public.{t} where household_id = %s"  # noqa: S608 - fixed text
@@ -385,12 +396,21 @@ class FoodsStore:
                 f"{union}) r where food_id is not null group by food_id",
                 tuple(household_id for _ in tables),
             )
-        return {str(r["food_id"]): int(r["count"]) for r in found}
+        counts = await kitchen.food_ref_counts(self.tx, household_id)
+        for r in found:
+            key = str(r["food_id"])
+            counts[key] = counts.get(key, 0) + int(r["count"])
+        return counts
 
     async def repoint_food_refs(
         self, household_id: str, from_id: str, to_id: str
     ) -> None:
+        from foodable_api.domains.kitchen import service as kitchen
+
         for table in REF_TABLES:
+            if table in kitchen.FOOD_REF_TABLES:
+                await kitchen.repoint_food(self.tx, table, household_id, from_id, to_id)
+                continue
             with failing_as(f"repoint {table}"):
                 if table == "recipe_variant_overrides":
                     await self._fold_added_variant_rows(household_id, from_id, to_id)
@@ -579,21 +599,25 @@ class FoodsStore:
     ) -> dict[str, list[str]]:
         """The rows a merge of ``drop_id`` into ``keep_id`` repoints, by table
         (``recordFoodMerge``): every member's meal items and dislikes too."""
+        from foodable_api.domains.kitchen import service as kitchen
+
         out: dict[str, list[str]] = {}
-        queries: dict[str, LiteralString] = {
-            "fridge_items": "select id::text as id from public.fridge_items "
-            "where household_id = %s and food_id = %s::uuid order by created_at, id",
-            "grocery_lines": "select id::text as id from public.grocery_lines "
-            "where household_id = %s and food_id = %s::uuid order by created_at, id",
+        queries: dict[str, LiteralString | None] = {
+            "fridge_items": None,
+            "grocery_lines": None,
             "recipe_ingredients": "select id::text as id from public.recipe_ingredients "
             "where household_id = %s and food_id = %s::uuid "
             "order by recipe_id, sort_order",
-            "stock_movements": "select id::text as id from public.stock_movements "
-            "where household_id = %s and food_id = %s::uuid order by created_at, id",
+            "stock_movements": None,
             "meal_items": "select id::text as id from public.meal_items "
             "where household_id = %s and food_id = %s::uuid order by id",
         }
         for table, query in queries.items():
+            if query is None:
+                out[table] = await kitchen.food_ref_ids(
+                    self.tx, table, household_id, drop_id
+                )
+                continue
             with failing_as(f"list {table}"):
                 found = await self.tx.rows(query, (household_id, drop_id))
             out[table] = [str(r["id"]) for r in found]
@@ -663,68 +687,48 @@ async def household_score_default(tx: Tx, household_id: str) -> object:
 
 
 # ---------------------------------------------------------------------------
-# Borrowed reads: SQL on tables another domain owns (I2), read here only until
-# that domain is ported. Each is a line-for-line port of the TS read it names, and
-# says which domain owns it and which phase moves it into the owner's repository,
-# after which the foods code calls the owner's read and this one goes:
-#
-#   list_stock_rows          kitchen (fridge)     db/fridge.ts listItems       P11
-#   list_grocery_line_foods  kitchen (grocery)    db/grocery.ts listLines      P11
-#   list_grocery_stores      kitchen (stores)     db/settings.ts listStores    P11
-#   household_food_names     kitchen and recipes  mcp/shared.ts                P11, P12
-#                                                 householdFoodNames
+# Borrowed reads. The kitchen half moved to the kitchen domain in P11 (read through
+# ``kitchen.service``); these names stay as thin calls into it because
+# ``foods/tools.py`` and ``foods/routes.py`` import them (switching those imports is
+# left for a phase that owns them). The recipe half of ``household_food_names`` moves
+# with recipes (P12).
 
 
 async def list_stock_rows(tx: Tx, household_id: str) -> list[dict[str, Any]]:
-    """The fridge's items, oldest first, as the restock rules read them
-    (``listItems``). Owner: kitchen (fridge). Moves in P11."""
-    with failing_as("list fridge items"):
-        return await tx.rows(
-            "select kind, food_id::text as food_id, amount, unit "
-            "from public.fridge_items where household_id = %s order by created_at asc",
-            (household_id,),
-        )
+    """The fridge's items, oldest first, as the restock rules read them. Read
+    through kitchen, which owns the fridge."""
+    from foodable_api.domains.kitchen import service as kitchen
+
+    return await kitchen.fridge_stock_rows(tx, household_id)
 
 
 async def list_grocery_line_foods(tx: Tx, household_id: str) -> list[dict[str, Any]]:
-    """The grocery lines' foods, oldest first (``listLines``). Owner: kitchen
-    (grocery). Moves in P11."""
-    with failing_as("list grocery lines"):
-        return await tx.rows(
-            "select food_id::text as food_id, checked from public.grocery_lines "
-            "where household_id = %s order by created_at asc",
-            (household_id,),
-        )
+    """The grocery lines' foods, oldest first. Read through kitchen."""
+    from foodable_api.domains.kitchen import service as kitchen
+
+    return await kitchen.grocery_line_food_rows(tx, household_id)
 
 
 async def list_grocery_stores(tx: Tx, household_id: str) -> list[dict[str, Any]]:
-    """The household's stores (``listStores``). Owner: kitchen (stores). Moves in
-    P11."""
-    with failing_as("list grocery stores"):
-        return await tx.rows(
-            "select id, household_id, name, sort_order from public.grocery_stores "
-            "where household_id = %s order by sort_order asc, name asc",
-            (household_id,),
-        )
+    """The household's stores. Read through kitchen."""
+    from foodable_api.domains.kitchen import service as kitchen
+
+    return await kitchen.store_rows(tx, household_id)
 
 
 async def household_food_names(tx: Tx, household_id: str) -> list[str]:
-    """The fridge's item names, then the saved recipes' ingredient names
-    (``householdFoodNames``; its one reader asks only whether a name is among
-    them). Owner: kitchen (fridge) and recipes. Moves in P11 and P12."""
+    """The fridge's item names (through kitchen), then the saved recipes'
+    ingredient names (``householdFoodNames``; its one reader asks only whether a
+    name is among them)."""
+    from foodable_api.domains.kitchen import service as kitchen
+
+    fridge = await kitchen.fridge_item_names(tx, household_id)
     with failing_as("list household food names"):
         found = await tx.rows(
-            "select display_name from ("
-            " select f.display_name, 0 as part, f.created_at, f.id::text as id,"
-            " ''::text as recipe_name, 0 as sort_order"
-            " from public.fridge_items f where f.household_id = %s"
-            " union all"
-            " select i.display_name, 1, i.created_at, i.id::text, r.name,"
-            " i.sort_order"
-            " from public.recipe_ingredients i"
+            "select i.display_name from public.recipe_ingredients i"
             " join public.recipes r on r.id = i.recipe_id"
             " where i.household_id = %s and r.verification = 'verified'"
-            ") n order by part, recipe_name, sort_order, created_at, id",
-            (household_id, household_id),
+            " order by r.name, i.sort_order, i.created_at, i.id::text",
+            (household_id,),
         )
-    return [str(r["display_name"]) for r in found]
+    return [*fridge, *(str(r["display_name"]) for r in found)]

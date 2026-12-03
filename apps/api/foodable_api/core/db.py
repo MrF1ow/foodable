@@ -196,7 +196,30 @@ async def _sweep(pool: Pool) -> None:
         )
 
 
+async def _keep_alive(connection: AsyncConnection[DictRow]) -> None:
+    """The pool's ``configure=``: the server probes this client (``SERVER_KEEPALIVES``,
+    the migration runner's and the jobs lock connection's), so a replica cut off in
+    the middle of a transaction frees its row and advisory locks within about a minute
+    instead of the OS socket timeout. A server that refuses one (a platform or version
+    without it) only loses that shortcut: it is logged and the connection is used."""
+    from foodable_api.migrate.runner import (
+        SERVER_KEEPALIVES,
+    )  # runner imports this module
+
+    for name, value in SERVER_KEEPALIVES:
+        try:
+            await connection.execute("select set_config(%s, %s, false)", (name, value))
+        except psycopg.Error as err:
+            logger.warning("[db] could not set the server's %s: %s", name, err)
+
+
 def _new_pool(url: str, connect_timeout: float) -> Pool:
+    # The client probes the server too (libpq ``keepalives_*``, unless the URL sets
+    # its own), so a vanished server fails a statement instead of hanging it.
+    from foodable_api.migrate.runner import (
+        with_client_keepalives,
+    )  # runner imports this module
+
     sweeping: asyncio.Task[None] | None = None
 
     async def check(connection: AsyncConnection[DictRow]) -> None:
@@ -222,7 +245,7 @@ def _new_pool(url: str, connect_timeout: float) -> Pool:
             raise
 
     pool = AsyncConnectionPool[AsyncConnection[DictRow]](
-        url,
+        with_client_keepalives(url),
         min_size=0,
         max_size=POOL_MAX_SIZE,
         max_idle=30,
@@ -232,6 +255,7 @@ def _new_pool(url: str, connect_timeout: float) -> Pool:
         # idle timeout) is found when the pool hands it out and replaced, instead of
         # failing the request that happened to be given it.
         check=check,
+        configure=_keep_alive,
         # Prepared statements off: the same as the Bun pools, and safe behind a
         # transaction-pooling proxy. Rows come back as dicts.
         kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},

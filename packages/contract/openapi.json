@@ -1468,6 +1468,463 @@
                 "title": "FoodQualityOut",
                 "type": "object"
             },
+            "FridgeItemCreate": {
+                "description": "What to put in a place: a catalog ``food_id``, a ``barcode`` or a ``name``\n(``new_food`` makes a new catalog food even when the name is like one).",
+                "properties": {
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "barcode": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ItemKind",
+                        "default": "food"
+                    },
+                    "location_id": {
+                        "format": "uuid",
+                        "title": "Location Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "new_food": {
+                        "default": false,
+                        "title": "New Food",
+                        "type": "boolean"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["location_id", "amount"],
+                "title": "FridgeItemCreate",
+                "type": "object"
+            },
+            "FridgeItemDiscard": {
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    }
+                },
+                "title": "FridgeItemDiscard",
+                "type": "object"
+            },
+            "FridgeItemDiscarded": {
+                "properties": {
+                    "item": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/FridgeItemOut"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "shortfall": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ShortfallOut"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["item", "shortfall"],
+                "title": "FridgeItemDiscarded",
+                "type": "object"
+            },
+            "FridgeItemEat": {
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "meal_type": {
+                        "anyOf": [
+                            {
+                                "enum": [
+                                    "breakfast",
+                                    "lunch",
+                                    "dinner",
+                                    "snack"
+                                ],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Meal Type"
+                    }
+                },
+                "title": "FridgeItemEat",
+                "type": "object"
+            },
+            "FridgeItemEaten": {
+                "description": "What is left of the item (``null`` once it is gone) and the meal logged.",
+                "properties": {
+                    "item": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/FridgeItemOut"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "meal_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Meal Id"
+                    },
+                    "shortfall": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ShortfallOut"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["item", "meal_id", "shortfall"],
+                "title": "FridgeItemEaten",
+                "type": "object"
+            },
+            "FridgeItemList": {
+                "description": "A page of the fridge, place by place, then oldest expiry first.",
+                "properties": {
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/FridgeItemView"
+                        },
+                        "title": "Items",
+                        "type": "array"
+                    },
+                    "next_cursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Cursor"
+                    }
+                },
+                "required": ["items", "next_cursor"],
+                "title": "FridgeItemList",
+                "type": "object"
+            },
+            "FridgeItemOut": {
+                "description": "One fridge item as the ledger left it.",
+                "properties": {
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "expires_on": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Expires On"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ItemKind"
+                    },
+                    "location_id": {
+                        "title": "Location Id",
+                        "type": "string"
+                    },
+                    "unit": {
+                        "title": "Unit",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "location_id",
+                    "kind",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "food_id",
+                    "expires_on"
+                ],
+                "title": "FridgeItemOut",
+                "type": "object"
+            },
+            "FridgeItemUpdate": {
+                "description": "A new amount (in ``unit``, else the item's own) and/or a new place.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "location_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Location Id"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "FridgeItemUpdate",
+                "type": "object"
+            },
+            "FridgeItemView": {
+                "description": "An item as the fridge page lists it: its place's name, the days left before\nit expires and its notices.",
+                "properties": {
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "days_left": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Days Left"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "expires_on": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Expires On"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ItemKind"
+                    },
+                    "location": {
+                        "title": "Location",
+                        "type": "string"
+                    },
+                    "location_id": {
+                        "title": "Location Id",
+                        "type": "string"
+                    },
+                    "notices": {
+                        "items": {
+                            "$ref": "#/components/schemas/NoticeOut"
+                        },
+                        "title": "Notices",
+                        "type": "array"
+                    },
+                    "unit": {
+                        "title": "Unit",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "location_id",
+                    "kind",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "food_id",
+                    "expires_on",
+                    "location",
+                    "days_left",
+                    "notices"
+                ],
+                "title": "FridgeItemView",
+                "type": "object"
+            },
+            "FridgeLocationCreate": {
+                "properties": {
+                    "name": {
+                        "minLength": 1,
+                        "title": "Name",
+                        "type": "string"
+                    }
+                },
+                "required": ["name"],
+                "title": "FridgeLocationCreate",
+                "type": "object"
+            },
+            "FridgeLocationList": {
+                "properties": {
+                    "locations": {
+                        "items": {
+                            "$ref": "#/components/schemas/FridgeLocationOut"
+                        },
+                        "title": "Locations",
+                        "type": "array"
+                    },
+                    "next_cursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Cursor"
+                    }
+                },
+                "required": ["locations", "next_cursor"],
+                "title": "FridgeLocationList",
+                "type": "object"
+            },
+            "FridgeLocationOut": {
+                "description": "A place things are kept (the fridge, the pantry).",
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "sort_order": {
+                        "title": "Sort Order",
+                        "type": "integer"
+                    }
+                },
+                "required": ["id", "name", "sort_order"],
+                "title": "FridgeLocationOut",
+                "type": "object"
+            },
             "Goals": {
                 "description": "A person's standing daily goals: calories, macros and water are targets to\nreach; sugar, alcohol and caffeine limits to stay under (0 is a real limit).\nNull is not set.",
                 "properties": {
@@ -1822,6 +2279,351 @@
                 "title": "GoalsView",
                 "type": "object"
             },
+            "GroceryLineCreate": {
+                "description": "A food (``food_id``, ``barcode`` or ``name``) or a supply; the store,\nsection and amount are picked as the tool picks them when left out.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "barcode": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ItemKind",
+                        "default": "food"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "new_food": {
+                        "default": false,
+                        "title": "New Food",
+                        "type": "boolean"
+                    },
+                    "section_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Section Id"
+                    },
+                    "store_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Store Id"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "GroceryLineCreate",
+                "type": "object"
+            },
+            "GroceryLineList": {
+                "description": "A page of the list, store by store and section by section.",
+                "properties": {
+                    "lines": {
+                        "items": {
+                            "$ref": "#/components/schemas/GroceryLineView"
+                        },
+                        "title": "Lines",
+                        "type": "array"
+                    },
+                    "next_cursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Cursor"
+                    }
+                },
+                "required": ["lines", "next_cursor"],
+                "title": "GroceryLineList",
+                "type": "object"
+            },
+            "GroceryLineOut": {
+                "description": "One line of the grocery list.",
+                "properties": {
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "checked": {
+                        "title": "Checked",
+                        "type": "boolean"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ItemKind"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Note"
+                    },
+                    "section_id": {
+                        "title": "Section Id",
+                        "type": "string"
+                    },
+                    "source": {
+                        "title": "Source",
+                        "type": "string"
+                    },
+                    "source_fridge_item_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Source Fridge Item Id"
+                    },
+                    "store_id": {
+                        "title": "Store Id",
+                        "type": "string"
+                    },
+                    "unit": {
+                        "title": "Unit",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "store_id",
+                    "section_id",
+                    "kind",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "food_id",
+                    "checked",
+                    "source",
+                    "source_fridge_item_id",
+                    "note"
+                ],
+                "title": "GroceryLineOut",
+                "type": "object"
+            },
+            "GroceryLineUpdate": {
+                "properties": {
+                    "checked": {
+                        "title": "Checked",
+                        "type": "boolean"
+                    }
+                },
+                "required": ["checked"],
+                "title": "GroceryLineUpdate",
+                "type": "object"
+            },
+            "GroceryLineView": {
+                "description": "A line as the grocery page lists it, with what the fridge already has, the\nusual product and the line's notices.",
+                "properties": {
+                    "already_have": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Already Have"
+                    },
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "checked": {
+                        "title": "Checked",
+                        "type": "boolean"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Note"
+                    },
+                    "notices": {
+                        "items": {
+                            "$ref": "#/components/schemas/NoticeOut"
+                        },
+                        "title": "Notices",
+                        "type": "array"
+                    },
+                    "product_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Product Name"
+                    },
+                    "section_id": {
+                        "title": "Section Id",
+                        "type": "string"
+                    },
+                    "source": {
+                        "title": "Source",
+                        "type": "string"
+                    },
+                    "source_fridge_item_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Source Fridge Item Id"
+                    },
+                    "store": {
+                        "title": "Store",
+                        "type": "string"
+                    },
+                    "store_id": {
+                        "title": "Store Id",
+                        "type": "string"
+                    },
+                    "unit": {
+                        "title": "Unit",
+                        "type": "string"
+                    },
+                    "usual": {
+                        "title": "Usual",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "store_id",
+                    "store",
+                    "section_id",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "checked",
+                    "source",
+                    "source_fridge_item_id",
+                    "note",
+                    "already_have",
+                    "product_name",
+                    "usual",
+                    "notices"
+                ],
+                "title": "GroceryLineView",
+                "type": "object"
+            },
+            "GroceryLinesCleared": {
+                "properties": {
+                    "deleted": {
+                        "title": "Deleted",
+                        "type": "integer"
+                    }
+                },
+                "required": ["deleted"],
+                "title": "GroceryLinesCleared",
+                "type": "object"
+            },
             "HouseholdCreate": {
                 "properties": {
                     "display_name": {
@@ -2146,6 +2948,10 @@
                 "required": ["invites"],
                 "title": "InviteList",
                 "type": "object"
+            },
+            "ItemKind": {
+                "enum": ["food", "supply"],
+                "type": "string"
             },
             "Kind": {
                 "enum": [
@@ -3291,6 +4097,209 @@
                 "title": "NewLoginSession",
                 "type": "object"
             },
+            "NoticeActionOut": {
+                "properties": {
+                    "label": {
+                        "title": "Label",
+                        "type": "string"
+                    }
+                },
+                "required": ["label"],
+                "title": "NoticeActionOut",
+                "type": "object"
+            },
+            "NoticeDismissOut": {
+                "properties": {
+                    "code": {
+                        "title": "Code",
+                        "type": "string"
+                    },
+                    "related_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Related Id"
+                    },
+                    "subject_id": {
+                        "title": "Subject Id",
+                        "type": "string"
+                    },
+                    "subject_kind": {
+                        "title": "Subject Kind",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "subject_kind",
+                    "subject_id",
+                    "related_id"
+                ],
+                "title": "NoticeDismissOut",
+                "type": "object"
+            },
+            "NoticeOut": {
+                "description": "A kitchen notice as the pages show it (``noticeToWire``).",
+                "properties": {
+                    "action": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NoticeActionOut"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "can_dismiss": {
+                        "title": "Can Dismiss",
+                        "type": "boolean"
+                    },
+                    "code": {
+                        "title": "Code",
+                        "type": "string"
+                    },
+                    "detail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Detail"
+                    },
+                    "detail_tone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Detail Tone"
+                    },
+                    "dismiss": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NoticeDismissOut"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dismiss_label": {
+                        "title": "Dismiss Label",
+                        "type": "string"
+                    },
+                    "dot_tone": {
+                        "title": "Dot Tone",
+                        "type": "string"
+                    },
+                    "group_key": {
+                        "title": "Group Key",
+                        "type": "string"
+                    },
+                    "group_label": {
+                        "title": "Group Label",
+                        "type": "string"
+                    },
+                    "message": {
+                        "title": "Message",
+                        "type": "string"
+                    },
+                    "related": {
+                        "items": {
+                            "$ref": "#/components/schemas/NoticeRelatedOut"
+                        },
+                        "title": "Related",
+                        "type": "array"
+                    },
+                    "severity": {
+                        "title": "Severity",
+                        "type": "string"
+                    },
+                    "subject": {
+                        "$ref": "#/components/schemas/NoticeSubjectOut"
+                    },
+                    "title": {
+                        "title": "Title",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "severity",
+                    "subject",
+                    "related",
+                    "message",
+                    "action",
+                    "title",
+                    "detail",
+                    "group_key",
+                    "group_label",
+                    "dot_tone",
+                    "detail_tone",
+                    "can_dismiss",
+                    "dismiss_label",
+                    "dismiss"
+                ],
+                "title": "NoticeOut",
+                "type": "object"
+            },
+            "NoticeRelatedOut": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    }
+                },
+                "required": ["kind", "id", "name"],
+                "title": "NoticeRelatedOut",
+                "type": "object"
+            },
+            "NoticeSubjectOut": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "recipe_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recipe Id"
+                    }
+                },
+                "required": ["kind", "id", "recipe_id"],
+                "title": "NoticeSubjectOut",
+                "type": "object"
+            },
             "NotificationSetting": {
                 "description": "What a person gets for one kind: the default unless they chose.",
                 "properties": {
@@ -3928,6 +4937,242 @@
                 "title": "ProfileUpdate",
                 "type": "object"
             },
+            "PutAwayDone": {
+                "properties": {
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "fridge_item_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fridge Item Id"
+                    },
+                    "line_id": {
+                        "title": "Line Id",
+                        "type": "string"
+                    },
+                    "product_food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Product Food Id"
+                    }
+                },
+                "required": [
+                    "line_id",
+                    "display_name",
+                    "fridge_item_id",
+                    "product_food_id"
+                ],
+                "title": "PutAwayDone",
+                "type": "object"
+            },
+            "PutAwayFailed": {
+                "properties": {
+                    "line_id": {
+                        "title": "Line Id",
+                        "type": "string"
+                    },
+                    "message": {
+                        "title": "Message",
+                        "type": "string"
+                    }
+                },
+                "required": ["line_id", "message"],
+                "title": "PutAwayFailed",
+                "type": "object"
+            },
+            "PutAwayLineChoice": {
+                "description": "One line's own choices on the put-away sheet: its place, expiry (``null`` or\nblank for none), the product bought and the amount bought (needed for a \"to\ntaste\" line). A field left out falls back to the shared one or the line's own.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "expires_on": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "line_id": {
+                        "format": "uuid",
+                        "title": "Line Id",
+                        "type": "string"
+                    },
+                    "location_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Location Id"
+                    },
+                    "product_food_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Product Food Id"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["line_id"],
+                "title": "PutAwayLineChoice",
+                "type": "object"
+            },
+            "PutAwayMany": {
+                "description": "Lines to put away together, all or nothing: every line is checked first,\nand one that cannot be put away refuses the batch (422) with nothing written.\n``lines`` carries a line's own choices; ``location_id`` is the shared place.",
+                "properties": {
+                    "line_ids": {
+                        "items": {
+                            "format": "uuid",
+                            "type": "string"
+                        },
+                        "maxItems": 200,
+                        "minItems": 1,
+                        "title": "Line Ids",
+                        "type": "array"
+                    },
+                    "lines": {
+                        "items": {
+                            "$ref": "#/components/schemas/PutAwayLineChoice"
+                        },
+                        "maxItems": 200,
+                        "title": "Lines",
+                        "type": "array"
+                    },
+                    "location_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Location Id"
+                    }
+                },
+                "required": ["line_ids"],
+                "title": "PutAwayMany",
+                "type": "object"
+            },
+            "PutAwayOne": {
+                "description": "Where to put one line, and the amount bought when it differs.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "location_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Location Id"
+                    },
+                    "product_food_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Product Food Id"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Str"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "PutAwayOne",
+                "type": "object"
+            },
+            "PutAwayOut": {
+                "properties": {
+                    "failed": {
+                        "items": {
+                            "$ref": "#/components/schemas/PutAwayFailed"
+                        },
+                        "title": "Failed",
+                        "type": "array"
+                    },
+                    "put_away": {
+                        "items": {
+                            "$ref": "#/components/schemas/PutAwayDone"
+                        },
+                        "title": "Put Away",
+                        "type": "array"
+                    }
+                },
+                "required": ["put_away", "failed"],
+                "title": "PutAwayOut",
+                "type": "object"
+            },
             "Ready": {
                 "properties": {
                     "migration": {
@@ -4171,6 +5416,22 @@
                 "title": "ScoredProduct",
                 "type": "object"
             },
+            "ShortfallOut": {
+                "description": "How much was asked for beyond what the item held.",
+                "properties": {
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "unit": {
+                        "title": "Unit",
+                        "type": "string"
+                    }
+                },
+                "required": ["amount", "unit"],
+                "title": "ShortfallOut",
+                "type": "object"
+            },
             "SignInForm": {
                 "description": "What ``/auth/login`` reads, as a form post or as JSON (Q42).",
                 "properties": {
@@ -4340,6 +5601,118 @@
                 "title": "SocialReaders",
                 "type": "object"
             },
+            "StoreCreate": {
+                "description": "A store name; ``sections`` in aisle order (Other is always last), or the\ndefault aisles when left out.",
+                "properties": {
+                    "name": {
+                        "$ref": "#/components/schemas/Str"
+                    },
+                    "sections": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/Str"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sections"
+                    }
+                },
+                "required": ["name"],
+                "title": "StoreCreate",
+                "type": "object"
+            },
+            "StoreList": {
+                "properties": {
+                    "default_store_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Default Store Id"
+                    },
+                    "next_cursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Cursor"
+                    },
+                    "stores": {
+                        "items": {
+                            "$ref": "#/components/schemas/StoreOut"
+                        },
+                        "title": "Stores",
+                        "type": "array"
+                    },
+                    "use_usual_store": {
+                        "title": "Use Usual Store",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "default_store_id",
+                    "use_usual_store",
+                    "stores",
+                    "next_cursor"
+                ],
+                "title": "StoreList",
+                "type": "object"
+            },
+            "StoreOut": {
+                "description": "A store in the household's order, with its sections and line counts.",
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "title": "Is Default",
+                        "type": "boolean"
+                    },
+                    "line_count": {
+                        "title": "Line Count",
+                        "type": "integer"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "position": {
+                        "title": "Position",
+                        "type": "integer"
+                    },
+                    "sections": {
+                        "items": {
+                            "$ref": "#/components/schemas/StoreSectionOut"
+                        },
+                        "title": "Sections",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "is_default",
+                    "line_count",
+                    "sections"
+                ],
+                "title": "StoreOut",
+                "type": "object"
+            },
             "StoreRule": {
                 "description": "A store rule as written (``store_rules``).",
                 "properties": {
@@ -4396,6 +5769,47 @@
                 "required": ["store_id", "store_name", "id", "body"],
                 "title": "StoreRuleOut",
                 "type": "object"
+            },
+            "StoreSectionOut": {
+                "properties": {
+                    "hidden": {
+                        "title": "Hidden",
+                        "type": "boolean"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "is_other": {
+                        "title": "Is Other",
+                        "type": "boolean"
+                    },
+                    "line_count": {
+                        "title": "Line Count",
+                        "type": "integer"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    },
+                    "position": {
+                        "title": "Position",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "hidden",
+                    "is_other",
+                    "line_count"
+                ],
+                "title": "StoreSectionOut",
+                "type": "object"
+            },
+            "Str": {
+                "type": "string"
             },
             "TokenRotated": {
                 "properties": {
@@ -6806,6 +8220,1279 @@
                 },
                 "summary": "A new household bot token, replacing the old one; shown once (owner)",
                 "tags": ["household"]
+            }
+        },
+        "/api/v1/kitchen/fridge-items": {
+            "get": {
+                "operationId": "kitchen_list_fridge_items",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Cursor"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeItemList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "What is in the house, place by place, with expiry notices",
+                "tags": ["kitchen"]
+            },
+            "post": {
+                "description": "A name like a catalog food's is 409 ``conflict`` with the foods it may be\nin ``detail``: send the ``food_id`` meant, or ``new_food`` to make a new one.",
+                "operationId": "kitchen_create_fridge_item",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FridgeItemCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeItemOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Put an amount of a food or supply in a place, through the ledger",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/fridge-items/{item_id}": {
+            "delete": {
+                "operationId": "kitchen_delete_fridge_item",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "item_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Item Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Take the whole item out, through the ledger",
+                "tags": ["kitchen"]
+            },
+            "patch": {
+                "operationId": "kitchen_update_fridge_item",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "item_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Item Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FridgeItemUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeItemOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Set an item's amount (recorded as an adjustment) or move it",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/fridge-items/{item_id}/discard": {
+            "post": {
+                "operationId": "kitchen_discard_fridge_item",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "item_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Item Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/FridgeItemDiscard"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ],
+                                "title": "Body"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeItemDiscarded"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Toss some of an item (all of it by default), through the ledger",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/fridge-items/{item_id}/eat": {
+            "post": {
+                "operationId": "kitchen_eat_fridge_item",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "item_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Item Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FridgeItemEat"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeItemEaten"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Eat some of an item (all of it by default) and log the meal",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/fridge-locations": {
+            "get": {
+                "operationId": "kitchen_list_fridge_locations",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Cursor"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeLocationList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The household's places, in their order",
+                "tags": ["kitchen"]
+            },
+            "post": {
+                "operationId": "kitchen_create_fridge_location",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FridgeLocationCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FridgeLocationOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add a place (owner or admin)",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/grocery-lines": {
+            "get": {
+                "operationId": "kitchen_list_grocery_lines",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Cursor"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GroceryLineList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The grocery list, store by store and section by section",
+                "tags": ["kitchen"]
+            },
+            "post": {
+                "description": "A name like a catalog food's is 409 ``conflict``, as for a fridge item.",
+                "operationId": "kitchen_create_grocery_line",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GroceryLineCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GroceryLineOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Put a food or supply on the list, at its store and section",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/grocery-lines/clear-checked": {
+            "post": {
+                "operationId": "kitchen_clear_checked_grocery_lines",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GroceryLinesCleared"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "Take every ticked line off the list",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/grocery-lines/put-away": {
+            "post": {
+                "description": "As the web's put-away sheet: every line is checked before anything is\nwritten, and a line that cannot be put away (unknown, \"to taste\" with no\namount, an unknown place or product) is 422 with nothing written.",
+                "operationId": "kitchen_put_away_grocery_lines",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PutAwayMany"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PutAwayOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Put lines away into the fridge together, all or nothing",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/grocery-lines/{line_id}": {
+            "delete": {
+                "operationId": "kitchen_delete_grocery_line",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "line_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Line Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Take a line off the list",
+                "tags": ["kitchen"]
+            },
+            "patch": {
+                "operationId": "kitchen_update_grocery_line",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "line_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Line Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GroceryLineUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GroceryLineOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Tick a line off, or back on",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/grocery-lines/{line_id}/put-away": {
+            "post": {
+                "description": "A line the household does not hold is 404; one that cannot be put away is\n422 with the reason in ``detail``, and nothing is written.",
+                "operationId": "kitchen_put_away_grocery_line",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "line_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Line Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PutAwayOne"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PutAwayOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Put one line away, with the product and amount bought",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/stores": {
+            "get": {
+                "operationId": "kitchen_list_stores",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Cursor"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StoreList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The household's stores in order, with their sections",
+                "tags": ["kitchen"]
+            },
+            "post": {
+                "operationId": "kitchen_create_store",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StoreOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Add a store with its sections (owner or admin)",
+                "tags": ["kitchen"]
+            }
+        },
+        "/api/v1/kitchen/stores/{store_id}": {
+            "get": {
+                "operationId": "kitchen_get_store",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "store_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Store Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StoreOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "One store with its sections",
+                "tags": ["kitchen"]
             }
         },
         "/api/v1/me": {

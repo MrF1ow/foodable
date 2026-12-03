@@ -3,10 +3,12 @@ the api's food (nutrition with an unknown, a usual amount, OFF quality with an e
 list, a barcode and an alias) through TS's ``liveFoodsStore``, and TS's own row
 through the api's."""
 
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import foodable_api.domains.foods as foods_pkg
 from foodable_api.core.actor import UserActor
 from foodable_api.core.db import run
 from foodable_api.core.quantity import ServingLine
@@ -273,3 +275,29 @@ async def test_a_number_either_server_writes_is_stored_the_same(
     # What Postgres makes of TS's float8, written out: 15 significant digits.
     assert row(inserted.id)["calories"] == "0.3"
     assert row(inserted.id)["alcohol_g"] == "9007199254740990"
+
+
+# ---- the kitchen boundary (P11)
+
+KITCHEN_TABLES = (
+    "fridge_items",
+    "fridge_locations",
+    "stock_movements",
+    "grocery_lines",
+    "grocery_stores",
+    "grocery_sections",
+)
+
+
+def test_foods_runs_no_sql_on_the_kitchen_tables() -> None:
+    """The foods domain reads and writes the fridge, the ledger and the grocery list
+    only through kitchen: no statement in its repository or service names a kitchen
+    table (a merge repoints them through ``kitchen.service.repoint_food``)."""
+    root = Path(next(iter(foods_pkg.__path__)))
+    hits = [
+        f"{path.name}: {table}"
+        for path in (root / "repository.py", root / "service.py")
+        for table in KITCHEN_TABLES
+        if re.search(rf"\bpublic\.{table}\b", path.read_text())
+    ]
+    assert hits == []

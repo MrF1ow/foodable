@@ -34,6 +34,7 @@ from foodable_api.core.js_number import (
     number_to_string,
     to_number,
 )
+from foodable_api.core.js_text import js_trim
 
 ZOD_ERROR = "zod"
 
@@ -222,13 +223,17 @@ float takes). The value is kept as it came, so ``3`` stays an ``int``."""
 
 @dataclass(frozen=True, slots=True)
 class ZodString:
-    """``z.string()`` with ``.min()`` and ``.max()`` after it."""
+    """``z.string()`` with ``.min()`` and ``.max()`` after it; ``trim`` is ``.trim()``
+    before them (the checks and the value read the trimmed text)."""
 
     min: int | None = None
     max: int | None = None
+    trim: bool = False
 
     def check(self, value: Any) -> str:
         issues: list[str] = []
+        if self.trim and isinstance(value, str):
+            value = js_trim(value)
         if not isinstance(value, str):
             issues.append(
                 f"Invalid input: expected string, received {_received(value)}"

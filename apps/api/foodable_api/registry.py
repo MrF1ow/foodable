@@ -32,6 +32,9 @@ from foodable_api.domains.goals.routes import router as goals_router
 from foodable_api.domains.household import service as household_service
 from foodable_api.domains.household import tools as household_tools
 from foodable_api.domains.household.routes import router as household_router
+from foodable_api.domains.kitchen import tools as kitchen_tools
+from foodable_api.domains.kitchen.jobs import RESTOCK_JOB
+from foodable_api.domains.kitchen.routes import router as kitchen_router
 from foodable_api.domains.nutrition import tools as nutrition_tools
 from foodable_api.domains.nutrition.routes import router as nutrition_router
 from foodable_api.domains.profile import tools as profile_tools
@@ -95,6 +98,12 @@ DOMAINS: list[Domain] = [
         person_removal=PersonRemoval(deletes=(person_rows("meals", "delete meals"),)),
     ),
     Domain(name="goals", router=goals_router, register_tools=goals_tools.register),
+    Domain(
+        name="kitchen",
+        router=kitchen_router,
+        register_tools=kitchen_tools.register,
+        jobs=(RESTOCK_JOB,),
+    ),
     Domain(
         name="household",
         router=household_router,

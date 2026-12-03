@@ -11,6 +11,7 @@ from foodable_api.core.clock import (
     PARITY_RUN_ENV,
     ParitySeamError,
     assert_parity_seams_allowed,
+    frozen_now,
     now,
     now_ms,
     parity_allowed,
@@ -41,6 +42,14 @@ def test_a_parity_instant_freezes_every_read(monkeypatch: pytest.MonkeyPatch) ->
     assert now() == first
     # Date.parse("2026-11-30T09:00:00.000Z") in bun.
     assert now_ms() == 1_796_029_200_000
+
+
+def test_frozen_now_is_the_parity_instant_and_none_on_the_wall_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert frozen_now() is None
+    monkeypatch.setenv(PARITY_NOW_ENV, "2026-11-30T09:00:00.000Z")
+    assert frozen_now() == datetime(2026, 11, 30, 9, tzinfo=UTC)
 
 
 def test_the_instant_is_read_at_each_call(monkeypatch: pytest.MonkeyPatch) -> None:
