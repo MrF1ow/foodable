@@ -278,10 +278,10 @@ const { renderRecipesListPage, renderRecipeDetailRoute } =
     await import("../loaders.js");
 const { recipesRoutes } = await import("./recipes.js");
 const { planDayLabel } = await import("../pages/v2/recipes-plan.js");
-const { mintSiteSession, SITE_COOKIE } = await import("../../site-session.js");
+const { testSessionCookie } = await import("../../test-support/fake-api.js");
 
 function cookieFor(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 function recipesApp() {

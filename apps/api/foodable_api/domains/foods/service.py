@@ -1784,6 +1784,19 @@ async def set_usual_purchase(
     return await save_food(store, current)
 
 
+async def set_restock_when_low(
+    store: FoodsStore, household_id: str, food_id: str, when_low: bool
+) -> Food:
+    """``setUsualSchedule``'s add-when-low switch: it lives on the plain food, so a
+    product is refused; an unchanged value writes nothing."""
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    if food.restock_when_low == when_low:
+        return food
+    return await save_food(store, replace(food, restock_when_low=when_low))
+
+
 async def set_usual_product(
     store: FoodsStore,
     household_id: str,

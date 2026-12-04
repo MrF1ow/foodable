@@ -17,7 +17,12 @@ from foodable_api.core.auth.routes import DEFAULT_LIMITER
 from foodable_api.core.auth.viewer import Viewer, member_viewer, viewer
 from foodable_api.core.client_ip import client_ip, rate_limit_key_for_ip
 from foodable_api.core.db import DatabaseError
-from foodable_api.core.errors import ApiError, Code, problem_responses
+from foodable_api.core.errors import (
+    ApiError,
+    Code,
+    placeable_days,
+    problem_responses,
+)
 from foodable_api.core.origin import base_url
 from foodable_api.core.rate_limit import RateLimiter
 from foodable_api.domains.foods import service as foods
@@ -92,25 +97,6 @@ def _one_of_a_kind() -> Generator[None]:
         raise
 
 
-_UNPLACEABLE = (
-    pg_errors.DatetimeFieldOverflow,
-    pg_errors.InvalidDatetimeFormat,
-    pg_errors.InvalidTimeZoneDisplacementValue,
-)
-
-
-@contextmanager
-def _placeable_days() -> Generator[None]:
-    """A day Postgres cannot place on its timeline (past year 9999, or one
-    ``Date.UTC`` rolls far out) is the caller's input, not a server fault."""
-    try:
-        yield
-    except DatabaseError as error:
-        if isinstance(error.__cause__, _UNPLACEABLE):
-            raise ApiError(Code.invalid_input, str(error)) from error
-        raise
-
-
 def _storable(**texts: str | None) -> None:
     """A meal's description and notes are stored with their escapes decoded
     (``\\u0000`` is a NUL): text that decodes to a NUL is refused as a NUL sent as
@@ -162,7 +148,7 @@ async def list_meals(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> MealList:
     first, last, tz = await _window(found, date, start, end)
-    with _placeable_days():
+    with placeable_days():
         meals = await service.meals_between(found.actor, found.user_id, first, last, tz)
     return MealList(
         start=first, end=last, meals=[MealOut.model_validate(m) for m in meals]
@@ -304,7 +290,7 @@ async def list_day_totals(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> NutritionSummary:
     first, last, tz = await _window(found, date, start, end)
-    with _placeable_days():
+    with placeable_days():
         meals = await service.meals_between(
             found.actor, found.user_id, first, last, tz, items=False
         )

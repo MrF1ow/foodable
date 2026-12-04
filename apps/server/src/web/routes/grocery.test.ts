@@ -35,7 +35,7 @@ import { createMemoryScoreSettingsStore } from "../../domain/score-settings.js";
 import * as actualNoticeDismissals from "../../db/notice-dismissals.js";
 import * as actualAttention from "../attention.js";
 import { createMemoryNoticeDismissalsStore } from "../../domain/notice-dismissals.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const HH = "hh-1";
@@ -255,7 +255,7 @@ process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 const { app } = await import("../../index.js");
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describe("grocery routes", () => {

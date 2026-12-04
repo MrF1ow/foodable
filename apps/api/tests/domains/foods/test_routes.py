@@ -361,3 +361,65 @@ async def test_a_food_reads_through_its_typed_model_with_nothing_dropped(
             FoodsStore(tx), HOUSEHOLD_ID, food, set()
         )
     assert res.json() == json.loads(json.dumps(payload))
+
+
+async def test_the_usual_product_sheet_saves_store_amount_and_when_low_at_once(
+    seeded: RealDb,
+) -> None:
+    """The Usuals edit sheet posts the product with the usual store, amount and
+    "Add when it runs low"; one request saves them all (a key left out is kept).
+    The store and amount go on the product, the switch on the plain food."""
+    store_id = "00000000-0000-4000-8000-070000000001"
+    seeded.execute(
+        "insert into public.grocery_stores (id, household_id, name, sort_order) "
+        "values (%s, %s, 'Costco', 0)",
+        (store_id, HOUSEHOLD_ID),
+    )
+    path = f"/api/v1/foods/foods/{EGGS}/usual-product"
+    res = await call(
+        seeded, MEMBER_ID, "PUT", path,
+        {"product_id": KIRKLAND, "usual_store_id": store_id,
+         "usual_amount": {"amount": 24, "unit": "each"}, "restock_when_low": True},
+    )  # fmt: skip
+    assert res.status_code == 200, res.text
+    assert res.json()["usual_product_id"] == KIRKLAND
+    product = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/foods/{KIRKLAND}")
+    body = product.json()
+    assert (body["usual_store_id"], body["usual_amount"], body["usual_unit"]) == (
+        store_id, 24, "each")  # fmt: skip
+    assert seeded.scalar(
+        "select restock_when_low from public.foods where id = %s", (EGGS,)
+    )
+    # Only the product: the rest stays as it was.
+    await call(seeded, MEMBER_ID, "PUT", path, {"product_id": KIRKLAND})
+    assert (
+        seeded.scalar(
+            "select usual_store_id::text from public.foods where id = %s", (KIRKLAND,)
+        )
+        == store_id
+    )
+    assert seeded.scalar(
+        "select restock_when_low from public.foods where id = %s", (EGGS,)
+    )
+    await call(
+        seeded, MEMBER_ID, "PUT", path,
+        {"product_id": KIRKLAND, "usual_store_id": None, "restock_when_low": False},
+    )  # fmt: skip
+    assert (
+        seeded.scalar(
+            "select usual_store_id from public.foods where id = %s", (KIRKLAND,)
+        )
+        is None
+    )
+    assert not seeded.scalar(
+        "select restock_when_low from public.foods where id = %s", (EGGS,)
+    )
+    unknown = await call(
+        seeded, MEMBER_ID, "PUT", path,
+        {"product_id": KIRKLAND, "usual_store_id": "nope", "restock_when_low": True},
+    )  # fmt: skip
+    assert (unknown.status_code, unknown.json()["detail"]) == (422, "Unknown store.")
+    # A refused request writes nothing.
+    assert not seeded.scalar(
+        "select restock_when_low from public.foods where id = %s", (EGGS,)
+    )

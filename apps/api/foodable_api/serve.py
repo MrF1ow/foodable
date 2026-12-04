@@ -34,12 +34,21 @@ def open_socket(host: str, port: int) -> socket.socket:
 
     uvicorn would bind ``::`` through asyncio, which sets IPV6_V6ONLY and so leaves
     IPv4 unanswered; a socket made here is passed to it instead.
+
+    It carries TCP_NODELAY, which each accepted connection inherits. asyncio sets it
+    only on a socket made with IPPROTO_TCP, and ``create_server`` makes it with proto
+    0, so without this a keep-alive answer written in two parts (head, then body)
+    waits ~40 ms for the client's delayed ACK: the web's calls to the api pay that on
+    every request.
     """
     if host == "::":
-        return socket.create_server(
+        sock = socket.create_server(
             (host, port), family=socket.AF_INET6, dualstack_ipv6=True
         )
-    return socket.create_server((host, port))
+    else:
+        sock = socket.create_server((host, port))
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    return sock
 
 
 class DrainingServer(uvicorn.Server):

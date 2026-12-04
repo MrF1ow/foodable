@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Hono, type MiddlewareHandler } from "hono";
 import {
     createMemoryNoticeDismissalsStore,
@@ -15,7 +15,12 @@ import {
     loadNotificationsUnread,
     viewerChromeWithAttention,
 } from "../attention.js";
-import { createNotificationsRoutes } from "./notifications.js";
+import {
+    apiNotificationPrefs,
+    createNotificationsRoutes,
+    type NotificationsRouteDeps,
+} from "./notifications.js";
+import { fakeApi, testSessionCookie } from "../../test-support/fake-api.js";
 
 const HH = "hh-1";
 const NOW = new Date("2026-11-22T12:00:00.000Z");
@@ -91,7 +96,13 @@ function row(over: Partial<NotificationRow> = {}): NotificationRow {
     };
 }
 
-function setup(opts: { failGet?: boolean; failNames?: boolean } = {}) {
+function setup(
+    opts: {
+        failGet?: boolean;
+        failNames?: boolean;
+        prefs?: NotificationsRouteDeps["prefs"];
+    } = {},
+) {
     const store = createMemoryNotificationsStore();
     const dismissals = createMemoryNoticeDismissalsStore();
     // `failGet` makes the per-row read behind mark-read throw, as a store error
@@ -112,6 +123,8 @@ function setup(opts: { failGet?: boolean; failNames?: boolean } = {}) {
         createNotificationsRoutes({
             auth,
             notifications,
+            // The choices through the memory store unless a test names the api's.
+            prefs: opts.prefs,
             now: () => NOW,
             timezone: async () => "UTC",
             memberNames: async () =>
@@ -147,8 +160,13 @@ function setup(opts: { failGet?: boolean; failNames?: boolean } = {}) {
             }),
         }),
     );
+    // The session cookie names the same person to the (fake) api.
+    const headersOf = (user: string) => ({
+        "x-user": user,
+        cookie: testSessionCookie(MEMBERS[user]?.userId ?? user),
+    });
     const get = (path: string, user = "member") =>
-        app.request(path, { headers: { "x-user": user } });
+        app.request(path, { headers: headersOf(user) });
     const post = (
         path: string,
         fields: Record<string, string>,
@@ -156,7 +174,7 @@ function setup(opts: { failGet?: boolean; failNames?: boolean } = {}) {
     ) =>
         app.request(path, {
             method: "POST",
-            headers: { "x-user": user },
+            headers: headersOf(user),
             body: new URLSearchParams(fields),
         });
     const seed = async (...rows: NotificationRow[]) => {
@@ -940,5 +958,54 @@ describe("viewerChromeWithAttention's bell", () => {
         } finally {
             log.mockRestore();
         }
+    });
+});
+
+describe("Settings › Notifications through the api", () => {
+    afterEach(() => fakeApi.reset());
+
+    test("the page shows the api's choices and a toggle is a PUT of that kind", async () => {
+        const saved: { kind: string; body: unknown }[] = [];
+        fakeApi
+            .on("GET", "/api/v1/settings/notification-settings", () => ({
+                json: {
+                    settings: [
+                        {
+                            kind: "running_low",
+                            label: "Running low",
+                            enabled: false,
+                            can_turn_off: true,
+                        },
+                    ],
+                },
+            }))
+            .on(
+                "PUT",
+                "/api/v1/settings/notification-settings/{kind}",
+                (req, params) => {
+                    saved.push({ kind: params.kind!, body: req.body });
+                    return { json: {} };
+                },
+            );
+        const { get, post } = setup({ prefs: apiNotificationPrefs });
+        const page = await get("/settings/notifications");
+        expect(page.status).toBe(200);
+        const html = await page.text();
+        const row = html.slice(
+            html.indexOf('id="notification-kind-running_low"'),
+        );
+        expect(row.slice(0, row.indexOf("</li>"))).toContain(
+            'aria-checked="false"',
+        );
+        const res = await post("/settings/notifications", {
+            kind: "running_low",
+            enabled: "true",
+            return: "/settings/notifications",
+        });
+        expect(res.status).toBe(303);
+        expect(res.headers.get("location")).toBe("/settings/notifications");
+        expect(saved).toEqual([
+            { kind: "running_low", body: { enabled: true } },
+        ]);
     });
 });

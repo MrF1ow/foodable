@@ -47,6 +47,30 @@ def test_a_host_without_dual_stack_sockets_falls_back_to_ipv4(
     assert serve.bind_address(make_settings(PORT="9123")) == ("0.0.0.0", 9123)
 
 
+def _nodelay(sock: socket.socket) -> bool:
+    return sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY) != 0
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::"])
+def test_every_accepted_connection_sends_without_waiting_on_nagle(host: str) -> None:
+    """asyncio sets TCP_NODELAY only on a socket made with IPPROTO_TCP, which
+    ``create_server`` does not use, so the listener carries it and Linux hands it
+    to each accepted socket. Without it a keep-alive answer written in two parts
+    waits ~40 ms on the client's delayed ACK (F149)."""
+    if host == "::" and not socket.has_dualstack_ipv6():
+        pytest.skip("no dual-stack sockets")
+    listener = serve.open_socket(host, 0)
+    try:
+        assert _nodelay(listener)
+        port = listener.getsockname()[1]
+        with socket.create_connection(("127.0.0.1", port), timeout=5):
+            accepted, _ = listener.accept()
+            with accepted:
+                assert _nodelay(accepted)
+    finally:
+        listener.close()
+
+
 @pytest.fixture
 def server(
     pg: TempPostgres,

@@ -31,35 +31,54 @@ free_port() { bun -e 'const s=Bun.listen({hostname:"127.0.0.1",port:0,socket:{op
 STACK=$(mktemp -d); echo "STACK=$STACK"
 { echo "export FOODABLE_PG_DIR=$STACK/pg"
   echo "export FOODABLE_PG_PORT=$(free_port)"
+  echo "export API_PORT=$(free_port)"
   echo "export APP_PORT=$(free_port)"; } > "$STACK/env"
 . "$STACK/env"
 bun run db:dev init        # needs initdb (PATH or PG_BIN=<bin dir>) and uv
 ```
 
-Start the server from `apps/server` (it reads `./src`, `./public`). It needs `DATABASE_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and `OFF_USER_AGENT`; `SESSION_SECRET` (32+ chars) falls back to `OAUTH_CLIENT_SECRET` with a warning, but pass it. `db:dev url` echoes a `$ bun run …` line first (`| tail -1`):
+The web reads sign-in, consent, Settings and avatars from the Python api (`API_URL`), so start the api first. Without `API_URL` and a running api every app page is the error page. From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
+
+```bash
+. "$STACK/env"; DB="$(bun run db:dev url | tail -1)"; cd apps/api
+DATABASE_URL="$DB" PORT="$API_PORT" APP_ENV=local \
+OAUTH_CLIENT_ID=test-client OAUTH_CLIENT_SECRET=test-secret \
+SESSION_SECRET=throwaway-session-secret-0123456789abcdef \
+OFF_USER_AGENT="Foodable (test@example.invalid)" \
+  uv run --frozen python -m foodable_api.serve > "$STACK/api.log" 2>&1 &
+echo $! > "$STACK/api.pid"
+for i in $(seq 60); do curl -sf "http://127.0.0.1:$API_PORT/healthz" >/dev/null && break; sleep 0.5; done
+```
+
+Then the web from `apps/server` (it reads `./src`, `./public`). It needs `DATABASE_URL`, `API_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and `OFF_USER_AGENT`; `SESSION_SECRET` (32+ chars) falls back to `OAUTH_CLIENT_SECRET` with a warning, but pass it. `db:dev url` echoes a `$ bun run …` line first (`| tail -1`):
 
 ```bash
 . "$STACK/env"; cd apps/server
 DATABASE_URL="$(bun run db:dev url | tail -1)" PORT="$APP_PORT" \
+API_URL="http://127.0.0.1:$API_PORT" \
 OAUTH_CLIENT_ID=test-client OAUTH_CLIENT_SECRET=test-secret \
 SESSION_SECRET=throwaway-session-secret-0123456789abcdef \
 OFF_USER_AGENT="Foodable (test@example.invalid)" \
   bun --no-env-file src/index.ts > "$STACK/server.log" 2>&1 &
 echo $! > "$STACK/server.pid"
 for i in $(seq 40); do curl -sf "http://127.0.0.1:$APP_PORT/health" >/dev/null && break; sleep 0.5; done
-curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$APP_PORT/"   # 200 = login page
+curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$APP_PORT/"   # 200 = sign-in page
 ```
 
-For row level security, set a throwaway `foodable_app` password (`psql`) and add `DATABASE_APP_URL` for that user.
+Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open` on the api, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. The web hands `/register`, `/authorize`, `/approve` and `/token` to the api (`web/api-handoff.ts`); it keeps no session of its own.
 
-It binds `0.0.0.0` (LAN): keep runs short. The first sign-up is the owner (`docs/self-hosting.md`).
+For row level security, set a throwaway `foodable_app` password (`psql`) and add `DATABASE_APP_URL` for that user (both processes).
+
+Both bind `0.0.0.0`/`::` (LAN): keep runs short. The first sign-up is the owner (`docs/self-hosting.md`).
+
+**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the end-to-end check, and what latency is measured on. A throwaway project, a free port and an env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, with `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT` and `FOODABLE_PORT` in it. Remove it after: `docker compose -p <unique> … down -v --rmi local`. Never prune.
 
 Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files: only in a fresh worktree or after login/token changes) and `--watch`; its inner `bun` loads `.env`.
 
 Stop:
 
 ```bash
-kill "$(cat "$STACK/server.pid")"
+kill "$(cat "$STACK/server.pid")" "$(cat "$STACK/api.pid")"
 bun run db:dev stop     # only the cluster in $FOODABLE_PG_DIR
 bun run db:dev status   # "stopped", exit 1
 ```
@@ -68,18 +87,18 @@ bun run db:dev status   # "stopped", exit 1
 
 - **Domain / pure logic:** `bun run test <repo path>`, never bare `bun test` (wrong cwd).
 - **SQL, db adapters:** `bun run test <file>` (`describeDb`). One Postgres a run, in `~/.cache/foodable/pg-test` (`FOODABLE_PG_TEST_DIR`), not `db:dev`; each file gets a migrated copy as `foodable_app`. Needs `initdb` (PATH or `PG_BIN`), else skipped. Fixtures: `seedHousehold` (owner agent switch On), `seedMember` (Off). Page loads sync `notifications`; db-less route tests log `sync failed`.
-- **Web pages, nav, Turbo, theme chrome:** `bun run check:nav`. Needs `CHROME_BIN`. Ports :4791, :9223 ("harness crashed" = port held). No DB: `apps/server/scripts/nav-check-fixture.ts` keys pages by path, query, flags on, POSTs 303 back. Recipe: `?member=base|u-mia`, `?role=member`; draft: `/recipes/r-draft`, `?imported=1` after import; plan edit `pl1`/`pl2`. Public: `/login-test?state=invite|connect|error`, `/create-household`, `/gate-*`, `/s/{recipe,list}-test` (`?share=off`: 404). Swipe, Saved's select mode, Top bar focus: touch.
+- **Web pages, nav, Turbo, theme chrome:** `CHROME_BIN=/usr/bin/chromium bun run check:nav` (it fails without `CHROME_BIN`). Ports :4791, :9223 ("harness crashed" = port held). No DB: `apps/server/scripts/nav-check-fixture.ts` keys pages by path, query, flags on, POSTs 303 back. Settings › Flags is `/settings/flags`. Recipe: `?member=base|u-mia`, `?role=member`; draft: `/recipes/r-draft`, `?imported=1` after import; plan edit `pl1`/`pl2`. Public: `/login-test?state=invite|connect|error`, `/create-household`, `/gate-*`, `/s/{recipe,list}-test` (`?share=off`: 404). Swipe, Saved's select mode, Top bar focus: touch.
 - **Flicker:** `bun apps/server/scripts/flicker-check.ts --base http://<tailscale ip -4>:$APP_PORT` on an isolated stack: remote browserless Chromium, 390 px, both themes.
 - **App look:** `bun run preview:app --shots [--only=<name prefix>]`: `-390.png`/`-1440.png` per page in apps/server/tmp/app-preview. Without it: serves :4787 (`PREVIEW_PORT`), pages `/<name>-<light|dark>.html`; clock, caret pinned.
 - **No visual change:** `flock ~/.cache/foodable/shots.lock nice -n 10 bun apps/server/scripts/preview-diff.ts` (`--base`, `--reuse-base`, `--no-cache`); exit 1 on diff. Caches in `~/.cache/foodable/{preview-diff,magick-tmp}`.
 - **WebKit:** WPE `MiniBrowser` needs a wrapper exporting `WEBKIT_EXEC_PATH`, `WEBKIT_INJECTED_BUNDLE_PATH`, `WEBKIT_INSPECTOR_RESOURCES_PATH`, `WEBKIT_FORCE_COMPLEX_TEXT=1` and `LD_LIBRARY_PATH` (its `lib`, `sys/lib`, ICU 74).
-- **Barcode scans** hit live Open Food Facts (tests stub it); `barcode-camera` off: check:nav fixture pages take `?camera=off`, a real server `FOODABLE_FLAGS=barcode-camera:off`; `*-camera-off` previews.
-- **A flag for one run:** an isolated stack has every flag off; `FOODABLE_FLAGS=<flag>:all` turns one on, `<flag>:off` off (`internal`, lists).
+- **Barcode scans** hit live Open Food Facts (tests stub it); `barcode-camera` off: check:nav fixture pages take `?camera=off`, a real stack `FOODABLE_FLAGS=barcode-camera:off` on the api; `*-camera-off` previews.
+- **A flag for one run:** an isolated stack has each flag's fallback (kill switches on, `mcp-share-links` off). The api evaluates every flag, so put `FOODABLE_FLAGS=<flag>:all` (on) or `<flag>:off` (off) on the **api's** command line (`internal`, lists); give the web the same value too, for the code still in TS. It beats the owner's Settings › Flags value for the flags it lists (the page shows such a flag held, "Set by the environment", and keeps the owner's row), and both servers ignore it while `RAILWAY_TOKEN` is set. Or switch the flag as the owner in Settings › Flags (`/settings/flags`), which needs no restart.
 - **Chat widgets:** background `bun run harness` (:8787, or `HARNESS_PORT`); `/host?widget=<key>&theme=dark`, plus `&state=` for product-score `full|partial|none`, restock-nudge `costco|stores|onlist|empty`, week-plan `design|busy|future|empty`; `attention` paints a populated inbox. CDP eval inside the widget iframe needs Chromium `--disable-site-isolation-trials`.
 - **App-wide middleware (body limit, CORS):** import `app` from `apps/server/src/index.ts`.
 - **MCP tools and both protocol eras:** `bun run test -t "/mcp" apps/server/src/mcp.test.ts` drives both eras in-process.
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.
-- **Parity goldens:** `bun run parity:record`, `parity:pages` (`--out "$(mktemp -d)"`, `diff -r` the tree; bare rewrites it); `goldens-fresh.test.ts` makes 5 recordings, ~2 min, in the tests.
+- **Parity goldens:** `bun run parity:record`, `parity:pages` (`--out "$(mktemp -d)"`, `diff -r` the tree; bare rewrites it). A fresh worktree needs `bun run gen:all` first (`ENOENT … ./public/login.html`). `parity:pages` starts the real api itself (uv); `goldens-fresh.test.ts` makes 5 recordings, ~2 min, in the tests.
 - **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`, `uv`) applies the files with the Python runner (`apps/api`); `db:dev migrate` runs it on the dev DB. Not `bun run db:migrate`: it reads `.env`'s `DATABASE_URL`.
 - **Flag rollout:** `bun run flags:apply --dry-run` only (apply mutates Railway).
 - **Types, lint, format:** `bun run typecheck`, `lint`, `format[:check]`. `bun fmt` needs Bun ≥ 1.4.4 (CI: 1.4.5); local: `$(mise where bun@1.4.4)/bin` first on PATH.

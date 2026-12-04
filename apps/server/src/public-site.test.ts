@@ -1,6 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import { signExportToken } from "./domain/export-link.js";
 import { SITE_COOKIE } from "./site-session.js";
+import { fakeApi } from "./test-support/fake-api.js";
+import { HANDED_OFF_PATHS } from "./web/api-handoff.js";
 import {
     createMemoryAuthStore,
     MIN_PASSWORD_LENGTH,
@@ -8,9 +10,8 @@ import {
     signUp,
 } from "./domain/auth.js";
 
-// index.ts calls createOAuthRouter() at module scope, which throws without
-// OAuth env. Same dance as src/index.test.ts: set defaults before the
-// dynamic import, ||= so a real .env still wins.
+// OAuth env for the modules index.ts loads. Same dance as src/index.test.ts:
+// set defaults before the dynamic import, ||= so a real .env still wins.
 process.env.OAUTH_CLIENT_ID ||= "test-client-id";
 process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 
@@ -131,13 +132,24 @@ describe("marketing HTTP is gone", () => {
 });
 
 describe("site session HTTP", () => {
-    test("GET /logout clears the site cookie and returns to /", async () => {
-        const r = await app.request("http://x/logout");
+    test("GET /logout signs out at the api and relays its cookies, then returns to /", async () => {
+        const r = await app.request("http://x/logout", {
+            headers: { cookie: `nm_session=abc; ${SITE_COOKIE}=old` },
+        });
         expect(r.status).toBe(302);
         expect(r.headers.get("location")).toBe("/");
-        const cookie = r.headers.get("set-cookie") ?? "";
-        expect(cookie).toContain(`${SITE_COOKIE}=`);
-        expect(cookie).toContain("Max-Age=0");
+        const cookies = r.headers.getSetCookie();
+        expect(cookies).toContain(
+            "nm_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
+        );
+        expect(cookies).toContain(
+            `${SITE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
+        );
+        const call = fakeApi.calls.find((c) => c.path === "/auth/logout");
+        expect(call?.method).toBe("POST");
+        expect(call?.raw.headers.get("cookie")).toBe(
+            `nm_session=abc; ${SITE_COOKIE}=old`,
+        );
     });
 });
 
@@ -338,46 +350,115 @@ describe("runtime surfaces that stay", () => {
         }
     });
 
-    test("GET /authorize without OAuth params is JSON 400, not login HTML", async () => {
-        const r = await app.request("http://x/authorize");
-        expect(r.status).toBe(400);
-        expect(r.headers.get("content-type") ?? "").toContain(
-            "application/json",
-        );
-        expect(await r.text()).not.toMatch(/<!doctype html/i);
+    test("GET /authorize is the api's: its answer is relayed as it came", async () => {
+        fakeApi.on("GET", "/authorize", (req) => ({
+            status: 303,
+            headers: {
+                location: `/login?ls=abc&echo=${req.query.get("client_id")}`,
+            },
+        }));
+        try {
+            const r = await app.request(
+                "http://x/authorize?response_type=code&client_id=agent",
+                { headers: { "x-forwarded-proto": "https" } },
+            );
+            expect(r.status).toBe(303);
+            expect(r.headers.get("location")).toBe("/login?ls=abc&echo=agent");
+            const seen = fakeApi.calls.find(
+                (call) => call.path === "/authorize",
+            );
+            expect(seen?.raw.headers.get("x-foodable-client-proto")).toBe(
+                "https",
+            );
+        } finally {
+            fakeApi.reset();
+        }
     });
 
-    test("GET /authorize with a valid OAuth query returns login HTML", async () => {
-        const challenge = "a".repeat(43);
-        const r = await app.request(
-            `http://x/authorize?response_type=code&client_id=${encodeURIComponent(
-                process.env.OAUTH_CLIENT_ID!,
-            )}&redirect_uri=${encodeURIComponent(
-                "http://localhost:8080/cb",
-            )}&state=xyz&code_challenge=${challenge}&code_challenge_method=S256`,
+    test("POST /approve that reaches the web is the api's sign-in: no nm_site, no loop", async () => {
+        fakeApi.on("POST", "/approve", async (req) => {
+            const form = new URLSearchParams(await req.raw.text());
+            return new Response(null, {
+                status: 303,
+                headers: {
+                    location: form.get("session_id") === "s1" ? "/" : "/login",
+                    "set-cookie": "nm_session=fresh; Path=/; HttpOnly",
+                },
+            });
+        });
+        try {
+            const r = await app.request("http://x/approve", {
+                method: "POST",
+                headers: {
+                    "content-type": "application/x-www-form-urlencoded",
+                },
+                body: "session_id=s1&email=a%40b.c&password=pw",
+            });
+            expect(r.status).toBe(303);
+            expect(r.headers.get("location")).toBe("/");
+            expect(r.headers.getSetCookie()).toEqual([
+                "nm_session=fresh; Path=/; HttpOnly",
+            ]);
+        } finally {
+            fakeApi.reset();
+        }
+    });
+
+    // Council C401: 767f9128 mounted only POST /register, GET /authorize,
+    // POST /approve and POST /token, so any other method fell through to the
+    // app's plain 404. The api answers those with a 405 problem+json, which a
+    // person must never see.
+    test("a method the sign-in paths never answered is the plain 404, never the api's JSON", async () => {
+        const problem = () =>
+            Response.json(
+                { type: "about:blank", title: "Method Not Allowed" },
+                {
+                    status: 405,
+                    headers: { "content-type": "application/problem+json" },
+                },
+            );
+        for (const method of ["GET", "POST", "PUT", "DELETE", "PATCH"]) {
+            for (const path of HANDED_OFF_PATHS)
+                fakeApi.on(method, path, problem);
+        }
+        try {
+            const wrong: [string, string][] = [
+                ["GET", "/token"],
+                ["GET", "/approve"],
+                ["GET", "/register"],
+                ["PUT", "/token"],
+                ["DELETE", "/approve"],
+                ["PATCH", "/register"],
+                ["POST", "/authorize"],
+                ["PUT", "/authorize"],
+            ];
+            for (const [method, path] of wrong) {
+                const r = await app.request(`http://x${path}`, { method });
+                expect([method, path, r.status]).toEqual([method, path, 404]);
+                expect(r.headers.get("content-type")).toStartWith("text/plain");
+                expect(await r.text()).not.toContain("{");
+            }
+            const handed = fakeApi.calls.filter((call) =>
+                (HANDED_OFF_PATHS as readonly string[]).includes(call.path),
+            );
+            expect(handed).toEqual([]);
+        } finally {
+            fakeApi.reset();
+        }
+    });
+
+    test("the web's own OAuth limiter is gone: /authorize past 30 a minute is still the api's answer", async () => {
+        fakeApi.on("GET", "/authorize", () =>
+            Response.json({ error: "invalid_request" }, { status: 400 }),
         );
-        expect(r.status).toBe(200);
-        const html = await r.text();
-        expect(html).toMatch(/<!doctype html/i);
-        expect(html).toContain('action="/approve"');
-        expect(html).toContain("Foodable");
-        expect(html).not.toContain("Nutrition MCP");
-        expect(html).toContain("session_id");
-        expect(html).not.toContain("{{SESSION_ID}}");
-        expect(html).not.toContain('href="/terms"');
-        expect(html).not.toContain('href="/privacy"');
-        expect(html).not.toMatch(/<a class="brand"[^>]*href="\/"/);
-        expect(html).toMatch(
-            /<link rel="stylesheet" href="\/app\.css\?v=[a-f0-9]{12}" data-turbo-track="reload" \/>/,
-        );
-        expect(html).toMatch(
-            /<script src="\/app\.js\?v=[a-f0-9]{12}" defer data-turbo-track="reload"><\/script>/,
-        );
-        expect(html).not.toContain("gtag");
-        expect(html).not.toContain("fonts.googleapis.com");
-        expect(html).not.toContain("fonts.gstatic.com");
-        expect(html).not.toContain("cdn.jsdelivr.net");
-        expect(html).not.toContain("/fonts/");
+        try {
+            for (let i = 0; i < 35; i++) {
+                const r = await app.request("http://x/authorize");
+                expect(r.status).toBe(400);
+            }
+        } finally {
+            fakeApi.reset();
+        }
     });
 
     test("PWA manifest, service worker and icons are served", async () => {

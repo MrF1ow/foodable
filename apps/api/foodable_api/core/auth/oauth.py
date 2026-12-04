@@ -21,15 +21,14 @@ import hashlib
 import logging
 import math
 import re
-import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from urllib.parse import parse_qsl
 
 from psycopg import sql
 
-from foodable_api.core import clock, js_date, whatwg_url
+from foodable_api.core import clock, ids, js_date, whatwg_url
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import Tx, advisory_xact_lock, run
 from foodable_api.core.js_text import js_trim, to_usv
@@ -222,7 +221,7 @@ def is_grant_value(value: object) -> bool:
 
 
 def _now() -> datetime:
-    return datetime.now(UTC)
+    return clock.now()
 
 
 # --- registered clients
@@ -300,7 +299,7 @@ async def store_auth_code(
 
 
 async def _store_pair(tx: Tx, user_id: str, client_id: str | None) -> tuple[str, str]:
-    access, refresh = str(uuid.uuid4()), str(uuid.uuid4())
+    access, refresh = ids.new_id(), ids.new_id()
     expires = _now() + TOKEN_TTL
     await tx.execute(
         "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "

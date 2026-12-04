@@ -7,7 +7,9 @@ from tests.support.app import make_settings
 from tests.support.bun_eval import bun_eval
 
 
-def request(headers: dict[str, str], scheme: str = "http") -> Request:
+def request(
+    headers: dict[str, str], scheme: str = "http", peer: str = "198.51.100.7"
+) -> Request:
     return Request(
         {
             "type": "http",
@@ -16,6 +18,7 @@ def request(headers: dict[str, str], scheme: str = "http") -> Request:
             "path": "/",
             "query_string": b"",
             "server": ("api.internal", 8080),
+            "client": (peer, 40000),
             "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
         }
     )
@@ -47,6 +50,22 @@ def test_secure_only_on_https_and_never_on_a_plain_http_preview() -> None:
     )
     assert not is_https(
         request({"host": "x"}), make_settings(PUBLIC_ORIGIN="http://f.test")
+    )
+
+
+def test_the_web_says_https_only_from_a_trusted_peer() -> None:
+    """A call the web makes for an https visitor keeps ``Secure`` (the web sits on
+    the private network); the same header from anyone else counts for nothing."""
+    plain = make_settings()
+    said = {"host": "api:8080", "x-foodable-client-proto": "https"}
+    assert is_https(request(said, peer="10.0.3.4"), plain)
+    assert is_https(request(said, peer="::ffff:172.18.0.5"), plain)
+    assert not is_https(request(said, peer="198.51.100.7"), plain)
+    assert not is_https(
+        request(said, peer="10.0.3.4"), make_settings(TRUSTED_PROXY_CIDRS="none")
+    )
+    assert not is_https(
+        request({**said, "x-foodable-client-proto": "http"}, peer="10.0.3.4"), plain
     )
 
 

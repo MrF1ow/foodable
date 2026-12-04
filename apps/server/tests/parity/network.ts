@@ -1,6 +1,7 @@
 // No recording touches the network. Open Food Facts answers from canned JSON
-// (the same files the Python replay serves, apps/api/tests/fixtures/off/), and
-// every other host is refused the way an unreachable one is.
+// (the same files the Python replay serves, apps/api/tests/fixtures/off/), the
+// local api the web reads from (`API_URL`) answers for itself, and every other
+// host is refused the way an unreachable one is.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,6 +32,11 @@ export function installNetworkStub(): () => void {
                 : input.url,
         );
         if (url.hostname === "parity.local") {
+            return real(input as Request, init);
+        }
+        // The real api the web reads from (P15), on this machine.
+        const api = process.env.API_URL;
+        if (api && url.origin === new URL(api).origin) {
             return real(input as Request, init);
         }
         if (url.hostname === "world.openfoodfacts.org") {

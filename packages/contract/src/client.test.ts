@@ -75,6 +75,20 @@ describe("createApiClient", () => {
         expect(headers.get("cookie")).toBe("nm_session=abc; theme=dark");
         expect(headers.get("x-request-id")).toBe("req-42");
         expect(headers.get("x-foodable-client-ip")).toBe("203.0.113.9");
+        expect(headers.get("x-foodable-client-proto")).toBeNull();
+    });
+
+    test("tells the api the visitor came over https, so a cookie it sets keeps Secure", async () => {
+        const api = fakeApi(() => json(ready));
+        const client = createApiClient({
+            baseUrl: "http://api.internal:8000",
+            clientProto: "https",
+            fetch: api.fetch,
+        });
+        await client.GET("/readyz");
+        expect(api.seen[0]!.headers.get("x-foodable-client-proto")).toBe(
+            "https",
+        );
     });
 
     test("sends none of the three headers it was not given, or was given empty", async () => {

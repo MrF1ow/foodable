@@ -258,11 +258,23 @@ class FoodMatches(BaseModel):
     foods: list[dict[str, Any]]
 
 
+class UsualAmountIn(BaseModel):
+    """How much is usually bought; both blank clears it."""
+
+    amount: float | None = None
+    unit: str | None = None
+
+
 class UsualProductSet(BaseModel):
     """The product to make the food's usual; ``null`` clears it. An id that is not
-    a uuid is refused here (422), never sent to Postgres."""
+    a uuid is refused here (422), never sent to Postgres. The Usuals edit sheet
+    sends the usual store, amount and "Add when it runs low" with it, saved in
+    the same transaction; a key left out keeps its value, ``null`` clears it."""
 
     product_id: UUID | None
+    usual_store_id: str | None = None
+    usual_amount: UsualAmountIn | None = None
+    restock_when_low: bool | None = None
 
 
 class UsualList(BaseModel):

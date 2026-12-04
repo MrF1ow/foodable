@@ -20,7 +20,11 @@ const API_PACKAGE = "apps/api/foodable_api/";
 const API_TESTS = "apps/api/tests/";
 const API_DOMAINS = `${API_PACKAGE}domains/`;
 
-/** The domains of the api (I2): `domains/<name>/` is one of these and nothing else. */
+/**
+ * The domains of the api (I2): `domains/<name>/` is one of these and nothing else.
+ * `views` is no domain of data but the composite page reads of I8
+ * (`/api/v1/views/...`), which call the other domains' routes.
+ */
 export const DOMAIN_NAMES = [
     "profile",
     "settings",
@@ -36,6 +40,7 @@ export const DOMAIN_NAMES = [
     "notices",
     "agent",
     "flags",
+    "views",
 ] as const;
 
 /** What a domain package may hold (I2): the same five modules everywhere, plus jobs. */

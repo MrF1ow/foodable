@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from foodable_api.core import flags
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.jobs import Scheduler
 from foodable_api.domains.kitchen import jobs
@@ -160,6 +161,32 @@ async def test_the_kill_switch_skips_the_household(
     await jobs.run_restock_check()
     assert restock_lines(kitchen) == []
     assert last_run(kitchen) == (None, None)
+
+
+async def test_each_run_reads_the_owners_switch_again(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Council C301: the api's runner is the only one (Q15; the web starts none),
+    and it follows Settings > Flags per run, not once at boot: off skips, and the
+    owner switching it back on makes the next run add the lines."""
+    monkeypatch.setenv(PARITY_NOW_ENV, MONDAY_NOON)
+    enable_restock(kitchen)
+    due_usual_and_expiring_milk(kitchen)
+    kitchen.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'restock-runner', 'false'::jsonb)",
+        (HOUSEHOLD_ID,),
+    )
+    await jobs.run_restock_check()
+    assert restock_lines(kitchen) == []
+    kitchen.execute(
+        "update public.feature_flag_values set value = 'true'::jsonb "
+        "where household_id = %s and name = 'restock-runner'",
+        (HOUSEHOLD_ID,),
+    )
+    flags.CACHE.invalidate()
+    await jobs.run_restock_check()
+    assert restock_lines(kitchen) != []
 
 
 async def test_before_the_restock_time_nothing_runs(

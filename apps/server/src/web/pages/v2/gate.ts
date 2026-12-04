@@ -103,3 +103,19 @@ export function notFoundGate(what = "Page"): Html {
         ),
     ]);
 }
+
+/** The api failed or did not answer in time: nothing the person did, so they
+ * try again or go back to Today. */
+export function unavailableGate(): Html {
+    return join([
+        brandHero({ title: NAME, tagline: "Something went wrong" }),
+        column(
+            join([
+                caption(
+                    "Foodable could not finish that. Try again in a moment",
+                ),
+                button({ label: "Go to Today", variant: "primary", href: "/" }),
+            ]),
+        ),
+    ]);
+}

@@ -45,15 +45,21 @@ export function gatedRoute(
                 "gatedRoute: declare an auth middleware before gatedRoute",
             );
         }
-        let member = c.get("member") as HouseholdMember | null | undefined;
-        if (member == null) {
-            member = await getHouseholdMembership(userId);
+        // The flags the api evaluated for this person (Q17); a context without a
+        // site viewer (a test mounting the route alone) evaluates them here.
+        const site = c.get("siteViewer");
+        let flags: ViewerFlags;
+        if (site && site.userId === userId) {
+            flags = site.flags;
+        } else {
+            let member = c.get("member") as HouseholdMember | null | undefined;
+            if (member == null) {
+                member = await getHouseholdMembership(userId);
+            }
+            flags = await loadViewerFlags(
+                buildFlagContext({ auth: { kind: "user", userId }, member }),
+            );
         }
-        const flagCtx = buildFlagContext({
-            auth: { kind: "user", userId },
-            member,
-        });
-        const flags = await loadViewerFlags(flagCtx);
         c.set("viewerFlags", flags);
         if (isViewerFlagOn(flags, flag)) {
             return next();

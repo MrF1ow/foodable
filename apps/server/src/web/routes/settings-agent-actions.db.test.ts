@@ -20,7 +20,7 @@ import {
     withAgentAction,
 } from "../../domain/agent-actions.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { nutritionRoutes } from "./nutrition.js";
 import { settingsRoutes } from "./settings.js";
 import { AI_ACTIVITY_LIMIT } from "../pages/v2/settings-ai.js";
@@ -37,7 +37,7 @@ app.route("/", nutritionRoutes);
 const FORM = { "content-type": "application/x-www-form-urlencoded" };
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describeDb(

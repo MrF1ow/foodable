@@ -245,4 +245,37 @@ describe("skill watches", () => {
         ).text();
         expect(parseWatches(text).length).toBeGreaterThan(0);
     });
+
+    // Since P15 the web reads sign-in, Settings and avatars from the Python api:
+    // a recipe that starts the web alone gives an error page on every app page.
+    test("foodable-test's isolated stack starts the api before the web, and names what parity and check:nav need", async () => {
+        const text = await Bun.file(
+            join(skillsRoot, "foodable-test", "SKILL.md"),
+        ).text();
+        const api = text.indexOf("python -m foodable_api.serve");
+        const web = text.indexOf('API_URL="http://127.0.0.1:$API_PORT"');
+        expect(api).toBeGreaterThan(-1);
+        expect(web).toBeGreaterThan(api);
+        expect(text).toContain("export API_PORT=");
+        expect(text).toMatch(/needs `bun run gen:all` first/);
+        expect(text).toContain(
+            "CHROME_BIN=/usr/bin/chromium bun run check:nav",
+        );
+    });
+
+    // Since P15 the api evaluates every flag (council C400): an overlay given
+    // to the web alone changes nothing the api decides.
+    test("foodable-test puts a one-run flag on the api, and says RAILWAY_TOKEN wins", async () => {
+        const text = await Bun.file(
+            join(skillsRoot, "foodable-test", "SKILL.md"),
+        ).text();
+        const line = text
+            .split("\n")
+            .find((l) => l.startsWith("- **A flag for one run:**"));
+        expect(line).toBeDefined();
+        expect(line).toContain("**api's** command line");
+        expect(line).toContain("RAILWAY_TOKEN");
+        expect(line).toContain("Settings › Flags");
+        expect(line).not.toContain("every flag off");
+    });
 });

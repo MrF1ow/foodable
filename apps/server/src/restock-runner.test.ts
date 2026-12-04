@@ -84,3 +84,13 @@ test("filterRestockRunnerHouseholds skips only households with restock-runner of
 test("the live restock runner uses the schedules source", () => {
     expect(liveRestockCheckDeps().source).toBe("schedules");
 });
+
+// Council C301 and Q15: the restock runner is the api's job, which reads the
+// owner's Settings › Flags switch on every run. A runner the web started
+// would read only the TS flag reader, so switching it off would not stop it.
+test("the web starts no restock runner of its own", async () => {
+    const runner = await import("./restock-runner.js");
+    expect(Object.keys(runner)).not.toContain("bootRestockRuns");
+    const boot = await Bun.file(new URL("./index.ts", import.meta.url)).text();
+    expect(boot).not.toMatch(/\b(bootRestockRuns|startRestockRuns)\s*\(/);
+});

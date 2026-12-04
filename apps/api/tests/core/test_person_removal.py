@@ -478,10 +478,20 @@ def _snapshot(
     """Every public table's rows, as sorted JSON. A time written during the removal
     reads ``<during>`` (each server stamps its own clock); the analytics row a call
     writes loses its random id and its duration; the caller's session loses the
-    times the route's sign-in slides (TS's route slides them too, and its removal
-    is called below the route here)."""
+    times the route's sign-in slides, and the caller loses the ``last_seen_at`` a
+    signed-in request stamps (TS's route does both too, and its removal is called
+    below the route here)."""
     out: dict[str, list[str]] = {}
     with psycopg.connect(url, autocommit=True) as conn:
+        found = (
+            conn.execute(
+                "select user_id::text from public.site_sessions where id = %s",
+                (caller_session,),
+            ).fetchone()
+            if caller_session
+            else None
+        )
+        caller_user = found[0] if found else None
         tables = [
             str(t)
             for (t,) in conn.execute(
@@ -516,6 +526,8 @@ def _snapshot(
                 if table == "site_sessions" and record.get("id") == caller_session:
                     record.pop("last_seen_at", None)
                     record.pop("expires_at", None)
+                if table == "users" and caller_user and record.get("id") == caller_user:
+                    record.pop("last_seen_at", None)
                 rows.append(json.dumps(record, sort_keys=True))
             out[table] = sorted(rows)
     return out

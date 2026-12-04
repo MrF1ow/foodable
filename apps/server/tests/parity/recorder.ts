@@ -150,6 +150,23 @@ export async function recordEra(
         OFF_USER_AGENT: "Foodable parity (parity@example.invalid)",
     });
     const { app } = await import("../../src/index.js");
+    // The web hands /register, /authorize, /approve and /token to the api since
+    // P15 (`web/api-handoff.ts`). These goldens are TypeScript's answers, the
+    // ones the api is held to, so the hand-off reaches TypeScript's own OAuth
+    // router in this process, and the web's middleware frames each answer as
+    // it did when the web served them itself.
+    const { Hono } = await import("hono");
+    const { createOAuthRouter } = await import("../../src/oauth.js");
+    const { setApiFetchForTests } = await import("../../src/web/api.js");
+    const tsOAuth = new Hono().route("/", createOAuthRouter());
+    const toTsOAuth = async (
+        input: Parameters<typeof globalThis.fetch>[0],
+        init?: Parameters<typeof globalThis.fetch>[1],
+    ): Promise<Response> =>
+        tsOAuth.fetch(
+            input instanceof Request ? input : new Request(String(input), init),
+        );
+    setApiFetchForTests(toTsOAuth as typeof globalThis.fetch);
     const flagsMod = await import("../../src/flags.js");
     const idsMod = await import("../../src/domain/ids.js");
     const owner = new SQL(db.ownerUrl, { prepare: false, max: 4 });
@@ -471,6 +488,7 @@ export async function recordEra(
         await snapshotter.close();
         await owner.close();
         await appSql.close();
+        setApiFetchForTests(null);
         uninstall();
         await db.stop();
     }

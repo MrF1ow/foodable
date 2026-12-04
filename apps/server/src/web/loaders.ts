@@ -3,34 +3,16 @@ import { newId } from "../domain/ids.js";
 import { peekSiteMembership } from "../db/actor.js";
 import {
     canManageHousehold,
-    checkManagedMember,
     dashboardAccess,
-    householdTimezone,
     type HouseholdMember,
 } from "../household.js";
 import { can } from "../domain/permissions.js";
-import { type AlcoholDisplay } from "../domain/insights.js";
-import {
-    alcoholTrackingEnabledFromProfile,
-    getProfile,
-    hiddenNutrientsFromProfile,
-    preferredDrinkUnitFromProfile,
-    preferredWeightUnitFromProfile,
-    widgetsEnabledFromProfile,
-} from "../db/profiles.js";
+import { getProfile, preferredWeightUnitFromProfile } from "../db/profiles.js";
 import {
     getHouseholdConfig,
-    getPluralsSameFood,
     getHouseholdMembership,
-    householdExists,
     listHouseholdMembers,
 } from "../db/household.js";
-import { authUserCount, listMembersLastSeen } from "../db/users.js";
-import {
-    canSignUp,
-    getSignupPolicy,
-    signupPolicyForRoutes,
-} from "../domain/signup.js";
 import { liveFridgeStore } from "../db/fridge.js";
 import { liveFoodsStore } from "../db/foods.js";
 import { foodDisplayScore } from "../domain/product-screen.js";
@@ -138,11 +120,7 @@ import {
     usualScheduleLabel,
     type KitchenUsualsRowMeta,
 } from "./pages/v2/kitchen-usuals.js";
-import { renderSettingsHouseholdV2Page } from "./pages/v2/settings-household.js";
 import { renderSettingsRestockV2Page } from "./pages/v2/settings-restock.js";
-import { renderSettingsReadersV2Page } from "./pages/v2/settings-readers.js";
-import type { SocialReaderId } from "../copy/social-readers.js";
-import { recipeFetchMemory } from "../db/fetch-memory.js";
 import type { FetchMemoryStore } from "../domain/fetch-memory.js";
 import { renderSettingsStoresV2Page } from "./pages/v2/settings-stores.js";
 import { renderSettingsStoreV2Page } from "./pages/v2/settings-stores-detail.js";
@@ -150,7 +128,6 @@ import {
     deleteMoveTarget,
     groceryLineCounts,
 } from "../domain/grocery-sections.js";
-import { renderSettingsMemberV2Page } from "./pages/v2/settings-member.js";
 import { recipeMentionWarnings } from "../domain/recipe-mentions-check.js";
 import type { MentionWarning } from "../domain/recipe-mentions.js";
 import {
@@ -179,7 +156,6 @@ import {
     renderSharedLinksPage,
     type SharedLinkRow,
 } from "./pages/v2/settings-household-shared-links.js";
-import { renderHouseholdTokenPage } from "./pages/v2/settings-household-token.js";
 import { liveShareLinkStore } from "../db/share-links.js";
 import {
     dateInTz,
@@ -204,13 +180,6 @@ import {
     loadViewerNotices,
     viewerChromeWithAttention,
 } from "./attention.js";
-import { renderGatePage, type ThemePref } from "./shell.js";
-import {
-    createHouseholdGate,
-    noHouseholdGate,
-    notAllowedGate,
-    notFoundGate,
-} from "./pages/v2/gate.js";
 import { householdClock, householdToday } from "../db/restock.js";
 import { loadWeekPlanView } from "./loaders-plan.js";
 import { isPlanDate, type PlanSlot } from "../domain/plan.js";
@@ -224,37 +193,7 @@ import {
 import { liveNoticeDismissalsStore } from "../db/notice-dismissals.js";
 import { dismissedKeySet, isDismissedIn } from "../domain/notice-dismissals.js";
 import { groceryRestockNotices } from "../domain/restock.js";
-import { maybeOne, run } from "../db/sql.js";
-import { renderSettingsHomeV2Page } from "./pages/v2/settings-home.js";
-import { renderSettingsAccountV2Page } from "./pages/v2/settings-account.js";
-import { renderSettingsTimezoneV2Page } from "./pages/v2/settings-account-timezone.js";
-import { renderSettingsUnitsV2Page } from "./pages/v2/settings-units.js";
-import { renderSettingsNutrientsV2Page } from "./pages/v2/settings-nutrients.js";
-import { renderSettingsGoalsV2Page } from "./pages/v2/settings-goals.js";
-import type {
-    GoalsFormDraft,
-    GoalsFormField,
-} from "./pages/v2/settings-goals-form.js";
 import { renderSettingsSavedV2Page } from "./pages/v2/settings-saved.js";
-import {
-    AI_ACTIVITY_LIMIT,
-    agentActivityRows,
-    renderSettingsAiV2Page,
-    resolveAppFilter,
-} from "./pages/v2/settings-ai.js";
-import { listAgentActions } from "../domain/agent-actions.js";
-import { liveAgentActionDeps } from "../db/agent-actions.js";
-import { listConnections } from "../db/tokens.js";
-import { getAllGoalDays, getNutritionGoals } from "../db/nutrition.js";
-import { renderSettingsHelpV2Page } from "./pages/v2/settings-help.js";
-
-/** The member's drink unit, or null when alcohol tracking is off. */
-export function alcoholOf(
-    profile: Parameters<typeof alcoholTrackingEnabledFromProfile>[0],
-): AlcoholDisplay {
-    if (!alcoholTrackingEnabledFromProfile(profile)) return null;
-    return preferredDrinkUnitFromProfile(profile) ?? "us";
-}
 
 /** Latest weight prefill for the member who is logging (always the viewer). */
 export async function weighInPrefillForUser(
@@ -280,47 +219,21 @@ export async function weighInPrefillForUser(
     };
 }
 
-/** The 403 for a person with no household: Log out is their way out. */
-export function forbiddenDashboardHtml(theme: ThemePref = "system"): string {
-    return renderGatePage("Household", noHouseholdGate(), theme);
-}
+export {
+    createHouseholdFormHtml,
+    forbiddenDashboardHtml,
+    notAllowedHtml,
+    notFoundHtml,
+    refusalHtml,
+} from "./gates.js";
+import {
+    createHouseholdFormHtml,
+    forbiddenDashboardHtml,
+    notAllowedHtml,
+    notFoundHtml,
+} from "./gates.js";
 
-/** The 403 for someone who is in the household but may not do this: they go
- * back to Today and stay signed in. */
-export function notAllowedHtml(
-    message?: string,
-    theme: ThemePref = "system",
-): string {
-    return renderGatePage("Not allowed", notAllowedGate(message), theme);
-}
-
-/** The right 403 for a refusal: no household for a person without one, Not
- * allowed for a member. */
-export function refusalHtml(
-    member: HouseholdMember | null | undefined,
-    message?: string,
-    theme: ThemePref = "system",
-): string {
-    return member == null
-        ? forbiddenDashboardHtml(theme)
-        : notAllowedHtml(message, theme);
-}
-
-export function createHouseholdFormHtml(
-    error?: string,
-    theme: ThemePref = "system",
-): string {
-    return renderGatePage(
-        "Create household",
-        createHouseholdGate(error),
-        theme,
-    );
-}
-
-/** A page, store or pair that is not there: 404 at the call site. */
-export function notFoundHtml(what = "Page", theme: ThemePref = "system") {
-    return renderGatePage("Not found", notFoundGate(what), theme);
-}
+import { currentSiteViewer, viewerMay } from "./middleware.js";
 
 type MemberGate =
     | { status: 200; viewer: HouseholdMember }
@@ -336,14 +249,10 @@ async function memberGate(viewerUserId: string): Promise<MemberGate> {
             ? stashed
             : await getHouseholdMembership(viewerUserId);
     if (viewer == null) {
-        const policy = signupPolicyForRoutes(getSignupPolicy());
-        const createHousehold = canSignUp(policy, {
-            userCount: await authUserCount(),
-            householdExists: await householdExists(),
-            mode: "create-household",
-            callerHasHousehold: false,
-        });
-        if (createHousehold.ok) {
+        // Whether this person may start a household is the api's call (its
+        // sign-up policy), answered in `/me` as `household.create`.
+        const signedIn = currentSiteViewer();
+        if (signedIn && viewerMay(signedIn, "household.create")) {
             return {
                 status: 200,
                 html: createHouseholdFormHtml(),
@@ -1046,200 +955,6 @@ export async function groceryAllergenMembers(householdId: string) {
     );
 }
 
-async function settingsViewerEmail(userId: string): Promise<string | null> {
-    try {
-        return await run(async (tx) => {
-            const row = await maybeOne<{ email: string }>(
-                tx,
-                tx`
-                    select email
-                    from public.users
-                    where id = ${userId}
-                `,
-                "settings viewer email",
-            );
-            return row?.email ?? null;
-        });
-    } catch {
-        return null;
-    }
-}
-
-export async function renderSettingsHomeRoute(
-    viewerUserId: string,
-    opts: { error?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    const email = (await settingsViewerEmail(viewerUserId)) ?? "";
-    return {
-        status: 200,
-        html: renderSettingsHomeV2Page({
-            chrome,
-            displayName: gate.viewer.displayName,
-            email,
-            storedTheme:
-                profile?.theme === "light" || profile?.theme === "dark"
-                    ? profile.theme
-                    : null,
-            error: opts.error,
-        }),
-    };
-}
-
-export async function renderSettingsAccountV2Route(
-    viewerUserId: string,
-    opts: { error?: string; backHref?: string; openSheetId?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsAccountV2Page({
-            chrome,
-            backHref: opts.backHref ?? "/",
-            displayName: gate.viewer.displayName,
-            email: await settingsViewerEmail(viewerUserId),
-            timezone: profile?.timezone ?? "",
-            error: opts.error,
-            openSheetId: opts.openSheetId,
-            photo: {
-                userId: gate.viewer.userId,
-                version:
-                    chrome.identity?.avatarVersions?.get(gate.viewer.userId) ??
-                    null,
-            },
-        }),
-    };
-}
-
-export async function renderSettingsTimezoneV2Route(
-    viewerUserId: string,
-    opts: { error?: string; backHref?: string; q?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsTimezoneV2Page({
-            chrome,
-            backHref: opts.backHref ?? "/",
-            timezone: profile?.timezone ?? "",
-            query: opts.q,
-            error: opts.error,
-        }),
-    };
-}
-
-/** Settings › Household › Time zone: the household's zone, for a manager. */
-export async function renderHouseholdTimezoneRoute(
-    viewerUserId: string,
-    opts: { error?: string; q?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    if (!canManageHousehold(gate.viewer)) {
-        return { status: 403, html: notAllowedHtml() };
-    }
-    const profile = await getProfile(viewerUserId);
-    const config = await getHouseholdConfig(gate.viewer.householdId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsTimezoneV2Page({
-            chrome,
-            household: true,
-            backHref: "/settings/household",
-            timezone: config.preferences.timezone ?? "",
-            query: opts.q,
-            error: opts.error,
-        }),
-    };
-}
-
-export async function renderSettingsUnitsV2Route(
-    viewerUserId: string,
-    opts: { error?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsUnitsV2Page({
-            chrome,
-            weightUnit: preferredWeightUnitFromProfile(profile) ?? "",
-            drinkUnit: preferredDrinkUnitFromProfile(profile) ?? "",
-            error: opts.error,
-        }),
-    };
-}
-
-export async function renderSettingsNutrientsV2Route(
-    viewerUserId: string,
-    opts: { error?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsNutrientsV2Page({
-            chrome,
-            hidden: hiddenNutrientsFromProfile(profile),
-            alcoholTrackingEnabled: alcoholTrackingEnabledFromProfile(profile),
-            error: opts.error,
-        }),
-    };
-}
-
-export async function renderSettingsGoalsV2Route(
-    viewerUserId: string,
-    opts: {
-        error?: string;
-        draft?: GoalsFormDraft;
-        invalid?: readonly GoalsFormField[];
-    } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    const tz = profile?.timezone?.trim() || "UTC";
-    const today = todayInTz(tz);
-    // The form edits the standing goals; a day's override is listed apart.
-    const goals = await getNutritionGoals(viewerUserId);
-    const days = (await getAllGoalDays(viewerUserId)).filter(
-        (d) => d.date >= today,
-    );
-    const weightUnit = preferredWeightUnitFromProfile(profile) ?? "kg";
-    const alcohol = alcoholTrackingEnabledFromProfile(profile)
-        ? (preferredDrinkUnitFromProfile(profile) ?? "us")
-        : null;
-    return {
-        status: 200,
-        html: renderSettingsGoalsV2Page({
-            chrome,
-            goals,
-            today,
-            weightUnit,
-            alcohol,
-            days,
-            draft: opts.draft,
-            error: opts.error,
-            invalid: opts.invalid,
-        }),
-    };
-}
-
 export async function renderSettingsSavedV2Route(
     viewerUserId: string,
     opts: {
@@ -1296,72 +1011,6 @@ export async function renderSettingsSavedV2Route(
             error: opts.error,
             openModalId: opts.openModalId,
             typed: opts.typed,
-        }),
-    };
-}
-
-export async function renderSettingsAiV2Route(
-    viewerUserId: string,
-    opts: { mcpUrl: string; error?: string; app?: string },
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const householdId = gate.viewer.householdId;
-    const isOwner = can(gate.viewer, "agents.household_switch").ok;
-    const profile = await getProfile(viewerUserId);
-    const timezone = profile?.timezone?.trim() || "UTC";
-    const now = clockNow();
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    const [connections, allowed, canDelete, entries, members] =
-        await Promise.all([
-            // Only the caller's own connections: the id is the session's.
-            listConnections(viewerUserId),
-            liveSettingsStore().getAgentDestructiveAllowed(householdId),
-            liveSettingsStore().getMemberAgentsCanDelete(
-                householdId,
-                viewerUserId,
-            ),
-            listAgentActions(liveAgentActionDeps(), householdId, {
-                limit: AI_ACTIVITY_LIMIT,
-                now,
-            }),
-            listHouseholdMembers(householdId),
-        ]);
-    return {
-        status: 200,
-        html: renderSettingsAiV2Page({
-            chrome,
-            connections,
-            destructive: { allowed, canChange: isOwner },
-            personal: {
-                canDelete,
-                // The owner turned it off themselves, so only others are told who did.
-                householdOffBy:
-                    allowed || isOwner
-                        ? null
-                        : (members.find(
-                              (m) => can(m, "household.owner_only").ok,
-                          )?.displayName ?? ""),
-            },
-            showCards: widgetsEnabledFromProfile(profile),
-            activity: agentActivityRows(entries, {
-                viewerUserId,
-                isOwner: can(gate.viewer, "agents.undo_any").ok,
-                names: new Map(members.map((m) => [m.userId, m.displayName])),
-                undoAnyIds: new Set(
-                    members
-                        .filter((m) => can(m, "agents.undo_any").ok)
-                        .map((m) => m.userId),
-                ),
-                now,
-                timezone,
-            }),
-            // Only narrows the list this viewer already sees.
-            appFilter: resolveAppFilter(opts.app, connections),
-            now,
-            timezone,
-            mcpUrl: opts.mcpUrl,
-            error: opts.error,
         }),
     };
 }
@@ -1439,29 +1088,6 @@ export async function renderSettingsScoreHouseholdV2Route(
             error: opts.error,
             draft: opts.draft,
         }),
-    };
-}
-
-export async function renderSettingsAccountPage(
-    viewerUserId: string,
-    opts: { error?: string; backHref?: string; openSheetId?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    return renderSettingsAccountV2Route(viewerUserId, opts);
-}
-
-export async function renderSettingsHelpRoute(
-    viewerUserId: string,
-    opts: { q?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const chrome = await viewerChromeWithAttention(profile, gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsHelpV2Page({ chrome, query: opts.q }),
     };
 }
 
@@ -1601,7 +1227,7 @@ export async function renderUsualProductsListPage(
 }
 
 /** Settings › Household › Shared links: the active links with the names they show. */
-async function loadSharedLinkRows(
+export async function loadSharedLinkRows(
     householdId: string,
     members: readonly { userId: string; displayName: string }[],
 ): Promise<SharedLinkRow[]> {
@@ -1624,103 +1250,6 @@ export function ownerFirst<T extends { role: string }>(
     const owners = members.filter((m) => m.role === "owner");
     // oxlint-disable-next-line foodable/no-raw-role-check -- orders the list for display; a data lookup, not a permission decision
     return [...owners, ...members.filter((m) => m.role !== "owner")];
-}
-
-export async function renderHouseholdSettingsRoute(
-    viewerUserId: string,
-    opts: {
-        error?: string;
-        openModalId?: string;
-    } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const householdId = gate.viewer.householdId;
-    const [config, listed, stores, location, places, plurals] =
-        await Promise.all([
-            getHouseholdConfig(householdId),
-            listHouseholdMembers(householdId),
-            liveSettingsStore().listStores(householdId),
-            liveSettingsStore().getLocation(householdId),
-            liveFridgeStore().listLocations(householdId),
-            getPluralsSameFood(householdId),
-        ]);
-    const members = ownerFirst(listed);
-    // oxlint-disable-next-line foodable/no-raw-role-check -- finds the owner's row; a data lookup, not a permission decision
-    const ownerId = members.find((m) => m.role === "owner")?.userId;
-    const ownerProfile =
-        ownerId === viewerUserId
-            ? profile
-            : ownerId
-              ? await getProfile(ownerId)
-              : null;
-    const effectiveTimezone = householdTimezone(
-        config.preferences,
-        ownerProfile,
-    );
-    // UTC here is only the fallback when neither side has a valid zone.
-    const ownerZone = ownerProfile?.timezone;
-    const effectiveTimezoneDefaulted =
-        !(
-            config.preferences.timezone != null &&
-            validateTz(config.preferences.timezone)
-        ) && !(ownerZone != null && validateTz(ownerZone));
-
-    const noticeResult = await loadViewerNotices(gate.viewer);
-    const chrome = await viewerChromeWithAttention(
-        profile,
-        gate.viewer,
-        noticeResult,
-    );
-    // No catch: the Shared links row counts them, and the page behind it is the
-    // only place on the web to revoke a public link, so a failed read must fail
-    // the page, not hide it. With `mcp-share-links` off there are no links to
-    // list and no row.
-    const sharedLinks = chrome.flags.mcpShareLinks
-        ? await loadSharedLinkRows(householdId, members)
-        : undefined;
-    return {
-        status: 200,
-        html: renderSettingsHouseholdV2Page({
-            chrome,
-            householdName: config.name,
-            members,
-            storeCount: stores.length,
-            placeCount: places.length,
-            pluralsSameFood: plurals,
-            isOwner: can(gate.viewer, "household.owner_only").ok,
-            canManage: canManageHousehold(gate.viewer),
-            canInvite: can(gate.viewer, "member.manage").ok,
-            viewerUserId: gate.viewer.userId,
-            error: opts.error,
-            openModalId: opts.openModalId,
-            socialReaders: config.preferences.socialReaders,
-            location,
-            householdTimezone: config.preferences.timezone,
-            effectiveTimezone,
-            effectiveTimezoneDefaulted,
-            restock: config.preferences.restock,
-            sharedLinks,
-        }),
-    };
-}
-
-/** The page that shows a freshly rotated household token (owner only, once). */
-export async function renderHouseholdTokenRoute(
-    viewerUserId: string,
-    token: string,
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const noticeResult = await loadViewerNotices(gate.viewer);
-    const chrome = await viewerChromeWithAttention(
-        profile,
-        gate.viewer,
-        noticeResult,
-    );
-    return { status: 200, html: renderHouseholdTokenPage({ chrome, token }) };
 }
 
 /**
@@ -1803,37 +1332,6 @@ export async function renderHouseholdRestockRoute(
             restock: config.preferences.restock,
             canManage: canManageHousehold(gate.viewer),
             error: opts.error,
-        }),
-    };
-}
-
-export async function renderHouseholdReadersRoute(
-    viewerUserId: string,
-    opts: { error?: string; confirmReader?: SocialReaderId } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const householdId = gate.viewer.householdId;
-    const [config, blocked] = await Promise.all([
-        getHouseholdConfig(householdId),
-        listAllRefusalHosts(recipeFetchMemory(), householdId),
-    ]);
-    const noticeResult = await loadViewerNotices(gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsReadersV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
-            socialReaders: config.preferences.socialReaders,
-            blockedCount: blocked.length,
-            isOwner: can(gate.viewer, "household.recipe_link_readers").ok,
-            canManage: canManageHousehold(gate.viewer),
-            error: opts.error,
-            confirmReader: opts.confirmReader,
         }),
     };
 }
@@ -1936,68 +1434,6 @@ export async function renderSettingsStoreV2Route(
             renameSectionId: opts.renameSectionId,
             error: opts.error,
             open: opts.open,
-        }),
-    };
-}
-
-export async function renderHouseholdMemberRoute(
-    viewerUserId: string,
-    memberUserId: string,
-    opts: { error?: string } = {},
-): Promise<{ status: 200 | 403 | 404; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    // A non-uuid id names no member and would fail the uuid cast (a 500).
-    if (
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-            memberUserId,
-        )
-    ) {
-        return {
-            status: 404,
-            html: notFoundHtml(),
-        };
-    }
-    const target = await getHouseholdMembership(memberUserId);
-    if (target == null || target.householdId !== gate.viewer.householdId) {
-        return { status: 403, html: notAllowedHtml() };
-    }
-    const access = dashboardAccess(gate.viewer, target);
-    if (!access.ok) {
-        return { status: 403, html: notAllowedHtml() };
-    }
-    const noticeResult = await loadViewerNotices(gate.viewer);
-    const chrome = await viewerChromeWithAttention(
-        profile,
-        gate.viewer,
-        noticeResult,
-    );
-    const todayHref =
-        access.subject.userId === gate.viewer.userId
-            ? "/"
-            : `/?member=${encodeURIComponent(access.subject.userId)}`;
-    // Last active is a nicety: if the read fails the page still renders.
-    const lastSeen = await listMembersLastSeen(gate.viewer.householdId)
-        .then((seen) => seen.get(target.userId) ?? null)
-        .catch(() => undefined);
-    // What the viewer may do to this person, decided as the routes decide it.
-    const manage = {
-        role: checkManagedMember(gate.viewer, target, "role").ok,
-        transfer: checkManagedMember(gate.viewer, target, "transfer").ok,
-        remove: checkManagedMember(gate.viewer, target, "remove").ok,
-    };
-    return {
-        status: 200,
-        html: renderSettingsMemberV2Page({
-            chrome,
-            member: target,
-            viewer: gate.viewer,
-            todayHref,
-            error: opts.error,
-            manage,
-            lastSeen,
-            timezone: profile?.timezone ?? "UTC",
         }),
     };
 }

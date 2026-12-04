@@ -6,7 +6,7 @@ import { describeDb } from "../../db/testing/pg.js";
 import { seedHousehold, seedMember } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { nutritionRoutes } from "./nutrition.js";
 import { settingsRoutes } from "./settings.js";
 
@@ -29,7 +29,7 @@ function post(
     return app.request(`http://test${path}`, {
         method: "POST",
         headers: {
-            cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+            cookie: testSessionCookie(userId),
             "content-type": "application/x-www-form-urlencoded",
         },
         body: new URLSearchParams(
@@ -42,7 +42,7 @@ function post(
 
 function get(userId: string, path: string) {
     return app.request(`http://test${path}`, {
-        headers: { cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}` },
+        headers: { cookie: testSessionCookie(userId) },
     });
 }
 

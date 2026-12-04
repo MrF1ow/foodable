@@ -19,7 +19,7 @@ import { handleMcp } from "../../mcp/server.js";
 import { authenticateBearer } from "../../middleware.js";
 import { _resetBuckets } from "../../rate-limit.js";
 import { createOAuthRouter } from "../../oauth.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { settingsRoutes } from "./settings.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -92,7 +92,7 @@ function mcp(token: string, era: (typeof MCP_ERAS)[number], ip: string) {
 }
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 function disconnect(userId: string, client: string | null) {

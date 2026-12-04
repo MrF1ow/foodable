@@ -90,7 +90,12 @@ async def _settings(found: Viewer) -> HouseholdSettings:
     household_id = _household(found)
     config = await service.config_wire(found.actor, household_id)
     place = await service.location(found.actor, household_id)
-    return HouseholdSettings.model_validate({**config, "location": place})
+    defaulted = await service.timezone_defaulted(
+        found.actor, household_id, config["timezone"]
+    )
+    return HouseholdSettings.model_validate(
+        {**config, "location": place, "timezone_defaulted": defaulted}
+    )
 
 
 @router.get(

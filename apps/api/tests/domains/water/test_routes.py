@@ -208,3 +208,18 @@ async def test_an_amount_is_read_as_javascript_s_number_and_a_lone_surrogate_as_
     )
     assert res.status_code == 201, res.text
     assert (res.json()["amount_ml"], res.json()["notes"]) == (1000, "a\ufffdb")
+
+
+async def test_a_day_out_of_the_calendar_s_range_is_invalid_input(
+    seeded: RealDb,
+) -> None:
+    """A day Postgres cannot place (past year 9999, or one ``Date.UTC`` rolls far
+    out) is the caller's input: 422, never a 500 (as /nutrition/meals answers)."""
+    days = ["99999-01-01", "10000-01-01", "275760-09-13", "1e5-01-01",
+            "-271821-04-20", "-271822-01-01"]  # fmt: skip
+    for day in days:
+        for query in (f"date={day}", f"from={day}&to=2026-11-30",
+                      f"from=2026-11-30&to={day}"):  # fmt: skip
+            res = await call(seeded, OWNER_ID, "GET", f"/api/v1/water/entries?{query}")
+            assert (res.status_code, res.json()["code"]) == (
+                422, "invalid_input"), (query, res.text)  # fmt: skip

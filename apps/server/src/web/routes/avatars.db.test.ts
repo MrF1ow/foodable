@@ -8,7 +8,7 @@ import { asUser, seedHousehold } from "../../db/testing/fixtures.js";
 import { describeDb } from "../../db/testing/pg.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { settingsRoutes } from "./settings.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -97,7 +97,7 @@ const SVG = new TextEncoder().encode(
 const GIF = Uint8Array.from([...ascii("GIF89a"), 0, 1, 0, 1, 0, 0, 0]);
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describeDb(pgAvailable !== null, "profile pictures routes", (getCtx) => {

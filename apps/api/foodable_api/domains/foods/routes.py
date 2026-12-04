@@ -208,13 +208,28 @@ async def set_usual_product(
     await _require_food(found, food_id)
     product_id = None if body.product_id is None else str(body.product_id)
     household_id = _household(found)
+    given = body.model_fields_set
+    purchase = None
+    if "usual_store_id" in given or "usual_amount" in given:
+        purchase = service.UsualPurchase()
+        if "usual_store_id" in given:
+            purchase.usual_store_id = body.usual_store_id
+        if "usual_amount" in given:
+            amount = body.usual_amount
+            purchase.usual_amount = (
+                None if amount is None else (amount.amount, amount.unit)
+            )
     queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
     try:
         async with run(found.actor) as tx:
             store = FoodsStore(tx)
             saved = await service.set_usual_product(
-                store, household_id, str(food_id), product_id, None, queue.notify
+                store, household_id, str(food_id), product_id, purchase, queue.notify
             )
+            if body.restock_when_low is not None:
+                saved = await service.set_restock_when_low(
+                    store, household_id, str(food_id), body.restock_when_low
+                )
             payload = await service.food_payload_of(store, household_id, saved)
     except BaseException:
         queue.discard()

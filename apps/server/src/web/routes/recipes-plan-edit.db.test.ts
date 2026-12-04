@@ -12,7 +12,7 @@ import { describeDb } from "../../db/testing/pg.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { ruleEntryId } from "../../domain/plan.js";
 import { addPlanDays } from "../../domain/plan-week.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import {
     decodeToastFlash,
     readToastCookie,
@@ -73,7 +73,7 @@ describeDb(pgAvailable !== null, "edit a planned meal in the app", (getCtx) => {
         return app().request(`http://test/recipes/plan/${planId}/move`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(me.userId)}`,
+                cookie: testSessionCookie(me.userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: body.toString(),

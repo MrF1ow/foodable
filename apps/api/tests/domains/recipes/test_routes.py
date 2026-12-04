@@ -343,7 +343,12 @@ process.env.SESSION_SECRET = input.secret;
 process.env.OAUTH_CLIENT_ID = "foodable-test";
 process.env.OAUTH_CLIENT_SECRET = input.secret;
 const { app } = await import(src + "/index.ts");
-const { mintSiteSession, SITE_COOKIE } = await import(src + "/site-session.ts");
+// The web reads its viewer from the api since P15; the test fake answers it with
+// the person's membership as the TS code reads it.
+const { installFakeApi, testSessionCookie } = await import(
+    src + "/test-support/fake-api.ts"
+);
+installFakeApi();
 const out = [];
 for (const s of input.cooks) {
     const form = new URLSearchParams({ servings: String(s.servings), meal_type: "dinner" });
@@ -352,7 +357,7 @@ for (const s of input.cooks) {
     const res = await app.request(`http://x/recipes/${input.recipeId}/cook/confirm`, {
         method: "POST",
         headers: {
-            cookie: `${SITE_COOKIE}=${mintSiteSession(input.userId)}`,
+            cookie: testSessionCookie(input.userId),
             "content-type": "application/x-www-form-urlencoded",
         },
         body: form.toString(),

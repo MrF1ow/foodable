@@ -15,7 +15,7 @@ import {
     seedHousehold,
 } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { TOAST_COOKIE } from "../components/toast.js";
 import { bulkRoutes } from "./bulk.js";
 
@@ -56,9 +56,7 @@ describeDb(pgAvailable !== null, "bulk routes db", (getCtx) => {
             hono.request(`http://test${path}`, {
                 method: "POST",
                 headers: {
-                    ...(as
-                        ? { cookie: `${SITE_COOKIE}=${mintSiteSession(as)}` }
-                        : {}),
+                    ...(as ? { cookie: testSessionCookie(as) } : {}),
                     "content-type": "application/x-www-form-urlencoded",
                 },
                 body: body.toString(),

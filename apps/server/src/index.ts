@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
-import { createOAuthRouter } from "./oauth.js";
 import {
     startLoginSessionCleanup,
     useLiveLoginSessionStore,
@@ -26,7 +25,6 @@ import { listHouseholdsForRecipeSweep } from "./db/household.js";
 import { liveRecipesStore } from "./db/recipes.js";
 import { recipeFetchMemory } from "./db/fetch-memory.js";
 import { startNotificationSweep } from "./db/notifications.js";
-import { bootRestockRuns } from "./restock-runner.js";
 import { registerDiscoveryRoutes } from "./discovery.js";
 import { maskIp, redactPathForAccessLog } from "./net.js";
 import { clientIpConfigBootLine, getClientIpConfig } from "./client-ip.js";
@@ -48,7 +46,10 @@ import {
 } from "./widgets.js";
 import { BRAND_SVGS } from "@foodable/tokens/brand";
 import { APP_FONTS } from "@foodable/tokens";
-import { clearSiteCookieHeader } from "./site-session.js";
+import { relayApiCookies, unwrapEmpty, webApi } from "./web/api.js";
+import { loginRoute } from "./web/login.js";
+import { apiFailureResponse } from "./web/api-failure.js";
+import { HANDED_OFF_ROUTES, handOffToApi } from "./web/api-handoff.js";
 import { foodsRoutes } from "./web/routes/foods.js";
 import { fridgeRoutes } from "./web/routes/fridge.js";
 import { groceryRoutes } from "./web/routes/grocery.js";
@@ -181,6 +182,10 @@ app.use("*", async (c, next) => {
     c.header("Referrer-Policy", "no-referrer");
 });
 
+// Every Set-Cookie an api call answered with reaches the browser (Q43): inside
+// compression and the security headers, so both copy it onto their response.
+app.use("*", relayApiCookies);
+
 // Body limit. The profile-picture upload is the one route left out: it has a
 // stricter limit of its own that answers with the Settings page, which this
 // JSON refusal would otherwise pre-empt for a photo over 1 MB.
@@ -301,8 +306,14 @@ app.route("/", createExportsRouter());
 // token is the whole credential.
 app.route("/", shareLinksRoutes);
 
-// OAuth routes
-app.route("/", createOAuthRouter());
+// OAuth and sign-in (/register, /authorize, /approve, /token) are the api's;
+// one that reaches the web is handed to it (web/api-handoff.ts), so the web
+// never signs anyone in itself. Only on the methods 767f9128 answered: any
+// other falls through to the plain 404.
+for (const [method, path] of HANDED_OFF_ROUTES) {
+    if (method === "GET") app.get(path, handOffToApi);
+    else app.post(path, handOffToApi);
+}
 
 // MCP endpoint (protected). banRepeatAuthFailures runs first so a client stuck
 // in a failed-auth retry loop is rejected before any token verification.
@@ -313,6 +324,10 @@ app.all(
     rateLimit,
     handleMcp,
 );
+
+// The sign-in page for a login session the api holds (Q42): /authorize and a
+// refused /approve send the browser here.
+app.get("/login", loginRoute);
 
 app.use("*", flashToastMiddleware);
 
@@ -334,11 +349,10 @@ app.route("/", devGalleryRoutes);
 app.route("/", logRoutes);
 app.route("/", trendsRoutes);
 
-app.get("/logout", (c) => {
-    const secure =
-        c.req.header("x-forwarded-proto") === "https" ||
-        new URL(c.req.url).protocol === "https:";
-    c.header("Set-Cookie", clearSiteCookieHeader(secure));
+// Sign out: the api revokes the session and clears its cookie (and a leftover
+// nm_site); relayApiCookies carries both onto this redirect (Q43).
+app.get("/logout", async (c) => {
+    await unwrapEmpty(webApi(c).POST("/auth/logout"));
     return c.redirect("/");
 });
 
@@ -487,9 +501,12 @@ app.get("/fonts/:file", async (c) => {
 // Health check
 app.get("/health", (c) => c.text("ok"));
 
-// Error handler
-app.onError((_err, c) => {
-    console.error("Unhandled error:", _err);
+// Error handler. An api failure no route answered is a page (web/api-failure.ts):
+// the sign-in page, a gate or the error page, never a JSON body.
+app.onError(async (err, c) => {
+    const page = await apiFailureResponse(c, err);
+    if (page) return page;
+    console.error("Unhandled error:", err);
     return c.json({ error: "internal_server_error" }, 500);
 });
 
@@ -531,7 +548,7 @@ if (import.meta.main) {
 
     // Background jobs act for no member. A timer keeps the async context it
     // was started in, so each job's ticks run as the system actor named here.
-    // The flag pin sweep and the restock runner name their own actors.
+    // The flag pin sweep names its own actors.
     void runAsSystem("export sweep", async () => startExportCleanup());
     void runAsSystem("notification sweep", async () =>
         startNotificationSweep(),
@@ -553,7 +570,9 @@ if (import.meta.main) {
     void runAsSystem("fetch memory sweep", async () =>
         startFetchMemorySweep(recipeFetchMemory()),
     );
-    bootRestockRuns();
+    // The restock runner is the api's job (Q15: the web runs none of it), and
+    // it follows the owner's `restock-runner` switch per run. The web no
+    // longer starts its own copy, which read only the TS flag reader.
 
     process.on("SIGTERM", () => shutdown("SIGTERM"));
     process.on("SIGINT", () => shutdown("SIGINT"));

@@ -110,9 +110,17 @@ async def actor_for(
 ) -> UserActor | HouseholdActor:
     if isinstance(lookup, BearerHousehold):
         return HouseholdActor(lookup.household_id)
-    membership = await household_of(lookup.user_id)
+    return (await _person(lookup.user_id))[0]
+
+
+async def _person(user_id: str) -> tuple[UserActor, str | None]:
+    """The person's actor and their role in their household (``None`` without one):
+    the role goes to the flag check, as ``buildMcpServer`` passed the member's role
+    into ``buildFlagContext``."""
+    membership = await household_of(user_id)
     household = str(membership["household_id"]) if membership else None
-    return UserActor(lookup.user_id, household)
+    role = str(membership["role"]) if membership else None
+    return UserActor(user_id, household), role
 
 
 def bearer_token(request: Request) -> str | None:
@@ -120,8 +128,12 @@ def bearer_token(request: Request) -> str | None:
     return header[len("Bearer ") :] if header.startswith("Bearer ") else None
 
 
-async def _api_flags(household_id: str | None) -> frozenset[str]:
-    return await enabled_api_flags(household_id) if household_id else frozenset()
+async def _api_flags(
+    household_id: str | None, role: str | None = None
+) -> frozenset[str]:
+    if not household_id:
+        return frozenset()
+    return await enabled_api_flags(household_id, role)
 
 
 async def _widgets_enabled(user_id: str) -> bool:
@@ -178,10 +190,10 @@ async def bearer_viewer(request: Request) -> McpViewer:
             goals=True,
             actor=household,
         )
-    actor = await actor_for(lookup)
+    actor, role = await _person(lookup.user_id)
     return McpViewer(
         kind="user",
-        flags=await _api_flags(actor.household_id),
+        flags=await _api_flags(actor.household_id, role),
         widgets=await _widgets_enabled(lookup.user_id),
         goals=await _has_goals(lookup.user_id),
         actor=actor,

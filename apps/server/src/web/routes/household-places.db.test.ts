@@ -17,7 +17,7 @@ import { findPgBin } from "../../db/testing/pg-temp.js";
 import { findFoodById } from "../../domain/foods.js";
 import { addFridgeItemAdjust, ledgerMatchesStock } from "../../domain/stock.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { householdRoutes } from "./household.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -34,7 +34,7 @@ function request(userId: string, path: string, form?: Record<string, string>) {
     return app.request(`http://test${path}`, {
         method: form ? "POST" : "GET",
         headers: {
-            cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+            cookie: testSessionCookie(userId),
             ...(form
                 ? { "content-type": "application/x-www-form-urlencoded" }
                 : {}),

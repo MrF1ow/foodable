@@ -19,7 +19,7 @@ import { describeDb } from "../../db/testing/pg.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { addPlanDays } from "../../domain/plan-week.js";
 import { addRecipeIngredientById } from "../../domain/recipes.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { recipesRoutes } from "./recipes.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -98,7 +98,7 @@ describeDb(
             return app().request("http://test/recipes/plan/add-missing", {
                 method: "POST",
                 headers: {
-                    cookie: `${SITE_COOKIE}=${mintSiteSession(me.userId)}`,
+                    cookie: testSessionCookie(me.userId),
                     "content-type": "application/x-www-form-urlencoded",
                 },
                 body: body.toString(),

@@ -16,9 +16,9 @@ before anyone is known.
 
 import base64
 import hashlib
-import secrets
 from dataclasses import dataclass
 
+from foodable_api.core import ids
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import run
 
@@ -33,10 +33,13 @@ USER_AGENT_MAX = 300
 class LiveSession:
     session_id: str
     user_id: str
+    # The read moved the expiry on: the cookie is sent again with a fresh Max-Age,
+    # so a browser keeps it as long as the row lives (I6's sliding 30 days).
+    slid: bool = False
 
 
 def new_session_token() -> str:
-    return base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode()
+    return base64.urlsafe_b64encode(ids.secret_bytes(32)).rstrip(b"=").decode()
 
 
 def session_id_for(token: str) -> str:
@@ -100,14 +103,14 @@ async def read_session(token: str | None) -> LiveSession | None:
         )
         if row is None:
             return None
-        await tx.execute(
+        slid = await tx.fetch(
             "update public.site_sessions "
             "set last_seen_at = now(), expires_at = now() + make_interval(secs => %s) "
             "where id = %s and (last_seen_at is null "
-            "or last_seen_at < now() - make_interval(secs => %s))",
+            "or last_seen_at < now() - make_interval(secs => %s)) returning id",
             (SESSION_TTL_SECONDS, sid, SLIDE_EVERY_SECONDS),
         )
-    return LiveSession(session_id=sid, user_id=str(row["user_id"]))
+    return LiveSession(session_id=sid, user_id=str(row["user_id"]), slid=bool(slid))
 
 
 async def revoke_session(token: str | None) -> bool:

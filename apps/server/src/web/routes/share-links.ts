@@ -13,6 +13,11 @@
 // object cannot be loaded, and a deploy where the pages are not switched on.
 // A visitor cannot tell them apart, so they cannot probe which tokens exist.
 //
+// Whether a link opens is the api's word (Q16, Q17, I7): its share view holds
+// the per-IP budget, the token's life and `mcp-share-links` as Settings › Flags
+// set it, the one flag value the agent's sharing tools also follow. The web asks
+// it first, with the visitor's address and no cookie, then renders the page.
+//
 // Not exempted anywhere, by where it is mounted (src/index.ts): it comes
 // before the flash-toast and legacy-redirect middleware, so neither touches
 // it, and the page has no toast region for a visitor's own cookie to paint
@@ -22,27 +27,21 @@
 import { now as clockNow } from "../../domain/clock.js";
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
-import { rateLimitKeyForIp } from "../../client-ip.js";
 import { withActor } from "../../db/actor.js";
-import { getHouseholdMembership } from "../../db/household.js";
 import { liveGroceryStore } from "../../db/grocery.js";
 import { liveFoodsStore } from "../../db/foods.js";
 import { liveRecipesStore } from "../../db/recipes.js";
 import { liveSettingsStore } from "../../db/settings.js";
 import { liveShareLinkStore } from "../../db/share-links.js";
-import type { AuthContext } from "../../auth-context.js";
 import {
     resolveShareToken,
     type ShareLink,
     type ShareLinkStore,
     type ShareView,
 } from "../../domain/sharing.js";
-import { buildFlagContext } from "../../flags.js";
-import { clientIp } from "../../middleware.js";
-import { checkShareRateLimit } from "../../rate-limit.js";
-import { isViewerFlagOn, loadViewerFlags } from "../../viewer-flags.js";
 import type { ShareDocument } from "../../domain/sharing-document.js";
 import { renderShareViewPage } from "../pages/share-view.js";
+import { anonymousApi, ApiCallError } from "../api.js";
 import { loadShareDocument, loadShareView } from "./share-links-load.js";
 
 /** One body for every refusal, so a caller cannot tell the causes apart. */
@@ -62,40 +61,40 @@ const SHARE_HEADERS = {
         "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 } as const;
 
+/** The api's answer for a token: it opens, it is the one 404, or the visitor is over budget. */
+export type ShareAdmission =
+    | { open: true }
+    | { open: false }
+    | { open: false; retryAfterSeconds: number };
+
 /**
- * Whether the public page answers for this link. A share page needs no
- * sign-in, so it is open only while `mcp-share-links` is on, evaluated for the
- * subject that minted this link: the member who created it, in the link's
- * household, with that member's role when they are still in it. A link whose
- * creator is gone is judged as its household. Anyone opening the link is never
- * the subject: a visitor has no identity.
- *
- * The flag is the only switch: links from the app and from an agent follow it
- * alike, and with it off every link answers the standard 404.
+ * Asks the api's share view whether `token` opens (`.../document` for the
+ * portable recipe). No cookie goes: a visitor has no identity. A 5xx or an api
+ * that does not answer is the app's error page (web/api-failure.ts).
  */
-export async function shareLinksEnabledFor(link: ShareLink): Promise<boolean> {
-    const auth: AuthContext =
-        link.createdBy === null
-            ? { kind: "household", householdId: link.householdId }
-            : { kind: "user", userId: link.createdBy };
-    // The membership read is household-scoped, so it runs as the link's
-    // household; a creator who has since left simply has no member.
-    const member =
-        link.createdBy === null
-            ? null
-            : await withActor(
-                  { kind: "household", householdId: link.householdId },
-                  () =>
-                      getHouseholdMembership(link.createdBy!, link.householdId),
-              );
-    const flags = await loadViewerFlags(
-        buildFlagContext({
-            auth,
-            member,
-            householdId: link.householdId,
-        }),
-    );
-    return isViewerFlagOn(flags, "mcp-share-links");
+export async function apiShareAdmission(
+    c: Context,
+    token: string,
+    document: boolean,
+): Promise<ShareAdmission> {
+    const api = anonymousApi(c);
+    const { response } = document
+        ? await api.GET("/api/v1/recipes/share-views/{token}/document", {
+              params: { path: { token } },
+          })
+        : await api.GET("/api/v1/recipes/share-views/{token}", {
+              params: { path: { token } },
+          });
+    if (response.ok) return { open: true };
+    if (response.status === 429) {
+        const after = Number(response.headers.get("retry-after"));
+        return {
+            open: false,
+            retryAfterSeconds: Number.isFinite(after) && after > 0 ? after : 60,
+        };
+    }
+    if (response.status >= 400 && response.status < 500) return { open: false };
+    throw new ApiCallError(response.status, null);
 }
 
 export type ShareLinksDeps = {
@@ -108,12 +107,13 @@ export type ShareLinksDeps = {
      * be loaded, or one outside the document's bounds.
      */
     loadDocument(link: ShareLink): Promise<ShareDocument | null>;
-    enabled(link: ShareLink): Promise<boolean>;
-    now(): Date;
-    /** Per-IP budget check; false when the caller is over it. */
-    allow(
+    /** The api's budget, token and flag check (`apiShareAdmission`). */
+    admit(
         c: Context,
-    ): Promise<{ allowed: boolean; retryAfterSeconds?: number }>;
+        token: string,
+        document: boolean,
+    ): Promise<ShareAdmission>;
+    now(): Date;
 };
 
 /**
@@ -145,9 +145,8 @@ function liveDeps(): ShareLinksDeps {
         links: liveShareLinkStore(),
         load: liveLoad,
         loadDocument: liveLoadDocument,
-        enabled: shareLinksEnabledFor,
+        admit: apiShareAdmission,
         now: () => clockNow(),
-        allow: (c) => checkShareRateLimit(rateLimitKeyForIp(clientIp(c))),
     };
 }
 
@@ -169,7 +168,11 @@ const shareHeaders: MiddlewareHandler = async (c, next) => {
 export function createShareLinksRoutes(
     overrides: Partial<ShareLinksDeps> = {},
 ): Hono {
-    const deps: ShareLinksDeps = { ...liveDeps(), ...overrides };
+    // The live stores are taken per request, not once at import: the route
+    // table is built when src/index.ts is first imported, and a store fixed
+    // then is whatever that moment's module answered (in a test process, a
+    // mock another file installed and has since put back).
+    const depsNow = (): ShareLinksDeps => ({ ...liveDeps(), ...overrides });
     const router = new Hono();
 
     router.use("/s", shareHeaders);
@@ -181,19 +184,20 @@ export function createShareLinksRoutes(
     // exactly ".json": `<token>.JSON`, `<token>.json.json` and the like leave
     // a non-token that resolves to nothing, the same 404 as any other.
     router.get("/s/:file", async (c) => {
-        const budget = await deps.allow(c);
-        if (!budget.allowed) {
-            c.header("Retry-After", String(budget.retryAfterSeconds ?? 60));
-            return c.text("Too many requests", 429);
-        }
+        const deps = depsNow();
         const file = c.req.param("file");
         const wantsDocument = file.endsWith(DOCUMENT_SUFFIX);
         const token = wantsDocument
             ? file.slice(0, -DOCUMENT_SUFFIX.length)
             : file;
+        const admission = await deps.admit(c, token, wantsDocument);
+        if ("retryAfterSeconds" in admission) {
+            c.header("Retry-After", String(admission.retryAfterSeconds));
+            return c.text("Too many requests", 429);
+        }
+        if (!admission.open) return notFound(c);
         const link = await resolveShareToken(deps.links, token, deps.now());
         if (!link) return notFound(c);
-        if (!(await deps.enabled(link))) return notFound(c);
         if (wantsDocument) {
             // Recipes only: a grocery-list link has no document.
             if (link.kind !== "recipe") return notFound(c);

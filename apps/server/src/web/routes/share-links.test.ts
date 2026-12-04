@@ -1,10 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
-import {
-    createMemoryFlags,
-    resetFlagsForTests,
-    setFlagsForTests,
-} from "../../flags.js";
 import {
     createMemoryShareLinkStore,
     createShareLink,
@@ -16,12 +11,7 @@ import {
     parseShareDocument,
     type ShareDocument,
 } from "../../domain/sharing-document.js";
-import {
-    createMemoryRateLimitStore,
-    setRateLimitStore,
-    SHARE_LIMIT_PER_WINDOW,
-} from "../../rate-limit.js";
-import { createShareLinksRoutes, shareLinksEnabledFor } from "./share-links.js";
+import { createShareLinksRoutes, type ShareAdmission } from "./share-links.js";
 
 const HH = "11111111-1111-4111-8111-111111111111";
 const USER = "33333333-3333-4333-8333-333333333333";
@@ -52,7 +42,8 @@ function setup(over: { enabled?: boolean; view?: ShareView | null } = {}) {
         createShareLinksRoutes({
             links,
             now: () => NOW,
-            enabled: async () => over.enabled ?? true,
+            admit: async (): Promise<ShareAdmission> =>
+                over.enabled === false ? { open: false } : { open: true },
             load: async (link) => {
                 loaded.push(link);
                 return over.view === undefined ? RECIPE_VIEW : over.view;
@@ -85,14 +76,6 @@ async function snapshot(res: Response) {
         ),
     };
 }
-
-beforeEach(() => {
-    setRateLimitStore(createMemoryRateLimitStore());
-});
-
-afterEach(() => {
-    resetFlagsForTests();
-});
 
 describe("GET /s/:token", () => {
     test("a live recipe token shows the recipe, with the privacy headers", async () => {
@@ -142,7 +125,7 @@ describe("GET /s/:token", () => {
             createShareLinksRoutes({
                 links: live.links,
                 now: () => later,
-                enabled: async () => true,
+                admit: async () => ({ open: true }),
                 load: async () => RECIPE_VIEW,
             }),
         );
@@ -187,18 +170,19 @@ describe("GET /s/:token", () => {
         expect(off.loaded).toEqual([]);
     });
 
-    test("429 past the per-IP limit, with Retry-After and the same headers", async () => {
-        const { app } = setup();
-        const hit = () =>
-            app.request(`/s/${"B".repeat(43)}`, {
-                headers: { "x-real-ip": "203.0.113.77" },
-            });
-        let last = await hit();
-        for (let i = 1; i < SHARE_LIMIT_PER_WINDOW; i++) last = await hit();
-        expect(last.status).toBe(404);
-        const blocked = await hit();
+    test("the api's 429 past the per-IP limit is relayed, with Retry-After and the same headers", async () => {
+        const limited = new Hono().route(
+            "/",
+            createShareLinksRoutes({
+                links: createMemoryShareLinkStore(),
+                now: () => NOW,
+                admit: async () => ({ open: false, retryAfterSeconds: 17 }),
+                load: async () => RECIPE_VIEW,
+            }),
+        );
+        const blocked = await limited.request(`/s/${"B".repeat(43)}`);
         expect(blocked.status).toBe(429);
-        expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+        expect(blocked.headers.get("retry-after")).toBe("17");
         for (const [name, value] of Object.entries(REQUIRED_HEADERS)) {
             expect(blocked.headers.get(name)).toBe(value);
         }
@@ -244,7 +228,8 @@ describe("GET /s/:token.json", () => {
             createShareLinksRoutes({
                 links: s.links,
                 now: () => NOW,
-                enabled: async () => over.enabled ?? true,
+                admit: async (): Promise<ShareAdmission> =>
+                    over.enabled === false ? { open: false } : { open: true },
                 load: async () => RECIPE_VIEW,
                 loadDocument: async (link) => {
                     loadedDocs.push(link);
@@ -321,7 +306,7 @@ describe("GET /s/:token.json", () => {
             createShareLinksRoutes({
                 links: s.links,
                 now: () => NOW,
-                enabled: async () => true,
+                admit: async () => ({ open: true }),
                 load: async () => RECIPE_VIEW,
                 loadDocument: async (link) => {
                     loadedDocs.push(link);
@@ -347,51 +332,21 @@ describe("GET /s/:token.json", () => {
         expect(loadedDocs).toEqual([]);
     });
 
-    test("the rate limit covers the .json form too", async () => {
-        const { app } = setupJson();
-        const hit = () =>
-            app.request(`/s/${"B".repeat(43)}.json`, {
-                headers: { "x-real-ip": "203.0.113.78" },
-            });
-        for (let i = 0; i < SHARE_LIMIT_PER_WINDOW; i++) await hit();
-        const blocked = await hit();
+    test("the .json form asks the api for the document, and its 429 is relayed too", async () => {
+        const asked: boolean[] = [];
+        const limited = new Hono().route(
+            "/",
+            createShareLinksRoutes({
+                links: createMemoryShareLinkStore(),
+                now: () => NOW,
+                admit: async (_c, _token, document) => {
+                    asked.push(document);
+                    return { open: false, retryAfterSeconds: 5 };
+                },
+            }),
+        );
+        const blocked = await limited.request(`/s/${"B".repeat(43)}.json`);
         expect(blocked.status).toBe(429);
-    });
-});
-
-describe("shareLinksEnabledFor", () => {
-    const link: ShareLink = {
-        id: crypto.randomUUID(),
-        householdId: HH,
-        kind: "grocery_list",
-        targetId: null,
-        createdBy: null,
-        createdAt: NOW.toISOString(),
-        expiresAt: null,
-        revokedAt: null,
-    };
-
-    test("follows mcp-share-links, judged for the link's household when its creator is gone", async () => {
-        setFlagsForTests(createMemoryFlags({ "mcp-share-links": true }));
-        expect(await shareLinksEnabledFor(link)).toBe(true);
-        setFlagsForTests(createMemoryFlags({ "mcp-share-links": false }));
-        expect(await shareLinksEnabledFor(link)).toBe(false);
-    });
-
-    test("another flag alone keeps nothing open", async () => {
-        setFlagsForTests(
-            createMemoryFlags({
-                "barcode-camera": true,
-                "mcp-share-links": false,
-            }),
-        );
-        expect(await shareLinksEnabledFor(link)).toBe(false);
-        setFlagsForTests(
-            createMemoryFlags({
-                "barcode-camera": false,
-                "mcp-share-links": true,
-            }),
-        );
-        expect(await shareLinksEnabledFor(link)).toBe(true);
+        expect(asked).toEqual([true]);
     });
 });

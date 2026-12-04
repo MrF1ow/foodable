@@ -24,7 +24,10 @@ from foodable_api.core.auth.login_sessions import (
 )
 from foodable_api.core.auth.passwords import hash_password
 from foodable_api.core.auth.site_sessions import session_id_for
-from foodable_api.core.rate_limit import AUTH_LIMIT_PER_WINDOW, RateLimiter
+from foodable_api.core.rate_limit import (
+    AUTH_LIMIT_PER_WINDOW,
+    RateLimiter,
+)
 from tests.core.auth.test_oauth import ESCAPING_CHATGPT_CALLBACKS
 from tests.core.conftest import (
     CLIENT_ID,
@@ -188,6 +191,7 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
             "client_name": None,
             "redirect_host": "claude.ai",
             "next": None,
+            "signup_policy": "closed",
         }
 
         approved = await client.post(
@@ -890,6 +894,7 @@ async def test_a_site_sign_in_returns_to_its_share_path_with_a_session(
             "client_name": None,
             "redirect_host": None,
             "next": "/share?url=https%3A%2F%2Fx.test",
+            "signup_policy": "closed",
         }
         res = await client.post(
             "/approve",
@@ -1079,15 +1084,12 @@ async def test_sign_in_is_rate_limited_per_ip(real_db: RealDb, app: Any) -> None
     app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
     async with served(app, real_db) as client:
         for _ in range(AUTH_LIMIT_PER_WINDOW):
-            ok = await client.post("/auth/login-sessions", json={})
-            assert ok.status_code == 201
-        refused = await client.post("/auth/login-sessions", json={})
-        assert refused.status_code == 429
-        assert refused.json()["code"] == "rate_limited"
-        assert refused.headers["retry-after"] == "60"
+            spent = await client.post("/token", data={"grant_type": "x"})
+            assert spent.status_code == 400
         token = await client.post("/token", data={"grant_type": "x"})
         assert token.status_code == 429
         assert token.json()["error"] == "rate_limited"
+        assert token.headers["retry-after"] == "60"
         form = await client.post(
             "/approve", data={"session_id": "s", "email": "a@b.c", "password": "p"}
         )
@@ -1097,6 +1099,84 @@ async def test_sign_in_is_rate_limited_per_ip(real_db: RealDb, app: Any) -> None
         assert (
             await client.get("/.well-known/oauth-authorization-server")
         ).status_code == 200
+
+
+async def test_signed_out_page_views_never_spend_sign_in_attempts(
+    real_db: RealDb, app: Any
+) -> None:
+    """QA's repro: 35 signed-out page views from one address each get a login
+    session, and a sign-in after them still costs one hit of its own bucket, as on
+    the Bun app, whose ``beginSiteLogin`` had no limiter."""
+    app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
+    async with served(app, real_db) as client:
+        for _ in range(35):
+            page = await client.post("/auth/login-sessions", json={})
+            assert page.status_code == 201
+        for _ in range(AUTH_LIMIT_PER_WINDOW):
+            spent = await client.post("/token", data={"grant_type": "x"})
+            assert spent.status_code == 400
+        assert (await client.post("/token", data={"grant_type": "x"})).status_code == (
+            429
+        )
+        # The sign-in bucket is spent; the page still draws.
+        assert (await client.post("/auth/login-sessions", json={})).status_code == 201
+
+
+async def test_signed_out_page_views_are_never_refused_and_stay_capped(
+    real_db: RealDb, app: Any
+) -> None:
+    """Council's repro: 125 signed-out page views from one address in a minute each
+    draw a working sign-in page, as on the Bun app, whose ``beginSiteLogin`` had no
+    limiter. The rows stay bounded the way it bounded them: at most
+    ``MAX_SITE_LOGIN_SESSIONS`` live site rows, the oldest dropped first, each one
+    living ten minutes. A sign-in from the last page still works."""
+    from foodable_api.core.auth.login_sessions import MAX_SITE_LOGIN_SESSIONS
+
+    await set_password(real_db, MEMBER_ID)
+    real_db.execute(
+        "insert into public.oauth_login_sessions (id, payload, expires_at) "
+        "select 'site-' || n, jsonb_build_object('purpose', 'site', 'state', 'site', "
+        "'redirectUri', '/', 'clientId', 'x'), "
+        "now() + make_interval(secs => 60 + n / 2.0) "
+        "from generate_series(1, %s) n",
+        (MAX_SITE_LOGIN_SESSIONS,),
+    )
+    app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
+    async with served(app, real_db) as client:
+        drawn: list[str] = []
+        for _ in range(125):
+            page = await client.post("/auth/login-sessions", json={})
+            assert page.status_code == 201
+            drawn.append(page.json()["id"])
+        assert all(drawn)
+        live_site = real_db.scalar(
+            "select count(*) from public.oauth_login_sessions "
+            "where payload->>'purpose' = 'site' and expires_at > now()"
+        )
+        assert live_site == MAX_SITE_LOGIN_SESSIONS
+        # the oldest went first; every page just drawn is still there
+        kept = {
+            row[0] for row in real_db.rows("select id from public.oauth_login_sessions")
+        }
+        assert not {f"site-{n}" for n in range(1, 126)} & kept
+        assert "site-126" in kept
+        assert set(drawn) <= kept
+        lives = real_db.scalar(
+            "select round(extract(epoch from expires_at - now())) "
+            "from public.oauth_login_sessions where id = %s",
+            (drawn[-1],),
+        )
+        assert 590 <= lives <= 600
+        res = await client.post(
+            "/approve",
+            data={
+                "session_id": drawn[-1],
+                "email": "member@example.invalid",
+                "password": PASSWORD,
+            },
+        )
+        assert res.status_code == 303
+        assert res.headers["set-cookie"].startswith("nm_session=")
 
 
 async def test_the_module_docstring_names_exactly_the_rate_limited_routes(
@@ -1125,7 +1205,7 @@ async def test_the_module_docstring_names_exactly_the_rate_limited_routes(
     ]
     async with served(app, real_db) as client:
         for _ in range(AUTH_LIMIT_PER_WINDOW):
-            await client.post("/auth/login-sessions", json={})
+            await client.post("/token", data={"grant_type": "x"})
         limited: set[tuple[str, str]] = set()
         for method, path, json_body, form_body in probes:
             url = path.replace("{session_id}", "gone")
@@ -1152,10 +1232,37 @@ async def test_discovery_and_authorize_answer_head_as_ts_does(
             assert (res.status_code, res.content) == (200, b""), path
             assert res.headers["content-type"] == "application/json", path
         head_authorize = await client.head("/authorize")
-        get_token = await client.get("/token")
     assert (head_authorize.status_code, head_authorize.content) == (400, b"")
     assert head_authorize.headers["content-type"] == "application/json"
-    assert get_token.status_code == 405
+
+
+async def test_a_method_the_oauth_paths_never_answered_is_ts_plain_404(
+    real_db: RealDb, app: Any
+) -> None:
+    """Council C401: 767f9128 routed only ``POST /register``, ``GET /authorize``,
+    ``POST /approve`` and ``POST /token``; any other method there was Hono's plain
+    ``404 Not Found``, never a JSON body a person would see. Caddy sends these paths
+    straight to the api, so the api answers the same."""
+    wrong = [
+        ("GET", "/token"),
+        ("GET", "/approve"),
+        ("GET", "/register"),
+        ("PUT", "/token"),
+        ("DELETE", "/approve"),
+        ("PATCH", "/register"),
+        ("POST", "/authorize"),
+        ("PUT", "/authorize"),
+    ]
+    async with served(app, real_db) as client:
+        for method, path in wrong:
+            res = await client.request(method, path)
+            assert (method, path, res.status_code) == (method, path, 404)
+            assert res.headers["content-type"] == "text/plain; charset=UTF-8"
+            assert res.text == "404 Not Found"
+        # every other wrong method on the api is still its problem+json
+        other = await client.get("/auth/login")
+        assert other.status_code == 405
+        assert other.headers["content-type"] == "application/problem+json"
 
 
 async def test_a_body_that_is_not_utf8_is_invalid_input_not_a_crash(
@@ -1316,12 +1423,23 @@ async def test_me_names_the_viewer_household_role_actions_and_ui_flags(
     assert me["role"] == "member"
     assert "fridge.edit" in me["allowed_actions"]
     assert "flags.manage" not in me["allowed_actions"]
-    assert me["flags"] == {"ui": {"barcode-camera": True, "mcp-share-links": False}}
+    assert me["flags"] == {
+        "ui": {"barcode-camera": True, "mcp-share-links": False},
+        # the api-scope values, for the web's areas still in TS (council C301)
+        "api": {
+            "off-lookups": True,
+            "recipe-link-reader": True,
+            "restock-runner": True,
+            "mcp-share-links": False,
+        },
+    }
 
 
-async def test_a_person_with_no_household_may_only_create_one(
+async def test_a_person_with_no_household_may_do_nothing_under_the_closed_policy(
     real_db: RealDb, app: Any
 ) -> None:
+    # The deploy already has its household, so the closed policy lets nobody start
+    # another (TS ``canSignUp``); the open policy is in test_viewer.py.
     from tests.core.conftest import LONER_ID
 
     await set_password(real_db, LONER_ID)
@@ -1334,7 +1452,7 @@ async def test_a_person_with_no_household_may_only_create_one(
         flags = await client.get("/api/v1/flags")
     assert me["household"] is None
     assert me["role"] is None
-    assert me["allowed_actions"] == ["household.create"]
+    assert me["allowed_actions"] == []
     assert (flags.status_code, flags.json()["code"]) == (403, "no_household")
 
 
@@ -1349,6 +1467,29 @@ async def test_logout_revokes_the_session_and_clears_the_cookie(
         assert out.status_code == 303
         assert out.headers["location"] == "/"
         assert out.headers["set-cookie"].startswith("nm_session=; ")
+        client.cookies.set("nm_session", token)
+        assert (await client.get("/api/v1/me")).status_code == 401
+    assert real_db.scalar(
+        "select revoked_at is not null from public.site_sessions where id = %s",
+        (session_id_for(token),),
+    )
+
+
+async def test_a_sign_out_with_both_cookies_ends_the_session_and_clears_both(
+    real_db: RealDb, app: Any
+) -> None:
+    # A browser that still holds the Bun server's nm_site signs out once (Q43).
+    await set_password(real_db, MEMBER_ID)
+    async with served(app, real_db) as client:
+        await sign_in(client)
+        token = client.cookies["nm_session"]
+        client.cookies.set("nm_site", "v1.leftover")
+        out = await client.post("/auth/logout")
+        assert out.status_code == 204
+        lines = out.headers.get_list("set-cookie")
+        assert sorted(c.split("=", 1)[0] for c in lines) == ["nm_session", "nm_site"]
+        assert all("Max-Age=0" in c for c in lines)
+        client.cookies.clear()
         client.cookies.set("nm_session", token)
         assert (await client.get("/api/v1/me")).status_code == 401
     assert real_db.scalar(
@@ -1430,3 +1571,141 @@ async def test_a_ts_written_session_with_a_uts46_callback_is_sent_where_ts_sends
         r"http://localhost:9/cb\?code=[0-9a-f-]{36}&state=st", res.headers["location"]
     )
     assert real_db.scalar("select count(*) from public.auth_codes") == 1
+
+
+@pytest.mark.parametrize("policy", ["open", "invite", "closed"])
+async def test_a_login_session_names_the_signup_policy(
+    real_db: RealDb, policy: str
+) -> None:
+    seed_household(real_db)
+    built = auth_app(real_db, FOODABLE_SIGNUP_POLICY=policy)
+    async with served(built, real_db) as client:
+        made = (await client.post("/auth/login-sessions", json={})).json()
+        read = (await client.get(f"/auth/login-sessions/{made['id']}")).json()
+    assert made["signup_policy"] == policy
+    assert read["signup_policy"] == policy
+
+
+async def test_a_long_shared_text_survives_the_site_sign_in(
+    real_db: RealDb, app: Any
+) -> None:
+    """A share of a long caption signs in and comes back with all of it (the web
+    hands the api the whole /share path; it was TS's own round trip before P15)."""
+    await set_password(real_db, MEMBER_ID)
+    long_text = "q" * 2100
+    async with served(app, real_db) as client:
+        ls = (
+            await client.post(
+                "/auth/login-sessions", json={"next": f"/share?text={long_text}"}
+            )
+        ).json()["id"]
+        res = await client.post(
+            "/approve",
+            data={
+                "session_id": ls,
+                "email": "member@example.invalid",
+                "password": PASSWORD,
+            },
+        )
+    assert res.status_code == 303
+    assert res.headers["location"] == f"/share?text={long_text}"
+
+
+async def test_every_answer_of_the_four_sign_in_paths_carries_the_limit_headers(
+    real_db: RealDb, app: Any
+) -> None:
+    """767f9128's ``rateLimitAuth`` stamped ``X-RateLimit-Limit`` and
+    ``X-RateLimit-Remaining`` on every answer of ``/register``, ``/authorize``,
+    ``/approve`` and ``/token`` past the limiter, before the route ran: its JSON,
+    its redirects and its refusals alike, the remaining count falling by one per
+    call from one address (council C421)."""
+    await set_password(real_db, MEMBER_ID)
+    answers: list[tuple[str, httpx.Response]] = []
+    async with served(app, real_db) as client:
+        answers.append(
+            (
+                "register",
+                await client.post("/register", json={"redirect_uris": [CLAUDE]}),
+            )
+        )
+        start = await authorize(client)
+        answers.append(("authorize 302", start))
+        answers.append(
+            ("authorize 400", await authorize(client, client_id="nobody-registered"))
+        )
+        ls = parse_qs(urlsplit(start.headers["location"]).query)["ls"][0]
+        login = {"email": "member@example.invalid", "password": PASSWORD}
+        answers.append(
+            (
+                "approve wrong password",
+                await client.post(
+                    "/approve", data={**login, "session_id": ls, "password": "nope"}
+                ),
+            )
+        )
+        answers.append(
+            (
+                "approve gone session",
+                await client.post(
+                    "/approve", data={**login, "session_id": "no-such-session"}
+                ),
+            )
+        )
+        answers.append(
+            (
+                "approve gone session (JSON)",
+                await client.post(
+                    "/approve", json={**login, "session_id": "no-such-session"}
+                ),
+            )
+        )
+        approved = await client.post("/approve", data={**login, "session_id": ls})
+        answers.append(("approve to the agent", approved))
+        code = parse_qs(urlsplit(approved.headers["location"]).query)["code"][0]
+        answers.append(
+            (
+                "token",
+                await client.post(
+                    "/token",
+                    data={
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "redirect_uri": CLAUDE,
+                        "code_verifier": VERIFIER,
+                    },
+                ),
+            )
+        )
+        site = (await client.post("/auth/login-sessions", json={})).json()["id"]
+        answers.append(
+            (
+                "approve to the site",
+                await client.post("/approve", data={**login, "session_id": site}),
+            )
+        )
+    seen = [
+        (
+            name,
+            res.status_code,
+            res.headers.get("x-ratelimit-limit"),
+            res.headers.get("x-ratelimit-remaining"),
+        )
+        for name, res in answers
+    ]
+    want = [
+        (
+            name,
+            res.status_code,
+            str(AUTH_LIMIT_PER_WINDOW),
+            str(AUTH_LIMIT_PER_WINDOW - n),
+        )
+        for n, (name, res) in enumerate(answers, start=1)
+    ]
+    assert seen == want
+    statuses = [status for _, status, _, _ in seen]
+    # JSON, a redirect, a refusal, a sign-in refusal, an expired session (form and
+    # JSON), a code for the agent, its token and a site sign-in
+    assert statuses == [200, 302, 400, 303, 303, 400, 303, 200, 303]
+    # one header each, never the refusal's copy twice
+    for name, res in answers:
+        assert len(res.headers.get_list("x-ratelimit-limit")) == 1, name

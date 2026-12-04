@@ -44,8 +44,6 @@ const RUN_AS_SYSTEM_ALLOWLIST = [
     "src/oauth-login-sessions.ts",
     // Listing the households whose restock run is due.
     "src/restock-runner.ts",
-    // Site session membership lookup before the actor is known.
-    "src/web/middleware.ts",
 ].sort();
 
 const SRC = new URL("../", import.meta.url).pathname;
@@ -55,6 +53,8 @@ function isScanned(path: string): boolean {
     return (
         !path.endsWith(".test.ts") &&
         !path.startsWith("src/db/testing/") &&
+        // The test-only api fake answers as the api would, system reads included.
+        !path.startsWith("src/test-support/") &&
         // The definition itself.
         path !== "src/db/actor.ts"
     );

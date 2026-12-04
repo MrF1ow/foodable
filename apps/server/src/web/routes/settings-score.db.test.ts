@@ -7,7 +7,7 @@ import { seedHousehold } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { resetFlagsForTests } from "../../flags.js";
 import { SCORE_PRESETS } from "../../domain/product-score.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { settingsRoutes } from "./settings.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -22,7 +22,7 @@ const PATH = "http://test/settings/product-score";
 const HOUSEHOLD_PATH = `${PATH}/household`;
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 function get(userId: string, path = PATH) {

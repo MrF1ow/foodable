@@ -31,7 +31,7 @@ import { resetFlagsForTests } from "../../flags.js";
 import type { HouseholdMember } from "../../household.js";
 import * as actualHousehold from "../../db/household.js";
 import * as actualProfiles from "../../db/profiles.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
 
@@ -307,7 +307,7 @@ hono.route("/", createExportsRouter(exportArchiveProxy));
 let prevExportSessionSecret: string | undefined;
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describe("settings routes", () => {

@@ -69,7 +69,9 @@ describe("page routes", () => {
 
     test("the app's own all-method routes are in the scan, so they must be listed", () => {
         const routes = getRoutes();
-        for (const p of ["/authorize", "/register", "/mcp", "/s/*"])
+        // /register, /approve and /token are handed to the api on POST
+        // only (767f9128's methods), so they are no GET route of the web.
+        for (const p of ["/authorize", "/mcp", "/s/*"])
             expect(routes).toContain(p);
     });
 
@@ -130,7 +132,7 @@ describe("page routes", () => {
         }
         const anon = pageRequests().filter((r) => r.viewers.includes("anon"));
         expect(new Set(anon.map((r) => r.pattern))).toEqual(
-            new Set(["/", "/s/:file", "/authorize"]),
+            new Set(["/", "/login", "/s/:file", "/authorize"]),
         );
     });
 
@@ -195,12 +197,13 @@ describe("page routes", () => {
         ).toContain("status=404");
     });
 
-    test("/authorize is recorded: the consent (sign-in) page for the seed's client, and each refusal", () => {
+    test("/authorize is recorded: the api's sign-in for the seed's client, and each refusal", () => {
         const dir = join(PAGES, "authorize");
         const valid = readFileSync(join(dir, "valid.anon.html"), "utf8");
-        expect(valid).toContain("status=200");
-        expect(valid).toContain('name="session_id" value="{{id:1}}"');
-        expect(valid).toContain("claude.ai");
+        // The web hands /authorize to the api (P15, F156); the api sends a
+        // valid request to its sign-in page for that pending sign-in (Q42).
+        expect(valid).toContain("status=302");
+        expect(valid).toContain("location=/login?ls={{id:1}}");
         // A signed-in person gets the same page: there is no separate consent step.
         expect(readFileSync(join(dir, "valid.owner.html"), "utf8")).toBe(valid);
         const refusals: Record<string, string> = {
@@ -435,9 +438,12 @@ describe("the web's data routes are recorded (C18)", () => {
         const first = text("logout.owner.html").split("\n", 1)[0]!;
         expect(first).toContain("status=302");
         expect(first).toContain("location=/");
+        // The api's session cookie (Q43); a leftover nm_site is cleared only
+        // when the browser sends one, which the recorder's viewers do not.
         expect(first).toContain(
-            "set-cookie=nm_site=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
+            "set-cookie=nm_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
         );
+        expect(first).not.toContain("nm_site");
     });
 
     test("/nutrition/layout redirects to Today for good, and the share probe shows what arrived", () => {

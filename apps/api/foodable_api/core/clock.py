@@ -52,6 +52,14 @@ def parity_allowed(env: Mapping[str, str] | None = None) -> bool:
     )
 
 
+def parity_run(env: Mapping[str, str] | None = None) -> bool:
+    """A parity script runs this process (``FOODABLE_PARITY_RUN=1`` where the seams
+    apply): the recording's requests are the only writes, so no background job runs,
+    as the Bun app starts its timers only from ``bun src/index.ts``."""
+    env = os.environ if env is None else env
+    return env.get(PARITY_RUN_ENV) == "1" and parity_allowed(env)
+
+
 def assert_parity_seams_allowed(env: Mapping[str, str] | None = None) -> None:
     """Raises when a parity variable is set (any non-empty value, "0" too) where a seam
     may not take effect. Called once, at startup."""

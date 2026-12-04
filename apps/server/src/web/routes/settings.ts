@@ -1,4 +1,3 @@
-import { now as clockNow } from "../../domain/clock.js";
 import { Hono, type Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { parseAppearanceInput } from "../shell.js";
@@ -11,16 +10,6 @@ import {
     createHouseholdFormHtml,
     notAllowedHtml,
     refusalHtml,
-    renderSettingsAccountPage,
-    renderSettingsAiV2Route,
-    renderSettingsAccountV2Route,
-    renderSettingsTimezoneV2Route,
-    renderSettingsNutrientsV2Route,
-    renderSettingsUnitsV2Route,
-    alcoholOf,
-    renderSettingsGoalsV2Route,
-    renderSettingsHelpRoute,
-    renderSettingsHomeRoute,
     renderSettingsSavedV2Route,
     renderSettingsScoreHouseholdV2Route,
     renderSettingsScoreV2Route,
@@ -38,23 +27,14 @@ import {
     type ScoreFormDraft,
 } from "../pages/v2/settings-score.js";
 import { liveExportArchiveStore } from "../../db/exports.js";
-import { revokeConnection } from "../../db/tokens.js";
 import {
     AI_AGENT_DELETE_PATH,
     AI_DESTRUCTIVE_PATH,
     AI_DISCONNECT_PATH,
     AI_PAGE_PATH,
     AI_WIDGETS_PATH,
-    UNKNOWN_APP_MARKER,
 } from "../pages/v2/settings-ai.js";
-import { liveAgentActionDeps } from "../../db/agent-actions.js";
-import { liveSettingsStore } from "../../db/settings.js";
-import {
-    undoAgentAction,
-    type AgentUndoStatus,
-} from "../../domain/agent-actions.js";
 import { exportAllData } from "../../domain/export.js";
-import { can } from "../../domain/permissions.js";
 import { checkRateLimit } from "../../rate-limit.js";
 import { isValidDisplayTheme } from "../pages/v2/settings-home.js";
 import { formText } from "../form.js";
@@ -63,32 +43,33 @@ import {
     requireMember,
     requireAction,
     requireSiteUser,
+    memberOf,
+    resolveSiteViewer,
     siteMember,
 } from "../middleware.js";
+import { canManageHousehold, MEMBER_NAME_MAX_LENGTH } from "../../household.js";
+import { alcoholUnit, isHideableNutrient } from "../../view/profile.js";
 import {
-    canManageHousehold,
-    HouseholdAlreadyExistsError,
-    MEMBER_NAME_MAX_LENGTH,
-} from "../../household.js";
+    apiGoals,
+    apiProfile,
+    settingsAccountPage,
+    settingsAiPage,
+    settingsFlagsPage,
+    settingsGoalsPage,
+    settingsHelpPage,
+    settingsHomePage,
+    settingsNutrientsPage,
+    settingsTimezonePage,
+    settingsUnitsPage,
+} from "../settings-api.js";
 import {
-    createHouseholdForCaller,
-    getHouseholdMembership,
-    householdExists,
-    updateMemberDisplayName,
-} from "../../db/household.js";
-import { authUserCount } from "../../db/users.js";
-import {
-    canSignUp,
-    getSignupPolicy,
-    signupPolicyForRoutes,
-} from "../../domain/signup.js";
-import {
-    getProfile,
-    isHideableNutrient,
-    setNutrientHidden,
-    timezoneFromProfile,
-    upsertProfile,
-} from "../../db/profiles.js";
+    ApiCallError,
+    firstErrorMessage,
+    unwrap,
+    unwrapEmpty,
+    webApi,
+} from "../api.js";
+import type { ApiSchemas } from "@foodable/contract";
 import {
     isSwitchableNutrient,
     NUTRIENTS_PATH,
@@ -96,28 +77,38 @@ import {
 import { UNITS_PATH } from "../pages/v2/settings-units.js";
 import { isDrinkUnit } from "../../alcohol.js";
 import { isWeightUnit } from "../../domain/units.js";
-import {
-    clearGoalDays,
-    getAllGoalDays,
-    getNutritionGoals,
-    upsertNutritionGoals,
-    type NutritionGoalsInput,
-} from "../../db/nutrition.js";
 import { isCalendarDate } from "../../domain/insights.js";
-import { todayInTz, validateTz } from "../../domain/tz.js";
+import { validateTz } from "../../domain/tz.js";
 import {
     GOALS_FORM_FIELDS,
     goalsDraftFrom,
     parseGoalsForm,
     type GoalsFormDraft,
+    type GoalsFormField,
 } from "../pages/v2/settings-goals-form.js";
 import { getBaseUrl } from "../../url.js";
 import { settingsBackHref, settingsUrlWithBack } from "../settings-back.js";
+import {
+    SETTINGS_AI_VIEW,
+    SETTINGS_GOALS_VIEW,
+    SETTINGS_VIEW,
+    viewFirst,
+} from "../views-api.js";
 import { APP_PATHS } from "../route-map.js";
 import { avatarRoutes } from "./avatars.js";
 
 export const settingsRoutes = new Hono();
 settingsRoutes.route("/", avatarRoutes);
+
+/** Change some of the signed-in person's own settings. */
+async function patchProfile(
+    c: Context,
+    patch: ApiSchemas["ProfileUpdate"],
+): Promise<void> {
+    await unwrap(
+        webApi(c).PATCH("/api/v1/profile/profiles/me", { body: patch }),
+    );
+}
 
 function resolveBackHref(c: Context) {
     return settingsBackHref({
@@ -127,37 +118,60 @@ function resolveBackHref(c: Context) {
     });
 }
 
-settingsRoutes.get("/settings", requireSiteUser, async (c) => {
-    const page = await renderSettingsHomeRoute(c.get("userId"));
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings",
+    viewFirst(SETTINGS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsHomePage(c);
+        return c.html(page.html, page.status);
+    },
+);
 
-settingsRoutes.get("/settings/account", requireSiteUser, async (c) => {
-    const backHref = resolveBackHref(c);
-    const page = await renderSettingsAccountV2Route(c.get("userId"), {
-        backHref,
-    });
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings/account",
+    viewFirst(SETTINGS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const backHref = resolveBackHref(c);
+        const page = await settingsAccountPage(c, { backHref });
+        return c.html(page.html, page.status);
+    },
+);
 
 // Time zone is a page of its own, with a search field (`?q=`).
-settingsRoutes.get(APP_PATHS.settingsTimezone, requireSiteUser, async (c) => {
-    const page = await renderSettingsTimezoneV2Route(c.get("userId"), {
-        backHref: resolveBackHref(c),
-        q: c.req.query("q"),
-    });
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    APP_PATHS.settingsTimezone,
+    viewFirst(SETTINGS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsTimezonePage(c, {
+            backHref: resolveBackHref(c),
+            q: c.req.query("q"),
+        });
+        return c.html(page.html, page.status);
+    },
+);
 
-settingsRoutes.get("/settings/units", requireSiteUser, async (c) => {
-    const page = await renderSettingsUnitsV2Route(c.get("userId"));
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings/units",
+    viewFirst(SETTINGS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsUnitsPage(c);
+        return c.html(page.html, page.status);
+    },
+);
 
-settingsRoutes.get("/settings/nutrients", requireSiteUser, async (c) => {
-    const page = await renderSettingsNutrientsV2Route(c.get("userId"));
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings/nutrients",
+    viewFirst(SETTINGS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsNutrientsPage(c);
+        return c.html(page.html, page.status);
+    },
+);
 
 // Display and Export data are rows on Settings now; their old pages are gone,
 // so a bookmark lands there.
@@ -170,10 +184,15 @@ settingsRoutes.get("/settings/export", (c) => {
     return c.redirect(APP_PATHS.settings, 301);
 });
 
-settingsRoutes.get("/settings/goals", requireSiteUser, async (c) => {
-    const page = await renderSettingsGoalsV2Route(c.get("userId"));
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings/goals",
+    viewFirst(SETTINGS_GOALS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsGoalsPage(c);
+        return c.html(page.html, page.status);
+    },
+);
 
 // One goal at a time: the page edits in place and each field posts alone when
 // it is left. The new value is validated against the stored goals (so the
@@ -184,20 +203,21 @@ settingsRoutes.post("/settings/goals/field", requireMember, async (c) => {
     const body = await c.req.parseBody();
     const field = formText(body, "field");
     const known = GOALS_FORM_FIELDS.find((f) => f === field);
-    const profile = await getProfile(userId);
-    const alcohol = alcoholOf(profile);
+    const [profile, { goals: stored }] = await Promise.all([
+        apiProfile(c),
+        apiGoals(c, userId),
+    ]);
+    const alcohol = alcoholUnit(profile);
     // The alcohol field is not on the page with tracking off.
     if (!known || (known === "daily_alcohol_g" && alcohol == null)) {
         return c.text("Unknown goals field.", 400);
     }
     const value = formText(body, "value");
-    const stored = await getNutritionGoals(userId);
     const values = {
         ...goalsDraftFrom(stored, alcohol),
         [known]: value,
     } as GoalsFormDraft;
     let parsed = parseGoalsForm(values, { alcohol, stored });
-    let judgedAlone = false;
     // A stored value the form's bounds no longer accept (one set through MCP,
     // or rounded into a drink unit) must not block saving another field: judge
     // the posted field alone, with the refused stored ones left out.
@@ -212,54 +232,64 @@ settingsRoutes.post("/settings/goals/field", requireMember, async (c) => {
                 stored,
             },
         );
-        if (retry.ok) {
-            parsed = retry;
-            judgedAlone = true;
-        }
+        if (retry.ok) parsed = retry;
     }
-    if (!parsed.ok) {
-        const page = await renderSettingsGoalsV2Route(userId, {
-            error: parsed.errors.join(" "),
+    const refuse = async (
+        error: string,
+        invalid: readonly GoalsFormField[],
+    ) => {
+        const page = await settingsGoalsPage(c, {
+            error,
             draft: values,
-            invalid:
-                parsed.invalid && parsed.invalid.length > 0
-                    ? parsed.invalid
-                    : [known],
+            invalid,
         });
         // A non-member gets the membership page with its own status.
         return c.html(page.html, page.status === 200 ? 422 : page.status);
+    };
+    if (!parsed.ok) {
+        return refuse(
+            parsed.errors.join(" "),
+            parsed.invalid && parsed.invalid.length > 0
+                ? parsed.invalid
+                : [known],
+        );
     }
-    // A save that changes a target is the day those goals were set; a
-    // rename alone is not, the same rule set_nutrition_goals follows.
-    const input: NutritionGoalsInput = { [known]: parsed.input[known] };
-    // Judged alone, the left-out fields read as changed: only this one counts.
-    const changesTargets = judgedAlone
-        ? known !== "goal_name" &&
-          known !== "goal_note" &&
-          parsed.input[known] !== (stored?.[known] ?? null)
-        : parsed.changesTargets;
-    if (changesTargets) {
-        input.goals_set_on = todayInTz(timezoneFromProfile(profile) ?? "UTC");
+    // Only this column is written; the api records today as the day the goals
+    // were set when a target changed (a rename alone is not).
+    try {
+        await unwrap(
+            webApi(c).PATCH("/api/v1/goals/daily-goals/me", {
+                body: { [known]: parsed.input[known] },
+            }),
+        );
+    } catch (err) {
+        if (err instanceof ApiCallError && err.status === 422) {
+            return refuse(
+                err.detail ?? firstErrorMessage(err) ?? "Check the value.",
+                [known],
+            );
+        }
+        throw err;
     }
-    await upsertNutritionGoals(userId, input);
     // toast: none
     return c.redirect("/settings/goals", 303);
 });
 
 settingsRoutes.post("/settings/goals/days/clear", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const date = formText(body, "date").trim();
     if (!isCalendarDate(date)) {
-        const page = await renderSettingsGoalsV2Route(userId, {
+        const page = await settingsGoalsPage(c, {
             error: "Choose a valid day.",
         });
         return c.html(page.html, page.status === 200 ? 400 : page.status);
     }
-    // Always the caller's own rows: the id comes from the session, never
-    // the form.
-    await clearGoalDays(userId, member.householdId, [date]);
+    // Always the caller's own rows: the api takes the person from the session.
+    await unwrapEmpty(
+        webApi(c).DELETE("/api/v1/goals/daily-goals/me/days/{date}", {
+            params: { path: { date } },
+        }),
+    );
     // toast: none
     return c.redirect("/settings/goals", 303);
 });
@@ -267,33 +297,9 @@ settingsRoutes.post("/settings/goals/days/clear", requireMember, async (c) => {
 // Clear all goals: the person's own standing targets, goal name and note, and
 // every per-day override, in one step (the MCP twin is set_nutrition_goals with
 // clear: true and the standing fields null). Only ever the caller's rows: the
-// id comes from the session, never the form.
+// api takes the person from the session.
 settingsRoutes.post("/settings/goals/clear-all", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
-    const days = await getAllGoalDays(userId);
-    await clearGoalDays(
-        userId,
-        member.householdId,
-        days.map((day) => day.date),
-    );
-    if ((await getNutritionGoals(userId)) != null) {
-        await upsertNutritionGoals(userId, {
-            daily_calories: null,
-            daily_protein_g: null,
-            daily_carbs_g: null,
-            daily_fat_g: null,
-            daily_fiber_g: null,
-            daily_sugar_g: null,
-            daily_alcohol_g: null,
-            daily_caffeine_mg: null,
-            daily_water_ml: null,
-            target_weight_g: null,
-            goal_name: null,
-            goal_note: null,
-            goals_set_on: null,
-        });
-    }
+    await unwrapEmpty(webApi(c).DELETE("/api/v1/goals/daily-goals/me"));
     // toast: none
     return c.redirect("/settings/goals", 303);
 });
@@ -370,7 +376,8 @@ async function refusedScorePage(
  * that they need a membership (requireManager's answer for anyone refused).
  */
 const explainManagerOnly = createMiddleware(async (c, next) => {
-    const member = c.get("siteMembership");
+    const viewer = await resolveSiteViewer(c);
+    const member = viewer ? memberOf(viewer) : null;
     if (member != null && !canManageHousehold(member)) {
         return c.html(
             notAllowedHtml(
@@ -436,14 +443,19 @@ settingsRoutes.post(
     },
 );
 
-settingsRoutes.get("/settings/ai-connections", requireSiteUser, async (c) => {
-    const page = await renderSettingsAiV2Route(c.get("userId"), {
-        mcpUrl: `${getBaseUrl(c)}/mcp`,
-        // Narrows Recent changes to one app; read-only, so a GET.
-        app: c.req.query("app"),
-    });
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings/ai-connections",
+    viewFirst(SETTINGS_AI_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsAiPage(c, {
+            mcpUrl: `${getBaseUrl(c)}/mcp`,
+            // Narrows Recent changes to one app; read-only, so a GET.
+            app: c.req.query("app"),
+        });
+        return c.html(page.html, page.status);
+    },
+);
 
 // The longest id an app can hold: a uuid, or the deploy-wide client id.
 const CLIENT_ID_MAX = 200;
@@ -451,8 +463,15 @@ const CLIENT_ID_MAX = 200;
 // character, so a value with one is a bad choice rather than a database error.
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
+async function aiPageWith(c: Context, error: string, status: 400 | 404 | 409) {
+    const page = await settingsAiPage(c, {
+        mcpUrl: `${getBaseUrl(c)}/mcp`,
+        error,
+    });
+    return c.html(page.html, page.status === 200 ? status : page.status);
+}
+
 settingsRoutes.post(AI_DISCONNECT_PATH, requireMember, async (c) => {
-    const userId = c.get("userId");
     const body = await c.req.parseBody();
     const client = formText(body, "client").trim();
     if (
@@ -460,18 +479,21 @@ settingsRoutes.post(AI_DISCONNECT_PATH, requireMember, async (c) => {
         client.length > CLIENT_ID_MAX ||
         CONTROL_CHARACTER.test(client)
     ) {
-        const page = await renderSettingsAiV2Route(userId, {
-            mcpUrl: `${getBaseUrl(c)}/mcp`,
-            error: "Choose an app to disconnect.",
-        });
-        return c.html(page.html, page.status === 200 ? 400 : page.status);
+        return aiPageWith(c, "Choose an app to disconnect.", 400);
     }
-    // Always the caller's own tokens: the member comes from the session,
-    // never the form. The marker stands for tokens with no recorded app.
-    await revokeConnection(
-        userId,
-        client === UNKNOWN_APP_MARKER ? null : client,
-    );
+    // Always the caller's own tokens: the api takes the member from the
+    // session. The marker stands for tokens with no recorded app.
+    try {
+        await unwrapEmpty(
+            webApi(c).DELETE("/api/v1/household/ai-connections/{client_id}", {
+                params: { path: { client_id: client } },
+            }),
+        );
+    } catch (err) {
+        // An id no route can name (one with a "/") is an app this person never
+        // connected: nothing to disconnect, the same 303 as 767f9128.
+        if (!(err instanceof ApiCallError) || err.status !== 404) throw err;
+    }
     // toast: none
     return c.redirect("/settings/ai-connections", 303);
 });
@@ -482,20 +504,15 @@ settingsRoutes.post(
     AI_DESTRUCTIVE_PATH,
     requireAction("agents.household_switch"),
     async (c) => {
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const value = formText(body, "allowed").trim();
         if (value !== "0" && value !== "1") {
-            const page = await renderSettingsAiV2Route(c.get("userId"), {
-                mcpUrl: `${getBaseUrl(c)}/mcp`,
-                error: "Choose Allowed or Off.",
-            });
-            return c.html(page.html, page.status === 200 ? 400 : page.status);
+            return aiPageWith(c, "Choose Allowed or Off.", 400);
         }
-        const allowed = value === "1";
-        await liveSettingsStore().setAgentDestructiveAllowed(
-            member.householdId,
-            allowed,
+        await unwrap(
+            webApi(c).PUT("/api/v1/household/agent-permissions", {
+                body: { household_allowed: value === "1" },
+            }),
         );
         // toast: none — the switch shows the new state
         return c.redirect(AI_PAGE_PATH, 303);
@@ -503,108 +520,131 @@ settingsRoutes.post(
 );
 
 // "Your agents can delete": the signed-in member's own switch for the agents
-// they connected. The person is the session's, never the form, so a member can
-// only ever move their own. It counts only while the household switch is on.
+// they connected. The api takes the person from the session, never the form,
+// so a member can only ever move their own, and refuses turning it on while the
+// owner's household switch is off.
 settingsRoutes.post(AI_AGENT_DELETE_PATH, requireMember, async (c) => {
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const value = formText(body, "allowed").trim();
     if (value !== "0" && value !== "1") {
-        const page = await renderSettingsAiV2Route(c.get("userId"), {
-            mcpUrl: `${getBaseUrl(c)}/mcp`,
-            error: "Choose On or Off.",
-        });
-        return c.html(page.html, page.status === 200 ? 400 : page.status);
+        return aiPageWith(c, "Choose On or Off.", 400);
     }
-    // The page holds a member's switch Off while the owner's household switch
-    // is off; a post that would turn it on is refused the same way. The owner's
-    // own switch stays theirs to move.
-    if (
-        value === "1" &&
-        !can(member, "agents.household_switch").ok &&
-        !(await liveSettingsStore().getAgentDestructiveAllowed(
-            member.householdId,
-        ))
-    ) {
-        const page = await renderSettingsAiV2Route(c.get("userId"), {
-            mcpUrl: `${getBaseUrl(c)}/mcp`,
-            error: "Agents cannot delete while the household switch is off.",
-        });
-        return c.html(page.html, page.status === 200 ? 400 : page.status);
+    try {
+        await unwrap(
+            webApi(c).PUT("/api/v1/household/agent-permissions", {
+                body: { member_allowed: value === "1" },
+            }),
+        );
+    } catch (err) {
+        if (err instanceof ApiCallError && err.status === 409) {
+            return aiPageWith(
+                c,
+                "Agents cannot delete while the household switch is off.",
+                400,
+            );
+        }
+        throw err;
     }
-    await liveSettingsStore().setMemberAgentsCanDelete(
-        member.householdId,
-        member.userId,
-        value === "1",
-    );
     // toast: none — the switch shows the new state
     return c.redirect(AI_PAGE_PATH, 303);
 });
 
 // "Show cards in chat": the member's own switch (profiles.widgets_enabled).
 settingsRoutes.post(AI_WIDGETS_PATH, requireMember, async (c) => {
-    const userId = c.get("userId");
     const body = await c.req.parseBody();
     const value = formText(body, "enabled").trim();
     if (value !== "0" && value !== "1") {
-        const page = await renderSettingsAiV2Route(userId, {
-            mcpUrl: `${getBaseUrl(c)}/mcp`,
-            error: "Choose On or Off.",
-        });
-        return c.html(page.html, page.status === 200 ? 400 : page.status);
+        return aiPageWith(c, "Choose On or Off.", 400);
     }
-    await upsertProfile(userId, { widgets_enabled: value === "1" });
+    await patchProfile(c, { widgets_enabled: value === "1" });
     // toast: none — the switch shows the new state
     return c.redirect(AI_PAGE_PATH, 303);
 });
 
-const UNDO_REFUSED_STATUS: Record<
-    Exclude<AgentUndoStatus, "undone">,
-    400 | 404 | 409
-> = {
-    not_found: 404,
-    already_undone: 409,
-    expired: 409,
-    not_undoable: 409,
-    conflict: 409,
-};
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Undo one agent change. Any member may post; the domain lets only the owner
-// and the member the agent acted as through. Called at the top level of the
-// request, since a conflict rolls its transaction back.
+// Undo one agent change. Any member may post; the api lets only the owner and
+// the member the agent acted as through, and answers a refusal with the
+// sentence the page shows.
 settingsRoutes.post(
     `${AI_PAGE_PATH}/actions/:id/undo`,
     requireMember,
     async (c) => {
-        const member = siteMember(c);
         const id = c.req.param("id");
-        const result = UUID.test(id)
-            ? await undoAgentAction(liveAgentActionDeps(), {
-                  householdId: member.householdId,
-                  userId: member.userId,
-                  actionId: id,
-                  now: clockNow(),
-              })
-            : ({
-                  status: "not_found",
-                  message: "That change was not found.",
-              } as const);
-        if (result.status === "undone") {
-            // toast: none
-            return c.redirect(AI_PAGE_PATH, 303);
+        if (!UUID.test(id)) {
+            return aiPageWith(c, "That change was not found.", 404);
         }
-        const page = await renderSettingsAiV2Route(member.userId, {
-            mcpUrl: `${getBaseUrl(c)}/mcp`,
-            error: result.message,
-        });
-        return c.html(
-            page.html,
-            page.status === 200
-                ? UNDO_REFUSED_STATUS[result.status]
-                : page.status,
-        );
+        try {
+            await unwrap(
+                webApi(c).POST("/api/v1/agent/actions/{action_id}/undo", {
+                    params: { path: { action_id: id } },
+                }),
+            );
+        } catch (err) {
+            if (
+                err instanceof ApiCallError &&
+                (err.status === 404 || err.status === 409 || err.status === 400)
+            ) {
+                return aiPageWith(
+                    c,
+                    err.detail ?? "That change could not be undone.",
+                    err.status,
+                );
+            }
+            throw err;
+        }
+        // toast: none
+        return c.redirect(AI_PAGE_PATH, 303);
+    },
+);
+
+// Settings › Flags: the owner switches a flag for the household. The api
+// decides who may (`flags.manage`, the owner) and which names exist.
+settingsRoutes.get(
+    APP_PATHS.settingsFlags,
+    viewFirst(SETTINGS_VIEW),
+    requireAction("flags.manage"),
+    async (c) => {
+        const page = await settingsFlagsPage(c);
+        return c.html(page.html, page.status);
+    },
+);
+
+settingsRoutes.post(
+    APP_PATHS.settingsFlags,
+    requireAction("flags.manage"),
+    async (c) => {
+        const body = await c.req.parseBody();
+        const name = formText(body, "name").trim();
+        const value = formText(body, "value").trim();
+        const refuse = async (error: string, status: 400 | 404) => {
+            const page = await settingsFlagsPage(c, { error });
+            return c.html(
+                page.html,
+                page.status === 200 ? status : page.status,
+            );
+        };
+        if (!name || (value !== "0" && value !== "1")) {
+            return refuse("Choose a flag and On or Off.", 400);
+        }
+        try {
+            await unwrap(
+                webApi(c).PUT("/api/v1/flags/{name}", {
+                    params: { path: { name } },
+                    body: { value: value === "1" },
+                }),
+            );
+        } catch (err) {
+            if (err instanceof ApiCallError && err.status === 404) {
+                return refuse("That flag does not exist.", 404);
+            }
+            if (err instanceof ApiCallError && err.status === 422) {
+                return refuse(err.detail ?? "Choose On or Off.", 400);
+            }
+            throw err;
+        }
+        // toast: none — the switch shows the new state
+        return c.redirect(APP_PATHS.settingsFlags, 303);
     },
 );
 
@@ -634,7 +674,7 @@ settingsRoutes.post("/settings/export", requireSiteUser, async (c) => {
         origin,
     );
     if (!result.downloadPath) {
-        const page = await renderSettingsHomeRoute(userId, {
+        const page = await settingsHomePage(c, {
             error: "Nothing to export yet.",
         });
         // A non-member gets the membership page with its own status.
@@ -647,20 +687,17 @@ settingsRoutes.post("/settings/export", requireSiteUser, async (c) => {
 // Weight and drink units (Settings › Units). Each field is written only when
 // the form carries it, and an empty value clears the choice.
 settingsRoutes.post(UNITS_PATH, requireMember, async (c) => {
-    const userId = c.get("userId");
     const body = await c.req.parseBody();
     const weight = formText(body, "preferred_weight_unit").trim();
     const drink = formText(body, "preferred_drink_unit").trim();
     const hasWeight = "preferred_weight_unit" in body;
     const hasDrink = "preferred_drink_unit" in body;
     if (hasWeight && weight !== "" && !isWeightUnit(weight)) {
-        const page = await renderSettingsUnitsV2Route(userId, {
-            error: "Choose kg or lb.",
-        });
+        const page = await settingsUnitsPage(c, { error: "Choose kg or lb." });
         return c.html(page.html, page.status === 200 ? 400 : page.status);
     }
     if (hasDrink && drink !== "" && !isDrinkUnit(drink)) {
-        const page = await renderSettingsUnitsV2Route(userId, {
+        const page = await settingsUnitsPage(c, {
             error: "Choose US drinks or UK units.",
         });
         return c.html(page.html, page.status === 200 ? 400 : page.status);
@@ -673,7 +710,7 @@ settingsRoutes.post(UNITS_PATH, requireMember, async (c) => {
         prefs.preferred_weight_unit !== undefined ||
         prefs.preferred_drink_unit !== undefined
     ) {
-        await upsertProfile(userId, {
+        await patchProfile(c, {
             preferred_weight_unit: prefs.preferred_weight_unit,
             preferred_drink_unit: prefs.preferred_drink_unit,
         });
@@ -685,33 +722,38 @@ settingsRoutes.post(UNITS_PATH, requireMember, async (c) => {
 // One Nutrients shown switch. Alcohol is its own opt-in; fiber, sugar and
 // caffeine are kept in the member's hidden list, edited in place.
 settingsRoutes.post(NUTRIENTS_PATH, requireMember, async (c) => {
-    const userId = c.get("userId");
     const body = await c.req.parseBody();
     const nutrient = formText(body, "nutrient").trim();
     const shown = formText(body, "shown").trim();
     if (!isSwitchableNutrient(nutrient) || (shown !== "0" && shown !== "1")) {
-        const page = await renderSettingsNutrientsV2Route(userId, {
+        const page = await settingsNutrientsPage(c, {
             error: "Choose a nutrient and On or Off.",
         });
         return c.html(page.html, page.status === 200 ? 400 : page.status);
     }
     if (nutrient === "alcohol") {
-        await upsertProfile(userId, {
-            alcohol_tracking_enabled: shown === "1",
-        });
+        await patchProfile(c, { alcohol_tracking_enabled: shown === "1" });
     } else if (isHideableNutrient(nutrient)) {
-        await setNutrientHidden(userId, nutrient, shown === "0");
+        // One statement in the api, so two switches posted at once both land.
+        await unwrap(
+            webApi(c).PUT(
+                "/api/v1/profile/profiles/me/hidden-nutrients/{nutrient}",
+                {
+                    params: { path: { nutrient } },
+                    body: { hidden: shown === "0" },
+                },
+            ),
+        );
     }
     // toast: none — the switch shows the new state
     return c.redirect(NUTRIENTS_PATH, 303);
 });
 
 settingsRoutes.post("/settings/display", requireMember, async (c) => {
-    const userId = c.get("userId");
     const body = await c.req.parseBody();
     const themeRaw = formText(body, "theme");
     if (!isValidDisplayTheme(themeRaw)) {
-        const page = await renderSettingsHomeRoute(userId, {
+        const page = await settingsHomePage(c, {
             error: "Choose Auto, Light, or Dark.",
         });
         return c.html(page.html, 400);
@@ -719,17 +761,22 @@ settingsRoutes.post("/settings/display", requireMember, async (c) => {
     const appearance = parseAppearanceInput({
         theme: themeRaw === "system" ? "system" : themeRaw,
     });
-    await upsertProfile(userId, appearance);
+    await patchProfile(c, appearance);
     // toast: none — Turbo applies the new theme on the page it lands on
     return c.redirect(APP_PATHS.settings, 303);
 });
 
-settingsRoutes.get("/settings/help", requireSiteUser, async (c) => {
-    const page = await renderSettingsHelpRoute(c.get("userId"), {
-        q: c.req.query("q"),
-    });
-    return c.html(page.html, page.status);
-});
+settingsRoutes.get(
+    "/settings/help",
+    viewFirst(SETTINGS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await settingsHelpPage(c, {
+            q: c.req.query("q"),
+        });
+        return c.html(page.html, page.status);
+    },
+);
 
 // The old household preferences page is gone; Household in the new app is the
 // one place for household settings, so a bookmark lands there.
@@ -751,8 +798,6 @@ function carriedCheckbox(
 }
 
 settingsRoutes.post("/settings", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const origin = getBaseUrl(c);
     const backHref = settingsBackHref({
@@ -781,7 +826,7 @@ settingsRoutes.post("/settings", requireMember, async (c) => {
         });
         if (prefs.timezone) {
             if (!validateTz(prefs.timezone)) {
-                const page = await renderSettingsTimezoneV2Route(userId, {
+                const page = await settingsTimezonePage(c, {
                     backHref,
                     error: "Choose a time zone from the list.",
                 });
@@ -793,14 +838,14 @@ settingsRoutes.post("/settings", requireMember, async (c) => {
         } else {
             delete prefs.timezone;
         }
-        await upsertProfile(userId, prefs);
+        await patchProfile(c, prefs);
         // toast: none
         return c.redirect(redirectTo, 303);
     }
     const displayName = formText(body, "display_name").trim();
     // Same cap as Add member (`parseMemberInput`).
     if (displayName.length > MEMBER_NAME_MAX_LENGTH) {
-        const page = await renderSettingsAccountV2Route(userId, {
+        const page = await settingsAccountPage(c, {
             backHref,
             openSheetId: ACCOUNT_NAME_SHEET_ID,
             error: `Name must be at most ${MEMBER_NAME_MAX_LENGTH} characters.`,
@@ -809,17 +854,20 @@ settingsRoutes.post("/settings", requireMember, async (c) => {
     }
     if ("theme" in body) {
         const appearance = parseAppearanceInput({ theme: body.theme });
-        await upsertProfile(userId, appearance);
+        await patchProfile(c, appearance);
     }
     if (displayName) {
-        await updateMemberDisplayName(member.householdId, userId, displayName);
+        await unwrap(
+            webApi(c).PATCH("/api/v1/household/members/me", {
+                body: { display_name: displayName },
+            }),
+        );
     }
     // toast: none
     return c.redirect(redirectTo, 303);
 });
 
 settingsRoutes.post("/create-household", requireSiteUser, async (c) => {
-    const userId = c.get("userId");
     const body = await c.req.parseBody();
     const name = String(body.household_name ?? "").trim();
     const displayName = String(body.display_name ?? "").trim();
@@ -829,30 +877,30 @@ settingsRoutes.post("/create-household", requireSiteUser, async (c) => {
             400,
         );
     }
-    const policy = signupPolicyForRoutes(getSignupPolicy());
-    const caller = await getHouseholdMembership(userId);
-    const createHousehold = canSignUp(policy, {
-        userCount: await authUserCount(),
-        householdExists: await householdExists(),
-        mode: "create-household",
-        callerHasHousehold: caller != null,
-    });
-    if (!createHousehold.ok) {
-        return c.html(refusalHtml(caller), 403);
-    }
+    // The api decides who may start one (the sign-up policy, a household
+    // already there, the caller already in one).
     try {
-        await createHouseholdForCaller(userId, name, displayName, {
-            allowAdditional: policy === "open",
-        });
+        await unwrap(
+            webApi(c).POST("/api/v1/household", {
+                body: { household_name: name, display_name: displayName },
+            }),
+        );
     } catch (err) {
-        if (err instanceof HouseholdAlreadyExistsError) {
-            return c.html(refusalHtml(caller), 403);
+        if (err instanceof ApiCallError && err.status === 403) {
+            const viewer = await resolveSiteViewer(c);
+            return c.html(refusalHtml(viewer ? memberOf(viewer) : null), 403);
         }
-        const message =
-            err instanceof Error
-                ? err.message
-                : "Could not create the household.";
-        return c.html(createHouseholdFormHtml(message), 400);
+        if (err instanceof ApiCallError && err.status === 422) {
+            return c.html(
+                createHouseholdFormHtml(
+                    err.detail ??
+                        firstErrorMessage(err) ??
+                        "Could not create the household.",
+                ),
+                400,
+            );
+        }
+        throw err;
     }
     // toast: none
     return c.redirect("/", 303);

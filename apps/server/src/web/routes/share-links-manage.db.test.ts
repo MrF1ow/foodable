@@ -26,7 +26,7 @@ import {
     createMemoryRateLimitStore,
     setRateLimitStore,
 } from "../../rate-limit.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { groceryRoutes } from "./grocery.js";
 import { householdRoutes } from "./household.js";
 import { recipesRoutes } from "./recipes.js";
@@ -82,7 +82,7 @@ describeDb(pgAvailable !== null, "share links from the app", (getCtx) => {
         return app().request(`http://test${path}`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams(fields).toString(),
@@ -91,7 +91,7 @@ describeDb(pgAvailable !== null, "share links from the app", (getCtx) => {
 
     function get(userId: string, path: string) {
         return app().request(`http://test${path}`, {
-            headers: { cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}` },
+            headers: { cookie: testSessionCookie(userId) },
         });
     }
 
@@ -493,7 +493,7 @@ describeDb(pgAvailable !== null, "share links from the app", (getCtx) => {
                 .route("/", householdRoutes)
                 .request(`http://test${path}`, {
                     headers: {
-                        cookie: `${SITE_COOKIE}=${mintSiteSession(ownerId)}`,
+                        cookie: testSessionCookie(ownerId),
                     },
                 });
             expect(res.status).toBe(200);

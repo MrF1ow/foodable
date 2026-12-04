@@ -31,6 +31,8 @@ export type SettingsHomeV2View = {
     storedTheme?: "light" | "dark" | null;
     /** A refused Display or Export post, said in place. */
     error?: string;
+    /** The api grants the viewer `flags.manage` (the owner): show the Flags row. */
+    mayManageFlags?: boolean;
 };
 
 const THEME_OPTIONS = [
@@ -167,6 +169,9 @@ export function renderSettingsHomeV2Page(view: SettingsHomeV2View): string {
         linkRow("Nutrients shown", APP_PATHS.settingsNutrients, "drop"),
         linkRow("Product score", APP_PATHS.settingsScore, "gauge"),
         linkRow("Notifications", APP_PATHS.settingsNotifications, "bell"),
+        ...(view.mayManageFlags
+            ? [linkRow("Flags", APP_PATHS.settingsFlags, "bolt")]
+            : []),
     ])}${section("Connect", [
         linkRow("AI connections", APP_PATHS.settingsAi, "code"),
         linkRow("Help", APP_PATHS.settingsHelp, "help"),

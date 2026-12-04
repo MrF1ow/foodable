@@ -27,7 +27,7 @@ import {
     createMemoryRateLimitStore,
     setRateLimitStore,
 } from "../../rate-limit.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { parseShareDocument } from "../../domain/sharing-document.js";
 import { createShareLinksRoutes } from "./share-links.js";
 
@@ -308,7 +308,7 @@ describeDb(
                 recipe.id,
             );
             const bare = await app().request(`/s/${token}`);
-            const cookie = `${SITE_COOKIE}=${mintSiteSession(otherOwnerId)}`;
+            const cookie = testSessionCookie(otherOwnerId);
             const signedIn = await app().request(`/s/${token}`, {
                 headers: { cookie },
             });

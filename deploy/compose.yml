@@ -9,7 +9,8 @@
 # OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
 # FOODABLE_PORT is where the one origin listens on this machine (default 8080).
 #
-# Until the web is rewired onto the api (P15-P18) the web is today's whole app. The
+# The web reads sign-in, consent, Settings and avatars from the api since P15
+# (API_URL); the rest of the web still reads Postgres itself until P16-P18. The
 # migrations run from the api image with the Python runner. Until P19, Railway's
 # pre-deploy runs the TS runner from the root image (no advisory lock);
 # from P19 it runs this Python runner from the api image.
@@ -23,6 +24,12 @@ x-secrets: &secrets
     SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET to 32 or more characters}
     OFF_USER_AGENT: ${OFF_USER_AGENT:?set OFF_USER_AGENT to "Foodable (you@example.com)"}
     PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    # Behind Cloudflare: the secret its request header transform rule sends, so a
+    # request from a Cloudflare address is the visitor CF-Connecting-IP names.
+    CLOUDFLARE_ORIGIN_SECRET: ${CLOUDFLARE_ORIGIN_SECRET:-}
+    # Optional flag overrides, read by both at boot (name:all|off|internal,...);
+    # the owner's Settings > Flags value rules every flag it does not list.
+    FOODABLE_FLAGS: ${FOODABLE_FLAGS:-}
 
 services:
     postgres:

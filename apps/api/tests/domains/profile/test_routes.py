@@ -114,3 +114,29 @@ async def test_a_switch_takes_only_true_or_false(seeded: RealDb, body: str) -> N
     res = await call_raw(seeded, OWNER_ID, "PATCH", "/api/v1/profile/profiles/me", body)
     assert res.status_code == 422, res.text
     assert res.json()["code"] == "invalid_input"
+
+
+# ---- /api/v1/profile/profiles/me/hidden-nutrients/{nutrient}
+
+
+async def test_one_switch_merges_into_the_hidden_list(seeded: RealDb) -> None:
+    hidden = f"{PATH}/hidden-nutrients"
+    for nutrient in ("caffeine", "sugar", "fiber", "sugar"):
+        res = await call(
+            seeded, OWNER_ID, "PUT", f"{hidden}/{nutrient}", {"hidden": True}
+        )
+        assert res.status_code == 200, res.text
+    assert res.json()["hidden_nutrients"] == ["fiber", "sugar", "caffeine"]
+    shown = await call(seeded, OWNER_ID, "PUT", f"{hidden}/sugar", {"hidden": False})
+    assert shown.json()["hidden_nutrients"] == ["fiber", "caffeine"]
+    # Stored merged and in order, as the TS write kept it.
+    assert seeded.scalar(
+        "select hidden_nutrients from public.profiles where user_id = %s", (OWNER_ID,)
+    ) == ["caffeine", "fiber"]
+
+
+async def test_only_a_hideable_nutrient_has_a_switch(seeded: RealDb) -> None:
+    res = await call(
+        seeded, OWNER_ID, "PUT", f"{PATH}/hidden-nutrients/alcohol", {"hidden": True}
+    )
+    assert (res.status_code, res.json()["code"]) == (422, "invalid_input")

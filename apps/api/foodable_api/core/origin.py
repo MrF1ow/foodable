@@ -13,6 +13,11 @@ from urllib.parse import urlsplit
 from starlette.requests import Request
 
 from foodable_api.core import whatwg_url
+from foodable_api.core.client_ip import (
+    FORWARDED_PROTO_HEADER,
+    is_trusted_peer,
+    normalize_ip,
+)
 from foodable_api.core.config import Settings
 
 
@@ -51,8 +56,21 @@ def is_https(request: Request, settings: Settings) -> bool:
     (``X-Forwarded-Proto: https``) or the public origin is https. A plain-http
     preview (``http://172.17.0.1:8080``, a LAN address) gets no ``Secure``, or the
     browser would drop the cookie and nobody could sign in there.
+
+    A call the web makes for a visitor reaches the api over the private network,
+    so the web says how the visitor came (``X-Foodable-Client-Proto``). That
+    header counts only from a peer inside ``TRUSTED_PROXY_CIDRS``, as
+    ``X-Foodable-Client-IP`` does; Caddy strips a visitor's own copy.
     """
     return (
         base_url(request, settings).startswith("https://")
         or request.headers.get("x-forwarded-proto") == "https"
+        or _web_says_https(request, settings)
     )
+
+
+def _web_says_https(request: Request, settings: Settings) -> bool:
+    if request.headers.get(FORWARDED_PROTO_HEADER) != "https":
+        return False
+    peer = normalize_ip(request.client.host) if request.client else None
+    return is_trusted_peer(peer, settings.client_ip_config().trusted_peers)

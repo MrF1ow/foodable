@@ -17493,7 +17493,9 @@ process.env.OAUTH_CLIENT_ID ||= "test-client-id";
 process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 
 const { app: siteApp } = await import("./index.js");
-const { mintSiteSession, SITE_COOKIE } = await import("./site-session.js");
+// The web reads its viewer from the api (P15); the preload's fake answers it
+// for a `testSessionCookie` with the membership the mocks below return.
+const { testSessionCookie } = await import("./test-support/fake-api.js");
 
 describe("authenticated dashboard HTTP", () => {
     const alice = "11111111-1111-4111-8111-111111111111";
@@ -17501,7 +17503,7 @@ describe("authenticated dashboard HTTP", () => {
     const outsider = "33333333-3333-4333-8333-333333333333";
 
     function cookieFor(userId: string): string {
-        return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+        return testSessionCookie(userId);
     }
 
     // The ?v= asset hashes exist only once the app CSS and JS are assembled.
@@ -17585,32 +17587,25 @@ describe("authenticated dashboard HTTP", () => {
     });
 
     test("signed-out long share survives site login redirect", async () => {
+        // The api keeps the sign-in and answers /approve with the path it was
+        // given (apps/api safe_paths.py); the web's part is to hand it the whole
+        // share path, long text and all.
+        const { fakeApi } = await import("./test-support/fake-api.js");
         const longText = "q".repeat(2100);
         const qs = new URLSearchParams({ text: longText });
         const loginRes = await siteApp.request(`http://x/share?${qs}`);
         expect(loginRes.status).toBe(200);
         const loginHtml = await loginRes.text();
-        const sessionMatch = loginHtml.match(
-            /name="session_id" value="([^"]+)"/,
+        expect(loginHtml).toMatch(/name="session_id" value="[^"]+"/);
+        const started = fakeApi.calls.findLast(
+            (call) =>
+                call.method === "POST" && call.path === "/auth/login-sessions",
         );
-        expect(sessionMatch).not.toBeNull();
-        const approveRes = await siteApp.request("http://x/approve", {
-            method: "POST",
-            headers: {
-                "content-type": "application/x-www-form-urlencoded",
-            },
-            body: new URLSearchParams({
-                session_id: sessionMatch![1]!,
-                email: "alice@example.com",
-                password: "password1234",
-            }).toString(),
-            redirect: "manual",
-        });
-        expect(approveRes.status).toBe(302);
-        const loc = approveRes.headers.get("location") ?? "";
-        expect(loc.startsWith("/share?")).toBe(true);
-        const returnedText = new URL(loc, "http://x").searchParams.get("text");
-        expect(returnedText).toBe(longText);
+        const next = (started?.body as { next?: string } | undefined)?.next;
+        expect(next?.startsWith("/share?")).toBe(true);
+        expect(new URL(next!, "http://x").searchParams.get("text")).toBe(
+            longText,
+        );
     });
 
     test("POST /settings/household as owner adds a username member", async () => {

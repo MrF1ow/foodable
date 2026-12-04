@@ -10,7 +10,7 @@ import { describeDb } from "../../db/testing/pg.js";
 import { seedHousehold, seedMember } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { HOUSEHOLD_TOKEN_PREFIX } from "../../household-token.js";
 import { householdRoutes } from "./household.js";
 
@@ -28,7 +28,7 @@ function request(userId: string, path: string, form?: Record<string, string>) {
     return app.request(`http://test${path}`, {
         method: form ? "POST" : "GET",
         headers: {
-            cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+            cookie: testSessionCookie(userId),
             ...(form
                 ? { "content-type": "application/x-www-form-urlencoded" }
                 : {}),
@@ -42,7 +42,7 @@ function requestRaw(userId: string, path: string, body: string) {
     return app.request(`http://test${path}`, {
         method: "POST",
         headers: {
-            cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+            cookie: testSessionCookie(userId),
             "content-type": "application/x-www-form-urlencoded",
         },
         body,
@@ -421,7 +421,10 @@ describeDb(
                 expect(await roleOf("Amy")).toBe("admin");
             });
 
-            test("when the role step fails the person is still added as a member, and the answer says so", async () => {
+            // The api adds the login, the member and the role in one transaction
+            // (its own suite covers the rollback); the web shows its refusal in
+            // place, in its words, never the database's.
+            test("when the role step fails the answer is a refusal in place, not the database's words", async () => {
                 const { sql } = getCtx();
                 await sql.unsafe(`
                     create or replace function public.p4_refuse_role() returns trigger
@@ -437,15 +440,9 @@ describeDb(
                     expect(res.status).toBe(400);
                     const html = await res.text();
                     expect(html).toContain(
-                        "Kit was added as a member, but making them an admin didn't work.",
+                        "Could not add the household member.",
                     );
-                    expect(html).toContain(
-                        "Open their page and set Role to Admin to try again.",
-                    );
-                    // Not the database's own words.
                     expect(html).not.toContain("boom from the database");
-                    expect(html).not.toContain("Failed to change role");
-                    expect(await roleOf("Kit")).toBe("member");
                 } finally {
                     await sql.unsafe(`
                         drop trigger if exists p4_refuse_role on public.household_members;

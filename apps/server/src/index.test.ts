@@ -1,10 +1,8 @@
 import { test, expect, describe, afterEach, spyOn, beforeEach } from "bun:test";
 import { signExportToken } from "./domain/export-link.js";
 
-// index.ts calls createOAuthRouter() at module scope, and that throws when the
-// OAuth env is unset (src/oauth.ts). Bun auto-loads .env, so a static import
-// here passes on a dev machine and fails on CI, which has no .env — that is
-// exactly how this file first went red on Linux while green on macOS.
+// Modules index.ts loads read the OAuth env. Bun auto-loads .env, so a static
+// import here passes on a dev machine and fails on CI, which has no .env.
 //
 // The defaults have to be set BEFORE index.js is evaluated, and a static import
 // would hoist above these lines, so the import is dynamic. Same values as
@@ -26,7 +24,7 @@ const { app, setShuttingDownForTest } = await import("./index.js");
 // because the boot block is guarded on import.meta.main.
 //
 // Every assertion below is about ORDER. If someone later moves the gate under
-// app.route("/", createOAuthRouter()) or under the /mcp chain, the responses
+// the OAuth hand-off to the api (/authorize) or under the /mcp chain, the responses
 // change from 503 to 401/200 and these fail.
 
 afterEach(() => {
@@ -80,7 +78,7 @@ describe("the shutdown gate", () => {
         expect(body.error?.message).toContain("shutting down");
     });
 
-    test("runs before the OAuth router", async () => {
+    test("runs before the OAuth hand-off", async () => {
         setShuttingDownForTest(true);
         for (const path of ["/", "/authorize"]) {
             const r = await app.request(`http://x${path}`);
@@ -296,15 +294,26 @@ describe("export download access log", () => {
 
 describe("the public share page", () => {
     test("is mounted ahead of sign-in: no cookie needed, no redirect, no session Set-Cookie", async () => {
-        // A malformed token is refused before the database is asked, so this
-        // drives the real chain without one. The cookie is a toast flash and
-        // a stale site session: neither may be read, cleared or redirected.
+        // The api refuses the token (its share view is the one 404), so this
+        // drives the real chain without a database. The cookie is a toast
+        // flash and a stale site session: neither may be read, sent to the
+        // api, cleared or redirected.
+        const { fakeApi, problem } = await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        fakeApi.on("GET", "/api/v1/recipes/share-views/{token}", () =>
+            problem(404, "not_found"),
+        );
         const r = await app.request("http://x/s/not-a-token", {
             headers: {
                 cookie: "foodable_site=v1.nobody.9999999999.sig; foodable_toast=x",
             },
             redirect: "manual",
         });
+        const asked = fakeApi.calls.find((call) =>
+            call.path.startsWith("/api/v1/recipes/share-views/"),
+        );
+        fakeApi.reset();
+        expect(asked?.raw.headers.get("cookie")).toBeNull();
         expect(r.status).toBe(404);
         expect(await r.text()).toBe("Not found");
         expect(r.headers.get("set-cookie")).toBeNull();
@@ -312,5 +321,32 @@ describe("the public share page", () => {
         expect(r.headers.get("referrer-policy")).toBe("no-referrer");
         expect(r.headers.get("cache-control")).toBe("no-store");
         expect(r.headers.get("x-frame-options")).toBe("DENY");
+    });
+});
+
+describe("sign out", () => {
+    test("one GET /logout ends the api session and clears a leftover nm_site too", async () => {
+        const { fakeApi, testSessionCookie } =
+            await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        const userId = "00000000-0000-4000-8000-000000000015";
+        const cookie = `${testSessionCookie(userId)}; nm_site=v1.leftover-from-the-bun-server`;
+        const res = await app.request("/logout", { headers: { cookie } });
+        expect(res.status).toBe(302);
+        expect(res.headers.get("location")).toBe("/");
+        // The api saw both cookies, so it could revoke the one and clear the other.
+        const call = fakeApi.calls.find(
+            (c) => c.method === "POST" && c.path === "/auth/logout",
+        );
+        expect(call?.raw.headers.get("cookie")).toBe(cookie);
+        // Both clearing lines reach the browser.
+        const cleared = res.headers
+            .getSetCookie()
+            .map((line) => [line.split("=")[0], line.includes("Max-Age=0")]);
+        expect(cleared.sort()).toEqual([
+            ["nm_session", true],
+            ["nm_site", true],
+        ]);
+        fakeApi.reset();
     });
 });

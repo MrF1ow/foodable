@@ -133,9 +133,11 @@ class HouseholdCreated(BaseModel):
 
 
 class HouseholdSettings(HouseholdConfig):
-    """The config with the household's location (the weather and season line)."""
+    """The config with the household's location (the weather and season line),
+    and whether its clock is UTC only because no zone is set anywhere."""
 
     location: str | None
+    timezone_defaulted: bool
 
 
 def _storable(value: object, json_text: bool) -> None:

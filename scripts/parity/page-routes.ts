@@ -554,6 +554,8 @@ export const PAGE_ROUTES: PageRoute[] = [
     // every other route is asked for with no cookie too, and
     // tests/parity/signed-out.json says what it answered.
     { pattern: "/", viewers: [...SIGNED_IN, "anon"] },
+    // The web's sign-in page (P15): the api keeps the pending sign-in.
+    { pattern: "/login", viewers: [...SIGNED_IN, "anon"] },
     { pattern: "/nutrition" },
     { pattern: "/trends" },
     { pattern: "/notifications" },
@@ -600,6 +602,7 @@ export const PAGE_ROUTES: PageRoute[] = [
     { pattern: "/settings/ai-connections" },
     { pattern: "/settings/display" },
     { pattern: "/settings/export" },
+    { pattern: "/settings/flags" },
     { pattern: "/settings/goals" },
     { pattern: "/settings/help" },
     { pattern: "/settings/household" },
@@ -654,12 +657,6 @@ export const NOT_PAGES: { pattern: string; why: string }[] = [
     { pattern: "/*", why: "middleware for every request" },
     { pattern: "/s", why: "share-link rate limit (middleware)" },
     { pattern: "/s/*", why: "share-link rate limit (middleware)" },
-    {
-        pattern: "/register",
-        why: "OAuth POST endpoint; recorded in goldens/oauth/discovery.json",
-    },
-    { pattern: "/approve", why: "OAuth sign-in POST (not a GET page)" },
-    { pattern: "/token", why: "OAuth token POST (not a GET page)" },
     { pattern: "/mcp", why: "the MCP endpoint, recorded with the tools" },
     // JSON, not pages: the discovery documents are recorded with the tools
     // (goldens/oauth/discovery.json).

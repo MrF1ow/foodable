@@ -475,6 +475,17 @@ async def _owner_timezone(actor: Actor, household_id: str) -> str | None:
     return profile.timezone_of(await profile.get_profile(actor, str(owner["user_id"])))
 
 
+async def timezone_defaulted(
+    actor: Actor, household_id: str, stored: str | None
+) -> bool:
+    """Neither the household nor its owner has a valid zone, so its clock is UTC
+    by default (Settings > Household says so)."""
+    if stored is not None and validate_tz(stored):
+        return False
+    owner = await _owner_timezone(actor, household_id)
+    return not (owner is not None and validate_tz(owner))
+
+
 async def _wire(
     actor: Actor, household_id: str, config: Mapping[str, Any], plurals: bool
 ) -> dict[str, Any]:

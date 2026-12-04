@@ -14,7 +14,7 @@ import { setSqlForTests } from "../../db/sql.js";
 import { dateInTz } from "../../domain/tz.js";
 import { mealWriteFromItems } from "../../meal-write.js";
 import { nutritionRoutes } from "./nutrition.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 
 const SESSION = "01234567890123456789012345678901";
 process.env.SESSION_SECRET ||= SESSION;
@@ -96,7 +96,7 @@ describeDb(pgAvailable !== null, "today again db", (getCtx) => {
     hono.route("/", nutritionRoutes);
 
     function cookie(uid: string): string {
-        return `${SITE_COOKIE}=${mintSiteSession(uid)}`;
+        return testSessionCookie(uid);
     }
 
     test("again logs a copy with the same items when flag on", async () => {

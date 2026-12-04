@@ -9,6 +9,9 @@ import type { components, paths } from "./schema.d.ts";
 /** The body of every error answer: RFC 9457 problem+json plus our stable `code`. */
 export type ApiProblem = components["schemas"]["Problem"];
 
+/** Every response and request body the api names, by schema name. */
+export type ApiSchemas = components["schemas"];
+
 /** One of the codes in the api's registry (`core/errors.py`). */
 export type ApiErrorCode = components["schemas"]["Code"];
 
@@ -25,6 +28,13 @@ export type ApiClientOptions = {
      * peer on a private network, so per-IP limits key on the visitor, not on the web.
      */
     clientIp?: string | undefined;
+    /**
+     * Whether the visitor reached the deploy over https, as the web saw it. Sent
+     * as `X-Foodable-Client-Proto`, which the api trusts from the same peers as
+     * `X-Foodable-Client-IP`, so a cookie it sets back through the web keeps
+     * `Secure` exactly when the visitor's request was https.
+     */
+    clientProto?: "https" | "http" | undefined;
     /** Replaces the global `fetch`; tests pass a fake. */
     fetch?: typeof globalThis.fetch | undefined;
 };
@@ -35,6 +45,9 @@ export function createApiClient(options: ApiClientOptions): Client<paths> {
     if (options.cookie) headers["cookie"] = options.cookie;
     if (options.requestId) headers["x-request-id"] = options.requestId;
     if (options.clientIp) headers["x-foodable-client-ip"] = options.clientIp;
+    if (options.clientProto) {
+        headers["x-foodable-client-proto"] = options.clientProto;
+    }
     return createClient<paths>({
         baseUrl: options.baseUrl,
         headers,

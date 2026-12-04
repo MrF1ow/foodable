@@ -129,3 +129,64 @@ async def test_a_nul_in_the_goal_name_or_note_is_invalid_input(
     assert seeded.rows("select goal_name, goal_note from public.nutrition_goals") == [
         (None, None)
     ]
+
+
+DAYS = f"{PATH}/days"
+
+
+def _override(real: RealDb, user_id: str, date: str, kcal: int) -> None:
+    real.execute(
+        "insert into public.nutrition_goal_days "
+        "(id, household_id, user_id, date, daily_calories) "
+        "select gen_random_uuid(), household_id, %s, %s::date, %s "
+        "from public.household_members "
+        "where user_id = %s",
+        (user_id, date, kcal, user_id),
+    )
+
+
+async def test_days_lists_the_persons_own_overrides_oldest_first(
+    seeded: RealDb,
+) -> None:
+    _override(seeded, OWNER_ID, "2026-12-09", 1900)
+    _override(seeded, OWNER_ID, "2026-12-08", 1800)
+    _override(seeded, MEMBER_ID, "2026-12-08", 1700)
+    res = await call(seeded, OWNER_ID, "GET", DAYS)
+    assert res.status_code == 200, res.text
+    days = res.json()
+    assert [(d["date"], d["daily_calories"]) for d in days] == [
+        ("2026-12-08", 1800),
+        ("2026-12-09", 1900),
+    ]
+    assert days[0]["daily_protein_g"] is None
+
+
+async def test_clearing_a_day_removes_only_the_callers_override(
+    seeded: RealDb,
+) -> None:
+    _override(seeded, OWNER_ID, "2026-12-08", 1800)
+    _override(seeded, MEMBER_ID, "2026-12-08", 1700)
+    res = await call(seeded, OWNER_ID, "DELETE", f"{DAYS}/2026-12-08")
+    assert res.status_code == 204, res.text
+    assert (await call(seeded, OWNER_ID, "GET", DAYS)).json() == []
+    assert len((await call(seeded, MEMBER_ID, "GET", DAYS)).json()) == 1
+    bad = await call(seeded, OWNER_ID, "DELETE", f"{DAYS}/2026-13-40")
+    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_input")
+
+
+async def test_clear_all_drops_every_target_and_day_but_keeps_others(
+    seeded: RealDb,
+) -> None:
+    await call(
+        seeded, OWNER_ID, "PATCH", PATH, {"daily_calories": 2100, "goal_name": "Cut"}
+    )
+    await call(seeded, MEMBER_ID, "PATCH", PATH, {"daily_calories": 1900})
+    _override(seeded, OWNER_ID, "2026-12-08", 1800)
+    res = await call(seeded, OWNER_ID, "DELETE", PATH)
+    assert res.status_code == 204, res.text
+    goals = (await call(seeded, OWNER_ID, "GET", PATH)).json()["goals"]
+    assert goals is not None
+    assert all(value is None for value in goals.values())
+    assert (await call(seeded, OWNER_ID, "GET", DAYS)).json() == []
+    theirs = (await call(seeded, MEMBER_ID, "GET", PATH)).json()["goals"]
+    assert theirs["daily_calories"] == 1900

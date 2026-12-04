@@ -1043,6 +1043,10 @@
                         "title": "Scopes",
                         "type": "array"
                     },
+                    "set_by_environment": {
+                        "title": "Set By Environment",
+                        "type": "boolean"
+                    },
                     "unit": {
                         "enum": ["user", "household"],
                         "title": "Unit",
@@ -1088,6 +1092,7 @@
                     "fallback",
                     "value",
                     "is_set",
+                    "set_by_environment",
                     "updated_at",
                     "updated_by"
                 ],
@@ -2318,6 +2323,128 @@
                 "title": "FridgeLocationOut",
                 "type": "object"
             },
+            "GoalDay": {
+                "description": "One day's override of the standing targets (null keeps the standing one).",
+                "properties": {
+                    "daily_alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Alcohol G"
+                    },
+                    "daily_caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Caffeine Mg"
+                    },
+                    "daily_calories": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Calories"
+                    },
+                    "daily_carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Carbs G"
+                    },
+                    "daily_fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Fat G"
+                    },
+                    "daily_fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Fiber G"
+                    },
+                    "daily_protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Protein G"
+                    },
+                    "daily_sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Sugar G"
+                    },
+                    "daily_water_ml": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Daily Water Ml"
+                    },
+                    "date": {
+                        "title": "Date",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "date",
+                    "daily_calories",
+                    "daily_protein_g",
+                    "daily_carbs_g",
+                    "daily_fat_g",
+                    "daily_fiber_g",
+                    "daily_sugar_g",
+                    "daily_alcohol_g",
+                    "daily_caffeine_mg",
+                    "daily_water_ml"
+                ],
+                "title": "GoalDay",
+                "type": "object"
+            },
             "Goals": {
                 "description": "A person's standing daily goals: calories, macros and water are targets to\nreach; sugar, alcohol and caffeine limits to stay under (0 is a real limit).\nNull is not set.",
                 "properties": {
@@ -2994,7 +3121,7 @@
                 "type": "object"
             },
             "HouseholdSettings": {
-                "description": "The config with the household's location (the weather and season line).",
+                "description": "The config with the household's location (the weather and season line),\nand whether its clock is UTC only because no zone is set anywhere.",
                 "properties": {
                     "effective_timezone": {
                         "title": "Effective Timezone",
@@ -3062,6 +3189,10 @@
                             }
                         ],
                         "title": "Timezone"
+                    },
+                    "timezone_defaulted": {
+                        "title": "Timezone Defaulted",
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -3075,7 +3206,8 @@
                     "restock_time",
                     "restock_last_run_on",
                     "plurals_same_food",
-                    "location"
+                    "location",
+                    "timezone_defaulted"
                 ],
                 "title": "HouseholdSettings",
                 "type": "object"
@@ -3792,9 +3924,13 @@
                     "id": {
                         "title": "Id",
                         "type": "string"
+                    },
+                    "signup_policy": {
+                        "$ref": "#/components/schemas/SignupPolicy",
+                        "description": "FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite"
                     }
                 },
-                "required": ["id"],
+                "required": ["id", "signup_policy"],
                 "title": "LoginSessionCreated",
                 "type": "object"
             },
@@ -3837,9 +3973,19 @@
                             }
                         ],
                         "title": "Redirect Host"
+                    },
+                    "signup_policy": {
+                        "$ref": "#/components/schemas/SignupPolicy",
+                        "description": "FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite"
                     }
                 },
-                "required": ["purpose", "client_name", "redirect_host", "next"],
+                "required": [
+                    "purpose",
+                    "client_name",
+                    "redirect_host",
+                    "next",
+                    "signup_policy"
+                ],
                 "title": "LoginSessionView",
                 "type": "object"
             },
@@ -3972,6 +4118,14 @@
             },
             "MeFlags": {
                 "properties": {
+                    "api": {
+                        "additionalProperties": {
+                            "type": "boolean"
+                        },
+                        "description": "The api-scope flags for the viewer's household, for the web's areas still served from its TypeScript stores (P15-P18), so the owner's Settings > Flags switch rules them too; leaves once they move",
+                        "title": "Api",
+                        "type": "object"
+                    },
                     "ui": {
                         "additionalProperties": {
                             "type": "boolean"
@@ -3980,7 +4134,7 @@
                         "type": "object"
                     }
                 },
-                "required": ["ui"],
+                "required": ["ui", "api"],
                 "title": "MeFlags",
                 "type": "object"
             },
@@ -5412,6 +5566,18 @@
                 },
                 "required": ["kind", "id"],
                 "title": "NotificationSubject",
+                "type": "object"
+            },
+            "NutrientHidden": {
+                "description": "Whether one nutrient is hidden from the person's totals and goals.",
+                "properties": {
+                    "hidden": {
+                        "title": "Hidden",
+                        "type": "boolean"
+                    }
+                },
+                "required": ["hidden"],
+                "title": "NutrientHidden",
                 "type": "object"
             },
             "NutritionSummary": {
@@ -7613,6 +7779,218 @@
                 "title": "ScoredProduct",
                 "type": "object"
             },
+            "SettingsAiConnectionsPage": {
+                "properties": {
+                    "actions": {
+                        "$ref": "#/components/schemas/AgentActionList"
+                    },
+                    "connections": {
+                        "$ref": "#/components/schemas/AiConnectionList"
+                    },
+                    "members": {
+                        "$ref": "#/components/schemas/MemberDirectory"
+                    },
+                    "permissions": {
+                        "$ref": "#/components/schemas/AgentPermissions"
+                    },
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    }
+                },
+                "required": [
+                    "profile",
+                    "connections",
+                    "permissions",
+                    "actions",
+                    "members"
+                ],
+                "title": "SettingsAiConnectionsPage",
+                "type": "object"
+            },
+            "SettingsAiConnectionsView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SettingsAiConnectionsPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "SettingsAiConnectionsView",
+                "type": "object"
+            },
+            "SettingsGoalsPage": {
+                "properties": {
+                    "days": {
+                        "items": {
+                            "$ref": "#/components/schemas/GoalDay"
+                        },
+                        "title": "Days",
+                        "type": "array"
+                    },
+                    "goals": {
+                        "$ref": "#/components/schemas/GoalsView"
+                    },
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    }
+                },
+                "required": ["profile", "goals", "days"],
+                "title": "SettingsGoalsPage",
+                "type": "object"
+            },
+            "SettingsGoalsView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SettingsGoalsPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "SettingsGoalsView",
+                "type": "object"
+            },
+            "SettingsHouseholdInvitesPage": {
+                "properties": {
+                    "invites": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/InviteList"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "settings": {
+                        "$ref": "#/components/schemas/HouseholdSettings"
+                    }
+                },
+                "required": ["profile", "settings", "invites"],
+                "title": "SettingsHouseholdInvitesPage",
+                "type": "object"
+            },
+            "SettingsHouseholdInvitesView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SettingsHouseholdInvitesPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "SettingsHouseholdInvitesView",
+                "type": "object"
+            },
+            "SettingsHouseholdPage": {
+                "properties": {
+                    "members": {
+                        "$ref": "#/components/schemas/MemberDirectory"
+                    },
+                    "place_count": {
+                        "title": "Place Count",
+                        "type": "integer"
+                    },
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "settings": {
+                        "$ref": "#/components/schemas/HouseholdSettings"
+                    },
+                    "store_count": {
+                        "title": "Store Count",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "profile",
+                    "settings",
+                    "members",
+                    "store_count",
+                    "place_count"
+                ],
+                "title": "SettingsHouseholdPage",
+                "type": "object"
+            },
+            "SettingsHouseholdView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SettingsHouseholdPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "SettingsHouseholdView",
+                "type": "object"
+            },
+            "SettingsPage": {
+                "properties": {
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    }
+                },
+                "required": ["profile"],
+                "title": "SettingsPage",
+                "type": "object"
+            },
+            "SettingsView": {
+                "description": "Settings home, Account, Time zone, Units, Nutrients, Help, Flags and the\nhousehold pages' shell.",
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SettingsPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "SettingsView",
+                "type": "object"
+            },
             "ShareDocumentFoodOut": {
                 "description": "A food's nutrition per 100 g (per 100 ml when ``nutrition_basis`` says\n``100ml``; the key is left out otherwise) and its unit factors; null is unknown.",
                 "properties": {
@@ -8354,6 +8732,10 @@
                 "title": "SignUpForm",
                 "type": "object"
             },
+            "SignupPolicy": {
+                "enum": ["closed", "invite", "open"],
+                "type": "string"
+            },
             "Slot": {
                 "enum": ["breakfast", "lunch", "dinner", "snack"],
                 "type": "string"
@@ -8669,6 +9051,35 @@
                 "title": "Undone",
                 "type": "object"
             },
+            "UsualAmountIn": {
+                "description": "How much is usually bought; both blank clears it.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    }
+                },
+                "title": "UsualAmountIn",
+                "type": "object"
+            },
             "UsualList": {
                 "description": "Every usual with its products and whether it is due (``list_usuals``).",
                 "properties": {
@@ -8694,7 +9105,7 @@
                 "type": "object"
             },
             "UsualProductSet": {
-                "description": "The product to make the food's usual; ``null`` clears it. An id that is not\na uuid is refused here (422), never sent to Postgres.",
+                "description": "The product to make the food's usual; ``null`` clears it. An id that is not\na uuid is refused here (422), never sent to Postgres. The Usuals edit sheet\nsends the usual store, amount and \"Add when it runs low\" with it, saved in\nthe same transaction; a key left out keeps its value, ``null`` clears it.",
                 "properties": {
                     "product_id": {
                         "anyOf": [
@@ -8707,6 +9118,38 @@
                             }
                         ],
                         "title": "Product Id"
+                    },
+                    "restock_when_low": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Restock When Low"
+                    },
+                    "usual_amount": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/UsualAmountIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "usual_store_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Usual Store Id"
                     }
                 },
                 "required": ["product_id"],
@@ -10205,6 +10648,36 @@
             }
         },
         "/api/v1/goals/daily-goals/me": {
+            "delete": {
+                "operationId": "goals_clear_daily_goals",
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "Clear the signed-in person's goals: every target, name, note and day",
+                "tags": ["goals"]
+            },
             "get": {
                 "operationId": "goals_get_daily_goals",
                 "parameters": [
@@ -10325,6 +10798,102 @@
                     }
                 },
                 "summary": "Change the signed-in person's standing goals",
+                "tags": ["goals"]
+            }
+        },
+        "/api/v1/goals/daily-goals/me/days": {
+            "get": {
+                "operationId": "goals_list_goal_days",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/GoalDay"
+                                    },
+                                    "title": "Response Goals List Goal Days",
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "The signed-in person's per-day goal overrides, oldest first",
+                "tags": ["goals"]
+            }
+        },
+        "/api/v1/goals/daily-goals/me/days/{date}": {
+            "delete": {
+                "operationId": "goals_clear_goal_day",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "date",
+                        "required": true,
+                        "schema": {
+                            "title": "Date",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Remove the signed-in person's override on one day",
                 "tags": ["goals"]
             }
         },
@@ -13996,6 +14565,67 @@
                 "tags": ["profile"]
             }
         },
+        "/api/v1/profile/profiles/me/hidden-nutrients/{nutrient}": {
+            "put": {
+                "operationId": "profile_set_hidden_nutrient",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "nutrient",
+                        "required": true,
+                        "schema": {
+                            "enum": ["fiber", "sugar", "caffeine"],
+                            "title": "Nutrient",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NutrientHidden"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Hide or show one nutrient for the signed-in person",
+                "tags": ["profile"]
+            }
+        },
         "/api/v1/recipes/imports/shared": {
             "post": {
                 "operationId": "recipes_import_shared",
@@ -16874,6 +17504,151 @@
                 "tags": ["settings"]
             }
         },
+        "/api/v1/views/settings": {
+            "get": {
+                "operationId": "views_get_settings",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Settings home: the viewer and their settings",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/settings/ai-connections": {
+            "get": {
+                "operationId": "views_get_settings_ai_connections",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsAiConnectionsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Settings > AI connections: the viewer, their apps, switches and changes",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/settings/goals": {
+            "get": {
+                "operationId": "views_get_settings_goals",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsGoalsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Settings > Goals: the viewer, their settings, goals and day overrides",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/settings/household": {
+            "get": {
+                "operationId": "views_get_settings_household",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsHouseholdView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Settings > Household: the viewer, the household, its members and counts",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/settings/household/invites": {
+            "get": {
+                "operationId": "views_get_settings_household_invites",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsHouseholdInvitesView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Settings > Household > Invites: the viewer, the household and its invites",
+                "tags": ["views"]
+            }
+        },
         "/api/v1/water/entries": {
             "get": {
                 "operationId": "water_list_entries",
@@ -17596,16 +18371,6 @@
                             }
                         },
                         "description": "The request is not valid"
-                    },
-                    "429": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "Too many requests, retry shortly"
                     }
                 },
                 "summary": "Start a site sign-in that returns to a safe path",

@@ -5,7 +5,7 @@ import { describeDb } from "../../db/testing/pg.js";
 import { seedHousehold, seedMember } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { HELP_GLOSSARY_IDS } from "../pages/v2/settings-help.js";
 import { settingsRoutes } from "./settings.js";
 
@@ -19,9 +19,7 @@ app.route("/", settingsRoutes);
 
 function get(userId: string | null, path: string) {
     return app.request(`http://test${path}`, {
-        headers: userId
-            ? { cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}` }
-            : {},
+        headers: userId ? { cookie: testSessionCookie(userId) } : {},
     });
 }
 

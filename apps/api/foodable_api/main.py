@@ -19,11 +19,12 @@ from fastmcp.server.http import RequestContextMiddleware
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.middleware import Middleware
 
-from foodable_api.core import db, food_source, person_removal
+from foodable_api.core import db, flags, food_source, person_removal
 from foodable_api.core.auth.bearer import McpAuthGate, bearer_viewer
 from foodable_api.core.auth.routes import FORM_BODY_MODELS
 from foodable_api.core.auth.routes import router as auth_router
-from foodable_api.core.clock import assert_parity_seams_allowed
+from foodable_api.core.auth.viewer import SessionCookieMiddleware
+from foodable_api.core.clock import assert_parity_seams_allowed, parity_run
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import install_error_handlers, install_problem_schema
 from foodable_api.core.health import router as health_router
@@ -34,6 +35,7 @@ from foodable_api.core.http import (
 )
 from foodable_api.core.jobs import CORE_JOBS, Scheduler
 from foodable_api.core.mcp import ViewerResolver, build_mcp
+from foodable_api.domains.views.routes import router as views_router
 from foodable_api.registry import DOMAINS, Domain
 from foodable_api.version import repo_root
 
@@ -57,6 +59,10 @@ def create_app(
     domains = DOMAINS if domains is None else domains
     # Open Food Facts asks every client for a User-Agent that names it.
     food_source.configure(settings.off_user_agent)
+    # FOODABLE_FLAGS overlays flag values on a local stack, as on the Bun app.
+    flags.configure_overlay(
+        flags.env_overlay(settings.foodable_flags, settings.railway_token)
+    )
     # A person leaves through every domain the app was built with, in their order.
     person_removal.install(
         [
@@ -72,7 +78,11 @@ def create_app(
         pools = await db.Pools.open(settings.database_url, settings.database_app_url)
         db.install(pools)
         app.state.pools = pools
-        jobs = [*CORE_JOBS, *(job for domain in domains for job in domain.jobs)]
+        jobs = (
+            []
+            if parity_run()
+            else [*CORE_JOBS, *(job for domain in domains for job in domain.jobs)]
+        )
         scheduler = Scheduler(jobs, settings.database_url)
         app.state.scheduler = scheduler
         scheduler.start()
@@ -103,6 +113,7 @@ def create_app(
                 if viewer_resolver is None
                 else []
             ),
+            Middleware(SessionCookieMiddleware, settings=settings),
             Middleware(McpBodyTextMiddleware),
             Middleware(RequestContextMiddleware),
         ],
@@ -129,5 +140,8 @@ def create_app(
     for domain in domains:
         if domain.router is not None:
             app.include_router(domain.router)
+    # The composite page reads (I8) answer from the domains' routes; P15 includes
+    # them here, beside the domains, until the registry lists them.
+    app.include_router(views_router)
     app.router.routes.extend(mcp_app.routes)
     return app

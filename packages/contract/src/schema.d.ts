@@ -207,11 +207,46 @@ export interface paths {
         get: operations["goals_get_daily_goals"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Clear the signed-in person's goals: every target, name, note and day */
+        delete: operations["goals_clear_daily_goals"];
         options?: never;
         head?: never;
         /** Change the signed-in person's standing goals */
         patch: operations["goals_update_daily_goals"];
+        trace?: never;
+    };
+    "/api/v1/goals/daily-goals/me/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in person's per-day goal overrides, oldest first */
+        get: operations["goals_list_goal_days"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/daily-goals/me/days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove the signed-in person's override on one day */
+        delete: operations["goals_clear_goal_day"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/household": {
@@ -953,6 +988,23 @@ export interface paths {
         patch: operations["profile_update_profile"];
         trace?: never;
     };
+    "/api/v1/profile/profiles/me/hidden-nutrients/{nutrient}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Hide or show one nutrient for the signed-in person */
+        put: operations["profile_set_hidden_nutrient"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes/imports/shared": {
         parameters: {
             query?: never;
@@ -1524,6 +1576,91 @@ export interface paths {
         get?: never;
         /** Turn one kind of notification on or off for the signed-in person */
         put: operations["settings_update_notification_setting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings home: the viewer and their settings */
+        get: operations["views_get_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/settings/ai-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings > AI connections: the viewer, their apps, switches and changes */
+        get: operations["views_get_settings_ai_connections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/settings/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings > Goals: the viewer, their settings, goals and day overrides */
+        get: operations["views_get_settings_goals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/settings/household": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings > Household: the viewer, the household, its members and counts */
+        get: operations["views_get_settings_household"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/settings/household/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings > Household > Invites: the viewer, the household and its invites */
+        get: operations["views_get_settings_household_invites"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2120,6 +2257,8 @@ export interface components {
             name: string;
             /** Scopes */
             scopes: ("ui" | "api")[];
+            /** Set By Environment */
+            set_by_environment: boolean;
             /**
              * Unit
              * @enum {string}
@@ -2471,6 +2610,32 @@ export interface components {
             sort_order: number;
         };
         /**
+         * GoalDay
+         * @description One day's override of the standing targets (null keeps the standing one).
+         */
+        GoalDay: {
+            /** Daily Alcohol G */
+            daily_alcohol_g: number | null;
+            /** Daily Caffeine Mg */
+            daily_caffeine_mg: number | null;
+            /** Daily Calories */
+            daily_calories: number | null;
+            /** Daily Carbs G */
+            daily_carbs_g: number | null;
+            /** Daily Fat G */
+            daily_fat_g: number | null;
+            /** Daily Fiber G */
+            daily_fiber_g: number | null;
+            /** Daily Protein G */
+            daily_protein_g: number | null;
+            /** Daily Sugar G */
+            daily_sugar_g: number | null;
+            /** Daily Water Ml */
+            daily_water_ml: number | null;
+            /** Date */
+            date: string;
+        };
+        /**
          * Goals
          * @description A person's standing daily goals: calories, macros and water are targets to
          *     reach; sugar, alcohol and caffeine limits to stay under (0 is a real limit).
@@ -2659,7 +2824,8 @@ export interface components {
         };
         /**
          * HouseholdSettings
-         * @description The config with the household's location (the weather and season line).
+         * @description The config with the household's location (the weather and season line),
+         *     and whether its clock is UTC only because no zone is set anywhere.
          */
         HouseholdSettings: {
             /** Effective Timezone */
@@ -2683,6 +2849,8 @@ export interface components {
             restock_weekday: number;
             /** Timezone */
             timezone: string | null;
+            /** Timezone Defaulted */
+            timezone_defaulted: boolean;
         };
         /**
          * HouseholdSettingsUpdate
@@ -2907,6 +3075,8 @@ export interface components {
         LoginSessionCreated: {
             /** Id */
             id: string;
+            /** @description FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite */
+            signup_policy: components["schemas"]["SignupPolicy"];
         };
         /** LoginSessionView */
         LoginSessionView: {
@@ -2921,6 +3091,8 @@ export interface components {
             purpose: "site" | "oauth";
             /** Redirect Host */
             redirect_host: string | null;
+            /** @description FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite */
+            signup_policy: components["schemas"]["SignupPolicy"];
         };
         MacroG: number;
         /** @enum {string} */
@@ -2964,6 +3136,13 @@ export interface components {
         };
         /** MeFlags */
         MeFlags: {
+            /**
+             * Api
+             * @description The api-scope flags for the viewer's household, for the web's areas still served from its TypeScript stores (P15-P18), so the owner's Settings > Flags switch rules them too; leaves once they move
+             */
+            api: {
+                [key: string]: boolean;
+            };
             /** Ui */
             ui: {
                 [key: string]: boolean;
@@ -3386,6 +3565,14 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+        };
+        /**
+         * NutrientHidden
+         * @description Whether one nutrient is hidden from the person's totals and goals.
+         */
+        NutrientHidden: {
+            /** Hidden */
+            hidden: boolean;
         };
         /**
          * NutritionSummary
@@ -4087,6 +4274,70 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SettingsAiConnectionsPage */
+        SettingsAiConnectionsPage: {
+            actions: components["schemas"]["AgentActionList"];
+            connections: components["schemas"]["AiConnectionList"];
+            members: components["schemas"]["MemberDirectory"];
+            permissions: components["schemas"]["AgentPermissions"];
+            profile: components["schemas"]["ProfileOut"];
+        };
+        /** SettingsAiConnectionsView */
+        SettingsAiConnectionsView: {
+            page: components["schemas"]["SettingsAiConnectionsPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
+        /** SettingsGoalsPage */
+        SettingsGoalsPage: {
+            /** Days */
+            days: components["schemas"]["GoalDay"][];
+            goals: components["schemas"]["GoalsView"];
+            profile: components["schemas"]["ProfileOut"];
+        };
+        /** SettingsGoalsView */
+        SettingsGoalsView: {
+            page: components["schemas"]["SettingsGoalsPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
+        /** SettingsHouseholdInvitesPage */
+        SettingsHouseholdInvitesPage: {
+            invites: components["schemas"]["InviteList"] | null;
+            profile: components["schemas"]["ProfileOut"];
+            settings: components["schemas"]["HouseholdSettings"];
+        };
+        /** SettingsHouseholdInvitesView */
+        SettingsHouseholdInvitesView: {
+            page: components["schemas"]["SettingsHouseholdInvitesPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
+        /** SettingsHouseholdPage */
+        SettingsHouseholdPage: {
+            members: components["schemas"]["MemberDirectory"];
+            /** Place Count */
+            place_count: number;
+            profile: components["schemas"]["ProfileOut"];
+            settings: components["schemas"]["HouseholdSettings"];
+            /** Store Count */
+            store_count: number;
+        };
+        /** SettingsHouseholdView */
+        SettingsHouseholdView: {
+            page: components["schemas"]["SettingsHouseholdPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
+        /** SettingsPage */
+        SettingsPage: {
+            profile: components["schemas"]["ProfileOut"];
+        };
+        /**
+         * SettingsView
+         * @description Settings home, Account, Time zone, Units, Nutrients, Help, Flags and the
+         *     household pages' shell.
+         */
+        SettingsView: {
+            page: components["schemas"]["SettingsPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
         /**
          * ShareDocumentFoodOut
          * @description A food's nutrition per 100 g (per 100 ml when ``nutrition_basis`` says
@@ -4347,6 +4598,8 @@ export interface components {
             session_id: string | null;
         };
         /** @enum {string} */
+        SignupPolicy: "closed" | "invite" | "open";
+        /** @enum {string} */
         Slot: "breakfast" | "lunch" | "dinner" | "snack";
         /** SnoozeRequest */
         SnoozeRequest: {
@@ -4492,6 +4745,16 @@ export interface components {
             status: "undone";
         };
         /**
+         * UsualAmountIn
+         * @description How much is usually bought; both blank clears it.
+         */
+        UsualAmountIn: {
+            /** Amount */
+            amount?: number | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
          * UsualList
          * @description Every usual with its products and whether it is due (``list_usuals``).
          */
@@ -4508,11 +4771,18 @@ export interface components {
         /**
          * UsualProductSet
          * @description The product to make the food's usual; ``null`` clears it. An id that is not
-         *     a uuid is refused here (422), never sent to Postgres.
+         *     a uuid is refused here (422), never sent to Postgres. The Usuals edit sheet
+         *     sends the usual store, amount and "Add when it runs low" with it, saved in
+         *     the same transaction; a key left out keeps its value, ``null`` clears it.
          */
         UsualProductSet: {
             /** Product Id */
             product_id: string | null;
+            /** Restock When Low */
+            restock_when_low?: boolean | null;
+            usual_amount?: components["schemas"]["UsualAmountIn"] | null;
+            /** Usual Store Id */
+            usual_store_id?: string | null;
         };
         /** @enum {string} */
         VariantAction: "remove" | "amount" | "food" | "add";
@@ -5375,6 +5645,42 @@ export interface operations {
             };
         };
     };
+    goals_clear_daily_goals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     goals_update_daily_goals: {
         parameters: {
             query?: never;
@@ -5396,6 +5702,91 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GoalsView"];
                 };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    goals_list_goal_days: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalDay"][];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    goals_clear_goal_day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Sign in required */
             401: {
@@ -8413,6 +8804,50 @@ export interface operations {
             };
         };
     };
+    profile_set_hidden_nutrient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nutrient: "fiber" | "sugar" | "caffeine";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NutrientHidden"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     recipes_import_shared: {
         parameters: {
             query?: never;
@@ -10707,6 +11142,151 @@ export interface operations {
             };
         };
     };
+    views_get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_settings_ai_connections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsAiConnectionsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_settings_goals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsGoalsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_settings_household: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsHouseholdView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_settings_household_invites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsHouseholdInvitesView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     water_list_entries: {
         parameters: {
             query?: {
@@ -11209,15 +11789,6 @@ export interface operations {
             };
             /** @description The request is not valid */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Too many requests, retry shortly */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };

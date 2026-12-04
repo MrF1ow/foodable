@@ -6,7 +6,7 @@ import { setSqlForTests } from "../../db/sql.js";
 import { describeDb } from "../../db/testing/pg.js";
 import { seedHousehold, seedMember } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { settingsRoutes } from "./settings.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -18,7 +18,7 @@ const app = new Hono();
 app.route("/", settingsRoutes);
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 function postField(userId: string, field: string, value: string) {

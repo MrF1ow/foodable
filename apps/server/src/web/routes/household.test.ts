@@ -322,10 +322,10 @@ const { settingsRoutes } = await import("./settings.js");
 const { groceryRoutes } = await import("./grocery.js");
 const { fridgeRoutes } = await import("./fridge.js");
 const { foodsRoutes } = await import("./foods.js");
-const { mintSiteSession, SITE_COOKIE } = await import("../../site-session.js");
+const { testSessionCookie } = await import("../../test-support/fake-api.js");
 
 function cookieFor(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 function app() {

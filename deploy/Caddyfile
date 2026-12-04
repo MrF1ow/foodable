@@ -2,12 +2,12 @@
 #
 # The api serves /mcp, /api/v1, sign-in (/auth/*), OAuth registration and tokens
 # (/register, /token) and discovery (/.well-known/*; /mcp/.well-known/* rides on
-# /mcp/*) since P5, and the export downloads (/exports/*) since P13. Every other
-# path is the web's, including its own /api/foods/search, /api/log/search and
-# /api/log/meal/:id (only /api/v1/* goes to the api) and its sign-in form. A path
-# moves to the api in the phase that ports it, and not before: P15 adds /approve
-# and /authorize (the web's sign-in form still posts to /approve, and the web has
-# no /login page for the api's /authorize to send a person to).
+# /mcp/*) since P5, the export downloads (/exports/*) since P13, and since P15 the
+# OAuth consent (/authorize, which sends a person to the web's /login page) and
+# the sign-in form's post (/approve). Every other path is the web's, including
+# its /login page, its own /api/foods/search, /api/log/search and
+# /api/log/meal/:id (only /api/v1/* goes to the api). A path moves to the api in
+# the phase that ports it, and not before.
 # apps/api/tests/test_main.py fails when this file sends the api a path it has no
 # route for. No health path is routed: the platform checks the api and the web
 # directly.
@@ -38,7 +38,7 @@
 	@compressible not path /mcp /mcp/*
 	encode @compressible zstd gzip
 
-	@api path /mcp /mcp/* /api/v1/* /auth/* /register /token /.well-known/* /exports/*
+	@api path /mcp /mcp/* /api/v1/* /auth/* /register /token /authorize /approve /.well-known/* /exports/*
 	handle @api {
 		reverse_proxy {$API_UPSTREAM:api:8080} {
 			flush_interval -1
@@ -46,10 +46,12 @@
 			# the visitor Caddy worked out, never a header the visitor sent.
 			header_up X-Real-IP {client_ip}
 			# Only the web may name the visitor this way (it resolved the address
-			# itself, Q67); the api trusts it from a peer inside TRUSTED_PROXY_CIDRS
-			# (default: the private ranges), and Caddy is one, so a visitor's own copy
-			# never gets through.
+			# itself, Q67), or say they came over https (so a cookie the api sets
+			# back through the web keeps Secure); the api trusts both from a peer
+			# inside TRUSTED_PROXY_CIDRS (default: the private ranges), and Caddy is
+			# one, so a visitor's own copy never gets through.
 			header_up -X-Foodable-Client-IP
+			header_up -X-Foodable-Client-Proto
 		}
 	}
 

@@ -472,10 +472,10 @@ process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 process.env.OFF_USER_AGENT ||= "Foodable (test@example.com)";
 
 const { app } = await import("../../index.js");
-const { mintSiteSession, SITE_COOKIE } = await import("../../site-session.js");
+const { testSessionCookie } = await import("../../test-support/fake-api.js");
 
 function sessionCookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 const searchUrl = "http://x/api/log/search";

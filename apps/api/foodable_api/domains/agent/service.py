@@ -11,8 +11,8 @@ from foodable_api.core.permissions import can
 # How many changes Settings > AI connections lists (``AI_ACTIVITY_LIMIT``).
 ACTIVITY_LIMIT = 50
 
-# A refused undo, as the web's page answered it (``UNDO_REFUSED_STATUS``): an
-# unknown change is not found, every other refusal a conflict.
+# A refused undo, as Settings > AI connections answers it: an unknown change is
+# not found, every other refusal a conflict (the web relays the status).
 _REFUSED_CODE = {
     "not_found": Code.not_found,
     "already_undone": Code.conflict,

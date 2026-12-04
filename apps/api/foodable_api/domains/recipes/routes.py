@@ -649,7 +649,9 @@ async def delete_plan(
 
 
 async def _share_links_on(found: Viewer) -> None:
-    if not await feature_flags.is_enabled("mcp-share-links", _household(found)):
+    if not await feature_flags.is_enabled(
+        "mcp-share-links", _household(found), found.role
+    ):
         raise ApiError(Code.not_found)
 
 

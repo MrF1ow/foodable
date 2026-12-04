@@ -50,3 +50,25 @@ async def upsert_profile(
             ),
         )
         return await tx.one(query, values, "save profile")
+
+
+async def set_nutrient_hidden(
+    tx: Tx, user_id: str, nutrient: str, hidden: bool, updated_at: str
+) -> dict[str, Any]:
+    """Hide or show one nutrient in a single statement (``setNutrientHidden``), so
+    two switches posted at once both land."""
+    with failing_as("save profile"):
+        return await tx.one(
+            "with arg as (select %s::uuid as user_id, %s::boolean as hidden, "
+            "%s::text as n, %s::timestamptz as at) "
+            "insert into public.profiles (user_id, hidden_nutrients, updated_at) "
+            "select user_id, case when hidden then array[n] else '{}'::text[] end, "
+            "at from arg "
+            "on conflict (user_id) do update set hidden_nutrients = "
+            "case when (select hidden from arg) then array(select distinct x from "
+            "unnest(profiles.hidden_nutrients || (select n from arg)) as x order by x) "
+            "else array_remove(profiles.hidden_nutrients, (select n from arg)) end, "
+            "updated_at = (select at from arg) returning *",
+            (user_id, hidden, nutrient, updated_at),
+            "save profile",
+        )

@@ -116,6 +116,21 @@ class GoalsUpdate(BaseModel):
     goal_note: PostgresText | None = None
 
 
+class GoalDay(BaseModel):
+    """One day's override of the standing targets (null keeps the standing one)."""
+
+    date: str
+    daily_calories: float | None
+    daily_protein_g: float | None
+    daily_carbs_g: float | None
+    daily_fat_g: float | None
+    daily_fiber_g: float | None
+    daily_sugar_g: float | None
+    daily_alcohol_g: float | None
+    daily_caffeine_mg: float | None
+    daily_water_ml: float | None
+
+
 class GoalsView(BaseModel):
     """The standing goals (null before any are set), and those that apply on
     ``date`` (the day's override laid over them)."""

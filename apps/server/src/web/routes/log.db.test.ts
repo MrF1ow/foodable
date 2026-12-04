@@ -13,7 +13,7 @@ import { setSqlForTests } from "../../db/sql.js";
 import { mealWriteFromItems } from "../../meal-write.js";
 import { decodeToastFlash, TOAST_COOKIE } from "../components/toast.js";
 import { logRoutes } from "./log.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 
 const SESSION = "01234567890123456789012345678901";
 process.env.SESSION_SECRET ||= SESSION;
@@ -42,7 +42,7 @@ describeDb(pgAvailable !== null, "log copy-yesterday db", (getCtx) => {
     hono.route("/", logRoutes);
 
     function cookie(uid: string): string {
-        return `${SITE_COOKIE}=${mintSiteSession(uid)}`;
+        return testSessionCookie(uid);
     }
 
     async function seedFood(
@@ -346,7 +346,7 @@ describeDb(pgAvailable !== null, "log search recipes db", (getCtx) => {
 
     async function searchRecipes(q: string) {
         const res = await hono.request(`http://test/api/log/search?q=${q}`, {
-            headers: { cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}` },
+            headers: { cookie: testSessionCookie(userId) },
         });
         const body = (await res.json()) as {
             groups: {
@@ -364,7 +364,7 @@ describeDb(pgAvailable !== null, "log search recipes db", (getCtx) => {
         const post = await hono.request("http://test/log", {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
                 origin: "http://test",
             },

@@ -9,7 +9,7 @@ import {
 } from "../../db/testing/fixtures.js";
 import { findPgBin } from "../../db/testing/pg-temp.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { householdRoutes } from "./household.js";
 import { settingsRoutes } from "./settings.js";
 
@@ -23,7 +23,7 @@ app.route("/", settingsRoutes);
 app.route("/", householdRoutes);
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 function get(userId: string, path = "/settings/saved") {

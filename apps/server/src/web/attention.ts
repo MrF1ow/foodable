@@ -27,6 +27,7 @@ import { loadViewerFlags, type ViewerFlags } from "../viewer-flags.js";
 import type { ShellIdentity, ViewerChrome } from "./shell.js";
 import { validateTz } from "../domain/tz.js";
 import { resolveTheme } from "./shell.js";
+import { currentSiteViewer } from "./middleware.js";
 
 export type AppChromeBase = ViewerChrome & {
     flags: ViewerFlags;
@@ -311,6 +312,11 @@ export async function viewerChromeWithAttention(
 /** The viewer's flags. Pure (no query), so the Settings routes, which do not
  *  load notices, can ask for them without touching the database. */
 export function viewerFlagsFor(viewer: HouseholdMember): Promise<ViewerFlags> {
+    // A signed-in request: the flags the api evaluated for this person (Q17).
+    const site = currentSiteViewer();
+    if (site && site.userId === viewer.userId) {
+        return Promise.resolve(site.flags);
+    }
     return loadViewerFlags(
         buildFlagContext({
             auth: { kind: "user", userId: viewer.userId },

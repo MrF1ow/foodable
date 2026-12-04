@@ -209,7 +209,7 @@ describe("namingViolations", () => {
         for (const name of DOMAIN_NAMES) {
             expect(pathProblem(`${base}/${name}/service.py`), name).toBeNull();
         }
-        expect(DOMAIN_NAMES.length).toBe(14);
+        expect(DOMAIN_NAMES.length).toBe(15);
     });
 
     test("accepts kebab-case folders and files, dotted test names and the well-known files", () => {

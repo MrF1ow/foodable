@@ -79,6 +79,9 @@ class Settings:
     trusted_proxy_cidrs: str | None
     off_user_agent: str | None
     signup_policy: str | None
+    # The local flag overlay (core/flags.py), ignored while RAILWAY_TOKEN is set.
+    foodable_flags: str | None = None
+    railway_token: str | None = field(default=None, repr=False)
 
     def client_ip_config(self) -> ClientIpConfig:
         """How rate limits and bans find the visitor's address (validated at boot)."""
@@ -115,6 +118,8 @@ class Settings:
             trusted_proxy_cidrs=_text(env, "TRUSTED_PROXY_CIDRS"),
             off_user_agent=_text(env, "OFF_USER_AGENT"),
             signup_policy=_text(env, "FOODABLE_SIGNUP_POLICY"),
+            foodable_flags=_text(env, "FOODABLE_FLAGS"),
+            railway_token=_text(env, "RAILWAY_TOKEN"),
         )
         try:
             settings.client_ip_config()

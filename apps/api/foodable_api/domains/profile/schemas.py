@@ -57,6 +57,12 @@ class ProfileOut(BaseModel):
     theme: Literal["light", "dark"] | None
 
 
+class NutrientHidden(BaseModel):
+    """Whether one nutrient is hidden from the person's totals and goals."""
+
+    hidden: bool
+
+
 class ProfileUpdate(BaseModel):
     """The settings to change; a field left out is kept, ``null`` clears one that
     may be cleared."""

@@ -25,3 +25,8 @@ if (!existsSync(join(root, "public", "login.html"))) {
         );
     }
 }
+
+// The web asks the api who is signed in on every request; a test talks to the
+// in-memory fake (src/test-support/fake-api.ts) unless it starts the real api.
+const { installFakeApi } = await import("../src/test-support/fake-api.ts");
+installFakeApi();

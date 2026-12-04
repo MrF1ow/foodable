@@ -20,7 +20,6 @@ import {
     householdConfigFromRow,
     type HouseholdPreferences,
 } from "./household.js";
-import { runRestockCheck, startRestockRuns } from "./domain/restock.js";
 
 export type RestockRunnerIsEnabled = FlagCheck;
 
@@ -113,8 +112,4 @@ export function liveRestockCheckDeps() {
                 }
             }),
     };
-}
-
-export function bootRestockRuns(): void {
-    startRestockRuns(() => runRestockCheck(liveRestockCheckDeps()));
 }

@@ -8,7 +8,7 @@ import * as actualLoadersPlan from "../loaders-plan.js";
 import { buildWeekPlanView } from "../pages/v2/recipes-plan.js";
 import * as actualAttention from "../attention.js";
 import { nutritionRoutes } from "./nutrition.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { buildPreviewTodayView } from "../pages/v2/today.js";
 import {
     annotateWeekDays,
@@ -162,7 +162,7 @@ const hono = new Hono();
 hono.route("/", nutritionRoutes);
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describe("GET /", () => {

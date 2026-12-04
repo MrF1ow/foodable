@@ -7,7 +7,7 @@ import * as actualHousehold from "../../db/household.js";
 import * as actualNutrition from "../../db/nutrition.js";
 import * as actualProfiles from "../../db/profiles.js";
 import { nutritionRoutes } from "./nutrition.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { type MealInput } from "../../db/nutrition.js";
 
 const realHousehold = { ...actualHousehold };
@@ -107,7 +107,7 @@ const hono = new Hono();
 hono.route("/", nutritionRoutes);
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describe("today again route", () => {

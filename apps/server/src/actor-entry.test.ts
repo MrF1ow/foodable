@@ -20,7 +20,7 @@ import * as household from "./db/household.js";
 import * as profiles from "./db/profiles.js";
 import { authenticateBearer } from "./middleware.js";
 import { requireMember, requireSiteUser } from "./web/middleware.js";
-import { mintSiteSession, SITE_COOKIE } from "./site-session.js";
+import { testSessionCookie } from "./test-support/fake-api.js";
 import { handleMcp } from "./mcp/server.js";
 import {
     createMemoryFlags,
@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 function sessionCookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describe("site entry sets the actor", () => {

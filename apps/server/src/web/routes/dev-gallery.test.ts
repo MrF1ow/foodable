@@ -80,10 +80,10 @@ process.env.OAUTH_CLIENT_ID ||= "test-client-id";
 process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 
 const { app } = await import("../../index.js");
-const { mintSiteSession, SITE_COOKIE } = await import("../../site-session.js");
+const { testSessionCookie } = await import("../../test-support/fake-api.js");
 
 function sessionCookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 const galleryUrl = "http://x/dev/gallery-v2";

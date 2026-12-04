@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.flags import configure_overlay
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -58,9 +59,27 @@ async def test_the_owner_lists_every_flag_on_its_fallback(
         "fallback": False,
         "value": False,
         "is_set": False,
+        "set_by_environment": False,
         "updated_at": None,
         "updated_by": None,
     }
+
+
+async def test_me_carries_each_api_scope_switch_for_the_webs_ts_areas(
+    real_db: RealDb, app: Any
+) -> None:
+    """Council C301: the web's own paths (log search, link import) read the
+    owner's api-scope switches from ``/me``, on and off."""
+    token = await create_session(OWNER_ID, None, None)
+    names = ("off-lookups", "recipe-link-reader", "restock-runner")
+    async with served(app, real_db) as client:
+        client.cookies.set("nm_session", token)
+        for value in (False, True):
+            for name in names:
+                res = await client.put(f"/api/v1/flags/{name}", json={"value": value})
+                assert res.status_code == 200
+            api = (await client.get("/api/v1/me")).json()["flags"]["api"]
+            assert {n: api[n] for n in names} == dict.fromkeys(names, value)
 
 
 async def test_the_owner_switches_a_flag_and_the_viewer_sees_it_at_once(
@@ -154,3 +173,43 @@ async def test_one_households_owner_never_reaches_anothers_values(
         "select household_id::text, value::text from public.feature_flag_values "
         "order by household_id"
     ) == [(HOUSEHOLD_ID, "false"), (OTHER_HOUSEHOLD_ID, "true")]
+
+
+async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
+    real_db: RealDb,
+) -> None:
+    """Council C321: with ``FOODABLE_FLAGS`` deciding a flag, Settings > Flags lists
+    the value the app uses and says the environment set it; the owner's own row is
+    kept as it was, and a flag the overlay leaves alone reads as before."""
+    seed_household(real_db)
+    real_db.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'off-lookups', 'false')",
+        (HOUSEHOLD_ID,),
+    )
+    app: Any = auth_app(
+        real_db, FOODABLE_FLAGS="off-lookups:all,mcp-share-links:internal"
+    )
+    try:
+        res = await call(real_db, app, OWNER_ID, "GET", "/api/v1/flags")
+    finally:
+        configure_overlay({})
+    flags = {f["name"]: f for f in res.json()["flags"]}
+    seen = {
+        name: (f["value"], f["is_set"], f["set_by_environment"])
+        for name, f in flags.items()
+    }
+    assert seen == {
+        # the overlay's all beats the owner's Off, whose row stays
+        "off-lookups": (True, True, True),
+        # internal is on for the owner
+        "mcp-share-links": (True, False, True),
+        "recipe-link-reader": (True, False, False),
+        "barcode-camera": (True, False, False),
+        "restock-runner": (True, False, False),
+    }
+    rows = real_db.rows(
+        "select name, value from public.feature_flag_values where household_id = %s",
+        (HOUSEHOLD_ID,),
+    )
+    assert rows == [("off-lookups", False)]

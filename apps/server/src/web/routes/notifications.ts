@@ -8,12 +8,14 @@
  */
 import { now as clockNow } from "../../domain/clock.js";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { unwrap, webApi } from "../api.js";
 import { listHouseholdMembers } from "../../db/household.js";
 import { getProfile } from "../../db/profiles.js";
 import { householdClock } from "../../db/restock.js";
 import {
     NOTIFICATION_KINDS,
     isNotificationKind,
+    type NotificationKind,
 } from "../../domain/notification-kinds.js";
 import {
     NotificationActionError,
@@ -72,6 +74,44 @@ export type NotificationsRouteDeps = {
         viewer: HouseholdMember,
         prepared: NotificationsPrepared,
     ): Promise<AppChromeBase>;
+    /**
+     * The viewer's own choices for each kind (Settings › Notifications). The
+     * live routes read and save them through the api; without it they go
+     * through `notifications`' store.
+     */
+    prefs?: {
+        list(
+            c: Context,
+        ): Promise<readonly { kind: NotificationKind; enabled: boolean }[]>;
+        set(
+            c: Context,
+            kind: NotificationKind,
+            enabled: boolean,
+        ): Promise<void>;
+    };
+};
+
+/** Settings › Notifications through the api: the session's own choices. */
+export const apiNotificationPrefs: NonNullable<
+    NotificationsRouteDeps["prefs"]
+> = {
+    async list(c) {
+        const found = await unwrap(
+            webApi(c).GET("/api/v1/settings/notification-settings"),
+        );
+        return found.settings.map((s) => ({
+            kind: s.kind as NotificationKind,
+            enabled: s.enabled,
+        }));
+    },
+    async set(c, kind, enabled) {
+        await unwrap(
+            webApi(c).PUT("/api/v1/settings/notification-settings/{kind}", {
+                params: { path: { kind: kind as never } },
+                body: { enabled },
+            }),
+        );
+    },
 };
 
 /** The zone the inbox counts days in: the household's, the same clock that
@@ -107,6 +147,7 @@ function liveDeps(): NotificationsRouteDeps {
                 viewer,
                 prepared.notices,
             ),
+        prefs: apiNotificationPrefs,
     };
 }
 
@@ -230,10 +271,12 @@ export function createNotificationsRoutes(
     ) {
         const prepared = await deps.prepare(viewer);
         const [prefs, chrome] = await Promise.all([
-            deps.notifications.store.listPrefs(
-                viewer.householdId,
-                viewer.userId,
-            ),
+            deps.prefs
+                ? deps.prefs.list(c)
+                : deps.notifications.store.listPrefs(
+                      viewer.householdId,
+                      viewer.userId,
+                  ),
             deps.chrome(viewer, prepared),
         ]);
         return c.html(
@@ -362,6 +405,10 @@ export function createNotificationsRoutes(
                         "invalid",
                         "A preference is on or off.",
                     );
+                }
+                if (deps.prefs) {
+                    await deps.prefs.set(c, kind, enabled === "true");
+                    return;
                 }
                 await setPref(deps.notifications, {
                     householdId: viewer.householdId,

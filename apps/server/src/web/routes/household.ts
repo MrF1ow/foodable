@@ -2,14 +2,26 @@ import { Hono, type Context } from "hono";
 
 import {
     listAllRefusalHosts,
-    renderHouseholdMemberRoute,
-    renderHouseholdReadersRoute,
     renderHouseholdRestockRoute,
-    renderHouseholdTokenRoute,
-    renderHouseholdTimezoneRoute,
-    renderHouseholdSettingsRoute,
 } from "../loaders.js";
 import { formText } from "../form.js";
+import type { ApiSchemas } from "@foodable/contract";
+import {
+    ApiCallError,
+    firstErrorMessage,
+    unwrap,
+    unwrapEmpty,
+    webApi,
+} from "../api.js";
+import {
+    householdInvitesPage,
+    householdMemberPage,
+    householdReadersPage,
+    householdSettingsPage,
+    householdTimezonePage,
+    householdTokenPage,
+} from "../household-api.js";
+import { isAllergenCode } from "../../domain/rules.js";
 import {
     USUAL_GRAMS_PER_EACH_FIELD,
     USUAL_GRAMS_PER_ML_FIELD,
@@ -26,46 +38,21 @@ import {
     siteMember,
 } from "../middleware.js";
 import {
-    canEditPersonRules,
-    checkManagedMember,
-    type HouseholdMember,
+    SETTINGS_HOUSEHOLD_VIEW,
+    SETTINGS_INVITES_VIEW,
+    SETTINGS_VIEW,
+    viewFirst,
+} from "../views-api.js";
+import {
     parseMemberInput,
     mergeHouseholdConfig,
     parseHouseholdConfigPatch,
     parseHouseholdSettingsForm,
 } from "../../household.js";
 import { can } from "../../domain/permissions.js";
-import {
-    generateHouseholdToken,
-    hashHouseholdToken,
-    householdTokenHashHex,
-} from "../../household-token.js";
-import {
-    addAllergen,
-    addDislike,
-    addPersonRule,
-    removePersonRuleRow,
-    RulesInputError,
-    type PersonRuleKind,
-} from "../../domain/rules.js";
-import {
-    createGroceryStore,
-    setHouseholdLocation,
-    SettingsInputError,
-} from "../../domain/settings.js";
-import {
-    addHouseholdMemberForHousehold,
-    getHouseholdMembership,
-    rotateHouseholdMcpToken,
-    setHouseholdMemberRole,
-    transferHouseholdOwnership,
-    removeHouseholdMemberAccount,
-    setPluralsSameFood,
-    updateHouseholdConfigLocked,
-    updateSocialReaderEnabled,
-} from "../../db/household.js";
+import { createGroceryStore } from "../../domain/settings.js";
+import { updateHouseholdConfigLocked } from "../../db/household.js";
 import { liveNotifier } from "../../db/notify.js";
-import { liveRulesStore } from "../../db/rules.js";
 import { liveSettingsStore } from "../../db/settings.js";
 import {
     liveFoodsStore,
@@ -76,7 +63,7 @@ import { liveFridgeStore } from "../../db/fridge.js";
 import { liveRecipesStore } from "../../db/recipes.js";
 import { liveNoticeDismissalsStore } from "../../db/notice-dismissals.js";
 import { liveGroceryStore } from "../../db/grocery.js";
-import { householdClock, householdToday } from "../../db/restock.js";
+import { householdToday } from "../../db/restock.js";
 import {
     buildFoodUpdate,
     addProduct,
@@ -100,7 +87,6 @@ import {
     renderSettingsDuplicatesRoute,
     renderSettingsSavedV2Route,
 } from "../loaders.js";
-import { viewerFlagsFor } from "../attention.js";
 import {
     dismissNotice,
     type NoticesForDeps,
@@ -132,18 +118,10 @@ import {
 import { recipeFetchMemory } from "../../db/fetch-memory.js";
 import { householdPlacesRoutes } from "./household-places.js";
 import { householdStoresRoutes } from "./household-stores.js";
-import {
-    createHouseholdInvite,
-    listHouseholdInvites,
-    isInviteId,
-    revokeHouseholdInvite,
-} from "../../db/invites.js";
-import { renderHouseholdInvitesPage } from "../pages/v2/settings-household-invites.js";
-import { getProfile } from "../../db/profiles.js";
-import { viewerChromeWithAttention } from "../attention.js";
+import { isInviteId } from "../../db/invites.js";
+import { notFoundHtml } from "../gates.js";
 import { settingsBackHref } from "../settings-back.js";
 import { getBaseUrl } from "../../url.js";
-import { forbiddenDashboardHtml, notAllowedHtml } from "../loaders.js";
 
 // TOAST_KEYS: "household.fetch-refusal.cleared", "household.fetch-refusals.cleared-all", "household.restock.saved", "household.timezone.saved"
 
@@ -156,18 +134,30 @@ householdRoutes.route("/", usualAddRoutes);
 householdRoutes.route("/", householdStoresRoutes);
 householdRoutes.route("/", householdPlacesRoutes);
 
+/** What the api or a form check refused, as the sentence the page shows. */
+function refusalMessage(err: unknown, fallback: string): string {
+    if (err instanceof ApiCallError) {
+        return err.detail ?? firstErrorMessage(err) ?? fallback;
+    }
+    return err instanceof Error ? err.message : fallback;
+}
+
+/** An api refusal a form shows in place; anything else (a 5xx) is rethrown. */
+function shownRefusal(err: unknown): boolean {
+    return (
+        !(err instanceof ApiCallError) ||
+        (err.status >= 400 && err.status < 500 && err.status !== 401)
+    );
+}
+
 async function householdFormError(
-    userId: string,
+    c: Context,
     err: unknown,
     openModalId?: string,
 ) {
-    const message =
-        err instanceof SettingsInputError || err instanceof RulesInputError
-            ? err.message
-            : err instanceof Error
-              ? err.message
-              : "Could not update household settings.";
-    const page = await renderHouseholdSettingsRoute(userId, {
+    if (!shownRefusal(err)) throw err;
+    const message = refusalMessage(err, "Could not update household settings.");
+    const page = await householdSettingsPage(c, {
         error: message,
         openModalId,
     });
@@ -179,48 +169,52 @@ async function householdFormError(
  * person's page, where the menu is. When that page cannot be drawn (they are
  * not in this household), the reason shows on the Household page instead.
  */
-async function memberActionError(
-    userId: string,
-    targetId: string,
-    err: unknown,
-) {
-    const message =
-        err instanceof Error ? err.message : "Could not update that member.";
-    const member = await renderHouseholdMemberRoute(userId, targetId, {
-        error: message,
-    });
+async function memberActionError(c: Context, targetId: string, err: unknown) {
+    if (!shownRefusal(err)) throw err;
+    const message = refusalMessage(err, "Could not update that member.");
+    const member = await householdMemberPage(c, targetId, { error: message });
     if (member.status === 200) {
         return { html: member.html, status: 400 as const };
     }
-    const page = await renderHouseholdSettingsRoute(userId, {
-        error: message,
-    });
+    const page = await householdSettingsPage(c, { error: message });
     return { html: page.html, status: 400 as const };
 }
 
-householdRoutes.get("/settings/household", requireSiteUser, async (c) => {
-    const page = await renderHouseholdSettingsRoute(c.get("userId"));
-    return c.html(page.html, page.status);
-});
+/**
+ * A member action aimed at an id that is no uuid names nobody: the plain Not
+ * found gate, as the member's own page answers it (767f9128 answered a 500,
+ * and the api's 422 would show its validation text).
+ */
+function noSuchMember(c: Context, targetId: string): Response | null {
+    return UUID.test(targetId) ? null : c.html(notFoundHtml(), 404);
+}
+
+householdRoutes.get(
+    "/settings/household",
+    viewFirst(SETTINGS_HOUSEHOLD_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await householdSettingsPage(c);
+        return c.html(page.html, page.status);
+    },
+);
 
 householdRoutes.get(
     "/settings/household/members/:userId",
+    viewFirst(SETTINGS_VIEW),
     requireSiteUser,
     async (c) => {
-        const page = await renderHouseholdMemberRoute(
-            c.get("userId"),
-            c.req.param("userId"),
-        );
+        const page = await householdMemberPage(c, c.req.param("userId"));
         return c.html(page.html, page.status);
     },
 );
 
 async function readersFormError(
-    userId: string,
+    c: Context,
     message: string,
     confirmReader?: SocialReaderId,
 ) {
-    const page = await renderHouseholdReadersRoute(userId, {
+    const page = await householdReadersPage(c, {
         error: message,
         confirmReader,
     });
@@ -288,11 +282,12 @@ householdRoutes.post(
 
 householdRoutes.get(
     "/settings/household/readers",
+    viewFirst(SETTINGS_VIEW),
     requireSiteUser,
     async (c) => {
         // `?turn_on=<reader>` opens that reader's terms in place.
         const turnOn = c.req.query("turn_on");
-        const page = await renderHouseholdReadersRoute(c.get("userId"), {
+        const page = await householdReadersPage(c, {
             confirmReader:
                 turnOn === "tiktok" || turnOn === "facebook"
                     ? turnOn
@@ -306,11 +301,10 @@ householdRoutes.get(
 // (`?q=`), for owners and admins.
 householdRoutes.get(
     "/settings/household/timezone",
+    viewFirst(SETTINGS_VIEW),
     requireManager,
     async (c) => {
-        const page = await renderHouseholdTimezoneRoute(c.get("userId"), {
-            q: c.req.query("q"),
-        });
+        const page = await householdTimezonePage(c, { q: c.req.query("q") });
         return c.html(page.html, page.status);
     },
 );
@@ -319,16 +313,28 @@ householdRoutes.post(
     "/settings/household/timezone",
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
-        const saved = await saveHouseholdSettingsForm(
-            manager.householdId,
-            body,
-            ["timezone"],
+        const patch = parseHouseholdConfigPatch(
+            parseHouseholdSettingsForm(householdFormFields(body, ["timezone"])),
         );
-        if (!saved.ok) {
-            const page = await renderHouseholdTimezoneRoute(c.get("userId"), {
-                error: saved.error,
+        if (!patch.ok) {
+            const page = await householdTimezonePage(c, { error: patch.error });
+            return c.html(page.html, page.status === 200 ? 400 : page.status);
+        }
+        // A post without the field leaves the zone as it was (767f9128's
+        // `mergeHouseholdConfig` kept an undefined field); an empty value
+        // clears it.
+        const timezone = patch.value.preferences?.timezone;
+        try {
+            await unwrap(
+                webApi(c).PATCH("/api/v1/household/settings", {
+                    body: timezone === undefined ? {} : { timezone },
+                }),
+            );
+        } catch (err) {
+            if (!(err instanceof ApiCallError && err.status === 422)) throw err;
+            const page = await householdTimezonePage(c, {
+                error: refusalMessage(err, "Choose a time zone from the list."),
             });
             return c.html(page.html, page.status === 200 ? 400 : page.status);
         }
@@ -343,7 +349,6 @@ householdRoutes.post(
     "/settings/household/fetch-refusals/clear",
     requireManager,
     async (c) => {
-        const userId = c.get("userId");
         const member = siteMember(c);
         const body = await c.req.parseBody();
         const hostRaw = formText(body, "host").trim();
@@ -358,7 +363,7 @@ householdRoutes.post(
         }
         const host = normalizeMemoryHost(hostRaw);
         if (!host) {
-            const page = await readersFormError(userId, "Enter a valid host.");
+            const page = await readersFormError(c, "Enter a valid host.");
             return c.html(page.html, page.status);
         }
         await memory.clearRefusal(member.householdId, host);
@@ -603,7 +608,6 @@ householdRoutes.post(
 );
 
 householdRoutes.post("/settings/household", requireManager, async (c) => {
-    const userId = c.get("userId");
     const manager = siteMember(c);
     // A body that is not a form (JSON, text, none, malformed multipart) reads
     // as no fields, so `parseMemberInput` answers 400 with the sheet open
@@ -620,6 +624,13 @@ householdRoutes.post("/settings/household", requireManager, async (c) => {
         body = {};
         allFields = {};
     }
+    const refuse = async (error: string) => {
+        const page = await householdSettingsPage(c, {
+            error,
+            openModalId: HOUSEHOLD_ADD_MEMBER_SHEET_ID,
+        });
+        return c.html(page.html, 400);
+    };
     // Only the owner chooses a role. A role an admin posts is refused, so a
     // forged form cannot make an admin; the sheet an admin sees has no Role.
     // Every submitted value counts (`role` repeated, or `role[]`), not just
@@ -631,88 +642,81 @@ householdRoutes.post("/settings/household", requireManager, async (c) => {
         .map((value) => (typeof value === "string" ? value.trim() : "x"))
         .filter((value) => value !== "");
     const isOwner = can(manager, "household.owner_only").ok;
-    let role: "admin" | "member" = "member";
+    let role: "admin" | "member" | null = null;
     if (roles.length > 0) {
         const chosen = roles[0]!;
         // oxlint-disable-next-line foodable/no-raw-role-check -- validates the submitted form value, not the actor's role
         const valid = chosen === "admin" || chosen === "member";
         if (!isOwner || !valid || roles.some((value) => value !== chosen)) {
-            const page = await renderHouseholdSettingsRoute(userId, {
-                error: isOwner
+            return refuse(
+                isOwner
                     ? "Choose admin or member."
                     : "Only the owner can choose a role.",
-                openModalId: HOUSEHOLD_ADD_MEMBER_SHEET_ID,
-            });
-            return c.html(page.html, 400);
+            );
         }
         role = chosen;
     }
-    const parsed = parseMemberInput({
+    const fields = {
         display_name: String(body.display_name ?? ""),
         password: String(body.password ?? ""),
         email: String(body.email ?? ""),
         username: String(body.username ?? ""),
         login: String(body.login ?? ""),
-    });
-    if (!parsed.ok) {
-        const page = await renderHouseholdSettingsRoute(userId, {
-            error: parsed.error,
-            openModalId: HOUSEHOLD_ADD_MEMBER_SHEET_ID,
-        });
-        return c.html(page.html, 400);
-    }
-    const added = await addHouseholdMemberForHousehold(
-        manager.householdId,
-        parsed.value,
-    );
-    if (!added.ok) {
-        const page = await renderHouseholdSettingsRoute(userId, {
-            error: added.error,
-            openModalId: HOUSEHOLD_ADD_MEMBER_SHEET_ID,
-        });
-        return c.html(page.html, 400);
-    }
-    // oxlint-disable-next-line foodable/no-raw-role-check -- the role chosen in the form, already checked against the owner above, not the actor's role
-    if (role === "admin") {
-        try {
-            await setHouseholdMemberRole(
-                manager.householdId,
-                added.userId,
-                role,
-            );
-        } catch {
-            // They were added, as a member: say so, and where the role can be
-            // changed again (their page, which this answer shows).
-            const page = await memberActionError(
-                userId,
-                added.userId,
-                new Error(
-                    `${parsed.value.displayName} was added as a member, but making them an admin didn't work. Open their page and set Role to Admin to try again.`,
-                ),
-            );
-            return c.html(page.html, page.status);
-        }
+    };
+    const parsed = parseMemberInput(fields);
+    if (!parsed.ok) return refuse(parsed.error);
+    // The api adds the login and the member, and sets the role, in one step.
+    try {
+        await unwrap(
+            webApi(c).POST("/api/v1/household/members", {
+                body: {
+                    display_name: parsed.value.displayName,
+                    login:
+                        fields.login.trim() ||
+                        fields.email.trim() ||
+                        fields.username.trim(),
+                    password: parsed.value.password,
+                    ...(role ? { role } : {}),
+                },
+            }),
+        );
+    } catch (err) {
+        if (!shownRefusal(err)) throw err;
+        return refuse(refusalMessage(err, "Could not add that member."));
     }
     // toast: none
     return c.redirect("/settings/household", 303);
 });
 
+/** Saves `patch` on the household; a refusal shows on the Household page. */
+async function patchHousehold(
+    c: Context,
+    patch: ApiSchemas["HouseholdSettingsUpdate"],
+    openModalId?: string,
+): Promise<Response | null> {
+    try {
+        await unwrap(
+            webApi(c).PATCH("/api/v1/household/settings", { body: patch }),
+        );
+        return null;
+    } catch (err) {
+        const page = await householdFormError(c, err, openModalId);
+        return c.html(page.html, page.status);
+    }
+}
+
 householdRoutes.post("/settings/household/name", requireManager, async (c) => {
-    const userId = c.get("userId");
-    const manager = siteMember(c);
     const body = await c.req.parseBody();
     const name = formText(body, "name").trim();
     if (!name) {
-        const page = await renderHouseholdSettingsRoute(userId, {
+        const page = await householdSettingsPage(c, {
             error: "Enter a household name.",
             openModalId: HOUSEHOLD_NAME_SHEET_ID,
         });
         return c.html(page.html, 400);
     }
-    await updateHouseholdConfigLocked(manager.householdId, (config) => ({
-        ...config,
-        name,
-    }));
+    const refused = await patchHousehold(c, { name }, HOUSEHOLD_NAME_SHEET_ID);
+    if (refused) return refused;
     // toast: none
     return c.redirect("/settings/household", 303);
 });
@@ -721,8 +725,6 @@ householdRoutes.post(
     "/settings/household/social-readers",
     requireAction("household.recipe_link_readers"),
     async (c) => {
-        const userId = c.get("userId");
-        const owner = siteMember(c);
         const body = await c.req.parseBody();
         const readerRaw = formText(body, "reader").trim();
         const enabledRaw = formText(body, "enabled").trim();
@@ -732,18 +734,23 @@ householdRoutes.post(
                 : null;
         const enabled = enabledRaw === "1";
         if (!reader || (enabledRaw !== "1" && enabledRaw !== "0")) {
-            const page = await readersFormError(userId, "Unknown reader.");
+            const page = await readersFormError(c, "Unknown reader.");
             return c.html(page.html, page.status);
         }
         if (enabled && formText(body, "confirm").trim() !== "1") {
             const page = await readersFormError(
-                userId,
+                c,
                 "Confirm you understand the terms before turning this on.",
                 reader,
             );
             return c.html(page.html, page.status);
         }
-        await updateSocialReaderEnabled(owner.householdId, reader, enabled);
+        await unwrap(
+            webApi(c).PUT("/api/v1/household/social-readers/{reader}", {
+                params: { path: { reader } },
+                body: { enabled, confirm: enabled },
+            }),
+        );
         // toast: none
         return c.redirect(READERS_PATH, 303);
     },
@@ -754,10 +761,10 @@ householdRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
         const enabled = formText(body, "plurals_same_food") === "true";
-        await setPluralsSameFood(manager.householdId, enabled);
+        const refused = await patchHousehold(c, { plurals_same_food: enabled });
+        if (refused) return refused;
         // toast: none
         return c.redirect("/settings/household", 303);
     },
@@ -767,23 +774,13 @@ householdRoutes.post(
     "/settings/household/location",
     requireManager,
     async (c) => {
-        const userId = c.get("userId");
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
-        try {
-            await setHouseholdLocation(
-                liveSettingsStore(),
-                manager.householdId,
-                formText(body, "location"),
-            );
-        } catch (err) {
-            const page = await householdFormError(
-                userId,
-                err,
-                HOUSEHOLD_LOCATION_SHEET_ID,
-            );
-            return c.html(page.html, page.status);
-        }
+        const refused = await patchHousehold(
+            c,
+            { location: formText(body, "location") },
+            HOUSEHOLD_LOCATION_SHEET_ID,
+        );
+        if (refused) return refused;
         // toast: none
         return c.redirect("/settings/household", 303);
     },
@@ -799,17 +796,12 @@ householdRoutes.post(
     "/settings/household/rotate-token",
     requireOwner,
     async (c) => {
-        const userId = c.get("userId");
-        const owner = siteMember(c);
-        const token = generateHouseholdToken();
-        await rotateHouseholdMcpToken({
-            householdId: owner.householdId,
-            tokenHashHex: householdTokenHashHex(hashHouseholdToken(token)),
-            issuedBy: owner.userId,
-        });
+        const { token } = await unwrap(
+            webApi(c).POST("/api/v1/household/tokens"),
+        );
         // The token is in this page and nowhere else: never cached.
         c.header("Cache-Control", "no-store");
-        const page = await renderHouseholdTokenRoute(userId, token);
+        const page = await householdTokenPage(c, token);
         return c.html(page.html, page.status);
     },
 );
@@ -818,30 +810,18 @@ householdRoutes.post(
     "/settings/household/members/:userId/make-owner",
     requireOwner,
     async (c) => {
-        const userId = c.get("userId");
-        const owner = siteMember(c);
-        const target = await getHouseholdMembership(
-            c.req.param("userId"),
-            owner.householdId,
-        );
         const targetId = c.req.param("userId");
-        const check = checkManagedMember(owner, target, "transfer");
-        if (!check.ok) {
-            const page = await memberActionError(
-                userId,
-                targetId,
-                new Error(check.error),
-            );
-            return c.html(page.html, page.status);
-        }
+        const nobody = noSuchMember(c, targetId);
+        if (nobody) return nobody;
         try {
-            await transferHouseholdOwnership(
-                owner.householdId,
-                owner.userId,
-                check.target.userId,
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/household/members/{user_id}/make-owner",
+                    { params: { path: { user_id: targetId } } },
+                ),
             );
         } catch (err) {
-            const page = await memberActionError(userId, targetId, err);
+            const page = await memberActionError(c, targetId, err);
             return c.html(page.html, page.status);
         }
         // toast: none
@@ -856,40 +836,24 @@ householdRoutes.post(
     "/settings/household/members/:userId/remove",
     requireOwner,
     async (c) => {
-        const userId = c.get("userId");
-        const owner = siteMember(c);
         const body = await c.req.parseBody();
-        const target = await getHouseholdMembership(
-            c.req.param("userId"),
-            owner.householdId,
-        );
         const targetId = c.req.param("userId");
-        const check = checkManagedMember(owner, target, "remove");
-        if (!check.ok) {
-            const page = await memberActionError(
-                userId,
-                targetId,
-                new Error(check.error),
-            );
-            return c.html(page.html, page.status);
-        }
-        if (formText(body, "confirm") !== "yes") {
-            const page = await memberActionError(
-                userId,
-                targetId,
-                new Error(
-                    `Confirm removing ${check.target.displayName} in the sheet.`,
-                ),
-            );
-            return c.html(page.html, page.status);
-        }
+        const nobody = noSuchMember(c, targetId);
+        if (nobody) return nobody;
+        // Who may be removed, and the confirm the sheet asks for, are the api's
+        // call, in 767f9128's order: yourself and the owner are refused before
+        // an unconfirmed post is asked to confirm.
         try {
-            await removeHouseholdMemberAccount(
-                owner.householdId,
-                check.target.userId,
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/household/members/{user_id}", {
+                    params: {
+                        path: { user_id: targetId },
+                        query: { confirm: formText(body, "confirm") === "yes" },
+                    },
+                }),
             );
         } catch (err) {
-            const page = await memberActionError(userId, targetId, err);
+            const page = await memberActionError(c, targetId, err);
             return c.html(page.html, page.status);
         }
         // toast: none
@@ -901,7 +865,6 @@ householdRoutes.post(
     "/settings/household/stores",
     requireManager,
     async (c) => {
-        const userId = c.get("userId");
         const manager = siteMember(c);
         const body = await c.req.parseBody();
         try {
@@ -911,7 +874,7 @@ householdRoutes.post(
                 formText(body, "name"),
             );
         } catch (err) {
-            const page = await householdFormError(userId, err);
+            const page = await householdFormError(c, err);
             return c.html(page.html, page.status);
         }
         // toast: none
@@ -919,32 +882,79 @@ householdRoutes.post(
     },
 );
 
+/**
+ * Adds or removes a row of a person's allergens, dislikes or rules through the
+ * api, which allows that person or an owner or admin. A refusal shows on the
+ * Household page with that person's sheet open.
+ */
+/** The api's detail for a person row that was removed already (`rules/service.py`). */
+const ENTRY_ALREADY_GONE = "That entry is already gone.";
+
+async function personRuleWrite(
+    c: Context,
+    write: (targetId: string) => Promise<unknown>,
+): Promise<Response> {
+    const targetId = c.req.param("userId") ?? "";
+    const modalId = `household-member-rules-${targetId}`;
+    try {
+        await write(targetId);
+    } catch (err) {
+        if (err instanceof ApiCallError && err.status === 404) {
+            // The api's 404 is either the person (no sheet to reopen) or the
+            // row itself, which 767f9128 reported in the person's sheet.
+            const gone = err.detail === ENTRY_ALREADY_GONE;
+            const page = await householdFormError(
+                c,
+                new Error(
+                    gone
+                        ? ENTRY_ALREADY_GONE
+                        : "That person is not in this household.",
+                ),
+                gone ? modalId : undefined,
+            );
+            return c.html(page.html, page.status);
+        }
+        if (err instanceof ApiCallError && err.status === 403) {
+            const page = await householdFormError(
+                c,
+                new Error("You can only edit your own rules."),
+                modalId,
+            );
+            return c.html(page.html, page.status);
+        }
+        const page = await householdFormError(c, err, modalId);
+        return c.html(page.html, page.status);
+    }
+    // toast: none
+    return c.redirect("/settings/household", 303);
+}
+
 householdRoutes.post(
     "/settings/household/members/:userId/allergens",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const manager = siteMember(c);
-        const target = await personRulesTarget(c);
-        if (!target.ok) return c.html(target.page.html, target.page.status);
         const body = await c.req.parseBody();
-        try {
-            await addAllergen(liveRulesStore(), {
-                householdId: manager.householdId,
-                userId: c.req.param("userId"),
-                allergen: formText(body, "allergen"),
-                otherLabel: formText(body, "other_label"),
-            });
-        } catch (err) {
+        const allergen = formText(body, "allergen").trim();
+        if (!isAllergenCode(allergen)) {
             const page = await householdFormError(
-                userId,
-                err,
+                c,
+                new Error("Unknown allergen."),
                 `household-member-rules-${c.req.param("userId")}`,
             );
             return c.html(page.html, page.status);
         }
-        // toast: none
-        return c.redirect("/settings/household", 303);
+        const otherLabel = formText(body, "other_label").trim();
+        return personRuleWrite(c, (user_id) =>
+            unwrap(
+                webApi(c).POST("/api/v1/rules/members/{user_id}/allergens", {
+                    params: { path: { user_id } },
+                    body: {
+                        allergen,
+                        ...(otherLabel ? { other_label: otherLabel } : {}),
+                    },
+                }),
+            ),
+        );
     },
 );
 
@@ -952,27 +962,16 @@ householdRoutes.post(
     "/settings/household/members/:userId/dislikes",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const manager = siteMember(c);
-        const target = await personRulesTarget(c);
-        if (!target.ok) return c.html(target.page.html, target.page.status);
         const body = await c.req.parseBody();
-        try {
-            await addDislike(liveRulesStore(), {
-                householdId: manager.householdId,
-                userId: c.req.param("userId"),
-                displayName: formText(body, "display_name"),
-            });
-        } catch (err) {
-            const page = await householdFormError(
-                userId,
-                err,
-                `household-member-rules-${c.req.param("userId")}`,
-            );
-            return c.html(page.html, page.status);
-        }
-        // toast: none
-        return c.redirect("/settings/household", 303);
+        const displayName = formText(body, "display_name");
+        return personRuleWrite(c, (user_id) =>
+            unwrap(
+                webApi(c).POST("/api/v1/rules/members/{user_id}/dislikes", {
+                    params: { path: { user_id } },
+                    body: { display_name: displayName },
+                }),
+            ),
+        );
     },
 );
 
@@ -980,97 +979,57 @@ householdRoutes.post(
     "/settings/household/members/:userId/rules",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const manager = siteMember(c);
-        const target = await personRulesTarget(c);
-        if (!target.ok) return c.html(target.page.html, target.page.status);
         const body = await c.req.parseBody();
-        try {
-            await addPersonRule(liveRulesStore(), {
-                householdId: manager.householdId,
-                userId: c.req.param("userId"),
-                body: formText(body, "body"),
-            });
-        } catch (err) {
-            const page = await householdFormError(
-                userId,
-                err,
-                `household-member-rules-${c.req.param("userId")}`,
-            );
-            return c.html(page.html, page.status);
-        }
-        // toast: none
-        return c.redirect("/settings/household", 303);
+        const text = formText(body, "body");
+        return personRuleWrite(c, (user_id) =>
+            unwrap(
+                webApi(c).POST("/api/v1/rules/members/{user_id}/rules", {
+                    params: { path: { user_id } },
+                    body: { body: text },
+                }),
+            ),
+        );
     },
 );
 
-// Who may edit a person's allergens, dislikes and rules: that person, or an
-// owner or admin. The target must be in the viewer's household.
-async function personRulesTarget(
-    c: Context,
-): Promise<
-    | { ok: true; member: HouseholdMember }
-    | { ok: false; page: Awaited<ReturnType<typeof householdFormError>> }
-> {
-    const viewer = siteMember(c);
-    const targetId = c.req.param("userId") ?? "";
-    const modalId = `household-member-rules-${targetId}`;
-    const target = await getHouseholdMembership(targetId, viewer.householdId);
-    if (target == null) {
-        return {
-            ok: false,
-            page: await householdFormError(
-                viewer.userId,
-                new Error("That person is not in this household."),
-            ),
-        };
-    }
-    if (!canEditPersonRules(viewer, target.userId)) {
-        return {
-            ok: false,
-            page: await householdFormError(
-                viewer.userId,
-                new Error("You can only edit your own rules."),
-                modalId,
-            ),
-        };
-    }
-    return { ok: true, member: target };
-}
-
-const PERSON_RULE_KINDS: Record<string, PersonRuleKind> = {
-    rules: "rule",
-    allergens: "allergen",
-    dislikes: "dislike",
-};
+const PERSON_RULE_KINDS = new Set(["rules", "allergens", "dislikes"] as const);
+type PersonRowKind = "rules" | "allergens" | "dislikes";
 
 householdRoutes.post(
     "/settings/household/members/:userId/:kind/:id/remove",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const kind = PERSON_RULE_KINDS[c.req.param("kind")];
-        if (kind == null) return c.notFound();
-        const target = await personRulesTarget(c);
-        if (!target.ok) return c.html(target.page.html, target.page.status);
-        try {
-            await removePersonRuleRow(liveRulesStore(), kind, {
-                householdId: target.member.householdId,
-                userId: target.member.userId,
-                id: c.req.param("id"),
-            });
-        } catch (err) {
+        const kind = c.req.param("kind");
+        if (!PERSON_RULE_KINDS.has(kind as PersonRowKind)) return c.notFound();
+        const rowId = c.req.param("id");
+        if (!UUID.test(rowId)) {
             const page = await householdFormError(
-                userId,
-                err,
-                `household-member-rules-${target.member.userId}`,
+                c,
+                new Error("That row was not found."),
+                `household-member-rules-${c.req.param("userId")}`,
             );
             return c.html(page.html, page.status);
         }
-        // toast: none
-        return c.redirect("/settings/household", 303);
+        return personRuleWrite(c, (user_id) =>
+            unwrapEmpty(
+                webApi(c).DELETE(
+                    "/api/v1/rules/members/{user_id}/{kind}/{row_id}",
+                    {
+                        params: {
+                            path: {
+                                user_id,
+                                kind: kind as PersonRowKind,
+                                row_id: rowId,
+                            },
+                        },
+                    },
+                ),
+            ),
+        );
     },
 );
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // The owner raises a member to admin or lowers an admin back to member. The
 // owner keeps ownership either way.
@@ -1078,38 +1037,30 @@ householdRoutes.post(
     "/settings/household/members/:userId/role",
     requireOwner,
     async (c) => {
-        const userId = c.get("userId");
-        const owner = siteMember(c);
         const body = await c.req.parseBody();
         const targetId = c.req.param("userId");
-        const role = formText(body, "role");
-        const target = await getHouseholdMembership(
-            targetId,
-            owner.householdId,
-        );
-        const check = checkManagedMember(owner, target, "role");
-        // oxlint-disable-next-line foodable/no-raw-role-check -- validates the submitted form value, not the actor's role
-        if (!check.ok || (role !== "admin" && role !== "member")) {
-            const page = await memberActionError(
-                userId,
-                targetId,
-                new Error(check.ok ? "Choose admin or member." : check.error),
-            );
-            return c.html(page.html, page.status);
-        }
+        const nobody = noSuchMember(c, targetId);
+        if (nobody) return nobody;
+        // The value goes to the api as posted: it judges the person first (not
+        // in the household, the owner's own role) and the value after, in
+        // 767f9128's order, so a forged value gets the same words. The contract
+        // types it admin | member; the api takes any value and refuses the
+        // rest with "Choose admin or member.".
+        const role = formText(body, "role") as "admin" | "member";
         try {
-            await setHouseholdMemberRole(
-                owner.householdId,
-                check.target.userId,
-                role,
+            await unwrap(
+                webApi(c).PUT("/api/v1/household/members/{user_id}/role", {
+                    params: { path: { user_id: targetId } },
+                    body: { role },
+                }),
             );
         } catch (err) {
-            const page = await memberActionError(userId, targetId, err);
+            const page = await memberActionError(c, targetId, err);
             return c.html(page.html, page.status);
         }
         // toast: none. The page shows the new role.
         return c.redirect(
-            `/settings/household/members/${encodeURIComponent(check.target.userId)}`,
+            `/settings/household/members/${encodeURIComponent(targetId)}`,
             303,
         );
     },
@@ -1552,46 +1503,13 @@ function invitesBackHref(c: Context, from?: string) {
     });
 }
 
-async function renderInvitesRoute(
-    userId: string,
-    backHref: string,
-    opts?: { createdCode?: string; error?: string },
-) {
-    const member = await getHouseholdMembership(userId);
-    if (!member) {
-        return { status: 403 as const, html: forbiddenDashboardHtml() };
-    }
-    if (!can(member, "member.manage").ok) {
-        return { status: 403 as const, html: notAllowedHtml() };
-    }
-    const profile = await getProfile(userId);
-    const [chrome, invites, flags, clock] = await Promise.all([
-        viewerChromeWithAttention(profile, member),
-        listHouseholdInvites(member.householdId),
-        viewerFlagsFor(member),
-        householdClock(member.householdId),
-    ]);
-    return {
-        status: 200 as const,
-        html: renderHouseholdInvitesPage({
-            chrome,
-            flags,
-            backHref,
-            member,
-            invites,
-            timezone: clock.timezone,
-            createdCode: opts?.createdCode,
-            error: opts?.error,
-        }),
-    };
-}
-
 householdRoutes.get(
     "/settings/household/invites",
+    viewFirst(SETTINGS_INVITES_VIEW),
     requireAction("member.manage"),
     async (c) => {
-        const page = await renderInvitesRoute(
-            c.get("userId"),
+        const page = await householdInvitesPage(
+            c,
             invitesBackHref(c, c.req.query("from")),
         );
         return c.html(page.html, page.status);
@@ -1602,26 +1520,24 @@ householdRoutes.post(
     "/settings/household/invites",
     requireAction("member.manage"),
     async (c) => {
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const backHref = invitesBackHref(c, formText(body, "from"));
+        let code: string;
         try {
-            const { code } = await createHouseholdInvite(
-                member.householdId,
-                member.userId,
-            );
-            const page = await renderInvitesRoute(member.userId, backHref, {
-                createdCode: code,
-            });
-            return c.html(page.html, page.status);
+            ({ code } = await unwrap(
+                webApi(c).POST("/api/v1/household/invites"),
+            ));
         } catch (err) {
-            const message =
-                err instanceof Error ? err.message : "Could not create invite.";
-            const page = await renderInvitesRoute(member.userId, backHref, {
-                error: message,
+            if (!shownRefusal(err)) throw err;
+            const page = await householdInvitesPage(c, backHref, {
+                error: refusalMessage(err, "Could not create invite."),
             });
             return c.html(page.html, 400);
         }
+        const page = await householdInvitesPage(c, backHref, {
+            createdCode: code,
+        });
+        return c.html(page.html, page.status);
     },
 );
 
@@ -1629,14 +1545,17 @@ householdRoutes.post(
     "/settings/household/invites/revoke",
     requireAction("member.manage"),
     async (c) => {
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const backHref = invitesBackHref(c, formText(body, "from"));
         const inviteId = formText(body, "invite_id");
         if (!inviteId || !isInviteId(inviteId)) {
             return c.text("Bad Request", 400);
         }
-        await revokeHouseholdInvite(member.householdId, inviteId);
+        await unwrapEmpty(
+            webApi(c).DELETE("/api/v1/household/invites/{invite_id}", {
+                params: { path: { invite_id: inviteId } },
+            }),
+        );
         return c.redirect(
             `/settings/household/invites${backHref !== "/" ? `?from=${encodeURIComponent(backHref)}` : ""}`,
             303,

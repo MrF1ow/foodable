@@ -9464,6 +9464,20 @@ def grocery_share_view(
     return {"kind": "grocery_list", "list": {"stores": grouped}}
 
 
+async def share_links_on_for(link: ShareLink) -> bool:
+    """``shareLinksEnabledFor``: whether a public link answers. ``mcp-share-links`` is
+    judged for the member who made the link, in its household, with their role while
+    they are still in it; a link with no creator, or one whose creator has left, is
+    judged as its household (no role). A visitor is never the subject."""
+    role: str | None = None
+    if link.created_by is not None:
+        creator = await household.member_of(
+            HouseholdActor(link.household_id), link.household_id, link.created_by
+        )
+        role = None if creator is None else str(creator["role"])
+    return await feature_flags.is_enabled("mcp-share-links", link.household_id, role)
+
+
 async def load_share_view(token: str) -> dict[str, Any] | None:
     """The view a visitor gets for a live link (the ``/s/:token`` page's data), or
     None for every refusal alike: an unknown, malformed, expired or revoked token,
@@ -9474,7 +9488,7 @@ async def load_share_view(token: str) -> dict[str, Any] | None:
         link = await resolve_share_token(tx, token, clock.now_ms())
     if link is None:
         return None
-    if not await feature_flags.is_enabled("mcp-share-links", link.household_id):
+    if not await share_links_on_for(link):
         return None
     actor = HouseholdActor(link.household_id)
     if link.kind == "recipe":
@@ -9890,7 +9904,7 @@ async def load_share_document(token: str) -> dict[str, Any] | None:
         link = await resolve_share_token(tx, token, clock.now_ms())
     if link is None or link.kind != "recipe" or link.target_id is None:
         return None
-    if not await feature_flags.is_enabled("mcp-share-links", link.household_id):
+    if not await share_links_on_for(link):
         return None
     actor = HouseholdActor(link.household_id)
     db = Db(actor)

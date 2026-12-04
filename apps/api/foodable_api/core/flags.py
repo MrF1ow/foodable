@@ -10,9 +10,18 @@ Settings > Flags; no row means the flag's fallback. Values are cached per proces
 ten seconds, so a switch reaches every replica within that, and a write here clears
 this process's cache at once.
 
+A local stack can overlay values with ``FOODABLE_FLAGS=<flag>:all|off|internal,...``,
+parsed exactly as the Bun app parsed it (``parseFoodableFlags`` in
+``apps/server/src/flags.ts``): a listed flag takes its mode over the owner's row and the
+fallback, and ``internal`` is on for any household (household-unit flags) or for a
+role that may view owner-only flags (user-unit flags). As on the Bun app, a set
+``RAILWAY_TOKEN`` means the deploy's own values rule and the overlay is ignored. It is
+read once at boot (``configure_overlay`` from ``main.create_app``).
+
 The Railway reader, ``flags.yml``, pins, snapshots and ``flags-epoch`` are retired.
 """
 
+import logging
 import re
 import time
 from collections.abc import Callable, Mapping
@@ -26,10 +35,16 @@ from foodable_api.core.actor import SystemActor
 from foodable_api.core.auth.viewer import Viewer, member_viewer
 from foodable_api.core.db import run
 from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.js_text import js_trim
+from foodable_api.core.permissions import can
 
 type Scope = Literal["ui", "api"]
 type Kind = Literal["temporary", "kill-switch"]
 type Unit = Literal["user", "household"]
+type Mode = Literal["all", "off", "internal"]
+
+_LOG = logging.getLogger("foodable_api.flags")
+_MODES: dict[str, Mode] = {"all": "all", "off": "off", "internal": "internal"}
 
 CACHE_TTL_SECONDS = 10.0
 _KEBAB = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -137,29 +152,153 @@ class FlagCache:
 CACHE = FlagCache()
 
 
-def _value(name: str, stored: Mapping[str, Any]) -> bool:
+def parse_foodable_flags(raw: str) -> tuple[dict[str, Mode], list[str]]:
+    """``FOODABLE_FLAGS`` as the Bun app's ``parseFoodableFlags`` reads it: comma
+    separated ``name:mode`` pairs, each trimmed, the mode case-insensitive, a
+    malformed entry, unknown flag or unknown mode skipped with a warning (each warning
+    once), and a repeated name won by its last entry."""
+    warnings: list[str] = []
+    rules: dict[str, Mode] = {}
+
+    def warn_once(message: str) -> None:
+        if message in warnings:
+            return
+        warnings.append(message)
+        _LOG.warning(message)
+
+    trimmed = js_trim(raw)
+    if not trimmed:
+        return rules, warnings
+    for item in trimmed.split(","):
+        piece = js_trim(item)
+        if not piece:
+            continue
+        name, colon, mode_raw = piece.partition(":")
+        name, mode_raw = js_trim(name), js_trim(mode_raw).lower()
+        if not colon or not name:
+            warn_once(f'[flags] FOODABLE_FLAGS: ignoring malformed entry "{piece}"')
+            continue
+        if name not in FLAGS:
+            warn_once(f'[flags] FOODABLE_FLAGS: unknown flag "{name}", ignoring')
+            continue
+        mode = _MODES.get(mode_raw)
+        if mode is None:
+            warn_once(
+                f'[flags] FOODABLE_FLAGS: unknown mode "{mode_raw}" for {name}, '
+                "ignoring"
+            )
+            continue
+        if name in rules:
+            warn_once(f'[flags] FOODABLE_FLAGS: duplicate "{name}", last wins')
+        rules[name] = mode
+    return rules, warnings
+
+
+def env_overlay(
+    foodable_flags: str | None, railway_token: str | None
+) -> dict[str, Mode]:
+    """The overlay a deploy's environment asks for: none while ``RAILWAY_TOKEN`` is
+    set (the Bun app's ``initFlags`` read Railway then, and warned), else
+    ``FOODABLE_FLAGS``."""
+    raw = js_trim(foodable_flags or "")
+    if js_trim(railway_token or ""):
+        if raw:
+            _LOG.warning(
+                "[flags] FOODABLE_FLAGS is set but ignored while RAILWAY_TOKEN is "
+                "present"
+            )
+        return {}
+    return parse_foodable_flags(raw)[0] if raw else {}
+
+
+# The boot-time overlay (``configure_overlay``); empty unless a local stack sets one.
+_overlay: dict[str, Mode] = {}
+
+
+def configure_overlay(rules: Mapping[str, Mode]) -> None:
+    """Install the ``FOODABLE_FLAGS`` overlay for this process (``main.create_app``)."""
+    _overlay.clear()
+    _overlay.update(rules)
+
+
+def _overlaid(
+    name: str, mode: Mode, household_id: str | None, role: str | None
+) -> bool:
+    if mode == "all":
+        return True
+    if mode == "off":
+        return False
+    # internal, as the Bun app's evaluateInternal
+    if FLAGS[name].unit == "user":
+        return role is not None and can("", role, "flags.view_owner_only").ok
+    return household_id is not None
+
+
+def environment_value(
+    name: str, household_id: str | None, role: str | None = None
+) -> bool | None:
+    """What the ``FOODABLE_FLAGS`` overlay makes ``name`` for this viewer, or
+    ``None`` when the overlay does not list it (the owner's row or the fallback
+    decides). Settings > Flags shows it, and that the environment set it."""
+    mode = _overlay.get(name)
+    return None if mode is None else _overlaid(name, mode, household_id, role)
+
+
+def _value(
+    name: str, stored: Mapping[str, Any], household_id: str | None, role: str | None
+) -> bool:
+    overlaid = environment_value(name, household_id, role)
+    if overlaid is not None:
+        return overlaid
     raw = stored.get(name)
     return raw if isinstance(raw, bool) else FLAGS[name].fallback
 
 
-async def flag_values(household_id: str | None) -> dict[str, bool]:
-    """Every flag's value for a household; the fallbacks for no household."""
+async def flag_values(
+    household_id: str | None, role: str | None = None
+) -> dict[str, bool]:
+    """Every flag's value for a household; the fallbacks for no household. ``role``
+    is the viewer's, when there is one (only ``internal`` reads it)."""
     stored = await CACHE.stored(household_id) if household_id else {}
-    return {name: _value(name, stored) for name in FLAGS}
+    return {name: _value(name, stored, household_id, role) for name in FLAGS}
 
 
-async def is_enabled(name: str, household_id: str | None) -> bool:
+async def is_enabled(
+    name: str, household_id: str | None, role: str | None = None
+) -> bool:
+    """``name``'s value for a household, as ``role`` sees it. Pass the viewer's role
+    wherever there is a viewer, so ``internal`` answers here as it does in ``/me``
+    (the Bun app's ``evaluateInternal`` read the role at every check); a check with
+    no person behind it (a job, the household token) passes none."""
     require_flag(name)
-    return (await flag_values(household_id))[name]
+    return (await flag_values(household_id, role))[name]
 
 
-async def ui_flags(household_id: str | None) -> dict[str, bool]:
-    values = await flag_values(household_id)
+async def ui_flags(
+    household_id: str | None, role: str | None = None
+) -> dict[str, bool]:
+    values = await flag_values(household_id, role)
     return {name: values[name] for name, flag in FLAGS.items() if "ui" in flag.scopes}
 
 
-async def enabled_api_flags(household_id: str | None) -> frozenset[str]:
-    values = await flag_values(household_id)
+async def viewer_flags(
+    household_id: str | None, role: str | None = None
+) -> dict[str, dict[str, bool]]:
+    """``/me``'s flags: the ui-scope values, and the api-scope ones the web's areas
+    still served from TypeScript read (P15-P18), from one evaluation."""
+    values = await flag_values(household_id, role)
+    return {
+        scope: {n: values[n] for n, flag in FLAGS.items() if scope in flag.scopes}
+        for scope in ("ui", "api")
+    }
+
+
+async def enabled_api_flags(
+    household_id: str | None, role: str | None = None
+) -> frozenset[str]:
+    """The api-scope flags on for a household, as ``role`` sees them (the MCP tool
+    list: a person's token carries their role, the household token none)."""
+    values = await flag_values(household_id, role)
     return frozenset(
         name for name, flag in FLAGS.items() if "api" in flag.scopes and values[name]
     )
@@ -173,7 +312,7 @@ def gated_route(name: str) -> Any:
         raise ValueError(f"{name} has no api scope, so it cannot gate a route")
 
     async def gate(viewer: Viewer = Depends(member_viewer)) -> None:  # noqa: B008
-        if not await is_enabled(name, viewer.household_id):
+        if not await is_enabled(name, viewer.household_id, viewer.role):
             raise ApiError(Code.not_found)
 
     return Depends(gate)

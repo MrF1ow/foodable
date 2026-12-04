@@ -12,6 +12,7 @@ export const APP_PATHS = {
     settingsAi: "/settings/ai-connections",
     settingsHelp: "/settings/help",
     settingsNotifications: "/settings/notifications",
+    settingsFlags: "/settings/flags",
     notifications: "/notifications",
     createHousehold: "/create-household",
     share: "/share",

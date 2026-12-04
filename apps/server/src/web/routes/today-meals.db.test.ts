@@ -30,7 +30,7 @@ import { dateInTz } from "../../domain/tz.js";
 import { mealWriteFromItems, resolveWriteTimestamp } from "../../meal-write.js";
 import { nutritionRoutes } from "./nutrition.js";
 import { logRoutes } from "./log.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { renderTodayEditSheet } from "../pages/v2/today-edit-sheet.js";
 
 const SESSION = "01234567890123456789012345678901";
@@ -191,7 +191,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -242,7 +242,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -296,7 +296,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -345,7 +345,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -411,7 +411,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -471,7 +471,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -641,7 +641,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const edit = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
@@ -678,7 +678,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const res = await app.request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: "logged_time=12:00&date=2026-03-01&return_to=/",
@@ -701,7 +701,7 @@ describeDb(pgAvailable !== null, "today meal writes db", (getCtx) => {
         const del = await app.request(`http://test/meals/${meal.id}/delete`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: "return_to=/?date=2026-03-01&date=2026-03-01",
@@ -814,7 +814,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -856,7 +856,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -900,7 +900,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -945,7 +945,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -990,7 +990,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -1039,7 +1039,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -1084,7 +1084,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const res = await app().request(`http://test/meals/${meal.id}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -1170,7 +1170,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         return app().request(`http://test/meals/${mealId}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: councilEditBody({
@@ -1212,7 +1212,7 @@ describeDb(pgAvailable !== null, "council r3 meal edit", (getCtx) => {
         const app = new Hono();
         app.route("/", nutritionRoutes);
         app.route("/", logRoutes);
-        const cookie = `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+        const cookie = testSessionCookie(userId);
         // A non-uuid meal id used to reach the uuid cast in getMealById.
         for (const action of ["edit", "delete"]) {
             const res = await app.request(
@@ -1260,7 +1260,7 @@ describeDb(pgAvailable !== null, "quick meal servings", (getCtx) => {
         return web.request(`http://test/meals/${mealId}/edit`, {
             method: "POST",
             headers: {
-                cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                cookie: testSessionCookie(userId),
                 "content-type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({

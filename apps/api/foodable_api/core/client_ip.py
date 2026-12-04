@@ -34,6 +34,9 @@ type ClientIpSource = Literal["socket", "x-real-ip", "x-forwarded-for"]
 
 ORIGIN_SECRET_HEADER = "x-foodable-origin-secret"  # noqa: S105 - a header name
 FORWARDED_CLIENT_HEADER = "x-foodable-client-ip"
+# How the visitor reached the deploy (https or http), as the web saw it; trusted
+# from the same peers as FORWARDED_CLIENT_HEADER (core/origin.py's ``is_https``).
+FORWARDED_PROTO_HEADER = "x-foodable-client-proto"
 MAX_TRUSTED_HOPS = 10
 MIN_ORIGIN_SECRET_LEN = 32
 _OBSCURED = frozenset({"unknown", "anonymous", "hidden", "redacted"})
@@ -218,7 +221,7 @@ def _from_xff(headers: Mapping[str, str], hops: int) -> str | None:
     return normalize_ip(entries[len(entries) - hops])
 
 
-def _is_trusted_peer(peer: str | None, trusted: tuple[Network, ...]) -> bool:
+def is_trusted_peer(peer: str | None, trusted: tuple[Network, ...]) -> bool:
     address = _address(peer) if peer else None
     return address is not None and any(
         address.version == net.version and address in net for net in trusted
@@ -243,7 +246,7 @@ def resolve_client_ip(
     ``headers`` is keyed by lowercase name (Starlette's ``Headers`` is).
     """
     socket_norm = normalize_ip(socket_ip)
-    if _is_trusted_peer(socket_norm, config.trusted_peers):
+    if is_trusted_peer(socket_norm, config.trusted_peers):
         forwarded = normalize_ip(headers.get(FORWARDED_CLIENT_HEADER))
         if forwarded is not None:
             return forwarded

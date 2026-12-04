@@ -6,21 +6,23 @@ RFC 9457 ``application/problem+json`` body; an MCP tool turns the same error int
 hand, and a new error is one ``Code`` entry plus one ``CODES`` row.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastmcp.tools.base import ToolResult
 from mcp_types import TextContent
+from psycopg import errors as pg_errors
 from pydantic import BaseModel, ConfigDict
 from pydantic import ValidationError as PydanticValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from foodable_api.core.db import error_message
+from foodable_api.core.db import DatabaseError, error_message
 
 PROBLEM_JSON = "application/problem+json"
 TYPE_PREFIX = "urn:foodable:error:"
@@ -261,6 +263,10 @@ def validation_text(tool: str, errors: Iterable[tuple[str, str]]) -> str:
     return f"Input validation error: Invalid arguments for tool {tool}: {issues}"
 
 
+# The OAuth paths at the root (core/auth/routes.py), each served on one method only.
+OAUTH_FORM_PATHS = frozenset({"/register", "/authorize", "/approve", "/token"})
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Make every failure of ``app`` a problem+json answer from the registry."""
 
@@ -273,8 +279,16 @@ def install_error_handlers(app: FastAPI) -> None:
         # are not UTF-8, which the JSON encoder cannot turn into text.
         return problem_response(invalid_input(_issues(invalid.errors())))
 
-    async def on_http(_: Request, exc: Exception) -> JSONResponse:
+    async def on_http(request: Request, exc: Exception) -> Response:
         http = cast(StarletteHTTPException, exc)
+        if http.status_code == 405 and request.url.path in OAUTH_FORM_PATHS:
+            # The TS app had no route for any other method on these paths: Hono's
+            # plain 404, never a JSON body a person who opened one would see.
+            return PlainTextResponse(
+                "404 Not Found",
+                404,
+                headers={"content-type": "text/plain; charset=UTF-8"},
+            )
         headers = dict(http.headers) if http.headers else None
         return problem_response(
             ApiError(code_for_http_status(http.status_code)), headers
@@ -358,3 +372,23 @@ def install_problem_schema(
         return spec
 
     app.openapi = openapi  # pyright: ignore[reportAttributeAccessIssue]
+
+
+_UNPLACEABLE = (
+    pg_errors.DatetimeFieldOverflow,
+    pg_errors.InvalidDatetimeFormat,
+    pg_errors.InvalidTimeZoneDisplacementValue,
+)
+
+
+@contextmanager
+def placeable_days() -> Generator[None]:
+    """A day Postgres cannot place on its timeline (past year 9999, or one
+    ``Date.UTC`` rolls far out) is the caller's input, not a server fault: 422
+    ``invalid_input`` with the database's words."""
+    try:
+        yield
+    except DatabaseError as error:
+        if isinstance(error.__cause__, _UNPLACEABLE):
+            raise ApiError(Code.invalid_input, str(error)) from error
+        raise

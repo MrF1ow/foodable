@@ -19,7 +19,7 @@ import {
     setFlagsForTests,
 } from "../../flags.js";
 import { setSharedRecipeFetcherForTests } from "../../sharing-import.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { recipesRoutes } from "./recipes.js";
 import { sharedRecipeImportRoutes } from "./recipes-shared-import.js";
 
@@ -170,7 +170,7 @@ describeDb(
             return app().request(`http://test${path}`, {
                 method: "POST",
                 headers: {
-                    cookie: `${SITE_COOKIE}=${mintSiteSession(userId)}`,
+                    cookie: testSessionCookie(userId),
                     "content-type": "application/x-www-form-urlencoded",
                 },
                 body: new URLSearchParams(fields).toString(),

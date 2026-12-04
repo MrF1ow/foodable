@@ -5,7 +5,13 @@ from typing import Any
 from foodable_api.core.auth.viewer import Viewer
 from foodable_api.core.db import run
 from foodable_api.core.errors import ApiError, Code
-from foodable_api.core.flags import CACHE, FLAGS, Flag, require_flag
+from foodable_api.core.flags import (
+    CACHE,
+    FLAGS,
+    Flag,
+    environment_value,
+    require_flag,
+)
 from foodable_api.core.permissions import can
 from foodable_api.domains.flags import repository
 from foodable_api.domains.flags.schemas import FlagList, FlagState
@@ -20,9 +26,15 @@ def _check(viewer: Viewer) -> str:
     return viewer.household_id
 
 
-def _state(name: str, flag: Flag, row: dict[str, Any] | None) -> FlagState:
+def _state(
+    viewer: Viewer, name: str, flag: Flag, row: dict[str, Any] | None
+) -> FlagState:
     stored = row["value"] if row else None
-    value = stored if isinstance(stored, bool) else flag.fallback
+    overlaid = environment_value(name, viewer.household_id, viewer.role)
+    if overlaid is not None:
+        value = overlaid
+    else:
+        value = stored if isinstance(stored, bool) else flag.fallback
     return FlagState(
         name=name,
         scopes=sorted(flag.scopes),
@@ -32,6 +44,7 @@ def _state(name: str, flag: Flag, row: dict[str, Any] | None) -> FlagState:
         fallback=flag.fallback,
         value=value,
         is_set=isinstance(stored, bool),
+        set_by_environment=overlaid is not None,
         updated_at=row["updated_at"] if row else None,
         updated_by=str(row["updated_by"]) if row and row["updated_by"] else None,
     )
@@ -42,7 +55,9 @@ async def list_flags(viewer: Viewer) -> FlagList:
     async with run(viewer.actor) as tx:
         rows = await repository.list_values(tx, household_id)
     return FlagList(
-        flags=[_state(name, flag, rows.get(name)) for name, flag in FLAGS.items()]
+        flags=[
+            _state(viewer, name, flag, rows.get(name)) for name, flag in FLAGS.items()
+        ]
     )
 
 
@@ -53,4 +68,4 @@ async def set_flag(viewer: Viewer, name: str, value: bool) -> FlagState:
         await repository.upsert_value(tx, household_id, name, value, viewer.user_id)
         rows = await repository.list_values(tx, household_id)
     CACHE.invalidate(household_id)
-    return _state(name, flag, rows.get(name))
+    return _state(viewer, name, flag, rows.get(name))

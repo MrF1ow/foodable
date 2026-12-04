@@ -192,6 +192,12 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^docs\/fetcher\.md$/,
             tests: /^apps\/server\/src\/fetch-safe\.test\.ts$/,
         },
+        // restock-runner.test.ts reads the web's boot (index.ts): the web
+        // starts no restock runner of its own (Q15, the api's job does).
+        {
+            when: /^apps\/server\/src\/index\.ts$/,
+            tests: /^apps\/server\/src\/restock-runner\.test\.ts$/,
+        },
         // preview-diff.test.ts runs real git in a temporary repository and
         // builds shot folders in temporary directories.
         {

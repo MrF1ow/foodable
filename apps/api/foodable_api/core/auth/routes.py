@@ -11,16 +11,19 @@ to ``/approve``.
 
 Limited per IP, one shared sign-in bucket of 30 a minute (TS limits its OAuth paths
 the same way): ``POST /register``, ``GET /authorize``, ``POST /token``,
-``POST /approve``, ``POST /auth/login``, ``POST /auth/signup`` and
-``POST /auth/login-sessions``. Not limited: ``GET /auth/login-sessions/{session_id}``
-(one indexed read for the login page), ``POST /auth/logout`` (TS's ``/logout`` is not
-limited either) and the discovery documents.
+``POST /approve``, ``POST /auth/login`` and ``POST /auth/signup``.
+Not limited: ``POST /auth/login-sessions`` (the web asks for one each time it draws
+the sign-in page for a signed-out visitor; TS's ``beginSiteLogin`` had no limiter, so
+a page view is never refused, and the rows are bounded instead by the site-session
+cap and their ten-minute life in ``login_sessions``),
+``GET /auth/login-sessions/{session_id}`` (one indexed read for the login page),
+``POST /auth/logout`` (TS's ``/logout`` is not limited either) and the discovery
+documents.
 """
 
 import json
 import logging
 import secrets
-import uuid
 from collections.abc import Mapping
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode
@@ -29,7 +32,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from foodable_api.core import whatwg_url
+from foodable_api.core import ids, whatwg_url
 from foodable_api.core.auth import accounts, oauth
 from foodable_api.core.auth.discovery import DISCOVERY_DOCUMENTS
 from foodable_api.core.auth.login_sessions import (
@@ -56,7 +59,7 @@ from foodable_api.core.auth.viewer import (
 from foodable_api.core.client_ip import client_ip, rate_limit_key_for_ip
 from foodable_api.core.config import Settings
 from foodable_api.core.errors import ApiError, Code, problem_response, problem_responses
-from foodable_api.core.flags import ui_flags
+from foodable_api.core.flags import viewer_flags
 from foodable_api.core.js_text import has_lone_surrogate, js_trim
 from foodable_api.core.origin import base_url, is_https
 from foodable_api.core.rate_limit import RateLimiter, RateLimitResult
@@ -330,7 +333,7 @@ async def authorize(request: Request) -> Response:
         )
     if not oauth.is_valid_pkce_challenge(challenge):
         return _json({"error": "invalid_request"}, 400, limit)
-    session_id = str(uuid.uuid4())
+    session_id = ids.new_id()
     await put_login_session(
         session_id,
         LoginSession(
@@ -480,7 +483,7 @@ async def _finish(request: Request, session: LoginSession, user_id: str) -> Resp
             request, user_id, safe_return_path(session.redirect_uri)
         )
     settings = _settings(request)
-    code = str(uuid.uuid4())
+    code = ids.new_id()
     # The deploy-wide id names no single app: a token under it records no client.
     client = (
         None if session.client_id == settings.oauth_client_id else session.client_id
@@ -520,8 +523,23 @@ async def _authenticate(
             return await accounts.register(email, password, invite, policy)
 
 
+def _stamped(response: Response, limit: RateLimitResult) -> Response:
+    """``response`` with the limiter's headers, once each: 767f9128's
+    ``rateLimitAuth`` stamped them on every answer past the limiter (a redirect, a
+    refusal, a success), before the route ran."""
+    for name, value in _limit_headers(limit).items():
+        response.headers[name] = value
+    return response
+
+
 async def _sign_in_flow(request: Request, mode: Mode) -> Response:
     limit = await _auth_limit(request)
+    return _stamped(await _sign_in_answer(request, mode, limit), limit)
+
+
+async def _sign_in_answer(
+    request: Request, mode: Mode, limit: RateLimitResult
+) -> Response:
     fields = await _fields(request)
     session_id = fields.get("session_id") or fields.get("ls") or None
     next_path = fields.get("next") or None
@@ -715,6 +733,9 @@ class NewLoginSession(BaseModel):
 
 class LoginSessionCreated(BaseModel):
     id: str
+    signup_policy: accounts.SignupPolicy = Field(
+        description="FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite"
+    )
 
 
 class LoginSessionView(BaseModel):
@@ -722,6 +743,13 @@ class LoginSessionView(BaseModel):
     client_name: str | None
     redirect_host: str | None
     next: str | None
+    signup_policy: accounts.SignupPolicy = Field(
+        description="FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite"
+    )
+
+
+def _signup_policy(request: Request) -> accounts.SignupPolicy:
+    return accounts.parse_signup_policy(_settings(request).signup_policy)
 
 
 @router.post(
@@ -730,15 +758,12 @@ class LoginSessionView(BaseModel):
     tags=["auth"],
     summary="Start a site sign-in that returns to a safe path",
     status_code=201,
-    responses=problem_responses(Code.rate_limited, Code.invalid_input),
+    responses=problem_responses(Code.invalid_input),
 )
 async def create_login_session(
     request: Request, body: NewLoginSession
 ) -> LoginSessionCreated:
-    limit = await _auth_limit(request)
-    if not limit.allowed:
-        raise ApiError(Code.rate_limited, headers=list(_limit_headers(limit).items()))
-    session_id = str(uuid.uuid4())
+    session_id = ids.new_id()
     await put_site_login_session(
         session_id,
         LoginSession(
@@ -748,7 +773,7 @@ async def create_login_session(
             purpose="site",
         ),
     )
-    return LoginSessionCreated(id=session_id)
+    return LoginSessionCreated(id=session_id, signup_policy=_signup_policy(request))
 
 
 @router.get(
@@ -758,16 +783,18 @@ async def create_login_session(
     summary="What the login page shows for a pending sign-in",
     responses=problem_responses(Code.not_found, Code.invalid_input),
 )
-async def read_login_session(session_id: str) -> LoginSessionView:
+async def read_login_session(request: Request, session_id: str) -> LoginSessionView:
     session = await get_login_session(session_id)
     if session is None:
         raise ApiError(Code.not_found, "That sign-in has expired; start again.")
+    policy = _signup_policy(request)
     if session.purpose == "site":
         return LoginSessionView(
             purpose="site",
             client_name=None,
             redirect_host=None,
             next=safe_return_path(session.redirect_uri),
+            signup_policy=policy,
         )
     # The host the code goes to: the parse /authorize judged (TS's URL.hostname).
     target = whatwg_url.parse(session.redirect_uri)
@@ -776,6 +803,7 @@ async def read_login_session(session_id: str) -> LoginSessionView:
         client_name=await oauth.client_name(session.client_id),
         redirect_host=target.host if target else None,
         next=None,
+        signup_policy=policy,
     )
 
 
@@ -795,6 +823,13 @@ class MeHousehold(BaseModel):
 
 class MeFlags(BaseModel):
     ui: dict[str, bool]
+    api: dict[str, bool] = Field(
+        description=(
+            "The api-scope flags for the viewer's household, for the web's areas "
+            "still served from its TypeScript stores (P15-P18), so the owner's "
+            "Settings > Flags switch rules them too; leaves once they move"
+        )
+    )
 
 
 class Me(BaseModel):
@@ -826,7 +861,7 @@ async def me(found: Viewer = Depends(viewer)) -> Me:  # noqa: B008
         ),
         role=found.role,
         allowed_actions=list(found.allowed_actions),
-        flags=MeFlags(ui=await ui_flags(found.household_id)),
+        flags=MeFlags(**await viewer_flags(found.household_id, found.role)),
         settings={},
     )
 

@@ -413,6 +413,29 @@ export function setFlagPinsForTests(next: FlagPinRuntime | null): void {
 }
 
 /**
+ * Where a signed-in web request finds a flag's value: the api's, for the
+ * viewer's household (Q17). `undefined` when it has none for this context (no
+ * signed-in request, or another household), so the gate asks its reader.
+ */
+export type RequestFlagSource = (
+    flag: FlagName,
+    ctx: FlagContext,
+) => boolean | undefined;
+
+// Per instance by design: the web installs it once at import
+// (web/middleware.ts); it reads the request's own viewer each call.
+let requestFlagSource: RequestFlagSource | null = null;
+
+/**
+ * Make `killSwitchOn` answer from the request's viewer first: the web's
+ * still-TS paths (food lookups, the recipe link reader) then follow the
+ * owner's Settings › Flags switch, as the api's own paths do (council C301).
+ */
+export function useRequestFlagSource(source: RequestFlagSource | null): void {
+    requestFlagSource = source;
+}
+
+/**
  * A gate's check: sync or async, so tests can still pass a plain reader's
  * `isEnabled`. Production gates default to `killSwitchOn`.
  */
@@ -435,6 +458,8 @@ export async function killSwitchOn(
     reader: FlagReader = getFlags(),
     runtime: FlagPinRuntime | null = null,
 ): Promise<boolean> {
+    const decided = requestFlagSource?.(flag, ctx);
+    if (decided !== undefined) return decided;
     if (!hasEpoch(reader)) return reader.isEnabled(flag, ctx);
     const [evaluation] = await (runtime ?? getFlagPins()).evaluateAll(
         ctx,

@@ -6,7 +6,7 @@ import * as actualProfiles from "../../db/profiles.js";
 import * as actualNutrition from "../../db/nutrition.js";
 import * as actualAttention from "../attention.js";
 import { trendsRoutes } from "./trends.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 
 const realHousehold = { ...actualHousehold };
 const realProfiles = { ...actualProfiles };
@@ -120,7 +120,7 @@ const hono = new Hono();
 hono.route("/", trendsRoutes);
 
 function cookie(userId: string): string {
-    return `${SITE_COOKIE}=${mintSiteSession(userId)}`;
+    return testSessionCookie(userId);
 }
 
 describe("GET /trends", () => {

@@ -96,6 +96,7 @@ import { goalsDraftFrom } from "../src/web/pages/v2/settings-goals-form.js";
 import { renderSettingsSavedV2Page } from "../src/web/pages/v2/settings-saved.js";
 import { renderSettingsAiV2Page } from "../src/web/pages/v2/settings-ai.js";
 import { renderSettingsNutrientsV2Page } from "../src/web/pages/v2/settings-nutrients.js";
+import { renderSettingsFlagsPage } from "../src/web/pages/v2/settings-flags.js";
 import { renderSettingsUnitsV2Page } from "../src/web/pages/v2/settings-units.js";
 import { renderSettingsScoreV2Page } from "../src/web/pages/v2/settings-score.js";
 import { legacyRedirectTarget } from "../src/web/route-map.js";
@@ -1766,6 +1767,7 @@ async function pages(
             chrome: chrome as never,
             displayName: "Ethan Flow",
             email: "ethan@example.com",
+            mayManageFlags: true,
         }),
         "settings-account": renderSettingsAccountV2Page({
             chrome: chrome as never,
@@ -1865,6 +1867,19 @@ async function pages(
             chrome: chrome as never,
             hidden: [],
             alcoholTrackingEnabled: true,
+        }),
+        "settings-flags": renderSettingsFlagsPage({
+            chrome: chrome as never,
+            flags: [
+                {
+                    name: "mcp-share-links",
+                    why: "Public recipe share links",
+                    kind: "temporary",
+                    value: false,
+                    isSet: false,
+                    setByEnvironment: false,
+                },
+            ],
         }),
         "settings-ai": aiFixture(chrome),
         "settings-ai-changes": aiFixture(chrome, { appFilter: "Claude" }),
@@ -2044,6 +2059,7 @@ const ROUTE_BASE: Record<string, string> = {
     "/settings/product-score": "settings-score",
     "/settings/units": "settings-units",
     "/settings/nutrients": "settings-nutrients",
+    "/settings/flags": "settings-flags",
     "/settings/ai-connections": "settings-ai",
     "/settings/ai-connections?app=7d3f6c2e-5b1a-4e8f-9a3d-1c2b3a4d5e6f":
         "settings-ai-changes",

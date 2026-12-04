@@ -5,6 +5,8 @@ COPY package.json bun.lock ./
 COPY apps/server/package.json apps/server/
 COPY packages/tokens/package.json packages/tokens/
 COPY packages/widgets/package.json packages/widgets/
+# The web's typed client for the Python api (@foodable/contract).
+COPY packages/contract/package.json packages/contract/
 RUN bun install --frozen-lockfile --production
 COPY . .
 RUN bun run gen:all

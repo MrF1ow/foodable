@@ -441,6 +441,19 @@ async def update_profile(actor: Actor, user_id: str, patch: dict[str, Any]) -> P
         return await repository.upsert_profile(tx, user_id, patch, js_iso(clock.now()))
 
 
+async def set_nutrient_hidden(
+    actor: Actor, user_id: str, nutrient: str, hidden: bool
+) -> Profile:
+    """One Nutrients shown switch (Settings > Nutrients): hides or shows
+    ``nutrient`` for the person, merged into what is stored."""
+    if nutrient not in HIDEABLE_NUTRIENTS:
+        raise ApiError(Code.invalid_input, "Choose fiber, sugar or caffeine.")
+    async with run(actor) as tx:
+        return await repository.set_nutrient_hidden(
+            tx, user_id, nutrient, hidden, js_iso(clock.now())
+        )
+
+
 # ---- the texts the tools answer with
 
 

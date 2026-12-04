@@ -15,7 +15,7 @@ import {
     updateMemberScoreSettings,
 } from "../../domain/score-settings.js";
 import { resetFlagsForTests } from "../../flags.js";
-import { mintSiteSession, SITE_COOKIE } from "../../site-session.js";
+import { testSessionCookie } from "../../test-support/fake-api.js";
 import { foodsRoutes } from "./foods.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -93,7 +93,7 @@ describeDb(pgAvailable !== null, "product screen score", (getCtx) => {
 
     async function screen(user = userId): Promise<string> {
         const res = await app.request(`http://test/foods/${foodId}`, {
-            headers: { cookie: `${SITE_COOKIE}=${mintSiteSession(user)}` },
+            headers: { cookie: testSessionCookie(user) },
         });
         expect(res.status).toBe(200);
         return res.text();

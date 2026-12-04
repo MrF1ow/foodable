@@ -165,7 +165,6 @@ async function renderAll(flagOn: boolean): Promise<{
     signedOut: Map<string, SignedOut>;
     assets: Record<string, { status: number; sha256: string; bytes: number }>;
 }> {
-    const uninstall = installNetworkStub();
     const db = await createParityDatabase(instant);
     Object.assign(process.env, {
         DATABASE_URL: db.ownerUrl,
@@ -177,11 +176,44 @@ async function renderAll(flagOn: boolean): Promise<{
         OAUTH_CLIENT_SECRET: "parity-client-secret",
         SESSION_SECRET: "parity-session-secret-0123456789abcdef",
         OFF_USER_AGENT: "Foodable parity (parity@example.invalid)",
+        // Each request comes from its own address (`x-real-ip` below), which the
+        // web forwards to the api: the api's sign-in limiter counts on a database
+        // clock that never moves, so one shared address would run out.
+        CLIENT_IP_SOURCE: "x-real-ip",
     });
+    // The web reads its viewer (and the rewired pages) from the api (P15): the
+    // real one, on this database, with the same seams. Its background jobs do not
+    // run in a parity run, as the web's timers do not here.
+    const { startRealApi } = await import("../../src/test-support/real-api.js");
+    const api = await startRealApi({
+        databaseUrl: db.ownerUrl,
+        databaseAppUrl: db.appUrl,
+        keepWebApi: true,
+        env: {
+            FOODABLE_PARITY_RUN: "1",
+            FOODABLE_PARITY_NOW: instant,
+            FOODABLE_PARITY_IDS: "1",
+            OAUTH_CLIENT_ID: "parity-client",
+            OAUTH_CLIENT_SECRET: "parity-client-secret",
+            SESSION_SECRET: "parity-session-secret-0123456789abcdef",
+            OFF_USER_AGENT: "Foodable parity (parity@example.invalid)",
+        },
+    });
+    process.env.API_URL = api.url;
+    const uninstall = installNetworkStub();
     const { app } = await import("../../src/index.js");
+    // The four app assets carry `?v=` once something has hashed them. On
+    // 767f9128 that was the owner's `authorize/valid`, the web's sign-in page
+    // (`renderLoginPage`), before every app page. P15 hands /authorize to the
+    // api, so the run hashes the same four here, before the first request, as
+    // boot's `warmWidgets` does (not the scanner chunk: the goldens never had it).
+    const assetsMod = await import("../../src/web/assets.js");
+    await assetsMod.getAppCss();
+    await assetsMod.getAppJs();
+    await assetsMod.getAppV2Css();
+    await assetsMod.getAppV2Js();
     const flagsMod = await import("../../src/flags.js");
     const idsMod = await import("../../src/domain/ids.js");
-    const session = await import("../../src/site-session.js");
     const sqlMod = await import("../../src/db/sql.js");
     const limiter = await import("../../src/rate-limit.js");
     const { SQL } = await import("bun");
@@ -199,6 +231,36 @@ async function renderAll(flagOn: boolean): Promise<{
             "mcp-share-links": flagOn,
         }),
     );
+    // The api reads the ui flags from the owner's switches (Settings › Flags).
+    if (flagOn) {
+        await owner`
+            insert into public.feature_flag_values (household_id, name, value)
+            select id, 'mcp-share-links', 'true'::jsonb from public.households
+        `;
+    }
+    // Each viewer's session: a `site_sessions` row, as a sign-in leaves.
+    const cookies = new Map<string, string>();
+    for (const viewer of PAGE_VIEWERS) {
+        if (viewer.user !== null) {
+            cookies.set(
+                viewer.id,
+                await api.signIn(seedId("user", viewer.user)),
+            );
+        }
+    }
+    // `/logout` revokes the session; the next page is asked for signed in again,
+    // as with the stateless `nm_site` cookie the goldens were recorded with.
+    // `site_sessions` is not in a snapshot (snapshot.ts), so this is no row.
+    const resume = async (
+        viewer: (typeof PAGE_VIEWERS)[number],
+    ): Promise<void> => {
+        const cookie = cookies.get(viewer.id);
+        if (!cookie || viewer.user === null) return;
+        await api.signIn(
+            seedId("user", viewer.user),
+            cookie.slice(cookie.indexOf("=") + 1),
+        );
+    };
     const snapshotter = await openSnapshotter(db.ownerUrl);
     // Each request's rows are what changed since the one before it; nothing
     // else writes between two requests.
@@ -213,17 +275,14 @@ async function renderAll(flagOn: boolean): Promise<{
         let call = 0;
         for (const viewer of PAGE_VIEWERS) {
             // A signed-out viewer sends no cookie at all.
-            const headers: Record<string, string> =
-                viewer.user === null
-                    ? {}
-                    : {
-                          cookie: `${session.SITE_COOKIE}=${session.mintSiteSession(seedId("user", viewer.user))}`,
-                      };
+            const cookie = cookies.get(viewer.id);
+            const headers: Record<string, string> = cookie ? { cookie } : {};
             for (const req of pageRequests()) {
                 // A signed-out visitor is asked for every route; the ones that
                 // do not keep a full page are kept as a line and a hash.
                 const kept = req.viewers.includes(viewer.id);
                 if (!kept && viewer.id !== "anon") continue;
+                await resume(viewer);
                 limiterNow += 120_000;
                 idsMod.setParityCall(call);
                 await owner`update public.parity_ids set call = ${call}, n = 0`;
@@ -237,7 +296,10 @@ async function renderAll(flagOn: boolean): Promise<{
                 const res = await app.request(
                     `http://parity.local${req.path}`,
                     {
-                        headers,
+                        headers: {
+                            ...headers,
+                            "x-real-ip": `203.0.${call >> 8}.${call & 255}`,
+                        },
                         redirect: "manual",
                     },
                 );
@@ -308,6 +370,7 @@ async function renderAll(flagOn: boolean): Promise<{
         return { pages, signedOut, assets };
     } finally {
         await snapshotter.close();
+        await api.stop();
         await owner.close();
         await appSql.close();
         uninstall();

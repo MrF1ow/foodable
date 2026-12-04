@@ -387,6 +387,20 @@ P13_OPERATIONS = [
     "/api/v1/nutrition/exports",
 ]
 
+# What the rewired Settings pages needed that no tool had (P15): a goal day's
+# override listed and cleared, and one nutrient's switch.
+P15_OPERATIONS = [
+    "/api/v1/goals/daily-goals/me/days",
+    "/api/v1/goals/daily-goals/me/days/{date}",
+    "/api/v1/profile/profiles/me/hidden-nutrients/{nutrient}",
+    # The composite reads of the Settings pages (I8).
+    "/api/v1/views/settings",
+    "/api/v1/views/settings/ai-connections",
+    "/api/v1/views/settings/goals",
+    "/api/v1/views/settings/household",
+    "/api/v1/views/settings/household/invites",
+]
+
 # The export download a signed link names: at the root, out of the contract.
 P13_ROOT_ROUTES = [("GET", "/exports/{token}")]
 
@@ -435,6 +449,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P11_OPERATIONS
         + P12_OPERATIONS
         + P13_OPERATIONS
+        + P15_OPERATIONS
     )
 
 
@@ -508,14 +523,15 @@ def test_the_caddy_guard_sees_the_paths_it_exists_for() -> None:
         "/register",
         "/token",
         "/.well-known/*",
+        # The api's since P13.
+        "/exports/*",
+        # The api's since P15: the consent, and the web's /login form posts here.
+        "/authorize",
+        "/approve",
     ):
         assert path in patterns, path
-    # The web still posts its sign-in form to /approve and has no /login page for the
-    # api's /authorize to send a person to, so both stay on the web until P15 moves
-    # sign-in to the api. /exports/* is the api's since P13.
-    assert "/exports/*" in patterns
-    for path in ("/authorize", "/approve"):
-        assert path not in patterns, path
+    # The sign-in page itself stays the web's.
+    assert "/login" not in patterns
 
 
 SITE = """
@@ -581,3 +597,12 @@ def test_the_caddy_guard_ignores_what_goes_to_the_web_and_comments() -> None:
         "\thandle /approve {\n\t\treverse_proxy {$WEB_UPSTREAM:web:8080}\n\t}"
     )
     assert caddy_api_paths(text) == ["/mcp", "/mcp/*", "/api/v1/*"]
+
+
+async def test_a_parity_run_schedules_no_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A recording's requests are its only writes: under ``FOODABLE_PARITY_RUN=1``
+    no sweep runs (the Bun app starts its timers only from ``bun src/index.ts``)."""
+    monkeypatch.setenv("FOODABLE_PARITY_RUN", "1")
+    app = create_app(make_settings())
+    async with serving(app):
+        assert app.state.scheduler._tasks == []  # pyright: ignore[reportPrivateUsage]

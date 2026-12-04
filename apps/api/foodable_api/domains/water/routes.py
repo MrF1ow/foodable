@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from foodable_api.core.auth.viewer import Viewer, member_viewer
 from foodable_api.core.db import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
-from foodable_api.core.errors import ApiError, Code, problem_responses
+from foodable_api.core.errors import (
+    ApiError,
+    Code,
+    placeable_days,
+    problem_responses,
+)
 from foodable_api.domains.profile import service as profile
 from foodable_api.domains.water import service
 from foodable_api.domains.water.schemas import (
@@ -38,9 +43,10 @@ async def list_entries(
     first, last, _ = profile.resolve_date_window(
         date, start, end, profile.today_in_tz(tz)
     )
-    page = await service.entries_page(
-        found.actor, found.user_id, first, last, tz, limit=limit, cursor=cursor
-    )
+    with placeable_days():
+        page = await service.entries_page(
+            found.actor, found.user_id, first, last, tz, limit=limit, cursor=cursor
+        )
     return WaterDay(
         start=first,
         end=last,

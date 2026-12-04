@@ -774,24 +774,10 @@ describe("the image and the compose file", () => {
 
     test("every workspace's manifest is copied before the install", async () => {
         const lines = await dockerfile();
-        // The contract package is the web's client for the api; nothing in the app
-        // imports it until the web is ported (P15), so the root image, which
-        // production keeps building until P19, installs without its manifest.
-        // The skip ends the moment the app depends on it.
-        const notInRootImage = new Set(["packages/contract/package.json"]);
-        const appManifest = await readJson(`${APP}/package.json`);
-        const appDeps = {
-            ...appManifest.dependencies,
-            ...appManifest.devDependencies,
-        };
-        expect(
-            Object.keys(appDeps),
-            `${APP} depends on @foodable/contract: COPY its manifest in the Dockerfile and drop notInRootImage`,
-        ).not.toContain("@foodable/contract");
-        const manifests = tracked().filter(
-            (f) =>
-                /^(apps|packages)\/[^/]+\/package\.json$/.test(f) &&
-                !notInRootImage.has(f),
+        // The web reads the api through @foodable/contract since P15, so the root
+        // image installs its manifest like every other workspace's.
+        const manifests = tracked().filter((f) =>
+            /^(apps|packages)\/[^/]+\/package\.json$/.test(f),
         );
         expect(manifests.length).toBeGreaterThanOrEqual(2);
         const install = lines.findIndex((l) => l.startsWith("RUN bun install"));

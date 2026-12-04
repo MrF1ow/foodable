@@ -351,6 +351,50 @@ async def update_standing_goals(
         return await upsert_goals(actor, user_id, patch)
 
 
+async def goal_days(actor: Actor, user_id: str) -> list[dict[str, Any]]:
+    """``getAllGoalDays``: every per-day override, oldest first."""
+    async with run(actor) as tx:
+        rows = await repository.all_days(tx, user_id)
+    return [goal_day_from_row(r) for r in rows]
+
+
+async def clear_own_days(
+    actor: Actor, user_id: str, household_id: str, dates: Sequence[str]
+) -> int:
+    """A person removing their own overrides on ``dates`` (Settings > Goals,
+    ``clearGoalDays``). Not an agent write, so no guard."""
+    for date in dates:
+        if not is_calendar_date(date):
+            raise ApiError(Code.invalid_input, "Choose a valid day.")
+    async with run(actor) as tx:
+        found = await repository.day_rows(tx, user_id, household_id, dates)
+        return await repository.remove_days(
+            tx, user_id, household_id, [str(r["id"]) for r in found]
+        )
+
+
+_CLEARED_GOALS: dict[str, Any] = {
+    **{f: None for f in GOAL_DAY_FIELDS},
+    "target_weight_g": None,
+    "goal_name": None,
+    "goal_note": None,
+    "goals_set_on": None,
+}
+
+
+async def clear_own_goals(actor: Actor, user_id: str, household_id: str) -> None:
+    """A person clearing all their goals in one step (Settings > Goals > Clear
+    all): every per-day override, then the standing targets, name and note."""
+    async with run(actor) as tx:
+        dates = await repository.all_day_dates(tx, user_id)
+        found = await repository.day_rows(tx, user_id, household_id, dates)
+        await repository.remove_days(
+            tx, user_id, household_id, [str(r["id"]) for r in found]
+        )
+        if await repository.goals_of(tx, user_id) is not None:
+            await upsert_goals(actor, user_id, _CLEARED_GOALS)
+
+
 # ---- set_nutrition_goals
 
 

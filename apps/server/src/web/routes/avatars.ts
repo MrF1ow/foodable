@@ -1,12 +1,11 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { createHash } from "node:crypto";
-import { deleteAvatar, getAvatar, setAvatar } from "../../db/avatars.js";
 import { AVATAR_MAX_BYTES, validateAvatar } from "../../domain/avatar.js";
 import { getBaseUrl } from "../../url.js";
 import { formText } from "../form.js";
-import { renderSettingsAccountV2Route } from "../loaders.js";
-import { requireMember, requireSiteUser, siteMember } from "../middleware.js";
+import { ApiCallError, unwrap, unwrapEmpty, webApi } from "../api.js";
+import { requireMember, requireSiteUser } from "../middleware.js";
+import { settingsAccountPage } from "../settings-api.js";
 import { settingsBackHref } from "../settings-back.js";
 
 export const avatarRoutes = new Hono();
@@ -23,40 +22,46 @@ function notFound(c: Context): Response {
     return c.text("Not found", 404);
 }
 
-// Serves a member's picture to the members of their household. Anyone else,
-// and any id without a picture, gets the same 404, so the answer does not say
-// who exists. The stored bytes were checked by magic number, but only the
-// header: they could still be a polyglot, so the response carries its own
-// policy that never lets it render as a document.
+// Serves a member's picture to the members of their household, from the api.
+// Anyone else, and any id without a picture, gets the same 404, so the answer
+// does not say who exists. The api's answer carries its own policy that never
+// lets the bytes render as a document; it is relayed as it came.
 avatarRoutes.get("/avatars/:userId", requireSiteUser, async (c) => {
-    const viewer = c.get("member");
-    if (!viewer) return notFound(c);
     const target = c.req.param("userId");
     if (!UUID.test(target)) return notFound(c);
-    // Scoped to the viewer's household, so another household's id finds nothing.
-    const avatar = await getAvatar(viewer.householdId, target);
-    if (!avatar) return notFound(c);
-
-    const etag = `"${createHash("sha256")
-        .update(avatar.bytes)
-        .digest("base64url")
-        .slice(0, 22)}"`;
-    const headers = {
-        "Content-Type": avatar.contentType,
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, max-age=31536000, immutable",
-        "Content-Disposition": "inline",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
-        ETag: etag,
-    };
-    if (c.req.header("if-none-match") === etag) {
+    const ifNoneMatch = c.req.header("if-none-match");
+    const { data, response } = await webApi(c).GET(
+        "/api/v1/household/avatars/{user_id}",
+        {
+            params: { path: { user_id: target } },
+            headers: ifNoneMatch ? { "if-none-match": ifNoneMatch } : {},
+            parseAs: "stream",
+        },
+    );
+    // The client has read a refusal's body already; the answer is the same 404.
+    if (response.status !== 200 && response.status !== 304) return notFound(c);
+    const headers = new Headers();
+    for (const name of AVATAR_HEADERS) {
+        const value = response.headers.get(name);
+        if (value != null) headers.set(name, value);
+    }
+    if (response.status === 304) {
         return new Response(null, { status: 304, headers });
     }
-    return new Response(avatar.bytes as Uint8Array<ArrayBuffer>, {
+    return new Response(data as ReadableStream<Uint8Array>, {
         status: 200,
         headers,
     });
 });
+
+const AVATAR_HEADERS = [
+    "content-type",
+    "x-content-type-options",
+    "cache-control",
+    "content-disposition",
+    "content-security-policy",
+    "etag",
+];
 
 function accountUrl(backHref: string): string {
     return backHref === "/"
@@ -66,12 +71,11 @@ function accountUrl(backHref: string): string {
 
 async function refuse(
     c: Context,
-    userId: string,
     backHref: string,
     message: string,
     status: 413 | 422,
 ): Promise<Response> {
-    const page = await renderSettingsAccountV2Route(userId, {
+    const page = await settingsAccountPage(c, {
         backHref,
         error: message,
     });
@@ -92,7 +96,6 @@ avatarRoutes.post(
         onError: async (c) =>
             refuse(
                 c,
-                c.get("userId"),
                 settingsBackHref({
                     referer: c.req.header("referer"),
                     origin: getBaseUrl(c),
@@ -102,8 +105,6 @@ avatarRoutes.post(
             ),
     }),
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const backHref = settingsBackHref({
             from: formText(body, "from"),
@@ -112,20 +113,38 @@ avatarRoutes.post(
         });
         const file = body.photo;
         if (!(file instanceof File)) {
-            return refuse(
-                c,
-                userId,
-                backHref,
-                "Choose a picture to upload.",
-                422,
-            );
+            return refuse(c, backHref, "Choose a picture to upload.", 422);
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
         const check = validateAvatar(bytes);
         if (!check.ok) {
-            return refuse(c, userId, backHref, check.message, 422);
+            return refuse(c, backHref, check.message, 422);
         }
-        await setAvatar(member.householdId, userId, check.contentType, bytes);
+        // The api checks the bytes again (by magic number) and their size.
+        try {
+            await unwrap(
+                webApi(c).PUT("/api/v1/household/avatars/me", {
+                    body: bytes as unknown as string,
+                    bodySerializer: (raw: unknown) => raw as Uint8Array,
+                    headers: { "content-type": check.contentType },
+                }),
+            );
+        } catch (err) {
+            if (
+                err instanceof ApiCallError &&
+                (err.status === 413 || err.status === 422)
+            ) {
+                return refuse(
+                    c,
+                    backHref,
+                    err.status === 413
+                        ? TOO_LARGE_MESSAGE
+                        : (err.detail ?? "Choose a JPEG, PNG or WebP picture."),
+                    err.status,
+                );
+            }
+            throw err;
+        }
         // toast: none
         return c.redirect(accountUrl(backHref), 303);
     },
@@ -141,8 +160,7 @@ avatarRoutes.post(
             referer: undefined,
             origin: getBaseUrl(c),
         });
-        const member = siteMember(c);
-        await deleteAvatar(member.householdId, c.get("userId"));
+        await unwrapEmpty(webApi(c).DELETE("/api/v1/household/avatars/me"));
         // toast: none
         return c.redirect(accountUrl(backHref), 303);
     },
