@@ -120,7 +120,7 @@ import { defaultViewerFlags, type ViewerFlags } from "../viewer-flags.js";
 // iframe and hand it the tool's structuredContent. One MIME type / one resource
 // works across all MCP Apps-capable clients.
 // The widget HTML is assembled from shared source partials at startup (see
-// widgets.ts / public/widgets/src). getWidgetHtml(key) returns the fully-inlined,
+// packages/widgets). getWidgetHtml(key) returns the fully-inlined,
 // self-contained document for each ui:// resource below.
 export const APP_UI_MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -799,7 +799,7 @@ export function onSimilarFor(args: {
 }
 
 // log_meal and update_meal share the same MCP Apps widget
-// (public/widgets/meal-logged.html). Both declare this identical output shape
+// (packages/widgets/src/templates/v2/meal-logged.html). Both declare this identical output shape
 // and both build their payload via buildMealProgress() below, so the widget can
 // render either result; `action` only changes the header wording.
 export const MEAL_PROGRESS_OUTPUT_SCHEMA = z.object({

@@ -11,6 +11,7 @@ import logging
 import re
 import time
 from collections.abc import Sequence
+from typing import Any, cast
 from urllib.parse import unquote
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -23,6 +24,7 @@ from foodable_api.core.config import Settings
 from foodable_api.core.errors import ApiError, Code, problem_response
 from foodable_api.core.js_number import math_round
 from foodable_api.core.js_text import SurrogateMarks, js_trim, text_decoder_decode
+from foodable_api.core.mcp_entry import Refused, Served, entry, modern_status
 
 logger = logging.getLogger("foodable.http")
 
@@ -119,16 +121,37 @@ class AccessLogMiddleware:
         try:
             await self.app(scope, receive, send_and_note)
         finally:
-            client = scope.get("client")
-            ms = int(math_round((time.perf_counter() - started) * 1000))
-            logger.info(
-                "[req] %s %s %d %dms ip=%s",
-                scope["method"],
-                redact_path_for_access_log(_raw_path(scope)),
-                status,
-                ms,
-                mask_ip(client[0] if client else None),
-            )
+            if not scope.get(SUPPRESS_ACCESS_LOG):
+                _log_request(scope, status, started)
+
+
+# Set in the scope by the ``/mcp`` auth gate on a banned client's 429, which would
+# otherwise outnumber real traffic in the log (``suppressAccessLog`` in TS).
+SUPPRESS_ACCESS_LOG = "foodable.suppress_access_log"
+
+
+# Set in the scope by ``McpBodyTextMiddleware``: the era ``/mcp`` served a request in
+# and the client's ``name/version``, for the access line (TS's ``mcpEra`` and
+# ``mcpClient``). The era is how anyone can tell when the 2025-11-25 leg can retire.
+MCP_ERA = "foodable.mcp_era"
+MCP_CLIENT = "foodable.mcp_client"
+
+
+def _log_request(scope: Scope, status: int, started: float) -> None:
+    client = scope.get("client")
+    ms = int(math_round((time.perf_counter() - started) * 1000))
+    era = scope.get(MCP_ERA)
+    app = scope.get(MCP_CLIENT)
+    logger.info(
+        "[req] %s %s %d %dms ip=%s%s%s",
+        scope["method"],
+        redact_path_for_access_log(_raw_path(scope)),
+        status,
+        ms,
+        mask_ip(client[0] if client else None),
+        f" era={era}" if era else "",
+        f" client={app}" if app else "",
+    )
 
 
 class SecurityHeadersMiddleware:
@@ -167,7 +190,13 @@ class BodyTooLargeError(HTTPException):
 
 
 class BodyLimitMiddleware:
-    """Refuse a request body over ``limit`` bytes, declared or streamed."""
+    """Refuse a request body over ``limit`` bytes, declared or streamed.
+
+    On ``/mcp`` a body sent with no Content-Length (or chunked) is read whole here,
+    as TS's ``bodyLimit`` reads it, so one over the limit is refused before the auth
+    gate and every other middleware, whatever the method. Elsewhere a streamed body
+    is counted as the route reads it.
+    """
 
     def __init__(self, app: ASGIApp, limit: int = BODY_LIMIT_BYTES) -> None:
         self.app = app
@@ -181,6 +210,11 @@ class BodyLimitMiddleware:
         declared = headers.get("content-length")
         if declared is not None and declared.isdigit() and int(declared) > self.limit:
             await self._refuse(scope, receive, send)
+            return
+        if scope["path"] == "/mcp" and (
+            declared is None or "transfer-encoding" in headers
+        ):
+            await self._read_whole(scope, receive, send)
             return
 
         received = 0
@@ -208,34 +242,46 @@ class BodyLimitMiddleware:
                 raise
             await self._refuse(scope, receive, send)
 
+    async def _read_whole(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Read the body before the rest of the stack runs; refuse it once it goes
+        over the limit, or hand it on in the chunks it came in."""
+        read: list[Message] = []
+        size = 0
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":
+                await self.app(scope, _replay(read, message, receive), send)
+                return
+            size += len(message.get("body", b""))
+            if size > self.limit:
+                await self._refuse(scope, receive, send)
+                return
+            read.append(message)
+            if not message.get("more_body", False):
+                break
+        await self.app(scope, _replay(read, None, receive), send)
+
     @staticmethod
     async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
-        response = problem_response(ApiError(Code.payload_too_large))
-        await response(scope, receive, send)
+        await too_large(scope)(scope, receive, send)
+
+
+# ``/mcp`` keeps TS's own 413 (``bodyLimit``'s ``onError`` in ``index.ts``), the
+# flat JSON every connected agent has seen; the other paths answer a problem.
+_MCP_TOO_LARGE = b'{"error":"payload_too_large"}'
+
+
+def too_large(scope: Scope) -> Response:
+    """The 413 for a body over the limit, on ``scope``'s path."""
+    if scope.get("path") == "/mcp":
+        response = Response(_MCP_TOO_LARGE, 413)
+        response.headers["content-type"] = "application/json"
+        return response
+    return problem_response(ApiError(Code.payload_too_large))
 
 
 SURROGATE_MARKS = "foodable.surrogate_marks"
 """The scope key of an /mcp request's ``js_text.SurrogateMarks``."""
-
-
-# What the TS transport answers a body with a bare constant, in both eras: JSON.parse
-# runs only after the Content-Type check (the entry handler's, then the transport's)
-# and the Accept check, so a bad header gets that header's answer first.
-def _ts_error(code: int, message: str) -> bytes:
-    return json.dumps(
-        {"jsonrpc": "2.0", "error": {"code": code, "message": message}, "id": None},
-        separators=(",", ":"),
-    ).encode()
-
-
-_UNSUPPORTED_MEDIA_TYPE = _ts_error(
-    -32000, "Unsupported Media Type: Content-Type must be application/json"
-)
-_NOT_ACCEPTABLE = _ts_error(
-    -32000,
-    "Not Acceptable: Client must accept both application/json and text/event-stream",
-)
-_INVALID_JSON = _ts_error(-32700, "Parse error: Invalid JSON")
 
 # A JSON string (an unterminated one runs to the end), or a bare constant. Possessive,
 # so one linear pass, with no recursion however deep the body nests.
@@ -249,35 +295,52 @@ def has_bare_constant(text: str) -> bool:
     return any(match[0][0] != '"' for match in _STRING_OR_CONSTANT.finditer(text))
 
 
-def _is_json_content_type(header: str | None) -> bool:
-    """The SDK's ``isJsonContentType``: the media type, parameters ignored."""
-    if header is None:
-        return False
-    return js_trim(header.split(";", 1)[0]).lower() == "application/json"
+def _joined(scope: Scope) -> dict[str, str]:
+    """The request's headers as a ``Request`` holds them: a repeated one is the one
+    value its copies make joined with ", "."""
+    out: dict[str, str] = {}
+    for raw_name, raw_value in scope["headers"]:
+        name = raw_name.decode("latin-1").lower()
+        value = raw_value.decode("latin-1")
+        out[name] = f"{out[name]}, {value}" if name in out else value
+    return out
 
 
-def _bare_constant_answer(headers: Headers) -> tuple[int, bytes]:
-    """TS's answer to a body with a bare constant, given the request's headers."""
-    # ``Request.headers.get`` joins a repeated header with ", ", which is not JSON.
-    content_type = ", ".join(headers.getlist("content-type")) or None
-    if not _is_json_content_type(content_type):
-        return 415, _UNSUPPORTED_MEDIA_TYPE
-    accept = ", ".join(headers.getlist("accept"))
-    if "application/json" not in accept or "text/event-stream" not in accept:
-        return 406, _NOT_ACCEPTABLE
-    return 400, _INVALID_JSON
+def _refusal(refused: Refused) -> Response:
+    headers = {"allow": "POST"} if refused.allow_post else None
+    response = Response(refused.body, refused.status, headers=headers)
+    response.headers["content-type"] = refused.content_type
+    return response
+
+
+def _with_headers(scope: Scope, values: dict[str, str]) -> Scope:
+    """``scope`` reading ``values`` in place of its own headers of those names."""
+    kept = [
+        (name, value)
+        for name, value in scope["headers"]
+        if name.decode("latin-1").lower() not in values
+    ]
+    added = [
+        (name.encode("latin-1"), value.encode("latin-1"))
+        for name, value in values.items()
+    ]
+    return {**scope, "headers": [*kept, *added]}
 
 
 class McpBodyTextMiddleware:
-    """``POST /mcp``: the body read as the TS transport reads it, and a lone surrogate
-    carried to the tool and back as ``JSON.parse`` and ``JSON.stringify`` carry it.
+    """``/mcp``: TS's entry ladder in front of the transports, and the body read as
+    the TS transport reads it, a lone surrogate carried to the tool and back as
+    ``JSON.parse`` and ``JSON.stringify`` carry it.
 
+    * A method other than POST is TS's 405 (``core.mcp_entry``).
     * The body is decoded as ``new TextDecoder()`` decodes it (the SDK's
       ``readRequestBody``): invalid UTF-8 and surrogate bytes are U+FFFD, one leading
-      BOM is dropped. The transports here would answer a parse error.
-    * A body with a bare ``NaN`` or ``Infinity`` token is answered as TS answers it
-      (``Parse error: Invalid JSON``, or the 415 or 406 its header checks give
-      first): the transports here would read it.
+      BOM is dropped.
+    * ``core.mcp_entry.entry`` then answers what TS answers before a server sees the
+      request (Content-Type, invalid JSON, the JSON-RPC shape, the envelope, the
+      standard headers, Accept), or names the era, and the header values the Python
+      transports read so they serve what TS serves. A modern answer carrying an
+      error has TS's status for its code.
     * Each lone-surrogate escape becomes a ``SurrogateMarks`` mark, kept in the scope
       under ``SURROGATE_MARKS``: the 2025 transport's parser refuses the escape.
       ``RecordedTool`` gives its arguments the surrogates back and marks its answer's.
@@ -291,21 +354,21 @@ class McpBodyTextMiddleware:
         self.path = path
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (
-            scope["type"] != "http"
-            or scope["method"] != "POST"
-            or scope["path"] != self.path
-        ):
+        if scope["type"] != "http" or scope["path"] != self.path:
             await self.app(scope, receive, send)
             return
+        if scope["method"] != "POST":
+            outcome = entry(scope["method"], _joined(scope), "")
+            if isinstance(outcome, Refused):
+                await _refusal(outcome)(scope, receive, send)
+                return
         chunks: list[bytes] = []
         while True:
             try:
                 message = await receive()
             except BodyTooLargeError:
                 # Read here, not in the transport: answer the limit's own 413.
-                response = problem_response(ApiError(Code.payload_too_large))
-                await response(scope, receive, send)
+                await too_large(scope)(scope, receive, send)
                 return
             if message["type"] != "http.request":
                 await self.app(scope, _replay([], message, receive), send)
@@ -317,17 +380,69 @@ class McpBodyTextMiddleware:
         marks = SurrogateMarks()
         scope[SURROGATE_MARKS] = marks
         text = marks.carry(text_decoder_decode(body))
-        if has_bare_constant(text):
-            status, answer = _bare_constant_answer(Headers(scope=scope))
-            refused = Response(answer, status, media_type="application/json")
-            await refused(scope, _replay([], None, receive), send)
+        outcome = entry("POST", _joined(scope), text)
+        scope[MCP_ERA] = outcome.era
+        if isinstance(outcome, Served):
+            scope[MCP_CLIENT] = outcome.client
+        if isinstance(outcome, Refused):
+            await _refusal(outcome)(
+                scope, _replay([], None, receive), _wired(marks, send)
+            )
             return
         read = text.encode()
+        values = dict(outcome.headers)
         if read != body:
-            headers = MutableHeaders(scope=scope)
-            headers["content-length"] = str(len(read))
+            values["content-length"] = str(len(read))
+        served = _with_headers(scope, values) if values else scope
         request: Message = {"type": "http.request", "body": read, "more_body": False}
-        await self.app(scope, _replay([request], None, receive), _wired(marks, send))
+        reply = _wired(marks, send)
+        if outcome.era == "modern":
+            reply = _modern_status(reply)
+        await self.app(served, _replay([request], None, receive), reply)
+
+
+def _modern_status(send: Send) -> Send:
+    """A ``send`` giving a modern JSON answer that carries an error TS's status for
+    its code (``mcp_entry.modern_status``): the Python transport answers an in-band
+    error 400 where TS answers 200."""
+    held: Message | None = None
+    parts: list[bytes] = []
+
+    async def sending(message: Message) -> None:
+        nonlocal held
+        if message["type"] == "http.response.start":
+            media = MutableHeaders(scope=message).get("content-type", "")
+            if media.startswith("application/json"):
+                held = message
+                return
+            await send(message)
+            return
+        if held is None or message["type"] != "http.response.body":
+            await send(message)
+            return
+        parts.append(message.get("body", b""))
+        if message.get("more_body", False):
+            return
+        whole = b"".join(parts)
+        start = held
+        held = None
+        try:
+            answer = json.loads(whole)
+        except ValueError:
+            answer = None
+        error = (
+            cast(dict[str, Any], answer).get("error")
+            if isinstance(answer, dict)
+            else None
+        )
+        if isinstance(error, dict):
+            code = cast(dict[str, Any], error).get("code")
+            if isinstance(code, int):
+                start = {**start, "status": modern_status(code)}
+        await send(start)
+        await send({**message, "body": whole})
+
+    return sending
 
 
 def _wired(marks: SurrogateMarks, send: Send) -> Send:

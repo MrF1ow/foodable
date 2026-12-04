@@ -13,7 +13,7 @@ import {
     renderWidgetV2TokensCss,
     type V2ColorName,
 } from "./tokens.js";
-import { APP_PUBLIC } from "./outputs.js";
+import { APP_PUBLIC, WIDGETS_SRC } from "./outputs.js";
 
 type FigcraftExport = {
     collections: {
@@ -56,8 +56,8 @@ test("the committed v2 tokens.css matches packages/tokens/src/tokens.ts", async 
 
 test("the committed widget v2 tokens.css matches packages/tokens/src/tokens.ts", async () => {
     expect(
-        await Bun.file(`${APP_PUBLIC}/widgets/src/shared/v2/tokens.css`).text(),
-        "apps/server/public/widgets/src/shared/v2/tokens.css: run bun run gen:tokens",
+        await Bun.file(`${WIDGETS_SRC}/shared/v2/tokens.css`).text(),
+        "packages/widgets/src/shared/v2/tokens.css: run bun run gen:tokens",
     ).toBe(renderWidgetV2TokensCss());
 });
 

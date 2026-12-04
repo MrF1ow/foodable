@@ -1,0 +1,13 @@
+{
+    "name": "@foodable/widgets",
+    "description": "The chat widgets (MCP Apps): their source partials, the assembler the TS server serves them from, and the build that writes dist/ for the Python api.",
+    "type": "module",
+    "private": true,
+    "exports": {
+        ".": "./build.ts"
+    },
+    "scripts": {
+        "build": "bun --no-env-file build.ts",
+        "test": "bun test"
+    }
+}

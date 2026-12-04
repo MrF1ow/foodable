@@ -12,8 +12,8 @@ Read this before touching `apps/server/public/app/`, `packages/tokens/src/tokens
 
 Colours, type sizes (`--fs-*`) and radii (`--r-*`) live in `packages/tokens/src/tokens.ts`. `bun run gen:tokens` writes:
 
-- `apps/server/public/widgets/src/shared/tokens.css` (the NEUTRAL base);
-- `apps/server/public/widgets/src/shared/v2/tokens.css` (Theme palette for v2 widgets);
+- `packages/widgets/src/shared/tokens.css` (the NEUTRAL base);
+- `packages/widgets/src/shared/v2/tokens.css` (Theme palette for v2 widgets);
 - `apps/server/public/app/brand.css`;
 - `apps/server/public/app/v2/tokens.css` (the shell palette, mirroring `design/figcraft-variables.json`).
 

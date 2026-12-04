@@ -121,7 +121,7 @@ const FULL_SUITE: RegExp[] = [
     /^bun\.lock$/,
     /^tsconfig[^/]*\.json$/,
     /^bunfig\.toml$/,
-    /^apps\/server\/public\/widgets\/src\/shared\//,
+    /^packages\/widgets\/src\/shared\//,
     /^apps\/server\/src\/mcp\/tools-list\.snapshot\.json$/,
     // Every describeDb test migrates its temp database from db/ (through
     // src/db/testing/pg.ts), and nothing imports a .sql file, so the import
@@ -295,17 +295,31 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             tests: /^apps\/server\/src\/web\/shell(-v2)?\.test\.ts$/,
         },
         // ---- assets
-        // Widget templates are assembled by src/widgets.ts and driven by the
+        // Widget templates are assembled by packages/widgets/build.ts and driven by the
         // browser-side tests next to them.
         {
-            when: /^apps\/server\/public\/widgets\/src\/templates\//,
-            tests: /^apps\/server\/(src\/(widgets|widget-frames)|public\/widgets\/[^/]+)\.test\.ts$/,
+            when: /^packages\/widgets\/src\/templates\//,
+            tests: /^(apps\/server\/src\/(widgets|widget-frames)|packages\/widgets\/[^/]+)\.test\.ts$/,
+        },
+        // The widget harness is started by the tests that check it serves every
+        // widget; nothing imports it.
+        {
+            when: /^apps\/server\/scripts\/widget-harness\.ts$/,
+            tests: /^(apps\/server\/src\/widgets|packages\/widgets\/harness)\.test\.ts$/,
         },
         // The app stylesheet layer is asserted by the app-* tests and framed by the
         // widget tests; the token tests read its generated sheets.
         {
             when: /^apps\/server\/public\/app\//,
             tests: /^(apps\/server\/src\/(app-[^/]+|widgets|widget-frames)|packages\/tokens\/src\/(tokens|tokens-v2))\.test\.ts$/,
+        },
+        // web/assets.test.ts reads every source /app.css, /app.js, /app-v2.css
+        // and /app-v2.js are assembled from (the stylesheets, the browser
+        // scripts and the token sheets the generator writes), none through an
+        // import.
+        {
+            when: /^(apps\/server\/public\/app\/|apps\/server\/src\/web\/client\/|packages\/tokens\/src\/)/,
+            tests: /^apps\/server\/src\/web\/assets\.test\.ts$/,
         },
         // Tests that read the app stylesheets from disk: field.test.ts reads
         // app.css, the v2 tests read public/app/v2/*.css, recipes.test.ts reads
@@ -388,16 +402,28 @@ const affectsApiLint = (p: string) =>
 /**
  * Everything in the api but its docs (the tests read the goldens and fixtures too),
  * the database folder its runner and row level security tests read, the root
- * package.json whose scripts (`api:test`) run them, and the two deploy files the
+ * package.json whose scripts (`api:test`) run them, the two deploy files the
  * Caddy guard in apps/api/tests/test_main.py reads (the rest of deploy/ is built
- * by the docker job).
+ * by the docker job), the widget build's inputs and the TS tools-list snapshot.
  */
 const affectsApiTests = (p: string) =>
     (/^(apps\/api|db)\//.test(p) ||
         p === "package.json" ||
         p === "deploy/Caddyfile" ||
-        p === "deploy/compose.yml") &&
+        p === "deploy/compose.yml" ||
+        affectsBuiltWidgets(p) ||
+        p === "apps/server/src/mcp/tools-list.snapshot.json") &&
     !isDoc(p);
+/**
+ * What the widget build reads: its sources, the build itself and the modules it
+ * inlines. The api's tests read the built widgets (parity's ui:// hashes against
+ * the recordings, tests/mcp/test_resources.py), as test_snapshot.py reads the TS
+ * tools-list snapshot its copy must equal.
+ */
+const affectsBuiltWidgets = (p: string) =>
+    p.startsWith("packages/widgets/src/") ||
+    p === "packages/widgets/build.ts" ||
+    WIDGET_INLINE_TS.includes(p);
 /**
  * The TS modules the api's cross-server tests load from apps/server/src through
  * bun (tests/support/ts_server.py, which opens the TS pool with db/sql.ts and
@@ -547,6 +573,16 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/site-session.ts",
     "apps/server/src/web/routes/share-links-load.ts",
     "apps/server/src/weight-write.ts",
+];
+/**
+ * The modules the widget sources inline with `@inlinets` (packages/widgets/build.ts):
+ * the built widgets carry their code, outside the import graph.
+ * check-changed.test.ts keeps this list equal to the markers.
+ */
+export const WIDGET_INLINE_TS: readonly string[] = [
+    "apps/server/src/chunk.ts",
+    "apps/server/src/domain/csv.ts",
+    "apps/server/src/domain/geometry.ts",
 ];
 /** What those modules load outside the import graph: their npm packages. */
 const API_TS_PACKAGES = ["apps/server/package.json", "bun.lock"];

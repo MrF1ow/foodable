@@ -6,7 +6,7 @@ import { getAppCss, getWidgetHtml, WIDGET_TEMPLATES } from "./widgets.js";
 // only — never in a widget partial or assembly.
 
 const WEB_FONT_MARKERS = ["Geist", "Bricolage", "/fonts/"];
-const WIDGET_V2_TOKENS = "public/widgets/src/shared/v2/tokens.css";
+const WIDGET_V2_TOKENS = "../../packages/widgets/src/shared/v2/tokens.css";
 const WIDGET_V2_MARKER = "MCP chat widgets v2";
 
 test("v1 chat widgets carry no web fonts or app font URLs", async () => {
@@ -43,7 +43,7 @@ test("app.css applies the brand layer after the shared tokens", async () => {
     const css = await getAppCss();
     const brand = (await Bun.file("./public/app/brand.css").text()).trim();
     const tokens = (
-        await Bun.file("./public/widgets/src/shared/tokens.css").text()
+        await Bun.file("../../packages/widgets/src/shared/tokens.css").text()
     ).trim();
     expect(css).toContain(brand);
     expect(css.indexOf(brand)).toBeGreaterThan(css.indexOf(tokens));

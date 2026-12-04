@@ -63,14 +63,14 @@ When every required check is green, a PR merges without a review or a label (the
 - `apps/server/src/db/` has one thin Postgres adapter per domain (`Bun.sql`, every query through `run()` in `apps/server/src/db/sql.ts`).
 - `apps/server/src/mcp/` is the agent surface: one `registerXTools` module per domain under `apps/server/src/mcp/tools/`.
 - `apps/server/src/web/` is the household web app (Hono routes, server-rendered pages, plain browser JS).
-- `apps/server/public/widgets/src/` holds the in-chat widget sources, assembled at startup.
+- `packages/widgets/src/` holds the in-chat widget sources, assembled at startup.
 
 The rules that come up most in review:
 
 - **Pure functions, thin adapters.** MCP tools and web routes only parse input, call a domain function, and format the result. Put the logic in `apps/server/src/domain/` with a test next to it.
 - **Small PRs.** One change per PR. Moving files and changing behaviour go in separate PRs.
 - **Changing MCP tools.** Adding, renaming or removing a tool means updating `apps/server/src/mcp/tools-list.snapshot.json` and `TOOLS` in `apps/server/src/copy/tools.ts` in the same PR, or `apps/server/src/mcp.test.ts` fails. Tools that render a widget must return `structuredContent` on every path.
-- **Generated files are not hand-edited.** `apps/server/public/login.html`, `apps/server/public/widgets/src/shared/tokens.css`, `apps/server/public/app/brand.css` and the brand icons each come from a script. Edit the source and regenerate.
+- **Generated files are not hand-edited.** `apps/server/public/login.html`, `packages/widgets/src/shared/tokens.css`, `apps/server/public/app/brand.css` and the brand icons each come from a script. Edit the source and regenerate.
 - **The UI uses shared components.** Pages build their chrome from the `fd-` components in `apps/server/src/web/components/v2/` (see `docs/agents/app-styling.md`). Don't hand-write sheets, rows or banners.
 
 ## Naming

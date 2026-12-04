@@ -6,8 +6,10 @@ import {
     parseArgs,
     resolveImport,
     TEST_RULES,
+    WIDGET_INLINE_TS,
     type Check,
 } from "./check-changed.ts";
+import { INLINE_TS_RE } from "../packages/widgets/build.ts";
 
 // A small stand-in for the working tree: what exists on disk. The pure seam
 // never reads it, so these tests need no git and no disk.
@@ -21,6 +23,12 @@ const FILES = [
     "packages/tokens/src/brand.ts",
     "packages/tokens/src/brand.test.ts",
     "apps/server/src/app-assets.test.ts",
+    "apps/server/src/web/assets.ts",
+    "apps/server/src/web/assets.test.ts",
+    "apps/server/src/web/client/shell.js",
+    "apps/server/src/web/client/v2/kitchen.js",
+    "apps/server/public/app/app.css",
+    "apps/server/public/app/v2/kitchen.css",
     "packages/tokens/src/tokens.ts",
     "packages/tokens/src/tokens.test.ts",
     "packages/tokens/src/tokens-v2.test.ts",
@@ -31,9 +39,11 @@ const FILES = [
     "apps/server/src/copy/tools.ts",
     "apps/server/src/copy/notices.test.ts",
     "apps/server/src/db/fridge.ts",
-    "apps/server/public/widgets/src/templates/fridge.html",
-    "apps/server/public/widgets/macros.test.ts",
-    "apps/server/public/widgets/import-run.test.ts",
+    "packages/widgets/src/templates/fridge.html",
+    "packages/widgets/macros.test.ts",
+    "packages/widgets/import-run.test.ts",
+    "packages/widgets/harness.test.ts",
+    "apps/server/scripts/widget-harness.ts",
     "scripts/check-changed.ts",
     "scripts/check-changed.test.ts",
     "apps/server/scripts/nav-check.ts",
@@ -264,7 +274,7 @@ describe("changedChecks", () => {
         "bun.lock",
         "tsconfig.json",
         "bunfig.toml",
-        "apps/server/public/widgets/src/shared/v2/base.css",
+        "packages/widgets/src/shared/v2/base.css",
         "apps/server/src/mcp/tools-list.snapshot.json",
     ])("%s runs the full suite", (path) => {
         expect(byId(run([path]), "test").cmd).toEqual(["bun", "run", "test"]);
@@ -292,23 +302,24 @@ describe("changedChecks", () => {
 
     test("widget templates map to the widget tests", () => {
         const cmd = byId(
-            run(["apps/server/public/widgets/src/templates/fridge.html"]),
+            run(["packages/widgets/src/templates/fridge.html"]),
             "test",
         ).cmd;
         expect(cmd).toEqual([
             "bun",
             "run",
             "test",
-            "apps/server/public/widgets/import-run.test.ts",
-            "apps/server/public/widgets/macros.test.ts",
             "apps/server/src/widget-frames.test.ts",
             "apps/server/src/widgets.test.ts",
+            "packages/widgets/harness.test.ts",
+            "packages/widgets/import-run.test.ts",
+            "packages/widgets/macros.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
         // html is not typechecked
         expect(
-            ids(run(["apps/server/public/widgets/src/templates/fridge.html"])),
+            ids(run(["packages/widgets/src/templates/fridge.html"])),
         ).not.toContain("typecheck");
     });
 
@@ -340,6 +351,32 @@ describe("changedChecks", () => {
             expect.arrayContaining([
                 "packages/tokens/src/brand.test.ts",
                 "apps/server/src/app-assets.test.ts",
+            ]),
+        );
+    });
+
+    test("the app's stylesheet, client and token sources run the asset assembly test, which reads them from disk", () => {
+        for (const path of [
+            "apps/server/public/app/app.css",
+            "apps/server/public/app/v2/kitchen.css",
+            "apps/server/src/web/client/shell.js",
+            "apps/server/src/web/client/v2/kitchen.js",
+            "packages/tokens/src/tokens.ts",
+            "packages/tokens/src/brand.ts",
+        ]) {
+            expect(byId(run([path]), "test").cmd, path).toContain(
+                "apps/server/src/web/assets.test.ts",
+            );
+        }
+    });
+
+    test("the widget harness runs the tests that start it", () => {
+        expect(
+            byId(run(["apps/server/scripts/widget-harness.ts"]), "test").cmd,
+        ).toEqual(
+            expect.arrayContaining([
+                "apps/server/src/widgets.test.ts",
+                "packages/widgets/harness.test.ts",
             ]),
         );
     });
@@ -439,7 +476,7 @@ describe("changedChecks: lint", () => {
     test("docs, json and html alone are not linted", () => {
         expect(ids(run(["docs/self-hosting.md"]))).not.toContain("lint");
         expect(
-            ids(run(["apps/server/public/widgets/src/templates/fridge.html"])),
+            ids(run(["packages/widgets/src/templates/fridge.html"])),
         ).not.toContain("lint");
     });
 
@@ -1154,6 +1191,38 @@ describe("changedChecks: the api and its contract", () => {
         expect(
             ids(run(["apps/server/src/web/routes/fridge.ts"], { imports })),
         ).not.toContain("api-test");
+    });
+
+    test("the widget build's inputs and the TS snapshot run the api tests: they read the built widgets and compare the snapshot copy", () => {
+        // Parity's ui:// hashes and test_resources read packages/widgets/dist, and
+        // test_snapshot compares the api's snapshot copy with TS's; a template-only
+        // change must not merge green and turn main's full run red.
+        for (const path of [
+            "packages/widgets/src/templates/v2/attention.html",
+            "packages/widgets/src/shared/v2/ui.js",
+            "packages/widgets/src/shared/tokens.css",
+            "packages/widgets/build.ts",
+            "apps/server/src/mcp/tools-list.snapshot.json",
+            ...WIDGET_INLINE_TS,
+        ]) {
+            expect(ids(run([path])), path).toContain("api-test");
+        }
+        // The package's style guide is not a build input.
+        expect(ids(run(["packages/widgets/STYLE_GUIDE.md"]))).not.toContain(
+            "api-test",
+        );
+    });
+
+    test("WIDGET_INLINE_TS is exactly what the widget sources inline", async () => {
+        const root = `${import.meta.dir}/..`;
+        const inlined = new Set<string>();
+        const glob = new Bun.Glob("packages/widgets/src/**/*");
+        for await (const file of glob.scan({ cwd: root })) {
+            const text = await Bun.file(`${root}/${file}`).text();
+            for (const m of text.matchAll(INLINE_TS_RE)) inlined.add(m[1]!);
+        }
+        expect(inlined.size).toBeGreaterThan(0);
+        expect([...inlined].sort()).toEqual([...WIDGET_INLINE_TS].sort());
     });
 
     test("API_TS_ENTRIES is exactly what the api's tests import from apps/server/src", async () => {

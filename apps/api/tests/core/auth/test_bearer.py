@@ -141,11 +141,12 @@ async def test_the_python_mcp_lists_for_a_ts_written_token_and_the_household_tok
                 era=era,
                 headers={"authorization": f"Bearer {HOUSEHOLD_TOKEN}"},
             )
-            anonymous = await result(client, "tools/list", era=era)
-            # the household's flag shows the gated tool to its tokens only
+            # with no token the gate answers before any list (tests/mcp/test_gate.py)
+            anonymous = await rpc(client, "tools/list", era=era)
+            assert anonymous.status_code == 401
+            # the household's flag shows the gated tool to its tokens
             assert entry(as_person, "create_share_link") is not None
             assert entry(as_household, "create_share_link") is not None
-            assert entry(anonymous, "create_share_link") is None
             # the token kind picks the recorded schema: the bot must name a person
             person_water = entry(as_person, "get_water")
             household_water = entry(as_household, "get_water")

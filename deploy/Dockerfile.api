@@ -2,8 +2,14 @@
 # the image the migrate step runs from once the Python runner lands (P4).
 #
 # Build from the repo root: docker build -f deploy/Dockerfile.api .
-# The widget stage (Bun builds the chat widgets into the image) arrives with the
-# widgets, in P14.
+
+# The chat widgets: Bun assembles packages/widgets into dist/, which /mcp serves as
+# its ui:// resources. Their `@inlinets` markers name TS modules of the server.
+FROM oven/bun:1.4.5 AS widgets
+WORKDIR /app
+COPY packages/widgets packages/widgets
+COPY apps/server/src apps/server/src
+RUN rm -rf packages/widgets/dist && bun run --cwd packages/widgets build
 
 FROM python:3.14-slim
 
@@ -25,6 +31,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY package.json /app/package.json
 COPY db /app/db
+COPY --from=widgets /app/packages/widgets/dist /app/packages/widgets/dist
 COPY apps/api/foodable_api ./foodable_api
 RUN uv sync --frozen --no-dev
 

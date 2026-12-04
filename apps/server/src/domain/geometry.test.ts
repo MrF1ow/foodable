@@ -37,9 +37,11 @@ test("geometry top-level names do not collide with widget inline scope", async (
         `${root}/src/domain/csv.ts`,
         ...(
             await Array.fromAsync(
-                new Glob("public/widgets/src/shared/*.js").scan({ cwd: root }),
+                new Glob("packages/widgets/src/shared/*.js").scan({
+                    cwd: `${root}/../..`,
+                }),
             )
-        ).map((p) => `${root}/${p}`),
+        ).map((p) => `${root}/../../${p}`),
     ];
 
     const external = new Set<string>();

@@ -4,6 +4,7 @@ ENV NODE_ENV=production
 COPY package.json bun.lock ./
 COPY apps/server/package.json apps/server/
 COPY packages/tokens/package.json packages/tokens/
+COPY packages/widgets/package.json packages/widgets/
 RUN bun install --frozen-lockfile --production
 COPY . .
 RUN bun run gen:all

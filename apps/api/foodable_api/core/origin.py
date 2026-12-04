@@ -7,20 +7,30 @@ for the discovery documents, the OAuth router, the ``WWW-Authenticate`` challeng
 the cookie's ``Secure`` rule, so one request never names two servers.
 """
 
+import re
 from urllib.parse import urlsplit
 
 from starlette.requests import Request
 
+from foodable_api.core import whatwg_url
 from foodable_api.core.config import Settings
 
 
 def _pinned(public_origin: str | None) -> str | None:
+    """``pinnedPublicOrigin``: ``new URL(x).origin`` (scheme and host lowercased, a
+    default port dropped, a non-ASCII host in punycode), else, where ``new URL``
+    throws, the value with its trailing slashes cut."""
     if not public_origin:
         return None
+    url = whatwg_url.parse(public_origin)
+    if url is not None:
+        port = "" if url.port is None else f":{url.port}"
+        return f"{url.scheme}://{url.host}{port}"
     parts = urlsplit(public_origin)
-    if parts.scheme and parts.netloc:
+    if parts.scheme.lower() not in whatwg_url.SPECIAL_PORTS and parts.netloc:
+        # A scheme the parser here does not read (ws:, ftp:): never a deploy's origin.
         return f"{parts.scheme}://{parts.netloc}"
-    return public_origin.rstrip("/")
+    return re.sub(r"/+$", "", public_origin)
 
 
 def base_url(request: Request, settings: Settings) -> str:

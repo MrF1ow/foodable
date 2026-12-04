@@ -8,11 +8,12 @@
 // wording is pinned by nothing at all.
 import { test, expect } from "bun:test";
 
-const SRC = "./public/widgets/src";
+const SRC = `${import.meta.dir}/src`;
+const REPO_ROOT = `${import.meta.dir}/../..`;
 const INLINE_TS_RE = /\/\*@inlinets\s+([^\s@]+)\s*@\*\//g;
 
 async function transpileTsModule(tsPath: string): Promise<string> {
-    const ts = await Bun.file(`./${tsPath}`).text();
+    const ts = await Bun.file(`${REPO_ROOT}/${tsPath}`).text();
     const js = new Bun.Transpiler({ loader: "ts" }).transformSync(ts);
     return js
         .replace(/^export\s+default\s+/gm, "")
@@ -601,7 +602,7 @@ const importWidget = await (async () => {
     const g = globalThis as { document?: unknown };
     const previousDocument = g.document;
     g.document = { getElementById: inert, createElement: inert };
-    const { getWidgetHtml } = await import("../../src/widgets");
+    const { getWidgetHtml } = await import("./build.ts");
     const html = await getWidgetHtml("import-meals");
     const script = html.slice(
         html.lastIndexOf("<script>") + "<script>".length,

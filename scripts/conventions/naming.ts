@@ -109,7 +109,7 @@ export const WELL_KNOWN_DIRS: ReadonlySet<string> = new Set([
  * stops existing or stops breaking the rule, so the list cannot go stale.
  */
 export const GRANDFATHERED: Readonly<Record<string, string>> = {
-    "apps/server/public/widgets/STYLE_GUIDE.md":
+    "packages/widgets/STYLE_GUIDE.md":
         "the widget style guide, named in CLAUDE.md and the widgets doc; moves with the widgets",
     "apps/server/src/db/foods.barcode-name.test.ts":
         "tests named by a qualifier",
@@ -179,11 +179,13 @@ function pythonTestMirrorProblem(
 /** Why `path` breaks the convention, or null. Ignores GRANDFATHERED. */
 /**
  * Recorded parity data: file names mirror what was recorded (tool names, URL
- * paths, viewer ids, OFF barcodes), so they cannot follow a naming rule.
+ * paths, viewer ids, OFF barcodes), so they cannot follow a naming rule. The
+ * api's copy of TS's tools/list snapshot keeps TS's file name (Q50).
  */
 export const RECORDED_PREFIXES = [
     "apps/api/tests/parity/goldens/",
     "apps/api/tests/fixtures/",
+    "apps/api/tests/snapshots/",
     "apps/server/tests/parity/pages/",
 ] as const;
 

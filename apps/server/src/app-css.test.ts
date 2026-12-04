@@ -31,7 +31,7 @@ test("app.css assembles with no unresolved include markers", async () => {
 test("app.css inlines tokens from the shared partial and app-owned partials in full", async () => {
     const css = await getAppCss();
     const tokens = await Bun.file(
-        "./public/widgets/src/shared/tokens.css",
+        "../../packages/widgets/src/shared/tokens.css",
     ).text();
     expect(css, "tokens.css").toContain(tokens.trim());
     for (const partial of APP_PARTIALS) {

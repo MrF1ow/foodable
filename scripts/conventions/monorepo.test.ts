@@ -305,8 +305,13 @@ describe("the rules that name paths", () => {
         expect(manifests.length).toBeGreaterThanOrEqual(3);
         // The contract package's one script (`gen`) is run through the root's
         // `contract:gen`, whose manifest is watched. Watching its own manifest is
-        // the docs phase's (P20) edit to the skill: drop this entry with it.
-        const notYetWatched = new Set(["packages/contract/package.json"]);
+        // the docs phase's (P20) edit to the skill: drop this entry with it. The
+        // widgets package's scripts (`build`, `test`) likewise run through the
+        // root's `widgets:build` and `test`.
+        const notYetWatched = new Set([
+            "packages/contract/package.json",
+            "packages/widgets/package.json",
+        ]);
         for (const skipped of notYetWatched) {
             expect(
                 scriptWatches.some((g) => g.match(skipped)),

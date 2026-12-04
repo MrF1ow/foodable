@@ -6,7 +6,7 @@
 // enough window/document to run initWidget once.
 import { test, expect } from "bun:test";
 
-const BRIDGE = await Bun.file("./public/widgets/src/shared/bridge.js").text();
+const BRIDGE = await Bun.file(`${import.meta.dir}/src/shared/bridge.js`).text();
 const FOOTER = "You can enable or disable these widgets anytime";
 
 function paintedNotes(

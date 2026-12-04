@@ -14,6 +14,7 @@ equal what the registry registers, so a tool that drops out of registration fail
 here.
 """
 
+import hashlib
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Any, cast
@@ -21,6 +22,8 @@ from typing import Any, cast
 import pytest
 from fastmcp import FastMCP
 
+from foodable_api import version as package_version
+from foodable_api.core.js_text import json_stringify
 from foodable_api.registry import DOMAINS
 from tests.support.mcp import ERAS, schema_text
 from tests.support.parity import validation_shape
@@ -43,6 +46,7 @@ from tests.support.parity_replay import (
     VIEWERS,
     Call,
     EraReplays,
+    as_running,
     build_template,
     calls_ts_order,
     drop_database,
@@ -56,17 +60,20 @@ from tests.support.parity_replay import (
     server_info_problem,
 )
 from tests.support.pg import TempPostgres, running_in_ci
+from tests.support.widgets_dist import built_widgets
 
 GOLDENS = load_goldens()
 ENVELOPE = load_envelope()
 LISTS, LIST_ENVELOPES = load_lists()
 
 # The text resources (Q72), each with the tool whose port brings it: its read is
-# checked once that tool is in PORTED. The widgets' resources come with P14.
+# checked once that tool is in PORTED. The widgets' ``ui://`` resources are always
+# checked (P14): the recording holds each one's sha256 and length, not its text.
 TEXT_RESOURCES = {
     "nutrition://weekly-summary": "get_trends",
     "household://weekly-digest": "get_household_digest",
 }
+RESOURCES = [r["uri"] for r in LISTS["household"]["resources"]]
 
 
 # Era first: one era's database is open at a time (the api's pools are process-wide),
@@ -352,23 +359,40 @@ async def test_every_token_ends_the_run_as_recorded(
 
 
 def test_the_server_info_check_holds_each_era_to_its_recording() -> None:
-    """The 2026-07-28 era's results carry the recorded identity, the 2025-11-25
-    era's carry none (``protocol/envelope.json``)."""
+    """The 2026-07-28 era's results carry the recorded identity, title and icons
+    included, the 2025-11-25 era's carry none (``protocol/envelope.json``)."""
     modern, legacy = "2026-07-28", "2025-11-25"
     recorded = ENVELOPE[modern]
     assert recorded
     assert ENVELOPE[legacy] is None
-    whole = recorded[0]
-    ours = {k: v for k, v in whole.items() if k not in {"title", "icons"}}
-    assert server_info_problem(ours, modern, ENVELOPE) is None
+    whole = as_running(recorded[0])
+    assert server_info_problem(whole, modern, ENVELOPE) is None
     assert server_info_problem(ABSENT, legacy, ENVELOPE) is None
     assert server_info_problem(ABSENT, modern, ENVELOPE)
-    assert server_info_problem(ours, legacy, ENVELOPE)
-    assert server_info_problem({**ours, "version": "9.9.9"}, modern, ENVELOPE)
-    assert server_info_problem({**ours, "name": "Other"}, modern, ENVELOPE)
-    # Once the identity carries a title and icons, the allowance must go.
+    assert server_info_problem(whole, legacy, ENVELOPE)
+    assert server_info_problem({**whole, "version": "0.0.0-other"}, modern, ENVELOPE)
+    assert server_info_problem({**whole, "name": "Other"}, modern, ENVELOPE)
+    bare = {k: v for k, v in whole.items() if k not in {"title", "icons"}}
+    assert server_info_problem(bare, modern, ENVELOPE)
+    assert server_info_problem({**whole, "icons": whole["icons"][:1]}, modern, ENVELOPE)
+
+
+def test_a_release_bump_keeps_the_server_info_the_recorded_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``bun run release`` bumps the root package.json, which TS's ``version()`` and
+    the api's both read: the recorded serverInfo is held with the running version
+    and every other field as recorded."""
+    modern = "2026-07-28"
+    recorded = ENVELOPE[modern]
+    assert recorded
+    whole: dict[str, Any] = recorded[0]
+    monkeypatch.setattr(package_version, "version", lambda: "0.2.1")
+    assert server_info_problem({**whole, "version": "0.2.1"}, modern, ENVELOPE) is None
     assert server_info_problem(whole, modern, ENVELOPE)
-    assert server_info_problem(whole, modern, ENVELOPE, frozenset()) is None
+    assert server_info_problem(
+        {**whole, "version": "0.2.1", "title": "Other"}, modern, ENVELOPE
+    )
 
 
 @pytest.mark.parametrize(("tool", "viewer", "era"), _list_params())
@@ -395,8 +419,54 @@ def _resource_params() -> list[Any]:
     return [
         pytest.param(uri, viewer, era, id=f"resource-{uri}-{viewer}-{era}")
         for era in ERAS
-        for uri in TEXT_RESOURCES
+        for uri in RESOURCES
         for viewer in VIEWERS
+    ]
+
+
+def _viewer_params() -> list[Any]:
+    return [
+        pytest.param(viewer, era, id=f"{viewer}-{era}")
+        for era in ERAS
+        for viewer in VIEWERS
+    ]
+
+
+def _js_length(text: str) -> int:
+    """``String.length``: UTF-16 code units."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _as_recorded(read: Any) -> Any:
+    """A ``ui://`` read as the recorder keeps it: each content's text as its sha256
+    and its length (``apps/server/tests/parity/recorder.ts``)."""
+    if "contents" not in read:
+        return read
+    contents: list[dict[str, Any]] = []
+    for content in read["contents"]:
+        text = content.get("text", content.get("blob", ""))
+        kept = {k: v for k, v in content.items() if k not in {"text", "blob"}}
+        kept["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        kept["chars"] = _js_length(text)
+        contents.append(kept)
+    return {**read, "contents": contents}
+
+
+@pytest.mark.parametrize(("viewer", "era"), _viewer_params())
+async def test_a_viewer_s_lists_are_the_recorded_ones(
+    viewer: str, era: str, replays: EraReplays
+) -> None:
+    """The whole ``tools/list``: the recorded names in the recorded order, no
+    longer than the recording (``JSON.stringify(tools).length``); and the whole
+    ``resources/list``, in its order."""
+    recorded = LISTS[viewer]
+    replay = await replays.of(era, "list")
+    tools = await replay.listed(viewer)
+    assert [t["name"] for t in tools] == recorded["tool_names"]
+    assert _js_length(json_stringify(tools)) <= recorded["tools_list_chars"]
+    resources = await replay.listed_resources(viewer)
+    assert [_canonical(r) for r in resources] == [
+        _canonical(r) for r in recorded["resources"]
     ]
 
 
@@ -408,9 +478,13 @@ async def test_a_text_resource_lists_and_reads_as_recorded(
     ported: frozenset[str],
     replays: EraReplays,
 ) -> None:
-    """Its ``resources/list`` entry, its read (the text,
-    or the error) and the read's envelope, as the recorder saw them on the seed."""
-    _skip_unported(TEXT_RESOURCES[uri], ported)
+    """Its ``resources/list`` entry, its read (the text, a widget's sha256 and
+    length, or the error) and the read's envelope, as the recorder saw them on the
+    seed."""
+    if uri in TEXT_RESOURCES:
+        _skip_unported(TEXT_RESOURCES[uri], ported)
+    else:
+        built_widgets()
     recorded = LISTS[viewer]
     replay = await replays.of(era, "list")
     listed = await replay.listed_resources(viewer)
@@ -421,9 +495,10 @@ async def test_a_text_resource_lists_and_reads_as_recorded(
 
     want = next(r for r in recorded["reads"] if r["uri"] == uri)
     got = await replay.read_resource(viewer, uri)
-    assert _canonical(make_normalizer(INSTANT).value(got.outcome)) == _canonical(
-        want
-    ), "read"
+    outcome = got.outcome if uri in TEXT_RESOURCES else _as_recorded(got.outcome)
+    assert _canonical(make_normalizer(INSTANT).value(outcome)) == _canonical(want), (
+        "read"
+    )
     if "error" not in want:
         assert got.envelope == LIST_ENVELOPES[era]["resources/read"][viewer], "envelope"
         problem = server_info_problem(got.server_info, era, ENVELOPE)

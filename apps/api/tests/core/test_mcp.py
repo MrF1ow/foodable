@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.requests import Request
 
 from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.auth.bearer import bearer_viewer
 from foodable_api.core.errors import ApiError, Code, problem_body, validation_text
 from foodable_api.core.guard import ToolCaller
 from foodable_api.core.mcp import (
@@ -576,7 +577,11 @@ async def test_a_call_with_no_caller_is_refused_as_an_unknown_bearer() -> None:
         current_caller()
         return "unreachable"
 
-    app = create_app(make_settings(), domains=[get_water_domain(handler)])
+    app = create_app(
+        make_settings(),
+        domains=[get_water_domain(handler)],
+        viewer_resolver=bearer_viewer,
+    )
     async with serving(app) as client:
         called = await result(
             client,
@@ -694,11 +699,13 @@ async def test_a_result_a_tool_returns_itself_is_sent_as_it_is(era: str) -> None
     assert called["structuredContent"] == {"dismissed": False}
 
 
-# ---- without a resolver nothing is revealed ----
+# ---- the bearer's viewer with no token reveals nothing ----
 
 
 async def test_the_default_viewer_sees_no_gated_tool_and_no_widget_meta() -> None:
-    async with serving(sample_app(resolver=None)) as client:
+    # bearer_viewer as the resolver builds the app without the auth gate, so the
+    # request reaches the viewer with no token.
+    async with serving(sample_app(resolver=bearer_viewer)) as client:
         for era in ERAS:
             listing = await result(client, "tools/list", era=era)
             names = {t["name"] for t in listing["tools"]}
@@ -775,7 +782,11 @@ async def test_a_success_carries_no_is_error_as_the_typescript_server_sends_it(
     async def handler(_: GetWaterArgs) -> str:
         return "fine"
 
-    app = create_app(make_settings(), domains=[get_water_domain(handler)])
+    app = create_app(
+        make_settings(),
+        domains=[get_water_domain(handler)],
+        viewer_resolver=bearer_viewer,
+    )
     async with serving(app) as client:
         called = await call_tool(client, era, "get_water", {})
         refused = await call_tool(client, era, "get_water", {"date": 5})

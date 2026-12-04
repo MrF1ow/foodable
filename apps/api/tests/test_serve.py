@@ -13,8 +13,12 @@ import httpx
 import pytest
 
 from foodable_api import serve
-from tests.support.app import DEAD_DATABASE, SECRET, make_settings
-from tests.support.pg import free_port
+from tests.core.conftest import (  # noqa: F401 - the server's database fixtures
+    migrated_core_template,  # pyright: ignore[reportUnusedImport]
+    real_db_name,  # pyright: ignore[reportUnusedImport]
+)
+from tests.support.app import SECRET, make_settings
+from tests.support.pg import TempPostgres, free_port
 
 API_DIR = Path(__file__).parent.parent
 
@@ -44,11 +48,15 @@ def test_a_host_without_dual_stack_sockets_falls_back_to_ipv4(
 
 
 @pytest.fixture
-def server() -> Generator[tuple[subprocess.Popen[str], int]]:
+def server(
+    pg: TempPostgres,
+    real_db_name: str,  # noqa: F811 - the fixture imported above
+) -> Generator[tuple[subprocess.Popen[str], int]]:
+    """The server on a throwaway migrated database: ``/mcp``'s auth gate reads it."""
     port = free_port()
     env = {
         "PATH": os.environ["PATH"],
-        "DATABASE_URL": DEAD_DATABASE,
+        "DATABASE_URL": pg.url_for("postgres", real_db_name),
         "SESSION_SECRET": SECRET,
         "APP_ENV": "test",
         "PORT": str(port),
@@ -94,9 +102,10 @@ def test_the_server_answers_on_the_port_over_ipv4_and_ipv6(
     assert httpx.get(f"http://[::1]:{port}/healthz").text == "ok"
 
 
-def test_post_mcp_answers_200_over_a_real_socket(
+def test_post_mcp_answers_over_a_real_socket_with_no_redirect(
     server: tuple[subprocess.Popen[str], int],
 ) -> None:
+    """With no token, the auth gate's 401 and its resource metadata link."""
     _, port = server
     res = httpx.post(
         f"http://127.0.0.1:{port}/mcp",
@@ -112,7 +121,9 @@ def test_post_mcp_answers_200_over_a_real_socket(
             },
         },
     )
-    assert res.status_code == 200
+    assert res.status_code == 401
+    assert res.json()["error"] == "unauthorized"
+    assert res.headers["www-authenticate"].startswith("Bearer resource_metadata=")
     assert "location" not in res.headers
 
 

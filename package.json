@@ -37,6 +37,7 @@
         "dev": "bun run --cwd apps/server dev",
         "inspect": "bunx @modelcontextprotocol/inspector",
         "harness": "bun run --cwd apps/server harness",
+        "widgets:build": "bun run --cwd packages/widgets build",
         "preview:app": "bun run --cwd apps/server preview:app",
         "preview:v2": "bun run --cwd apps/server preview:v2",
         "preview:sheet": "bun run --cwd apps/server preview:sheet",

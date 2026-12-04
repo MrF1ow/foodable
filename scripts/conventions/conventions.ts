@@ -169,7 +169,7 @@ const HIGH_PREFIXES = [
     "scripts/migration-dryrun",
     "scripts/db-rehearse",
     "scripts/lint-rules/",
-    "apps/server/public/widgets/src/shared/",
+    "packages/widgets/src/shared/",
 ];
 
 const MEDIUM_EXACT: Readonly<Record<string, string>> = {
@@ -194,17 +194,16 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/server/src/mcp/tools/nutrition-insights.ts": "nutrition",
     "apps/server/src/mcp/tools/nutrition-hidden.db.test.ts": "nutrition",
     "apps/server/src/web/routes/nutrition.ts": "nutrition",
-    "apps/server/public/widgets/src/templates/nutrition-summary.html":
-        "nutrition",
-    "apps/server/public/widgets/src/templates/meal-logged.html": "nutrition",
-    "apps/server/public/widgets/src/templates/trends.html": "nutrition",
-    "apps/server/public/widgets/src/templates/import-meals.html": "nutrition",
+    "packages/widgets/src/templates/nutrition-summary.html": "nutrition",
+    "packages/widgets/src/templates/meal-logged.html": "nutrition",
+    "packages/widgets/src/templates/trends.html": "nutrition",
+    "packages/widgets/src/templates/import-meals.html": "nutrition",
     "apps/server/src/domain/fridge.ts": "fridge",
     "apps/server/src/domain/stock.ts": "fridge",
     "apps/server/src/mcp/tools/fridge.ts": "fridge",
     "apps/server/src/mcp/tools/fridge-admin.ts": "fridge",
     "apps/server/src/web/routes/fridge.ts": "fridge",
-    "apps/server/public/widgets/src/templates/fridge.html": "fridge",
+    "packages/widgets/src/templates/fridge.html": "fridge",
     "apps/server/src/domain/grocery.ts": "grocery",
     "apps/server/src/domain/grocery-stores.ts": "grocery",
     "apps/server/src/domain/grocery-sections.ts": "grocery",
@@ -220,7 +219,7 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/server/src/mcp/tools/grocery-admin-names.ts": "grocery",
     "apps/server/src/mcp/tools/rules.ts": "grocery",
     "apps/server/src/web/routes/grocery.ts": "grocery",
-    "apps/server/public/widgets/src/templates/grocery-list.html": "grocery",
+    "packages/widgets/src/templates/grocery-list.html": "grocery",
     "apps/server/src/domain/recipes.ts": "recipes",
     "apps/server/src/domain/recipe-filters.ts": "recipes",
     "apps/server/src/domain/recipe-variants.ts": "recipes",
@@ -343,12 +342,11 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/server/src/domain/last-active.test.ts": "household",
     "apps/server/src/domain/household-digest.test.ts": "household",
     "apps/server/src/mcp/tools/goals.ts": "goals",
-    "apps/server/public/widgets/src/templates/goal-progress.html": "goals",
+    "packages/widgets/src/templates/goal-progress.html": "goals",
     "apps/server/src/mcp/tools/weight.ts": "weight",
-    "apps/server/public/widgets/src/templates/weight-trends.html": "weight",
+    "packages/widgets/src/templates/weight-trends.html": "weight",
     "apps/server/src/mcp/tools/water.ts": "water",
-    "apps/server/public/widgets/src/templates/component-gallery.html":
-        "widgets",
+    "packages/widgets/src/templates/component-gallery.html": "widgets",
     "apps/server/src/web/shell.ts": "web",
     "apps/server/src/web/shell-v2.ts": "web",
     "apps/server/src/test-support/recipe-macros.ts": "recipes",
@@ -588,6 +586,8 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/server/src/url.ts": "platform",
     "apps/server/src/version.ts": "platform",
     "apps/server/src/widgets.ts": "platform",
+    // The app's stylesheet and script assembly, split out of widgets.ts.
+    "apps/server/src/web/assets.ts": "web",
     "bun.lock": "deps",
     "flags/rollout.yml": "platform",
     "apps/server/src/flags-rollout.ts": "platform",
@@ -615,7 +615,11 @@ const MEDIUM_PREFIXES: Readonly<Array<{ prefix: string; area: string }>> = [
     { prefix: "apps/server/src/web/client/", area: "web" },
     { prefix: "apps/server/src/copy/", area: "web" },
     { prefix: "apps/server/public/brand/", area: "brand" },
-    { prefix: "apps/server/public/widgets/src/templates/v2/", area: "widgets" },
+    { prefix: "packages/widgets/src/templates/v2/", area: "widgets" },
+    // The widget build (and its manifest) the TS server and the api both serve from.
+    { prefix: "packages/widgets/", area: "widgets" },
+    // The api's copy of the tools/list snapshot (TS's stays until its readers go).
+    { prefix: "apps/api/tests/snapshots/", area: "mcp" },
     // The api outside core/ (registry, version, openapi, and the domains to come)
     // and the contract generated from it.
     { prefix: "apps/api/foodable_api/", area: "platform" },

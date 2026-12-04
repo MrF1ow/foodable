@@ -47,9 +47,11 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import mcp_types as mt
 from fastmcp import FastMCP
-from fastmcp.resources.base import ResourceResult
+from fastmcp.exceptions import NotFoundError
+from fastmcp.resources.base import Resource, ResourceContent, ResourceResult
 from fastmcp.resources.function_resource import FunctionResource
 from fastmcp.server.dependencies import get_http_request
+from fastmcp.server.low_level import LowLevelServer
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.server.middleware.middleware import CallNext
 from fastmcp.tools import base as _fastmcp_tool_base
@@ -59,6 +61,7 @@ from pydantic import BaseModel, Field, PrivateAttr, ValidationError
 from starlette.requests import Request
 
 from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.config import Settings
 from foodable_api.core.db import error_message
 from foodable_api.core.errors import (
     ApiError,
@@ -72,8 +75,13 @@ from foodable_api.core.errors import (
 from foodable_api.core.guard import ToolCaller
 from foodable_api.core.http import SURROGATE_MARKS
 from foodable_api.core.js_text import SurrogateMarks, has_lone_surrogate, to_usv
+from foodable_api.core.mcp_entry import SUPPORTED_LEGACY_VERSIONS, zod_type
+from foodable_api.core.mcp_instructions import SERVER_INSTRUCTIONS
+from foodable_api.core.mcp_order import RESOURCE_ORDER, TOOL_ORDER
+from foodable_api.core.mcp_widgets import WIDGET_RESOURCES, WidgetResource
+from foodable_api.core.origin import base_url
 from foodable_api.core.zod import coerces, non_finite_name
-from foodable_api.version import version
+from foodable_api.version import repo_root, version
 
 if TYPE_CHECKING:
     # Only an annotation: a domain's tools import this module while the registry
@@ -132,7 +140,9 @@ def current_caller() -> ToolCaller:
     """Who called the tool being run: the bearer's actor and OAuth app.
 
     Raises ``unauthenticated`` when the call has none, so no handler ever acts for
-    nobody (the ``/mcp`` gate answers 401 before this, once it lands, P14).
+    nobody. Behind the ``/mcp`` gate (``McpAuthGate``) a caller without a bearer has
+    had its 401 already; this covers an app built with a test viewer, which has no
+    gate.
     """
     viewer = _call_viewer.get()
     if viewer.actor is None:
@@ -637,6 +647,59 @@ def text_resource(
     )
 
 
+# The MCP Apps resource type, and what TS sends beside each widget's text.
+MCP_APP_MIME_TYPE = "text/html;profile=mcp-app"
+_WIDGET_CONTENT_META: dict[str, Any] = {"ui": {"prefersBorder": True}}
+WIDGETS_DIST = repo_root() / "packages" / "widgets" / "dist"
+
+
+def widget_resource(mcp: FastMCP, widget: WidgetResource, dist: Path) -> None:
+    """``widget`` as TS's ``registerWidgetResource`` serves it: the built file's
+    text, with ``_meta.ui.prefersBorder``. The file is read on first use, so a
+    server whose widgets were never built still starts; its read is then the
+    -32603 a throwing resource callback gets."""
+    path = dist / widget.file
+    held: list[str] = []
+
+    async def handler() -> ResourceResult:
+        if not held:
+            try:
+                held.append(path.read_text("utf-8"))
+            except OSError as error:
+                logger.error("widget %s is not built: %s", widget.file, error)
+                raise MCPError(
+                    code=mt.INTERNAL_ERROR,
+                    message=f"widget {widget.file} is not built",
+                ) from error
+        return ResourceResult(
+            [
+                ResourceContent(
+                    held[0], mime_type=MCP_APP_MIME_TYPE, meta=_WIDGET_CONTENT_META
+                )
+            ]
+        )
+
+    mcp.add_resource(
+        RecordedResource.from_function(
+            handler,
+            widget.uri,
+            name=widget.name,
+            title=widget.title,
+            description=widget.description,
+            mime_type=MCP_APP_MIME_TYPE,
+        )
+    )
+
+
+def _in_order[T](
+    items: Sequence[T], key: Callable[[T], str], order: Sequence[str]
+) -> list[T]:
+    """``items`` in ``order`` (TS's registration order); any it does not name after
+    them, as they came."""
+    rank = {name: at for at, name in enumerate(order)}
+    return sorted(items, key=lambda item: rank.get(key(item), len(rank)))
+
+
 class ViewerToolsMiddleware(Middleware):
     """Decide ``tools/list`` and ``tools/call`` per request, from the viewer, and
     name the caller of a ``resources/read``."""
@@ -664,7 +727,15 @@ class ViewerToolsMiddleware(Middleware):
                 shown.append(tool)
             elif tool.visible_to(viewer):
                 shown.append(tool.for_viewer(viewer))
-        return shown
+        return _in_order(shown, lambda tool: tool.name, TOOL_ORDER)
+
+    async def on_list_resources(
+        self,
+        context: MiddlewareContext[mt.ListResourcesRequest],
+        call_next: CallNext[mt.ListResourcesRequest, Sequence[Resource]],
+    ) -> Sequence[Resource]:
+        resources = await call_next(context)
+        return _in_order(resources, lambda r: str(r.uri), RESOURCE_ORDER)
 
     async def on_call_tool(
         self,
@@ -700,22 +771,204 @@ class ViewerToolsMiddleware(Middleware):
         whole = _call_viewer.set(viewer)
         try:
             return await call_next(context)
+        except NotFoundError as error:
+            # TS's wording: the URI as it is, not its repr.
+            uri = str(context.message.uri)
+            raise MCPError(
+                code=mt.INVALID_PARAMS,
+                message=f"Resource not found: {uri}",
+                data={"uri": uri},
+            ) from error
         finally:
             _call_viewer.reset(whole)
             _viewer_kind.reset(token)
 
 
+# What TS's server answers with, whatever FastMCP and the SDK would add: no prompts,
+# logging, completions, subscriptions or extensions, and lists that never change.
+CAPABILITIES = mt.ServerCapabilities(
+    tools=mt.ToolsCapability(list_changed=False),
+    resources=mt.ResourcesCapability(list_changed=False),
+)
+# Methods the SDK and FastMCP serve and TS does not: TS answers each "Method not
+# found".
+_UNSERVED_METHODS = (
+    "prompts/list",
+    "prompts/get",
+    "logging/setLevel",
+    "completion/complete",
+)
+
+
+def server_icons(origin: str) -> list[mt.Icon]:
+    """``newMcpServer``'s three icons, under ``origin``."""
+    return [
+        mt.Icon(src=f"{origin}/favicon.ico", mime_type="image/x-icon"),
+        mt.Icon(
+            src=f"{origin}/brand/icon-light.svg",
+            mime_type="image/svg+xml",
+            sizes=["any"],
+            theme="light",
+        ),
+        mt.Icon(
+            src=f"{origin}/brand/icon-dark.svg",
+            mime_type="image/svg+xml",
+            sizes=["any"],
+            theme="dark",
+        ),
+    ]
+
+
+class _FoodableServer(LowLevelServer[Any]):
+    """FastMCP's low-level server, with TS's identity: icons under the origin of the
+    request being served (TS builds a server per request, under its base URL), the
+    ``serverInfo`` stamp built per request for the same reason, and TS's
+    capabilities. Put on the instance FastMCP built (``_identify``)."""
+
+    foodable_settings: Settings
+
+    @property
+    def icons(self) -> list[mt.Icon] | None:  # type: ignore[override]
+        try:
+            request = get_http_request()
+        except RuntimeError:
+            return None
+        return server_icons(base_url(request, self.foodable_settings))
+
+    @icons.setter
+    def icons(self, _: list[mt.Icon] | None) -> None:
+        """The icons are the request's; what FastMCP sets is not kept."""
+
+    @property
+    def server_info_stamp(self) -> dict[str, Any]:  # type: ignore[override]
+        return self.server_info.model_dump(
+            by_alias=True, mode="json", exclude_none=True
+        )
+
+    def get_capabilities(self, *_: Any, **__: Any) -> mt.ServerCapabilities:  # type: ignore[override]
+        return CAPABILITIES.model_copy(deep=True)
+
+
+class _TsMethodNotFound:
+    """The SDK's "Method not found" carries the method as ``data``; TS's does not."""
+
+    async def __call__(
+        self, ctx: Any, call_next: Callable[[Any], Awaitable[Any]]
+    ) -> Any:
+        try:
+            return await call_next(ctx)
+        except MCPError as error:
+            if error.code != mt.METHOD_NOT_FOUND or error.data is None:
+                raise
+            raise MCPError(code=mt.METHOD_NOT_FOUND, message=error.message) from None
+
+
+class _TsHandshakeRevision:
+    """TS's handshake answers with the revision the client asked for when TS serves
+    it, 2024-10-07 included, which the Python SDK does not know (it answers its
+    latest). Any other request is left alone."""
+
+    async def __call__(
+        self, ctx: Any, call_next: Callable[[Any], Awaitable[Any]]
+    ) -> Any:
+        result = await call_next(ctx)
+        params = ctx.params
+        if ctx.method != "initialize" or not isinstance(params, Mapping):
+            return result
+        asked = cast(Mapping[str, Any], params).get("protocolVersion")
+        if asked in SUPPORTED_LEGACY_VERSIONS and isinstance(result, dict):
+            return {**cast(dict[str, Any], result), "protocolVersion": asked}
+        return result
+
+
+class _TsCallParams:
+    """TS's request schema, where the Python SDK is more lenient: ``tools/call``'s
+    ``arguments`` must be a record when it is sent (``null`` or a list is refused,
+    before any tool runs; the SDK takes ``null`` as no arguments), and a list's
+    ``cursor`` must be a string when it is sent. The refusals are TS's: -32602 with
+    Zod's issue list for ``arguments``, -32603 with the bare issue list for
+    ``cursor``."""
+
+    async def __call__(
+        self, ctx: Any, call_next: Callable[[Any], Awaitable[Any]]
+    ) -> Any:
+        params = ctx.params
+        if not isinstance(params, Mapping):
+            return await call_next(ctx)
+        given = cast(Mapping[str, Any], params)
+        if (
+            ctx.method == "tools/call"
+            and isinstance(given.get("name"), str)
+            and "arguments" in given
+        ):
+            received = zod_type(given["arguments"])
+            if received != "object":
+                raise MCPError(
+                    code=mt.INVALID_PARAMS,
+                    message="Invalid tools/call request: "
+                    + _zod_issues("record", "arguments", received),
+                )
+        if ctx.method in _PAGED_METHODS and "cursor" in given:
+            received = zod_type(given["cursor"])
+            if received != "string":
+                raise MCPError(
+                    code=mt.INTERNAL_ERROR,
+                    message=_zod_issues("string", "cursor", received),
+                )
+        return await call_next(ctx)
+
+
+# The list methods whose params carry a ``cursor``.
+_PAGED_METHODS = frozenset({"tools/list", "resources/list", "resources/templates/list"})
+
+
+def _zod_issues(expected: str, key: str, received: str) -> str:
+    """Zod's one ``invalid_type`` issue at ``params.<key>``, as TS prints the list."""
+    issues = [
+        {
+            "expected": expected,
+            "code": "invalid_type",
+            "path": ["params", key],
+            "message": f"Invalid input: expected {expected}, received {received}",
+        }
+    ]
+    return json.dumps(issues, indent=2, ensure_ascii=False)
+
+
+def _identify(mcp: FastMCP, settings: Settings) -> None:
+    """Give ``mcp`` TS's identity, capabilities and method set."""
+    server = mcp._mcp_server  # pyright: ignore[reportPrivateUsage]
+    server.__class__ = _FoodableServer
+    cast(_FoodableServer, server).foodable_settings = settings
+    server.title = "Foodable"
+    server.instructions = SERVER_INSTRUCTIONS
+    for method in _UNSERVED_METHODS:
+        server._request_handlers.pop(method, None)  # pyright: ignore[reportPrivateUsage]
+    server.middleware.insert(0, _TsMethodNotFound())
+    server.middleware.append(_TsHandshakeRevision())
+    server.middleware.append(_TsCallParams())
+
+
 def build_mcp(
-    domains: Sequence[Domain], resolve_viewer: ViewerResolver | None = None
+    domains: Sequence[Domain],
+    resolve_viewer: ViewerResolver | None,
+    settings: Settings,
+    widgets_dist: Path = WIDGETS_DIST,
 ) -> FastMCP:
-    """The one server: every domain's tools, behind the per-viewer middleware."""
+    """The one server: every domain's tools and resources and the chat widgets
+    (read from ``widgets_dist``), behind the per-viewer middleware, with TS's
+    identity under each request's origin (``settings`` pins it)."""
     mcp = FastMCP(
         "Foodable",
         version=version(),
+        instructions=SERVER_INSTRUCTIONS,
         # Keep the recorded schemas as recorded: no $ref inlining.
         dereference_schemas=False,
     )
+    _identify(mcp, settings)
     mcp.add_middleware(ViewerToolsMiddleware(resolve_viewer or anonymous_viewer))
+    for widget in WIDGET_RESOURCES:
+        widget_resource(mcp, widget, widgets_dist)
     for domain in domains:
         if domain.register_tools is not None:
             domain.register_tools(mcp)

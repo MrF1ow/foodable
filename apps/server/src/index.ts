@@ -343,7 +343,7 @@ app.get("/logout", (c) => {
 });
 
 // Static assets. Login and the household app share /app.css (assembled from
-// the widget partials, src/widgets.ts) and /app.js (the client bundle from
+// the widget partials by src/web/assets.ts) and /app.js (the client bundle from
 // src/web/client/). Marketing HTML, its stylesheet and site.js are gone;
 // leftover files on disk must not become routes (a registered path that
 // reads a missing file 500s). App fonts are served from the APP_FONTS

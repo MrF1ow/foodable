@@ -18,6 +18,7 @@ export const PROJECTS = [
     "apps/server/tsconfig.json",
     "packages/tokens/tsconfig.json",
     "packages/contract/tsconfig.json",
+    "packages/widgets/tsconfig.json",
 ];
 
 async function check(project: string): Promise<{

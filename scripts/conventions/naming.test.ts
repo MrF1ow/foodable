@@ -219,7 +219,7 @@ describe("namingViolations", () => {
                 "apps/server/src/domain/fridge.test.ts",
                 "apps/server/src/db/fridge.db.test.ts",
                 "packages/tokens/gen-tokens.ts",
-                "apps/server/public/widgets/src/templates/v2/week-plan.html",
+                "packages/widgets/src/templates/v2/week-plan.html",
                 "apps/server/src/domain/__snapshots__/product-score.test.ts.snap",
                 "docs/agents/mcp-server.md",
                 "README.md",

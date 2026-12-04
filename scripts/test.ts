@@ -33,6 +33,7 @@ export type Workspace = {
 export const WORKSPACES: readonly Workspace[] = [
     { dir: "packages/tokens" },
     { dir: "packages/contract" },
+    { dir: "packages/widgets" },
     // The repo-level tooling: root scripts/ (apps/*/scripts belong to the apps).
     { dir: ".", scope: "scripts" },
     { dir: "apps/server" },

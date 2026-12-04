@@ -10,12 +10,12 @@ import {
 } from "./widgets.js";
 
 const KEYS = Object.keys(WIDGET_TEMPLATES);
-const SRC = "./public/widgets/src";
+const SRC = "../../packages/widgets/src";
 const INCLUDE_RE = /\/\*@include\s+([^\s@]+)\s*@\*\//g;
 const INLINE_TS_RE = /\/\*@inlinets\s+([^\s@]+)\s*@\*\//g;
 
 async function transpileForWidget(tsPath: string): Promise<string> {
-    const ts = await Bun.file(`./${tsPath}`).text();
+    const ts = await Bun.file(`../../${tsPath}`).text();
     const js = new Bun.Transpiler({ loader: "ts" }).transformSync(ts);
     return js
         .replace(/^export\s+default\s+/gm, "")

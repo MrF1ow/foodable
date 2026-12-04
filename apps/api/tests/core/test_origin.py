@@ -4,6 +4,7 @@ from starlette.requests import Request
 
 from foodable_api.core.origin import base_url, is_https
 from tests.support.app import make_settings
+from tests.support.bun_eval import bun_eval
 
 
 def request(headers: dict[str, str], scheme: str = "http") -> Request:
@@ -47,3 +48,45 @@ def test_secure_only_on_https_and_never_on_a_plain_http_preview() -> None:
     assert not is_https(
         request({"host": "x"}), make_settings(PUBLIC_ORIGIN="http://f.test")
     )
+
+
+_PUBLIC_ORIGINS = [
+    "https://Foodable.Example",
+    "HTTPS://FOODABLE.EXAMPLE:443",
+    "https://foodable.example:443/",
+    "http://Food.Example:80/app/",
+    "https://food.example/app/?x=1#y",
+    "https://food.example:8443//",
+    "https://café.example",
+    "https://XN--CAF-DMA.example/",
+    "https://[0:0::1]:443/",
+    "http://127.1:8080",
+    "  https://food.example  ",
+    "food.example/",
+    "https://exa mple.com/",
+]
+
+
+def test_a_public_origin_is_the_origin_typescript_derives() -> None:
+    """``PUBLIC_ORIGIN`` is ``new URL(x).origin`` (scheme and host lowercased, the
+    default port dropped, a non-ASCII host in punycode), or the value with trailing
+    slashes cut when ``new URL`` refuses it, as ``pinnedPublicOrigin`` reads it."""
+    ts = bun_eval(
+        'const { getBaseUrl } = await import(server + "/src/url.ts");'
+        " return input.map((origin) => {"
+        " process.env.PUBLIC_ORIGIN = origin;"
+        ' return getBaseUrl(new Request("http://evil.example/x"));'
+        " });",
+        _PUBLIC_ORIGINS,
+    )
+    req = request({"host": "evil.example"})
+    api = [
+        base_url(req, make_settings(PUBLIC_ORIGIN=origin)) for origin in _PUBLIC_ORIGINS
+    ]
+    assert api == ts
+    assert ts[:4] == [
+        "https://foodable.example",
+        "https://foodable.example",
+        "https://foodable.example",
+        "http://food.example",
+    ]

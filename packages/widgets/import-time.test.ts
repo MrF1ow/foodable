@@ -46,7 +46,7 @@ interface ImportRow {
 }
 
 async function freshImportWidget() {
-    const { getWidgetHtml } = await import("../../src/widgets");
+    const { getWidgetHtml } = await import("./build.ts");
     const html = await getWidgetHtml("import-meals");
     const script = html.slice(
         html.lastIndexOf("<script>") + "<script>".length,

@@ -33,8 +33,9 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import uuid
-from collections.abc import AsyncGenerator, Generator, Mapping
+from collections.abc import AsyncGenerator, Callable, Generator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -45,12 +46,14 @@ import httpx
 import psycopg
 from psycopg import sql
 
+from foodable_api import version as package_version
 from foodable_api.core import ids, js_date
 from foodable_api.core.clock import PARITY_IDS_ENV, PARITY_NOW_ENV, PARITY_RUN_ENV
 from foodable_api.core.config import Settings
 from foodable_api.core.db import Pools
 from foodable_api.core.flags import CACHE
 from foodable_api.core.js_number import js_json as js_values
+from foodable_api.core.rate_limit import RateLimiter
 from foodable_api.main import create_app
 from foodable_api.migrate.runner import migrate
 from foodable_api.registry import Domain
@@ -568,19 +571,37 @@ def load_envelope() -> dict[str, list[Any] | None]:
     return json.loads((GOLDENS / "protocol" / "envelope.json").read_text("utf-8"))
 
 
-# What the api's identity does not carry yet: the Bun app adds a title and three
-# icons under its own origin (``newMcpServer``); FastMCP fixes the identity when the
-# server is built, before any request names an origin. The check holds every other
-# field to the recording, and fails once these appear, so the allowance is removed
-# with the fix.
-SERVER_INFO_NOT_YET = frozenset({"title", "icons"})
+def as_running(server_info: Any) -> Any:
+    """A recorded serverInfo with the running version in place of the recorded one.
+
+    ``bun run release`` bumps the root package.json, which TS's ``version()`` and the
+    api's ``version()`` both read, so a bump changes this field and nothing else;
+    every other field stays held to the recording."""
+    if not isinstance(server_info, dict):
+        return server_info
+    info = cast(dict[str, Any], server_info)
+    if "version" not in info:
+        return info
+    return {**info, "version": package_version.version()}
+
+
+def handshake_as_running(result: dict[str, Any]) -> dict[str, Any]:
+    """A recorded handshake result (``protocol/handshake.json``) with the running
+    version: ``serverInfo`` in the 2025-11-25 era, the ``_meta`` stamp in 2026-07-28."""
+    if "serverInfo" in result:
+        return {**result, "serverInfo": as_running(result["serverInfo"])}
+    meta = result.get("_meta")
+    if isinstance(meta, dict) and SERVER_INFO_KEY in meta:
+        meta = cast(dict[str, Any], meta)
+        return {
+            **result,
+            "_meta": {**meta, SERVER_INFO_KEY: as_running(meta[SERVER_INFO_KEY])},
+        }
+    return result
 
 
 def server_info_problem(
-    got: Any,
-    era: str,
-    recorded: Mapping[str, list[Any] | None],
-    not_yet: frozenset[str] = SERVER_INFO_NOT_YET,
+    got: Any, era: str, recorded: Mapping[str, list[Any] | None]
 ) -> str | None:
     """Why a result's serverInfo is not the recorded one for its era, or ``None``."""
     want = recorded.get(era)
@@ -590,17 +611,9 @@ def server_info_problem(
         return f"{era}: a result's _meta carries no serverInfo, got {got!r}"
     if got is ABSENT:
         return f"{era}: the result's _meta lacks {SERVER_INFO_KEY}"
-    if not isinstance(got, dict):
-        return f"{era}: serverInfo {got!r} is not an object"
-    found = cast(dict[str, Any], got)
-    if not_yet & found.keys():
-        return (
-            f"{era}: serverInfo now carries {sorted(not_yet & found.keys())}: "
-            "compare it whole (drop them from SERVER_INFO_NOT_YET)"
-        )
-    expected = [{k: v for k, v in w.items() if k not in not_yet} for w in want]
-    if found not in expected:
-        return f"{era}: serverInfo {found!r} is not the recorded {expected!r}"
+    want = [as_running(info) for info in want]
+    if got not in want:
+        return f"{era}: serverInfo {got!r} is not the recorded {want!r}"
     return None
 
 
@@ -842,6 +855,20 @@ def parity_settings(owner_url: str, app_url: str) -> Settings:
     )
 
 
+def limiter_clock() -> Callable[[], int]:
+    """As TS's recorder does (``recorder.ts``): the ``/mcp`` gate's limiter gets a
+    clock of its own that moves two minutes a read, so no replay trips the
+    60-a-minute limit and the limiter itself still runs."""
+    now = int(time.time() * 1000)
+
+    def tick() -> int:
+        nonlocal now
+        now += 120_000
+        return now
+
+    return tick
+
+
 @asynccontextmanager
 async def replaying(
     pg: TempPostgres,
@@ -865,6 +892,7 @@ async def replaying(
 
     async def hold() -> None:
         app = create_app(parity_settings(owner_url, app_url), domains=domains)
+        app.state.rate_limiter = RateLimiter(limiter_clock())
         async with app.router.lifespan_context(app):
             transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
             async with httpx.AsyncClient(

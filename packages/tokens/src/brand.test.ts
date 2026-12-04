@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { BRAND_GREEN, BRAND_SVGS, TILE, markSvg, tileSvg } from "./brand.js";
-import { APP_PUBLIC } from "./outputs.js";
+import { APP_PUBLIC, WIDGETS_SRC } from "./outputs.js";
 
 test("the committed public/brand SVGs match packages/tokens/src/brand.ts", async () => {
     for (const [name, render] of Object.entries(BRAND_SVGS)) {
@@ -80,9 +80,7 @@ test("PWA icon PNGs are 192×192 and 512×512", async () => {
 });
 
 test("the CSS accent is the logo green", async () => {
-    const tokens = await Bun.file(
-        `${APP_PUBLIC}/widgets/src/shared/tokens.css`,
-    ).text();
+    const tokens = await Bun.file(`${WIDGETS_SRC}/shared/tokens.css`).text();
     const accents = [...tokens.matchAll(/--accent:\s*(#[0-9a-f]{6})/gi)].map(
         (m) => m[1]!.toLowerCase(),
     );

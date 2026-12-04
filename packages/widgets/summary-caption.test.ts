@@ -14,7 +14,7 @@
 import { test, expect } from "bun:test";
 
 async function freshSummaryWidget() {
-    const { getWidgetHtml } = await import("../../src/widgets");
+    const { getWidgetHtml } = await import("./build.ts");
     const html = await getWidgetHtml("nutrition-summary");
     const script = html.slice(
         html.lastIndexOf("<script>") + "<script>".length,

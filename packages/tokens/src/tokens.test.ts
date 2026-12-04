@@ -12,14 +12,14 @@ import {
     renderBrandCss,
     renderTokensCss,
 } from "./tokens.js";
-import { APP_PUBLIC } from "./outputs.js";
+import { APP_PUBLIC, WIDGETS_SRC } from "./outputs.js";
 
 // The token stylesheet is generated: a value lives in packages/tokens/src/tokens.ts once.
 
 test("the committed tokens.css matches packages/tokens/src/tokens.ts", async () => {
     expect(
-        await Bun.file(`${APP_PUBLIC}/widgets/src/shared/tokens.css`).text(),
-        "apps/server/public/widgets/src/shared/tokens.css: run bun run gen:tokens",
+        await Bun.file(`${WIDGETS_SRC}/shared/tokens.css`).text(),
+        "packages/widgets/src/shared/tokens.css: run bun run gen:tokens",
     ).toBe(renderTokensCss());
 });
 
@@ -81,9 +81,9 @@ test("shared CSS and pre-brand app.css have no leftover size or radius px litera
     const leftover = /font-size:\s*[0-9.]+px|border-radius:\s*[0-9]+px/;
     const files = [`${APP_PUBLIC}/app/app.css`];
     for await (const name of new Bun.Glob("*.css").scan({
-        cwd: `${APP_PUBLIC}/widgets/src/shared`,
+        cwd: `${WIDGETS_SRC}/shared`,
     })) {
-        files.push(`${APP_PUBLIC}/widgets/src/shared/${name}`);
+        files.push(`${WIDGETS_SRC}/shared/${name}`);
     }
     for (const path of files) {
         let text = await Bun.file(path).text();

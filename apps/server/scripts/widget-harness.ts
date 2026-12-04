@@ -1,6 +1,11 @@
 // Local MCP Apps host harness for widget development.
 //
-//   bun run scripts/widget-harness.ts            # then open http://localhost:8787
+//   bun run harness                              # then open http://localhost:8787
+//
+// It assembles each widget from packages/widgets/src/ on every load, through
+// the same functions `bun run widgets:build` writes packages/widgets/dist/ with
+// (the files the Python api serves), so a page reload shows a template edit and
+// nothing needs building first.
 //
 // Mimics a STRICT host: it validates the ui/initialize request shape, withholds
 // the tool result until the app sends ui/notifications/initialized, starts the
@@ -31,7 +36,11 @@
 //
 // Nothing here is served by the production app; scripts/ is dev-only.
 
-import { getWidgetHtml, WIDGET_TEMPLATES } from "../src/widgets.js";
+import {
+    assembleSource,
+    minifyWidgetHtml,
+    WIDGET_TEMPLATES,
+} from "../../../packages/widgets/build.ts";
 import { runImport } from "../src/domain/import.js";
 import type { MealInput, MealInsertResult } from "../src/db/nutrition.js";
 
@@ -466,7 +475,7 @@ function hostPage(widget: string, params: URLSearchParams): string {
             // 2026-07-09 → 2026-07-15 is 7 calendar days and all 7 are logged,
             // so this previews the no-gap caption. The gappy branch (where the
             // header reads "15 of 30 days logged") is pinned by
-            // public/widgets/summary-caption.test.ts; edit both dates together
+            // packages/widgets/summary-caption.test.ts; edit both dates together
             // if you want to eyeball it here.
             days_in_range: days.length,
             drink_unit: macroDrinkUnit,
@@ -1422,9 +1431,12 @@ Bun.serve({
             if (!KEYS.includes(key)) {
                 return new Response(`unknown widget: ${key}`, { status: 404 });
             }
+            // What `bun run widgets:build` writes, assembled afresh (getWidgetHtml
+            // would keep the first assembly for the life of the process).
+            const html = minifyWidgetHtml(await assembleSource(key));
             // Same CSP the MCP Apps sandbox applies, so a widget that reaches
             // for the network here fails here too.
-            return new Response(await getWidgetHtml(key), {
+            return new Response(html, {
                 headers: {
                     "content-type": "text/html; charset=utf-8",
                     "content-security-policy":

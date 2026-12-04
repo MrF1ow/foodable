@@ -194,7 +194,7 @@ function macroLabel(m) {
 // are user-visible text.
 const DRINK_GRAMS = { us: 14, uk: 7.893 };
 
-/*@inlinets src/domain/geometry.ts@*/
+/*@inlinets apps/server/src/domain/geometry.ts@*/
 
 // value vs goal → filled fraction, the target caption, the remaining-amount
 // caption, and the ring's centre. Bars and rings keep their metric colour even

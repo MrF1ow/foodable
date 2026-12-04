@@ -7,7 +7,7 @@
  * scripts/gen-icons.ts; src/brand.test.ts fails when they drift apart.
  */
 
-/** The brand green. `--accent` in public/widgets/src/shared/tokens.css. */
+/** The brand green. `--accent` in packages/widgets/src/shared/tokens.css. */
 export const BRAND_GREEN = "#28cf8b";
 
 /** Tile colours of the light and dark app icon. */

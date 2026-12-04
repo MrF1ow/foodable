@@ -1,10 +1,15 @@
-"""POST /mcp over HTTP: both protocol eras answer, with no redirect (Q7, Q37)."""
+"""POST /mcp over HTTP: both protocol eras answer, with no redirect (Q7, Q37).
+
+These are the transport past the auth gate: the app gets ``bearer_viewer`` as its
+resolver, which builds it without the gate, so a request with no token is the
+anonymous viewer, as a gated one is once it gets through (``test_gate.py``)."""
 
 from collections.abc import AsyncGenerator
 from typing import Any
 
 import pytest
 
+from foodable_api.core.auth.bearer import bearer_viewer
 from foodable_api.core.http import BODY_LIMIT_BYTES, has_bare_constant
 from foodable_api.main import create_app
 from foodable_api.version import version
@@ -24,7 +29,9 @@ from tests.support.sample_tools import GetWaterArgs, get_water_domain
 
 
 async def test_post_mcp_answers_200_with_no_redirect() -> None:
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await rpc(client, "initialize", initialize_params(), era=ERA_2025)
     assert res.status_code == 200
     assert "location" not in res.headers
@@ -32,7 +39,9 @@ async def test_post_mcp_answers_200_with_no_redirect() -> None:
 
 
 async def test_a_2025_11_25_client_can_initialize() -> None:
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         init = await result(client, "initialize", initialize_params(), era=ERA_2025)
     assert init["protocolVersion"] == ERA_2025
     assert init["serverInfo"]["name"] == "Foodable"
@@ -41,7 +50,9 @@ async def test_a_2025_11_25_client_can_initialize() -> None:
 
 
 async def test_a_2026_07_28_client_can_discover_the_server() -> None:
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         found = await result(client, "server/discover", era=ERA_2026)
     assert ERA_2026 in found["supportedVersions"]
     assert found["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "Foodable"
@@ -50,7 +61,9 @@ async def test_a_2026_07_28_client_can_discover_the_server() -> None:
 
 async def test_both_eras_list_the_tools_the_registry_domains_register() -> None:
     names: dict[str, list[str]] = {}
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         for era in ERAS:
             listed = await result(client, "tools/list", era=era)
             names[era] = sorted(t["name"] for t in listed["tools"])
@@ -61,23 +74,31 @@ async def test_both_eras_list_the_tools_the_registry_domains_register() -> None:
 
 
 async def test_the_server_is_stateless_so_no_session_id_is_issued() -> None:
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await rpc(client, "initialize", initialize_params(), era=ERA_2025)
     assert "mcp-session-id" not in res.headers
 
 
 async def test_get_mcp_is_not_allowed_in_stateless_mode() -> None:
-    async with serving(create_app(make_settings())) as client:
+    # TS's handleMcp answer (tests/mcp/test_entry.py pins the bytes).
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.get("/mcp", headers={"accept": "text/event-stream"})
     assert res.status_code == 405
-    assert res.json()["code"] == "method_not_allowed"
+    assert res.headers["allow"] == "POST"
+    assert res.json()["error"]["code"] == -32000
 
 
 async def test_a_trailing_slash_is_not_a_second_endpoint_and_never_a_redirect() -> None:
     # Behind a TLS proxy a slash redirect would name http:// (the api sees plain HTTP
     # from Caddy), and a platform edge that upgrades it turns the POST into a GET. The
     # TypeScript app does not match /mcp/ either (Hono's strict routing).
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp/",
             json={},
@@ -90,7 +111,9 @@ async def test_a_trailing_slash_is_not_a_second_endpoint_and_never_a_redirect() 
 
 
 async def test_a_malformed_body_is_a_json_rpc_error_not_a_crash() -> None:
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp",
             content=b"{not json",
@@ -114,7 +137,9 @@ async def test_a_bare_nan_or_infinity_is_invalid_json_as_in_typescript(
         '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
         f'"arguments":{{"date":{literal}}}}}}}'
     )
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp",
             content=body.encode(),
@@ -163,7 +188,9 @@ async def test_a_bare_constant_after_a_bad_header_gets_the_header_s_answer(
         '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
         '"arguments":{"date":NaN}}}'
     )
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp",
             content=body.encode(),
@@ -199,7 +226,9 @@ async def test_a_deeply_nested_body_is_the_transport_s_parse_error_not_a_crash(
         '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
         '"arguments":{"date":' + "[" * depth + "]" * depth + "}}}"
     )
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp",
             content=body.encode(),
@@ -227,7 +256,9 @@ async def test_a_streamed_body_over_one_megabyte_is_413_on_mcp_too() -> None:
         for _ in range(BODY_LIMIT_BYTES // 1000 + 2):
             yield b" " * 1000
 
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp",
             content=chunks(),
@@ -237,7 +268,8 @@ async def test_a_streamed_body_over_one_megabyte_is_413_on_mcp_too() -> None:
             },
         )
     assert res.status_code == 413
-    assert res.json()["code"] == "payload_too_large"
+    assert res.headers["content-type"] == "application/json"
+    assert res.text == '{"error":"payload_too_large"}'
 
 
 # The `date` a client puts in a get_water call, as raw bytes inside a JSON string:
@@ -300,7 +332,9 @@ async def test_a_body_reads_and_echoes_as_the_ts_transport_reads_and_echoes_it(
         seen.append(args.date)
         return {"water_ml": 0, "date": args.date}
 
-    app = create_app(make_settings(), domains=[get_water_domain(echo)])
+    app = create_app(
+        make_settings(), domains=[get_water_domain(echo)], viewer_resolver=bearer_viewer
+    )
     echoed: list[Any] = []
     async with serving(app) as client:
         for body, headers in calls:
@@ -316,7 +350,9 @@ async def test_a_repeated_content_type_is_one_ts_refuses(era: str) -> None:
     # Council P8 r3 (C123): TS's Request.headers.get joins the two headers with ", ",
     # which isJsonContentType refuses, so the bare constant gets the 415.
     body = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"x":NaN}}'
-    async with serving(create_app(make_settings())) as client:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
         res = await client.post(
             "/mcp",
             content=body.encode(),
