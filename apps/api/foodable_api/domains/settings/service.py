@@ -11,7 +11,7 @@ from types import MappingProxyType
 
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor
-from foodable_api.core.db import run
+from foodable_api.core.db import Tx, run
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.notify import NOTIFICATION_KINDS, Pref, kind_enabled
 from foodable_api.core.permissions import Denied, Target, can
@@ -33,6 +33,12 @@ LABELS: Mapping[str, str] = MappingProxyType(
 )
 
 ALLERGENS_LOCKED = "Allergen notifications can't be turned off."
+
+
+async def prefs_of(tx: Tx, household_id: str, user_id: str) -> list[Pref]:
+    """The person's stored choices (``listPrefs``), inside the caller's run."""
+    rows = await repository.list_prefs(tx, household_id, user_id)
+    return [Pref(str(r["user_id"]), str(r["kind"]), bool(r["enabled"])) for r in rows]
 
 
 async def settings_for(

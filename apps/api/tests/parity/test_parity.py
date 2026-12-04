@@ -27,6 +27,7 @@ from tests.support.parity import validation_shape
 from tests.support.parity_normalize import (
     MintedIds,
     js_json,
+    make_normalizer,
     normalize_call,
     sort_keys,
 )
@@ -49,6 +50,8 @@ from tests.support.parity_replay import (
     for_era,
     load_envelope,
     load_goldens,
+    load_lists,
+    load_token_use,
     ordered_calls,
     server_info_problem,
 )
@@ -56,6 +59,14 @@ from tests.support.pg import TempPostgres, running_in_ci
 
 GOLDENS = load_goldens()
 ENVELOPE = load_envelope()
+LISTS, LIST_ENVELOPES = load_lists()
+
+# The text resources (Q72), each with the tool whose port brings it: its read is
+# checked once that tool is in PORTED. The widgets' resources come with P14.
+TEXT_RESOURCES = {
+    "nutrition://weekly-summary": "get_trends",
+    "household://weekly-digest": "get_household_digest",
+}
 
 
 # Era first: one era's database is open at a time (the api's pools are process-wide),
@@ -323,6 +334,23 @@ async def test_a_recorded_call_answers_as_recorded(
         await held_partly(call_id, check, partly)
 
 
+@pytest.mark.parametrize("era", ERAS)
+async def test_every_token_ends_the_run_as_recorded(
+    era: str, calls: list[Call], replays: EraReplays
+) -> None:
+    """The bearer check stamps a token's ``last_used_at`` as its session opens, outside
+    any one call's rows: the end state is where a port that never stamps shows."""
+    got = await replays.tokens_at_the_end(era)
+    if got is None:
+        pytest.skip(f"the {era} calls were closed before every call ran (a -k run)")
+    normalized = make_normalizer(INSTANT).value(got)
+
+    def by_token(rows: Any) -> list[Any]:
+        return sorted(rows, key=lambda r: str(r["token"]))
+
+    assert by_token(normalized) == by_token(load_token_use())
+
+
 def test_the_server_info_check_holds_each_era_to_its_recording() -> None:
     """The 2026-07-28 era's results carry the recorded identity, the 2025-11-25
     era's carry none (``protocol/envelope.json``)."""
@@ -361,3 +389,42 @@ async def test_a_listed_tool_reads_as_recorded(
     assert got is not None, f"{viewer} should see {tool}"
     assert _canonical(got) == _canonical(want)
     assert schema_text(got) == schema_text(want)
+
+
+def _resource_params() -> list[Any]:
+    return [
+        pytest.param(uri, viewer, era, id=f"resource-{uri}-{viewer}-{era}")
+        for era in ERAS
+        for uri in TEXT_RESOURCES
+        for viewer in VIEWERS
+    ]
+
+
+@pytest.mark.parametrize(("uri", "viewer", "era"), _resource_params())
+async def test_a_text_resource_lists_and_reads_as_recorded(
+    uri: str,
+    viewer: str,
+    era: str,
+    ported: frozenset[str],
+    replays: EraReplays,
+) -> None:
+    """Its ``resources/list`` entry, its read (the text,
+    or the error) and the read's envelope, as the recorder saw them on the seed."""
+    _skip_unported(TEXT_RESOURCES[uri], ported)
+    recorded = LISTS[viewer]
+    replay = await replays.of(era, "list")
+    listed = await replay.listed_resources(viewer)
+    got_entry = next((r for r in listed if r["uri"] == uri), None)
+    want_entry = next(r for r in recorded["resources"] if r["uri"] == uri)
+    # Compared as ``tools/list`` entries are: the SDK writes its own key order.
+    assert _canonical(got_entry) == _canonical(want_entry), "resources/list entry"
+
+    want = next(r for r in recorded["reads"] if r["uri"] == uri)
+    got = await replay.read_resource(viewer, uri)
+    assert _canonical(make_normalizer(INSTANT).value(got.outcome)) == _canonical(
+        want
+    ), "read"
+    if "error" not in want:
+        assert got.envelope == LIST_ENVELOPES[era]["resources/read"][viewer], "envelope"
+        problem = server_info_problem(got.server_info, era, ENVELOPE)
+        assert problem is None, problem

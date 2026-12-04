@@ -45,7 +45,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
-from typing import Any, Literal, cast
+from typing import Any, Literal, LiteralString, cast
 
 from fastmcp.tools.base import ToolResult
 from psycopg import errors as pg_errors
@@ -2069,6 +2069,7 @@ async def undo_agent_action(
             changes = record.snapshot.changes
 
             async def replay() -> None:
+                await _lock_kitchen_rows(tx, record.household_id, changes)
                 for change in order_for_undo(changes):
                     await _replay_change(undoer, change)
                 # Only once every row is back: a food the action itself archived is
@@ -2087,6 +2088,65 @@ async def undo_agent_action(
         return refused.result
     except AgentUndoConflictError as err:
         return UndoResult("conflict", str(err))
+
+
+# Kitchen's one lock order (``domains/kitchen/repository.py``, above ``lock_places``):
+# fridge items, then places or stores, then grocery lines, each by id.
+_KITCHEN_LOCK_ORDER: tuple[tuple[str, LiteralString], ...] = (
+    (
+        "fridge_items",
+        "select 1 from public.fridge_items where id = %s and household_id = %s "
+        "for update",
+    ),
+    (
+        "fridge_locations",
+        "select 1 from public.fridge_locations where id = %s and household_id = %s "
+        "for update",
+    ),
+    (
+        "grocery_stores",
+        "select 1 from public.grocery_stores where id = %s and household_id = %s "
+        "for update",
+    ),
+    (
+        "grocery_lines",
+        "select 1 from public.grocery_lines where id = %s and household_id = %s "
+        "for update",
+    ),
+)
+
+
+def _kitchen_rows_to_lock(changes: Sequence[Change]) -> dict[str, set[str]]:
+    """The kitchen rows an undo writes: those it puts columns back on or removes,
+    and the items a line it puts back names (that write key-shares the item)."""
+    wanted: dict[str, set[str]] = {table: set() for table, _ in _KITCHEN_LOCK_ORDER}
+    for change in changes:
+        if change.table not in wanted:
+            continue
+        row_id = change.row.get("id")
+        if change.op != "deleted" and isinstance(row_id, str):
+            wanted[change.table].add(row_id)
+        if change.table == "grocery_lines":
+            source = change.row.get("source_fridge_item_id")
+            if isinstance(source, str):
+                wanted["fridge_items"].add(source)
+    return wanted
+
+
+async def _lock_kitchen_rows(
+    tx: Tx, household_id: str, changes: Sequence[Change]
+) -> None:
+    """Every kitchen row the undo writes, locked up front in kitchen's one order, so
+    an undo never holds a line while it waits for an item (a bulk put-away holds
+    the item and waits for the line). The replay then reads each row again under
+    its lock. Rows of other tables keep the replay's own order."""
+    wanted = _kitchen_rows_to_lock(changes)
+    try:
+        for table, query in _KITCHEN_LOCK_ORDER:
+            for row_id in sorted(i for i in wanted[table] if _UUID.fullmatch(i)):
+                await tx.execute(query, (row_id, household_id))
+    except pg_errors.Error as err:
+        raise _db_error("lock rows for an undo", err) from err
 
 
 async def _lock_action(

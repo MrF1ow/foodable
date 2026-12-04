@@ -27,6 +27,7 @@ that ports it); its index is still counted, so every later call keeps its ids.
 """
 
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -492,6 +493,8 @@ class Outcome:
 # The 2026-07-28 era's identity in every result's _meta (recorder.ts stripEnvelope).
 SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo"
 PAYLOAD_KEYS = frozenset({"content", "structuredContent", "isError", "_meta"})
+# A ``resources/read`` result's own fields.
+READ_KEYS = frozenset({"contents", "_meta"})
 
 
 class _Absent:
@@ -504,11 +507,12 @@ ABSENT: Any = _Absent()
 
 def split_result(
     result: dict[str, Any],
+    payload_keys: frozenset[str] = PAYLOAD_KEYS,
 ) -> tuple[dict[str, Any], dict[str, Any], Any]:
     """``(payload, envelope, server_info)``: the tool's own fields without the
     server's identity, the result's other fields (``resultType`` in the 2026-07-28
     era), and the identity its ``_meta`` carried (``ABSENT`` when none)."""
-    payload = {k: v for k, v in result.items() if k in PAYLOAD_KEYS}
+    payload = {k: v for k, v in result.items() if k in payload_keys}
     meta = payload.get("_meta")
     server_info: Any = ABSENT
     if isinstance(meta, dict) and SERVER_INFO_KEY in meta:
@@ -519,8 +523,43 @@ def split_result(
             payload["_meta"] = rest
         else:
             payload.pop("_meta")
-    envelope = {k: v for k, v in result.items() if k not in PAYLOAD_KEYS}
+    envelope = {k: v for k, v in result.items() if k not in payload_keys}
     return payload, envelope, server_info
+
+
+def load_lists() -> tuple[
+    dict[str, dict[str, Any]], dict[str, dict[str, dict[str, dict[str, Any]]]]
+]:
+    """``lists/<viewer>.json`` by viewer, and ``protocol/lists.json``'s envelopes as
+    ``{era: {method: {viewer: envelope}}}`` with the serverInfo taken out of
+    ``_meta`` (it is checked against ``envelope.json`` on its own)."""
+    lists = {
+        path.stem: json.loads(path.read_text("utf-8"))
+        for path in sorted((GOLDENS / "lists").glob("*.json"))
+    }
+    recorded = json.loads((GOLDENS / "protocol" / "lists.json").read_text("utf-8"))
+    envelopes: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
+    for era, methods in recorded.items():
+        for method, groups in methods.items():
+            for group in groups:
+                envelope = dict(group["envelope"])
+                meta = {
+                    k: v
+                    for k, v in envelope.pop("_meta", {}).items()
+                    if k != SERVER_INFO_KEY
+                }
+                if meta:
+                    envelope["_meta"] = meta
+                for viewer in group["viewers"]:
+                    envelopes.setdefault(era, {}).setdefault(method, {})[viewer] = (
+                        envelope
+                    )
+    return lists, envelopes
+
+
+def load_token_use() -> list[dict[str, Any]]:
+    """``oauth/token-use.json``: every access token at the end of a run."""
+    return json.loads((GOLDENS / "oauth" / "token-use.json").read_text("utf-8"))
 
 
 def load_envelope() -> dict[str, list[Any] | None]:
@@ -579,9 +618,43 @@ class Replay:
     done: dict[int, Outcome] = field(default_factory=lambda: {})
     failed: dict[int, str] = field(default_factory=lambda: {})
     _next: int = 0
+    _sessions: set[str] = field(default_factory=lambda: set[str]())
+
+    async def _open_session(self, actor: str, flags: str) -> None:
+        """What the recorder's session opening does to the database: the bearer check
+        stamps the token's ``last_used_at`` then, outside any one call's rows. It
+        opens one for each viewer before its first call (the viewers pass, on the
+        same database) and one for an actor before its first call as that actor."""
+        if f"{actor}:{flags}" in self._sessions:
+            return
+        self._sessions.add(f"{actor}:{flags}")
+        self._flags(flags)
+        res = await rpc(
+            self.client,
+            "tools/list",
+            {},
+            era=self.era,
+            headers={"authorization": f"Bearer {TOKENS[actor]}"},
+        )
+        body = parse_body(res)
+        assert "error" not in body, body
+
+    def ran_every_call(self) -> bool:
+        return self._next >= len(self.calls)
+
+    async def tokens_at_the_end(self) -> list[Row]:
+        """Every access token once every ported call has run, secret as a short hash
+        (the recording's ``oauth/token-use.json``)."""
+        if self.calls:
+            last = self.calls[-1]
+            with contextlib.suppress(KeyError, AssertionError):
+                await self.outcome_of(last)
+        return list(self.snapshots.snapshot().get("oauth_tokens", {}).values())
 
     async def outcome_of(self, call: Call) -> Outcome:
         """The call's answer, running every earlier ported call first, in order."""
+        for actor, flags in VIEWERS.values():
+            await self._open_session(actor, flags)
         while self._next <= call.index:
             current = self.calls[self._next]
             self._next += 1
@@ -635,6 +708,7 @@ class Replay:
     async def _make(self, call: Call) -> Outcome:
         golden = call.golden
         args = resolve_spec(golden["spec"], self.instant, self.saved)
+        await self._open_session(call.actor, str(golden.get("flags", "on")))
         self._flags(str(golden.get("flags", "on")))
         ids.set_parity_call(call.index)
         self.snapshots.execute(
@@ -705,6 +779,53 @@ class Replay:
         body = parse_body(res)
         assert "error" not in body, body
         return cast(list[dict[str, Any]], body["result"]["tools"])
+
+    async def _viewer_rpc(
+        self, viewer: str, method: str, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        actor, flags = VIEWERS[viewer]
+        self._flags(flags)
+        res = await rpc(
+            self.client,
+            method,
+            params,
+            era=self.era,
+            headers={"authorization": f"Bearer {TOKENS[actor]}"},
+        )
+        return parse_body(res)
+
+    async def listed_resources(self, viewer: str) -> list[dict[str, Any]]:
+        """``resources/list`` as ``viewer`` sees it."""
+        body = await self._viewer_rpc(viewer, "resources/list", {})
+        assert "error" not in body, body
+        return cast(list[dict[str, Any]], body["result"]["resources"])
+
+    async def read_resource(self, viewer: str, uri: str) -> Outcome:
+        """``resources/read`` as ``viewer``: the recorded read's shape (``contents``
+        or ``error``), the result's envelope and its serverInfo."""
+        body = await self._viewer_rpc(viewer, "resources/read", {"uri": uri})
+        if "error" in body:
+            error = cast(dict[str, Any], body["error"])
+            got = {"code": error.get("code"), "message": error.get("message")}
+            if "data" in error:
+                got["data"] = error["data"]
+            return Outcome(
+                args={"uri": uri},
+                outcome={"error": got, "uri": uri},
+                envelope=None,
+                rows={},
+                server_info=ABSENT,
+            )
+        payload, envelope, server_info = split_result(
+            cast(dict[str, Any], body["result"]), READ_KEYS
+        )
+        return Outcome(
+            args={"uri": uri},
+            outcome={**payload, "uri": uri},
+            envelope=envelope,
+            rows={},
+            server_info=server_info,
+        )
 
 
 def parity_settings(owner_url: str, app_url: str) -> Settings:
@@ -801,6 +922,16 @@ class EraReplays:
         self._open: Any = None
         self._replay: Replay | None = None
         self._finished: set[tuple[str, str]] = set()
+        self._tokens: dict[str, list[Row]] = {}
+
+    async def tokens_at_the_end(self, era: str) -> list[Row] | None:
+        """The era's tokens once every call ran (``Replay.tokens_at_the_end``): kept
+        when its replay closed after its last call; ``None`` when it closed before."""
+        if era in self._tokens:
+            return self._tokens[era]
+        if (era, "calls") in self._finished:
+            return None
+        return await (await self.of(era)).tokens_at_the_end()
 
     async def of(self, era: str, purpose: str = "calls") -> Replay:
         key = (era, purpose)
@@ -818,7 +949,15 @@ class EraReplays:
 
     async def close(self) -> None:
         if self._open is not None:
+            replay = self._replay
             opened, self._open, self._replay = self._open, None, None
             if self._key is not None:
                 self._finished.add(self._key)
+                era, purpose = self._key
+                if (
+                    purpose == "calls"
+                    and replay is not None
+                    and replay.ran_every_call()
+                ):
+                    self._tokens[era] = await replay.tokens_at_the_end()
             await opened.__aexit__(None, None, None)

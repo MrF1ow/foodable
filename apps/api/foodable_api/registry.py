@@ -24,6 +24,7 @@ from fastmcp import FastMCP
 
 from foodable_api.core.jobs import Job
 from foodable_api.core.person_removal import PersonRemoval, person_rows
+from foodable_api.domains.agent.routes import router as agent_router
 from foodable_api.domains.flags.routes import router as flags_router
 from foodable_api.domains.foods import tools as foods_tools
 from foodable_api.domains.foods.routes import router as foods_router
@@ -35,8 +36,12 @@ from foodable_api.domains.household.routes import router as household_router
 from foodable_api.domains.kitchen import tools as kitchen_tools
 from foodable_api.domains.kitchen.jobs import RESTOCK_JOB
 from foodable_api.domains.kitchen.routes import router as kitchen_router
+from foodable_api.domains.notices import tools as notices_tools
+from foodable_api.domains.notices.jobs import NOTIFICATION_SWEEP_JOB
+from foodable_api.domains.notices.routes import router as notices_router
 from foodable_api.domains.nutrition import tools as nutrition_tools
-from foodable_api.domains.nutrition.routes import router as nutrition_router
+from foodable_api.domains.nutrition.jobs import EXPORT_SWEEP_JOB
+from foodable_api.domains.nutrition.routes import routes as nutrition_router
 from foodable_api.domains.profile import tools as profile_tools
 from foodable_api.domains.profile.routes import router as profile_router
 from foodable_api.domains.recipes import repository as recipes_repository
@@ -99,6 +104,7 @@ DOMAINS: list[Domain] = [
         name="nutrition",
         router=nutrition_router,
         register_tools=nutrition_tools.register,
+        jobs=(EXPORT_SWEEP_JOB,),
         person_removal=PersonRemoval(deletes=(person_rows("meals", "delete meals"),)),
     ),
     Domain(name="goals", router=goals_router, register_tools=goals_tools.register),
@@ -121,6 +127,13 @@ DOMAINS: list[Domain] = [
             before_user=recipes_repository.lock_aligns_for_person,
         ),
     ),
+    Domain(
+        name="notices",
+        router=notices_router,
+        register_tools=notices_tools.register,
+        jobs=(NOTIFICATION_SWEEP_JOB,),
+    ),
+    Domain(name="agent", router=agent_router),
     Domain(
         name="household",
         router=household_router,

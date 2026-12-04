@@ -17,7 +17,7 @@ from mcp.types import TextContent
 
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor
-from foodable_api.core.db import run
+from foodable_api.core.db import Tx, run
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.guard import (
     DestructiveWrite,
@@ -806,3 +806,16 @@ async def set_goals(
         f"{format_goals(goals, display_unit, alcohol)}{note}"
     )
     return _text_result(text, _structured("default", [], goals, display_unit, alcohol))
+
+
+# ---- the export
+
+
+async def goals_row(tx: Tx, user_id: str) -> Row | None:
+    """The standing goals row, or None, for the export."""
+    return await repository.goals_of(tx, user_id)
+
+
+async def all_day_rows(tx: Tx, user_id: str) -> list[Row]:
+    """Every per-day override as ``goalDayFromRow`` maps it, oldest first."""
+    return [goal_day_from_row(r) for r in await repository.all_days(tx, user_id)]

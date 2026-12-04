@@ -148,8 +148,34 @@ def test_the_registry_lists_the_domains_ported_so_far() -> None:
         "goals",
         "kitchen",
         "recipes",
+        "notices",
+        "agent",
         "household",
     ]
+
+
+async def test_the_deploy_schedules_every_sweep_with_its_ts_interval() -> None:
+    """I11: every job TS's timers run, each with its interval and first run as TS
+    has them (a ``setInterval`` with no first run waits one interval), and each
+    behind its own ``job:<name>`` lock."""
+    jobs = [*CORE_JOBS, *(job for domain in DOMAINS for job in domain.jobs)]
+    assert {
+        j.name: (j.every.total_seconds(), j.first_after.total_seconds()) for j in jobs
+    } == {
+        "agent-action-purge": (15 * 60, 60),
+        "login-session-sweep": (10 * 60, 10 * 60),
+        "site-session-sweep": (10 * 60, 10 * 60),
+        "rate-limit-sweep": (10 * 60, 10 * 60),
+        "export-sweep": (10 * 60, 10 * 60),
+        "restock-runner": (15 * 60, 15 * 60),
+        "recipe-draft-sweep": (24 * 60 * 60, 60),
+        "recipe-fetch-memory-sweep": (24 * 60 * 60, 60),
+        "notification-sweep": (60 * 60, 60),
+    }
+    app = create_app(make_settings())
+    async with serving(app):
+        names = [t.get_name() for t in app.state.scheduler._tasks]  # pyright: ignore[reportPrivateUsage]
+    assert names == [f"job:{j.name}" for j in jobs]
 
 
 async def test_the_lifespan_installs_the_pools_and_takes_them_away() -> None:
@@ -347,6 +373,23 @@ P12_OPERATIONS = [
 ]
 P12_METHODS = 32
 
+# What P13 adds: the inbox and the one-tap notice actions (notices), the
+# AI-connections list and undo (agent), and Settings > Export (nutrition).
+P13_OPERATIONS = [
+    "/api/v1/agent/actions",
+    "/api/v1/agent/actions/{action_id}/undo",
+    "/api/v1/notices/marks/dismiss",
+    "/api/v1/notices/notices/{code}/act",
+    "/api/v1/notices/notifications",
+    "/api/v1/notices/notifications/read",
+    "/api/v1/notices/notifications/{notification_id}/dismiss",
+    "/api/v1/notices/notifications/{notification_id}/snooze",
+    "/api/v1/nutrition/exports",
+]
+
+# The export download a signed link names: at the root, out of the contract.
+P13_ROOT_ROUTES = [("GET", "/exports/{token}")]
+
 # The OAuth and discovery routes, at the root and left out of the contract: agents
 # speak OAuth to them, not the generated client (Q37).
 P5_ROOT_ROUTES = [
@@ -391,6 +434,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P10_OPERATIONS
         + P11_OPERATIONS
         + P12_OPERATIONS
+        + P13_OPERATIONS
     )
 
 
@@ -400,7 +444,7 @@ def test_the_oauth_and_discovery_routes_sit_at_the_root() -> None:
         for path, methods in served_routes(create_app(make_settings()))
         for method in methods
     }
-    assert [r for r in P5_ROOT_ROUTES if r not in served] == []
+    assert [r for r in P5_ROOT_ROUTES + P13_ROOT_ROUTES if r not in served] == []
 
 
 def served_routes(app: FastAPI) -> list[tuple[str, frozenset[str]]]:
@@ -468,8 +512,9 @@ def test_the_caddy_guard_sees_the_paths_it_exists_for() -> None:
         assert path in patterns, path
     # The web still posts its sign-in form to /approve and has no /login page for the
     # api's /authorize to send a person to, so both stay on the web until P15 moves
-    # sign-in to the api. /exports/* moves in P13.
-    for path in ("/authorize", "/approve", "/exports/*"):
+    # sign-in to the api. /exports/* is the api's since P13.
+    assert "/exports/*" in patterns
+    for path in ("/authorize", "/approve"):
         assert path not in patterns, path
 
 
@@ -490,10 +535,10 @@ SITE = """
 
 
 def test_the_caddy_guard_finds_a_path_routed_by_its_own_handle_block() -> None:
-    text = SITE % "handle /exports/* {\n\t\treverse_proxy {$API_UPSTREAM:api:8080}\n\t}"
-    assert caddy_api_paths(text) == ["/exports/*", "/mcp", "/mcp/*", "/api/v1/*"]
-    # /exports/* moves to the api in P13; until then the guard refuses to send it.
-    assert unserved_api_paths(caddy_api_paths(text)) == ["/exports/*"]
+    text = SITE % "handle /s/* {\n\t\treverse_proxy {$API_UPSTREAM:api:8080}\n\t}"
+    assert caddy_api_paths(text) == ["/s/*", "/mcp", "/mcp/*", "/api/v1/*"]
+    # The api serves no /s/* (share links stay on the web): the guard refuses it.
+    assert unserved_api_paths(caddy_api_paths(text)) == ["/s/*"]
 
 
 def test_the_caddy_guard_adds_up_every_line_of_a_matcher_and_its_block_form() -> None:

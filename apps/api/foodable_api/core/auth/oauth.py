@@ -18,6 +18,8 @@ as today instead, and ``core/auth/routes.py`` serves them at the root.
 
 import base64
 import hashlib
+import logging
+import math
 import re
 import uuid
 from collections.abc import Awaitable, Callable
@@ -27,10 +29,12 @@ from urllib.parse import parse_qsl
 
 from psycopg import sql
 
-from foodable_api.core import whatwg_url
+from foodable_api.core import clock, js_date, whatwg_url
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import Tx, advisory_xact_lock, run
 from foodable_api.core.js_text import js_trim, to_usv
+
+logger = logging.getLogger("foodable.auth")
 
 TOKEN_TTL = timedelta(days=365)
 TOKEN_EXPIRES_IN_SECONDS = 365 * 24 * 60 * 60
@@ -436,13 +440,35 @@ async def lookup_oauth_token(token: str) -> UserToken | None:
     )
 
 
-async def touch_token_use(token: str, min_interval_s: int = 600) -> bool:
-    """Record that ``token`` was used, at most once per interval across replicas."""
+async def touch_token_use(token: str, at: datetime, min_interval_ms: int) -> bool:
+    """``touchTokenUse``: records that ``token`` was used at ``at``, unless it already
+    was within ``min_interval_ms`` before; the guard is in the statement, so replicas
+    racing on one token write once between them."""
+    stale_before = at - timedelta(milliseconds=min_interval_ms)
     async with run(SystemActor()) as tx:
         done = await tx.fetch(
-            "update public.oauth_tokens set last_used_at = now() where token = %s "
-            "and (last_used_at is null "
-            "or last_used_at <= now() - make_interval(secs => %s)) returning token",
-            (token, min_interval_s),
+            "update public.oauth_tokens set last_used_at = %s where token = %s "
+            "and (last_used_at is null or last_used_at <= %s) returning token",
+            (at, token, stale_before),
         )
     return bool(done)
+
+
+# A token's last use is recorded at most this often (``TOKEN_USE_INTERVAL_MS``).
+TOKEN_USE_INTERVAL_MS = 10 * 60 * 1000
+
+
+async def record_token_use(token: str, last_used_at: str | None) -> None:
+    """``recordTokenUse``: at most once per interval per token, never failing the
+    request it rides on. ``last_used_at`` is what the lookup read, so a recently used
+    token costs nothing. TS's per-process memory of its own writes is left out: it
+    only saves a statement whose own guard already writes once per interval, and it
+    would carry over between parity replays that share a token."""
+    if last_used_at is not None:
+        known = js_date.parse(last_used_at)
+        if not math.isnan(known) and clock.now_ms() - known < TOKEN_USE_INTERVAL_MS:
+            return
+    try:
+        await touch_token_use(token, clock.now(), TOKEN_USE_INTERVAL_MS)
+    except Exception as error:
+        logger.warning("Failed to record token use: %s", type(error).__name__)

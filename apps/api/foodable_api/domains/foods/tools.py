@@ -444,6 +444,8 @@ async def merge_foods(args: MergeFoodsArgs) -> object:
             drop = await service.get_food(store, household_id, args.drop_id)
             # An unknown food is the merge's own error to raise.
             if keep is not None and drop is not None:
+                # The rows it repoints, locked before it reads them to record.
+                await kitchen.lock_food_refs(rec.tx, household_id, drop.id)
                 await _record_food_merge(rec, store, household_id, keep, drop)
             saved = await service.merge_foods(
                 store, household_id, args.keep_id, args.drop_id

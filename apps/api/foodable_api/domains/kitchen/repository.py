@@ -404,10 +404,25 @@ async def has_movement(tx: Tx, household_id: str, movement_id: str) -> bool:
 
 
 async def list_movements(
-    tx: Tx, household_id: str, food_id: str | None = None
+    tx: Tx, household_id: str, food_id: str | None = None, since: str | None = None
 ) -> list[Row]:
-    """Newest first."""
+    """``listMovementRows``, newest first: the household's, narrowed to a food and to
+    those made at or after ``since`` when given (both together when both are)."""
     with failing_as("list stock movements"):
+        if food_id is not None and since is not None:
+            return await tx.rows(
+                f"select {MOVEMENT_COLS} from public.stock_movements "  # noqa: S608 - fixed text
+                "where household_id = %s and food_id = %s and created_at >= %s "
+                "order by created_at desc",
+                (household_id, food_id, since),
+            )
+        if since is not None:
+            return await tx.rows(
+                f"select {MOVEMENT_COLS} from public.stock_movements "  # noqa: S608 - fixed text
+                "where household_id = %s and created_at >= %s "
+                "order by created_at desc",
+                (household_id, since),
+            )
         if food_id is not None:
             return await tx.rows(
                 f"select {MOVEMENT_COLS} from public.stock_movements "  # noqa: S608 - fixed text

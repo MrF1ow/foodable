@@ -119,6 +119,46 @@ async def test_a_line_of_another_household_is_neither_changed_nor_deleted(
     assert kitchen.scalar("select checked from public.grocery_lines") is False
 
 
+# ---- the stock ledger
+
+
+def _movement(n: int, food_id: str, at: str) -> dict[str, Any]:
+    return {
+        "id": _id(100 + n),
+        "household_id": HOUSEHOLD_ID,
+        "food_id": food_id,
+        "fridge_item_id": None,
+        "delta": 1,
+        "unit": "each",
+        "reason": "adjust",
+        "grocery_line_id": None,
+        "recipe_id": None,
+        "meal_id": None,
+        "actor_user_id": None,
+        "created_at": at,
+    }
+
+
+async def test_movements_filter_on_the_food_and_the_instant_together(
+    kitchen: RealDb,
+) -> None:
+    # ``listMovementRows`` with both: that food's rows at or after the instant.
+    async with run(OWNER) as tx:
+        for n, (food, at) in enumerate(
+            [
+                (EGGS, "2026-11-01T10:00:00Z"),
+                (EGGS, "2026-11-03T10:00:00Z"),
+                (MILK, "2026-11-04T10:00:00Z"),
+                (EGGS, "2026-11-05T10:00:00Z"),
+            ]
+        ):
+            await repo.insert_movement(tx, _movement(n, food, at))
+        rows = await repo.list_movements(
+            tx, HOUSEHOLD_ID, food_id=EGGS, since="2026-11-03T10:00:00Z"
+        )
+    assert [r["id"] for r in rows] == [_id(103), _id(101)]
+
+
 # ---- stores and sections
 
 

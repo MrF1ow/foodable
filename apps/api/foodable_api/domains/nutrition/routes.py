@@ -8,16 +8,24 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import JSONResponse
 from psycopg import errors as pg_errors
 
-from foodable_api.core.auth.viewer import Viewer, member_viewer
+from foodable_api.core import clock
+from foodable_api.core.auth.routes import DEFAULT_LIMITER
+from foodable_api.core.auth.viewer import Viewer, member_viewer, viewer
+from foodable_api.core.client_ip import client_ip, rate_limit_key_for_ip
 from foodable_api.core.db import DatabaseError
 from foodable_api.core.errors import ApiError, Code, problem_responses
+from foodable_api.core.origin import base_url
+from foodable_api.core.rate_limit import RateLimiter
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.nutrition import service
 from foodable_api.domains.nutrition.schemas import (
     DayTotals,
+    ExportCounts,
+    ExportCreated,
     MealCreate,
     MealItemIn,
     MealList,
@@ -305,3 +313,128 @@ async def list_day_totals(
         end=last,
         days=[DayTotals.model_validate(d) for d in service.days_of(meals, tz)],
     )
+
+
+# ---- Settings > Export (``POST /settings/export``, ``settings.ts``)
+
+
+def _limiter(request: Request) -> RateLimiter:
+    found = getattr(request.app.state, "rate_limiter", None)
+    return found if isinstance(found, RateLimiter) else DEFAULT_LIMITER
+
+
+@router.post(
+    "/exports",
+    operation_id="nutrition_create_export",
+    summary="Export the signed-in person's data as a ZIP behind a 60-minute link",
+    responses=problem_responses(Code.unauthenticated, Code.rate_limited),
+)
+async def create_export(
+    request: Request,
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> ExportCreated:
+    """Any signed-in person, in a household or not, exports their own data. It spends
+    the person's ``user:<id>`` bucket, the one TS's ``checkRateLimit`` spends; over
+    it is a 429 and nothing is built."""
+    limit = await _limiter(request).check_user(found.user_id)
+    if not limit.allowed:
+        raise ApiError(
+            Code.rate_limited,
+            "Too many requests. Try again in a minute.",
+            headers=(("Retry-After", str(limit.retry_after_seconds or 60)),),
+        )
+    settings = request.app.state.settings
+    result = await service.export_all_data(
+        found.actor, found.user_id, settings.session_secret
+    )
+    path = result.download_path
+    c = result.counts
+    return ExportCreated(
+        counts=ExportCounts(
+            meals=c.meals,
+            water=c.water,
+            weight=c.weight,
+            meal_items=c.meal_items,
+            goal_days=c.goal_days,
+        ),
+        goals=result.goals,
+        profile=result.profile,
+        download_path=path,
+        url=None if path is None else base_url(request, settings) + path,
+    )
+
+
+# ---- ``GET /exports/{token}`` (``exports-route.ts``)
+
+# The same body for every failure, so a caller cannot probe a token's validity.
+EXPORT_DOWNLOAD_NOT_FOUND = "Not found"
+
+exports_router = APIRouter(tags=["export"])
+
+
+@exports_router.api_route(
+    "/exports/{token}",
+    # Hono answers HEAD from the GET handler, headers and status alike.
+    methods=["GET", "HEAD"],
+    # A link handed to a person, not an operation of the generated client: like the
+    # OAuth routes, it sits at the root and stays out of the contract.
+    include_in_schema=False,
+    response_class=Response,
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "The archive."},
+        404: {"content": {"text/plain": {}}, "description": "No such live archive."},
+        429: {"description": "Rate limited."},
+    },
+)
+async def download_export(token: str, request: Request) -> Response:
+    """The archive a signed export link names, while it is live. The link is the only
+    credential: no session is read, and the archive is read as the system once the
+    token has named its person."""
+    settings = request.app.state.settings
+    ip = client_ip(request, settings.client_ip_config())
+    limit = await _limiter(request).check_auth(rate_limit_key_for_ip(ip))
+    headers = {
+        "X-RateLimit-Limit": str(limit.limit),
+        "X-RateLimit-Remaining": str(limit.remaining),
+    }
+    if not limit.allowed:
+        headers["Retry-After"] = str(limit.retry_after_seconds or 60)
+        return JSONResponse(
+            {
+                "error": "rate_limited",
+                "error_description": (
+                    f"Rate limit exceeded ({limit.limit} requests per minute). "
+                    f"Retry after {limit.retry_after_seconds}s."
+                ),
+            },
+            status_code=429,
+            headers=headers,
+        )
+    user_id = service.verify_export_token(
+        token, clock.now_ms(), settings.session_secret
+    )
+    archive = await service.read_archive(user_id) if user_id else None
+    if archive is None:
+        return Response(
+            EXPORT_DOWNLOAD_NOT_FOUND,
+            status_code=404,
+            media_type="text/plain; charset=utf-8",
+            headers=headers,
+        )
+    return Response(
+        archive,
+        media_type="application/zip",
+        headers={
+            **headers,
+            "Content-Disposition": 'attachment; filename="foodable-export.zip"',
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Robots-Tag": "noindex",
+        },
+    )
+
+
+# The domain's routes: ``/api/v1/nutrition`` and the export download at the root.
+routes = APIRouter()
+routes.include_router(router)
+routes.include_router(exports_router)

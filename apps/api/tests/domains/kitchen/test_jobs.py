@@ -201,3 +201,39 @@ async def test_a_run_s_lines_share_one_created_at_as_typescript_s_do(
     stamps = kitchen.rows("select created_at from public.grocery_lines")
     assert len(stamps) == 2
     assert len({s[0] for s in stamps}) == 1
+
+
+def notifications(real: RealDb) -> list[tuple[object, ...]]:
+    return real.rows(
+        "select household_id::text, recipient_user_id::text, kind, source, notice_key, "
+        "resolved_at is null from public.notifications "
+        "order by household_id, recipient_user_id, notice_key"
+    )
+
+
+async def test_each_run_brings_the_households_notifications_up_to_date_as_ts_does(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``trySyncHouseholdNotifications`` in the runner's ``finally``: every enabled
+    household is synced on each tick, before its restock time too, so a condition's
+    row appears with no one on the page; a household with restock off is not."""
+    monkeypatch.setenv(PARITY_NOW_ENV, MONDAY_NOON)
+    enable_restock(kitchen, time="13:00")
+    enable_restock(kitchen, OTHER_HOUSEHOLD_ID, enabled=False)
+    due_usual_and_expiring_milk(kitchen)
+    assert notifications(kitchen) == []
+    await jobs.run_restock_check()
+    by_api = notifications(kitchen)
+    assert by_api != []
+    assert {row[0] for row in by_api} == {HOUSEHOLD_ID}
+    assert restock_lines(kitchen) == []
+    kitchen.execute("delete from public.notifications")
+    # The sync reads the clock, not the runner's ``now``: freeze TS's too.
+    ts(kitchen, tmp_path, _TS_FROZEN + _TS_RESTOCK, now=MONDAY_NOON)
+    assert notifications(kitchen) == by_api
+
+
+_TS_FROZEN = """
+process.env.BUN_ENV = "test";
+process.env.FOODABLE_PARITY_NOW = input.now;
+"""

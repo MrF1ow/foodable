@@ -3091,6 +3091,22 @@ async def food_duplicate_notices(
     ]
 
 
+async def open_possible_duplicates(
+    store: FoodsStore, household_id: str
+) -> list[PossibleDuplicate]:
+    """Every possible-duplicate pair of the catalog, dismissed ones included
+    (``noticesFor`` with ``includeDismissed``)."""
+    listed = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    barcoded = await store.list_barcoded_food_ids(household_id)
+    refs = (
+        await store.count_food_refs(household_id)
+        if duplicates_need_ref_counts(listed)
+        else {}
+    )
+    return possible_duplicates(listed, aliases, barcoded, set(), refs)
+
+
 # ---------------------------------------------------------------------------
 # What the tools and routes send
 

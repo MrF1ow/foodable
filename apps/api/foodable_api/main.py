@@ -20,7 +20,7 @@ from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.middleware import Middleware
 
 from foodable_api.core import db, food_source, person_removal
-from foodable_api.core.auth.bearer import bearer_viewer
+from foodable_api.core.auth.bearer import McpTokenUseMiddleware, bearer_viewer
 from foodable_api.core.auth.routes import FORM_BODY_MODELS
 from foodable_api.core.auth.routes import router as auth_router
 from foodable_api.core.clock import assert_parity_seams_allowed
@@ -97,6 +97,8 @@ def create_app(
         middleware=[
             *middleware_stack(settings, gate),
             Middleware(McpBodyTextMiddleware),
+            # The bearer's own resolver stamps the token's use; a test's does not.
+            *([Middleware(McpTokenUseMiddleware)] if viewer_resolver is None else []),
             Middleware(RequestContextMiddleware),
         ],
         # The OpenAPI document is for a developer's machine, not the deploy. There is

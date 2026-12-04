@@ -1,5 +1,7 @@
 """``/api/v1/nutrition``: the signed-in person's meals and day totals."""
 
+import base64
+from pathlib import Path
 from typing import Any
 
 from foodable_api.core.auth.site_sessions import create_session
@@ -8,11 +10,13 @@ from tests.core.conftest import (
     MEMBER_ID,
     OTHER_OWNER_ID,
     OWNER_ID,
+    SECRET,
     RealDb,
     auth_app,
     served,
 )
-from tests.domains.nutrition.conftest import EGGS, MYSTERY
+from tests.domains.nutrition.conftest import EGGS, MYSTERY, ts
+from tests.domains.nutrition.test_service import archive_of, seed_history
 
 AT = "2026-11-30T12:00:00.000Z"
 
@@ -315,3 +319,88 @@ async def test_a_day_out_of_the_calendar_s_range_is_invalid_input(
                 res = await call(seeded, OWNER_ID, "GET", f"{path}?{query}")
                 assert (res.status_code, res.json()["code"]) == (
                     422, "invalid_input"), (path, query, res.text)  # fmt: skip
+
+
+# ---- Settings > Export: ``POST /settings/export``'s twin
+
+
+TS_DOWNLOAD = """
+process.env.SESSION_SECRET = input.secret;
+const { createExportsRouter } = await import(src + "/exports-route.ts");
+const limits = await import(src + "/rate-limit.ts");
+const { setRateLimitStore, createPostgresRateLimitStore } = limits;
+setRateLimitStore(createPostgresRateLimitStore());
+const res = await createExportsRouter().request(input.path);
+return {
+    status: res.status,
+    type: res.headers.get("content-type"),
+    body: Buffer.from(await res.arrayBuffer()).toString("base64"),
+};
+"""
+
+TS_SPEND = """
+const limits = await import(src + "/rate-limit.ts");
+const { setRateLimitStore, createPostgresRateLimitStore, checkRateLimit } = limits;
+setRateLimitStore(createPostgresRateLimitStore());
+const out = [];
+for (let i = 0; i < input.times; i++) out.push(await checkRateLimit(input.userId));
+return out.map((r) => [r.allowed, r.remaining, r.retryAfterSeconds ?? null]);
+"""
+
+
+async def test_an_export_link_the_api_issues_downloads_from_typescript_and_the_api(
+    seeded: RealDb, tmp_path: Path
+) -> None:
+    seed_history(seeded)
+    res = await call(seeded, OWNER_ID, "POST", "/api/v1/nutrition/exports")
+    assert res.status_code == 200, res.text
+    made = res.json()
+    path = made["download_path"]
+    assert path.startswith("/exports/e1.")
+    assert made["url"] == f"http://api.test{path}"
+    assert made["counts"] == {
+        "meals": 2, "water": 1, "weight": 1, "meal_items": 2, "goal_days": 2,
+    }  # fmt: skip
+    assert (made["goals"], made["profile"]) == (True, True)
+    archive = archive_of(seeded, OWNER_ID)
+    async with served(auth_app(seeded), seeded) as client:
+        from_api = await client.get(path)
+    assert (from_api.status_code, from_api.content) == (200, archive)
+    from_ts = ts(seeded, tmp_path, TS_DOWNLOAD, secret=SECRET, path=path)
+    assert (from_ts["status"], from_ts["type"]) == (200, "application/zip")
+    assert base64.b64decode(from_ts["body"]) == archive
+
+
+async def test_an_account_with_nothing_gets_no_link_and_no_archive(
+    seeded: RealDb,
+) -> None:
+    """TS's page says "Nothing to export yet." for it; the answer carries no link."""
+    res = await call(seeded, LONER_ID, "POST", "/api/v1/nutrition/exports")
+    assert res.status_code == 200, res.text
+    assert res.json()["download_path"] is None
+    assert res.json()["url"] is None
+    assert seeded.scalar("select count(*) from public.export_archives") == 0
+    async with served(auth_app(seeded), seeded) as client:
+        anonymous = await client.post("/api/v1/nutrition/exports")
+    assert anonymous.status_code == 401
+
+
+async def test_the_export_spends_the_person_s_rate_limit_as_typescript_does(
+    seeded: RealDb, tmp_path: Path
+) -> None:
+    """One ``user:<id>`` bucket, 60 a minute, shared with TS: TS spends 59, the api's
+    export takes the 60th, the next is refused by both, and makes no archive."""
+    seed_history(seeded)
+    spent = ts(seeded, tmp_path, TS_SPEND, times=59)
+    assert [allowed for allowed, _, _ in spent] == [True] * 59
+    allowed = await call(seeded, OWNER_ID, "POST", "/api/v1/nutrition/exports")
+    assert allowed.status_code == 200
+    seeded.execute("delete from public.export_archives")
+    refused = await call(seeded, OWNER_ID, "POST", "/api/v1/nutrition/exports")
+    assert refused.status_code == 429
+    assert refused.json()["code"] == "rate_limited"
+    assert 1 <= int(refused.headers["retry-after"]) <= 60
+    assert seeded.scalar("select count(*) from public.export_archives") == 0
+    ((ts_allowed, ts_remaining, ts_retry),) = ts(seeded, tmp_path, TS_SPEND, times=1)
+    assert (ts_allowed, ts_remaining) == (False, 0)
+    assert 1 <= ts_retry <= 60

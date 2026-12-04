@@ -418,15 +418,57 @@ def _sort_rows(
     return [r for _, r in keyed]
 
 
+def zip_entries(archive: bytes) -> list[dict[str, str]]:
+    """``zipEntries``: the entries of a store-only ZIP, name and text."""
+    out: list[dict[str, str]] = []
+    at = 0
+    while (
+        at + 30 <= len(archive)
+        and int.from_bytes(archive[at : at + 4], "little") == 0x04034B50
+    ):
+        size = int.from_bytes(archive[at + 18 : at + 22], "little")
+        name_length = int.from_bytes(archive[at + 26 : at + 28], "little")
+        extra_length = int.from_bytes(archive[at + 28 : at + 30], "little")
+        start = at + 30 + name_length + extra_length
+        out.append(
+            {
+                "name": archive[at + 30 : at + 30 + name_length].decode(
+                    "utf-8", "replace"
+                ),
+                "text": archive[start : start + size].decode("utf-8", "replace"),
+            }
+        )
+        at = start + size
+    return out
+
+
+def _unpack_archives(diff: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    """``unpackArchives``: a stored archive as its files (inserted and deleted)."""
+
+    def unpack(rows: list[Any]) -> list[Any]:
+        out: list[Any] = []
+        for row in rows:
+            rest = {
+                k: v for k, v in cast(dict[str, Any], row).items() if k != "archive_hex"
+            }
+            rest["files"] = zip_entries(bytes.fromhex(str(row.get("archive_hex"))))
+            out.append(rest)
+        return out
+
+    return {
+        op: unpack(rows) if op in ("inserted", "deleted") else rows
+        for op, rows in diff.items()
+    }
+
+
 def normalize_rows(
     changed: dict[str, dict[str, list[Any]]], n: Normalizer, instant: str
 ) -> dict[str, Any]:
-    """``normalizeRows``: each table's rows sorted by content, then normalized by ``n``.
-
-    ``export_archives`` rows are not unpacked here: no ported tool writes one yet.
-    """
+    """``normalizeRows``: each table's rows sorted by content, then normalized by ``n``;
+    ``export_archives`` rows unpacked into their files first."""
     rows: dict[str, Any] = {}
-    for table, diff in changed.items():
+    for table, raw in changed.items():
+        diff = _unpack_archives(raw) if table == "export_archives" else raw
         out: dict[str, Any] = {}
         for op in ("inserted", "updated", "deleted"):
             if op in diff:

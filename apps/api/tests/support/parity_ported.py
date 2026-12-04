@@ -9,9 +9,8 @@ its domain's line.
 ``EXPECTED_FAIL`` names recorded calls of a ported tool that cannot answer as
 recorded yet, each with why. They are strict expected failures: the replay runs
 them in order, the test is an expected failure while the call differs from its
-golden, and fails once it matches, so the entry is removed then (P13 clears
-``delete_account#2``). Declared one by one, so any other drift in that tool's goldens
-still fails.
+golden, and fails once it matches, so the entry is removed then. Declared one by
+one, so any other drift in that tool's goldens still fails.
 
 ``PARTLY_UNREPLAYED`` names recorded calls whose answer partly reads rows that
 calls the replay skips wrote: only that part is masked, everything else is held to
@@ -139,14 +138,19 @@ PORTED: frozenset[str] = frozenset(
         "set_recipe_portion",
         "set_recipe_variant",
         "clear_recipe_variant",
+        # P13: notices
+        "list_notices",
+        "dismiss_notice",
+        "snooze_notice",
+        "mark_notices_read",
+        # P13: export
+        "export_all_data",
+        # P13: the household digest
+        "get_household_digest",
     }
 )
 
-EXPECTED_FAIL: dict[str, str] = {
-    # The recording removed the member's rows in every domain; until each domain
-    # that holds them has its removal hook, the replay would answer differently.
-    "delete_account#2": "checked from P13 when every hook exists (Q74)",
-}
+EXPECTED_FAIL: dict[str, str] = {}
 
 
 @dataclass(frozen=True, slots=True)

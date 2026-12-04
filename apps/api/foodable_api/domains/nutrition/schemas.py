@@ -91,6 +91,10 @@ class StartMealImportArgs(PersonArgs):
     pass
 
 
+class ExportAllDataArgs(PersonArgs):
+    pass
+
+
 class ImportRowArg(ToolArgs):
     source_line: Number
     description: str | None = None
@@ -295,6 +299,29 @@ class NutritionSummary(BaseModel):
     start: str
     end: str
     days: list[DayTotals]
+
+
+class ExportCounts(BaseModel):
+    """Rows in each of the archive's counted files."""
+
+    meals: int
+    water: int
+    weight: int
+    meal_items: int
+    goal_days: int
+
+
+class ExportCreated(BaseModel):
+    """Settings > Export: the archive built and its signed link, valid 60 minutes.
+    ``download_path`` and ``url`` are null when the person has nothing at all to
+    export (no log, no goals, no profile row): the web says "Nothing to export yet."
+    and no archive is written."""
+
+    counts: ExportCounts
+    goals: bool
+    profile: bool
+    download_path: str | None
+    url: str | None
 
 
 # ---- the recorded tool specs
@@ -3096,4 +3123,48 @@ GET_WEIGHT_TRENDS_SPEC = tool_spec(
             "additionalProperties": False,
         },
     },
+)
+
+
+_EXPORT_ALL_DATA_HOUSEHOLD_SCHEMAS: dict[str, Any] = {
+    "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+            "user_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Member to act as. Writes: owner only; reads: any member.",
+            }
+        },
+        "required": ["user_id"],
+    },
+    "outputSchema": None,
+}
+_EXPORT_ALL_DATA_USER_SCHEMAS: dict[str, Any] = {
+    "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+            "user_id": {
+                "description": "Household member to read. Writes still require this to match the signed-in user.",
+                "type": "string",
+                "minLength": 1,
+            }
+        },
+    },
+    "outputSchema": None,
+}
+EXPORT_ALL_DATA_SPEC = tool_spec(
+    "export_all_data",
+    title="Export All Data",
+    description="Export EVERY table this server tracks for the user — meals, meal items, water, weight, nutrition goals and profile settings — as a single ZIP archive (meals.csv, meal_items.csv, water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv, plus a README.txt describing the columns and the units they are in) and return a private, time-limited download link (valid 60 minutes). Timestamps use the user's timezone if set, otherwise UTC. Only meals.csv can be read back in; water, weight, goals, goal_days, profile and meal_items are export-only. This is the server's only export path — use it for a full backup, an account takeout, or a request for the meal history alone, in which case tell the user their meals are meals.csv inside the archive. Share the link with the user so they can download their data.",
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": False,
+    },
+    household=_EXPORT_ALL_DATA_HOUSEHOLD_SCHEMAS,
+    user=_EXPORT_ALL_DATA_USER_SCHEMAS,
 )

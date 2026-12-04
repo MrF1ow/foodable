@@ -107,3 +107,13 @@ async def delete(tx: Tx, user_id: str, entry_id: str) -> bool:
             (entry_id, user_id),
         )
         return bool(gone)
+
+
+async def all_entries(tx: Tx, user_id: str) -> list[dict[str, Any]]:
+    """Every weigh-in, oldest first (``getAllWeight``)."""
+    with failing_as("get weight"):
+        return await tx.rows(
+            "select * from public.weight_log where user_id = %s "
+            "order by logged_at asc, id asc",
+            (user_id,),
+        )

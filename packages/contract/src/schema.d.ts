@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/agent/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The household's recent agent changes, newest first */
+        get: operations["agent_list_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/actions/{action_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put one agent change back, within its 24 hours */
+        post: operations["agent_undo_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/flags": {
         parameters: {
             query?: never;
@@ -718,6 +752,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notices/marks/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss an open data-quality mark for the whole household */
+        post: operations["notices_dismiss_mark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notices/notices/{code}/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run an open notice's one-tap action (running low, missing for the plan)
+         * @description The web's ``POST /notices/:code/act``: the notice is looked up again for the
+         *     household, and exactly the food it names is added; one no longer open writes
+         *     nothing (``gone``). A code with no one-tap action is not found.
+         */
+        post: operations["notices_act_notice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notices/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in person's notification inbox */
+        get: operations["notices_list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notices/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the signed-in person's notifications read */
+        post: operations["notices_read_notifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notices/notifications/{notification_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss a notification for the person, or for everyone */
+        post: operations["notices_dismiss_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notices/notifications/{notification_id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Snooze a notification until tomorrow or for a week */
+        post: operations["notices_snooze_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nutrition/day-totals": {
         parameters: {
             query?: never;
@@ -729,6 +870,28 @@ export interface paths {
         get: operations["nutrition_list_day_totals"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nutrition/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the signed-in person's data as a ZIP behind a 60-minute link
+         * @description Any signed-in person, in a household or not, exports their own data. It spends
+         *     the person's ``user:<id>`` bucket, the one TS's ``checkRateLimit`` spends; over
+         *     it is a 429 and nothing is built.
+         */
+        post: operations["nutrition_create_export"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1569,6 +1732,37 @@ export interface components {
             /** Tag */
             tag: string;
         };
+        /**
+         * AgentAction
+         * @description One change an agent made, as Recent changes lists it (no snapshot).
+         */
+        AgentAction: {
+            /** Can Undo */
+            can_undo: boolean;
+            /** Connection */
+            connection: string;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** May Undo */
+            may_undo: boolean;
+            /** Member Id */
+            member_id: string | null;
+            /** Summary */
+            summary: string;
+            /** Tool */
+            tool: string;
+            /** Undo Expires At */
+            undo_expires_at: string;
+            /** Undone At */
+            undone_at: string | null;
+        };
+        /** AgentActionList */
+        AgentActionList: {
+            /** Actions */
+            actions: components["schemas"]["AgentAction"][];
+        };
         /** AgentPermissions */
         AgentPermissions: {
             /**
@@ -1690,6 +1884,14 @@ export interface components {
         Boolean: boolean;
         CaffeineMg: number;
         Calories: number;
+        /**
+         * Changed
+         * @description How many rows an action changed.
+         */
+        Changed: {
+            /** Changed */
+            changed: number;
+        };
         /**
          * Code
          * @description Every error the api can report. Codes are snake_case; the value is the name.
@@ -1814,6 +2016,15 @@ export interface components {
         DislikeCreate: {
             display_name: components["schemas"]["PostgresText"];
         };
+        /** DismissRequest */
+        DismissRequest: {
+            /**
+             * Scope
+             * @default me
+             * @enum {string}
+             */
+            scope: "me" | "everyone";
+        };
         /**
          * EffectiveNutritionOut
          * @description What recipes, grocery lines and new meal logs read: the usual product's
@@ -1851,6 +2062,40 @@ export interface components {
             usual_store_id: string | null;
             /** Usual Unit */
             usual_unit: string | null;
+        };
+        /**
+         * ExportCounts
+         * @description Rows in each of the archive's counted files.
+         */
+        ExportCounts: {
+            /** Goal Days */
+            goal_days: number;
+            /** Meal Items */
+            meal_items: number;
+            /** Meals */
+            meals: number;
+            /** Water */
+            water: number;
+            /** Weight */
+            weight: number;
+        };
+        /**
+         * ExportCreated
+         * @description Settings > Export: the archive built and its signed link, valid 60 minutes.
+         *     ``download_path`` and ``url`` are null when the person has nothing at all to
+         *     export (no log, no goals, no profile row): the web says "Nothing to export yet."
+         *     and no archive is written.
+         */
+        ExportCreated: {
+            counts: components["schemas"]["ExportCounts"];
+            /** Download Path */
+            download_path: string | null;
+            /** Goals */
+            goals: boolean;
+            /** Profile */
+            profile: boolean;
+            /** Url */
+            url: string | null;
         };
         /** FlagList */
         FlagList: {
@@ -2559,6 +2804,21 @@ export interface components {
             | "duplicate"
             | "invalid_link";
         /**
+         * Inbox
+         * @description The person's inbox (Notifications page): unread count, today's and earlier
+         *     rows, and what is snoozed.
+         */
+        Inbox: {
+            /** Earlier */
+            earlier: components["schemas"]["Notification"][];
+            /** Snoozed */
+            snoozed: components["schemas"]["Notification"][];
+            /** Today */
+            today: components["schemas"]["Notification"][];
+            /** Unread */
+            unread: number;
+        };
+        /**
          * IngredientCreate
          * @description A catalog ``food_id``, or a ``name`` resolved to a catalog food.
          */
@@ -2665,6 +2925,29 @@ export interface components {
         MacroG: number;
         /** @enum {string} */
         ManagedRole: "admin" | "member";
+        /**
+         * MarkDismissRequest
+         * @description A data-quality mark dismissed for the household (``POST /notices/dismiss``).
+         */
+        MarkDismissRequest: {
+            /** Code */
+            code: string;
+            /** Related Id */
+            related_id?: string | null;
+            /** Subject Id */
+            subject_id: string;
+            subject_kind: components["schemas"]["SubjectKind"];
+        };
+        /** MarkDismissed */
+        MarkDismissed: {
+            /** Dismissed */
+            dismissed: boolean;
+        };
+        /** MarkReadRequest */
+        MarkReadRequest: {
+            /** Notification Ids */
+            notification_ids: string[] | "all";
+        };
         /** Me */
         Me: {
             /** Allowed Actions */
@@ -2952,6 +3235,34 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /**
+         * NoticeActRequest
+         * @description The food the notice is about (``subject_id`` of the one-tap form).
+         */
+        NoticeActRequest: {
+            /** Subject Id */
+            subject_id: string;
+        };
+        /**
+         * NoticeActed
+         * @description ``added``: ``count`` lines went on the list (a food short in two kinds of unit
+         *     adds two), and ``check_names`` are the foods whose stock could not be counted,
+         *     added at the recipe's amount. ``gone``: the notice is no longer open (done,
+         *     dismissed, not this household's) and nothing was written.
+         */
+        NoticeActed: {
+            /** Check Names */
+            check_names: string[];
+            /** Count */
+            count: number;
+            /** Name */
+            name: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "gone";
+        };
         /** NoticeActionOut */
         NoticeActionOut: {
             /** Label */
@@ -3020,6 +3331,34 @@ export interface components {
             recipe_id: string | null;
         };
         /**
+         * Notification
+         * @description One stored notification as the tools and the routes send it
+         *     (``notificationToWire``).
+         */
+        Notification: {
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "personal" | "household";
+            /** Can Dismiss For Everyone */
+            can_dismiss_for_everyone: boolean;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            kind: components["schemas"]["Kind"];
+            /** Message */
+            message: string;
+            /** Open */
+            open: string;
+            /** Read */
+            read: boolean;
+            /** Snoozed Until */
+            snoozed_until: string | null;
+            subject: components["schemas"]["NotificationSubject"] | null;
+        };
+        /**
          * NotificationSetting
          * @description What a person gets for one kind: the default unless they chose.
          */
@@ -3040,6 +3379,13 @@ export interface components {
         NotificationSettings: {
             /** Settings */
             settings: components["schemas"]["NotificationSetting"][];
+        };
+        /** NotificationSubject */
+        NotificationSubject: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
         };
         /**
          * NutritionSummary
@@ -4002,6 +4348,14 @@ export interface components {
         };
         /** @enum {string} */
         Slot: "breakfast" | "lunch" | "dinner" | "snack";
+        /** SnoozeRequest */
+        SnoozeRequest: {
+            /**
+             * Until
+             * @enum {string}
+             */
+            until: "tomorrow" | "week";
+        };
         /** SocialReaderUpdate */
         SocialReaderUpdate: {
             /** @default false */
@@ -4108,6 +4462,14 @@ export interface components {
         };
         Str: string;
         /** @enum {string} */
+        SubjectKind:
+            | "food"
+            | "recipe"
+            | "recipe_ingredient"
+            | "fridge_item"
+            | "grocery_line"
+            | "member";
+        /** @enum {string} */
         TextOrigin: "pasted" | "shared";
         /** TokenRotated */
         TokenRotated: {
@@ -4118,6 +4480,16 @@ export interface components {
              * @description Shown once: the token is stored only as a hash.
              */
             token: string;
+        };
+        /** Undone */
+        Undone: {
+            /** Message */
+            message: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "undone";
         };
         /**
          * UsualList
@@ -4376,6 +4748,111 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agent_list_actions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentActionList"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    agent_undo_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Undone"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     flags_list_flags: {
         parameters: {
             query?: never;
@@ -7116,6 +7593,370 @@ export interface operations {
             };
         };
     };
+    notices_dismiss_mark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkDismissRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkDismissed"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notices_act_notice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeActRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeActed"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notices_list_notifications: {
+        parameters: {
+            query?: {
+                bucket?: "all" | "personal" | "household";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notices_read_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notices_dismiss_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            /** @description The request could not be understood */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notices_snooze_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            /** @description The request could not be understood */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     nutrition_list_day_totals: {
         parameters: {
             query?: {
@@ -7158,6 +7999,44 @@ export interface operations {
             };
             /** @description The request is not valid */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_create_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportCreated"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests, retry shortly */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

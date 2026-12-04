@@ -26,7 +26,7 @@ from typing import Any, Literal
 from foodable_api.core import clock, js_date
 from foodable_api.core import tz as tz_names
 from foodable_api.core.actor import Actor
-from foodable_api.core.db import run
+from foodable_api.core.db import Tx, run
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.js_number import string_to_number
 from foodable_api.core.js_text import js_trim, json_stringify
@@ -600,3 +600,8 @@ async def update_settings(actor: Actor, user_id: str, patch: dict[str, Any]) -> 
     if not patch:
         return await get_profile(actor, user_id) or {}
     return await update_profile(actor, user_id, patch)
+
+
+async def profile_row(tx: Tx, user_id: str) -> dict[str, Any] | None:
+    """The person's profile row, or None, for the export."""
+    return await repository.get_profile(tx, user_id)

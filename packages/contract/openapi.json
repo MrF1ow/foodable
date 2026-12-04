@@ -23,6 +23,93 @@
                 "title": "AdditiveOut",
                 "type": "object"
             },
+            "AgentAction": {
+                "description": "One change an agent made, as Recent changes lists it (no snapshot).",
+                "properties": {
+                    "can_undo": {
+                        "title": "Can Undo",
+                        "type": "boolean"
+                    },
+                    "connection": {
+                        "title": "Connection",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "may_undo": {
+                        "title": "May Undo",
+                        "type": "boolean"
+                    },
+                    "member_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Member Id"
+                    },
+                    "summary": {
+                        "title": "Summary",
+                        "type": "string"
+                    },
+                    "tool": {
+                        "title": "Tool",
+                        "type": "string"
+                    },
+                    "undo_expires_at": {
+                        "title": "Undo Expires At",
+                        "type": "string"
+                    },
+                    "undone_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Undone At"
+                    }
+                },
+                "required": [
+                    "id",
+                    "member_id",
+                    "connection",
+                    "tool",
+                    "summary",
+                    "created_at",
+                    "undo_expires_at",
+                    "undone_at",
+                    "can_undo",
+                    "may_undo"
+                ],
+                "title": "AgentAction",
+                "type": "object"
+            },
+            "AgentActionList": {
+                "properties": {
+                    "actions": {
+                        "items": {
+                            "$ref": "#/components/schemas/AgentAction"
+                        },
+                        "title": "Actions",
+                        "type": "array"
+                    }
+                },
+                "required": ["actions"],
+                "title": "AgentActionList",
+                "type": "object"
+            },
             "AgentPermissions": {
                 "properties": {
                     "household_allowed": {
@@ -330,6 +417,18 @@
                 "minimum": 0.0,
                 "type": "number"
             },
+            "Changed": {
+                "description": "How many rows an action changed.",
+                "properties": {
+                    "changed": {
+                        "title": "Changed",
+                        "type": "integer"
+                    }
+                },
+                "required": ["changed"],
+                "title": "Changed",
+                "type": "object"
+            },
             "Code": {
                 "description": "Every error the api can report. Codes are snake_case; the value is the name.",
                 "enum": [
@@ -613,6 +712,18 @@
                 "title": "DislikeCreate",
                 "type": "object"
             },
+            "DismissRequest": {
+                "properties": {
+                    "scope": {
+                        "default": "me",
+                        "enum": ["me", "everyone"],
+                        "title": "Scope",
+                        "type": "string"
+                    }
+                },
+                "title": "DismissRequest",
+                "type": "object"
+            },
             "EffectiveNutritionOut": {
                 "description": "What recipes, grocery lines and new meal logs read: the usual product's\nnutrition through the plain food (``product`` names it, else ``null``).",
                 "properties": {
@@ -807,6 +918,87 @@
                     "usual_unit"
                 ],
                 "title": "EffectiveNutritionOut",
+                "type": "object"
+            },
+            "ExportCounts": {
+                "description": "Rows in each of the archive's counted files.",
+                "properties": {
+                    "goal_days": {
+                        "title": "Goal Days",
+                        "type": "integer"
+                    },
+                    "meal_items": {
+                        "title": "Meal Items",
+                        "type": "integer"
+                    },
+                    "meals": {
+                        "title": "Meals",
+                        "type": "integer"
+                    },
+                    "water": {
+                        "title": "Water",
+                        "type": "integer"
+                    },
+                    "weight": {
+                        "title": "Weight",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "meals",
+                    "water",
+                    "weight",
+                    "meal_items",
+                    "goal_days"
+                ],
+                "title": "ExportCounts",
+                "type": "object"
+            },
+            "ExportCreated": {
+                "description": "Settings > Export: the archive built and its signed link, valid 60 minutes.\n``download_path`` and ``url`` are null when the person has nothing at all to\nexport (no log, no goals, no profile row): the web says \"Nothing to export yet.\"\nand no archive is written.",
+                "properties": {
+                    "counts": {
+                        "$ref": "#/components/schemas/ExportCounts"
+                    },
+                    "download_path": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Download Path"
+                    },
+                    "goals": {
+                        "title": "Goals",
+                        "type": "boolean"
+                    },
+                    "profile": {
+                        "title": "Profile",
+                        "type": "boolean"
+                    },
+                    "url": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Url"
+                    }
+                },
+                "required": [
+                    "counts",
+                    "goals",
+                    "profile",
+                    "download_path",
+                    "url"
+                ],
+                "title": "ExportCreated",
                 "type": "object"
             },
             "FlagList": {
@@ -3277,6 +3469,39 @@
                 ],
                 "type": "string"
             },
+            "Inbox": {
+                "description": "The person's inbox (Notifications page): unread count, today's and earlier\nrows, and what is snoozed.",
+                "properties": {
+                    "earlier": {
+                        "items": {
+                            "$ref": "#/components/schemas/Notification"
+                        },
+                        "title": "Earlier",
+                        "type": "array"
+                    },
+                    "snoozed": {
+                        "items": {
+                            "$ref": "#/components/schemas/Notification"
+                        },
+                        "title": "Snoozed",
+                        "type": "array"
+                    },
+                    "today": {
+                        "items": {
+                            "$ref": "#/components/schemas/Notification"
+                        },
+                        "title": "Today",
+                        "type": "array"
+                    },
+                    "unread": {
+                        "title": "Unread",
+                        "type": "integer"
+                    }
+                },
+                "required": ["unread", "today", "earlier", "snoozed"],
+                "title": "Inbox",
+                "type": "object"
+            },
             "IngredientCreate": {
                 "description": "A catalog ``food_id``, or a ``name`` resolved to a catalog food.",
                 "properties": {
@@ -3626,6 +3851,71 @@
             "ManagedRole": {
                 "enum": ["admin", "member"],
                 "type": "string"
+            },
+            "MarkDismissRequest": {
+                "description": "A data-quality mark dismissed for the household (``POST /notices/dismiss``).",
+                "properties": {
+                    "code": {
+                        "title": "Code",
+                        "type": "string"
+                    },
+                    "related_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Related Id"
+                    },
+                    "subject_id": {
+                        "title": "Subject Id",
+                        "type": "string"
+                    },
+                    "subject_kind": {
+                        "$ref": "#/components/schemas/SubjectKind"
+                    }
+                },
+                "required": ["code", "subject_kind", "subject_id"],
+                "title": "MarkDismissRequest",
+                "type": "object"
+            },
+            "MarkDismissed": {
+                "properties": {
+                    "dismissed": {
+                        "title": "Dismissed",
+                        "type": "boolean"
+                    }
+                },
+                "required": ["dismissed"],
+                "title": "MarkDismissed",
+                "type": "object"
+            },
+            "MarkReadRequest": {
+                "properties": {
+                    "notification_ids": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "maxItems": 200,
+                                "minItems": 1,
+                                "type": "array"
+                            },
+                            {
+                                "const": "all",
+                                "type": "string"
+                            }
+                        ],
+                        "title": "Notification Ids"
+                    }
+                },
+                "required": ["notification_ids"],
+                "title": "MarkReadRequest",
+                "type": "object"
             },
             "Me": {
                 "properties": {
@@ -4740,6 +5030,53 @@
                 "title": "NewLoginSession",
                 "type": "object"
             },
+            "NoticeActRequest": {
+                "description": "The food the notice is about (``subject_id`` of the one-tap form).",
+                "properties": {
+                    "subject_id": {
+                        "title": "Subject Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["subject_id"],
+                "title": "NoticeActRequest",
+                "type": "object"
+            },
+            "NoticeActed": {
+                "description": "``added``: ``count`` lines went on the list (a food short in two kinds of unit\nadds two), and ``check_names`` are the foods whose stock could not be counted,\nadded at the recipe's amount. ``gone``: the notice is no longer open (done,\ndismissed, not this household's) and nothing was written.",
+                "properties": {
+                    "check_names": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Check Names",
+                        "type": "array"
+                    },
+                    "count": {
+                        "title": "Count",
+                        "type": "integer"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "status": {
+                        "enum": ["added", "gone"],
+                        "title": "Status",
+                        "type": "string"
+                    }
+                },
+                "required": ["status", "name", "count", "check_names"],
+                "title": "NoticeActed",
+                "type": "object"
+            },
             "NoticeActionOut": {
                 "properties": {
                     "label": {
@@ -4943,6 +5280,78 @@
                 "title": "NoticeSubjectOut",
                 "type": "object"
             },
+            "Notification": {
+                "description": "One stored notification as the tools and the routes send it\n(``notificationToWire``).",
+                "properties": {
+                    "bucket": {
+                        "enum": ["personal", "household"],
+                        "title": "Bucket",
+                        "type": "string"
+                    },
+                    "can_dismiss_for_everyone": {
+                        "title": "Can Dismiss For Everyone",
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/Kind"
+                    },
+                    "message": {
+                        "title": "Message",
+                        "type": "string"
+                    },
+                    "open": {
+                        "title": "Open",
+                        "type": "string"
+                    },
+                    "read": {
+                        "title": "Read",
+                        "type": "boolean"
+                    },
+                    "snoozed_until": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Snoozed Until"
+                    },
+                    "subject": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationSubject"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "bucket",
+                    "message",
+                    "created_at",
+                    "read",
+                    "snoozed_until",
+                    "can_dismiss_for_everyone",
+                    "subject",
+                    "open"
+                ],
+                "title": "Notification",
+                "type": "object"
+            },
             "NotificationSetting": {
                 "description": "What a person gets for one kind: the default unless they chose.",
                 "properties": {
@@ -4988,6 +5397,21 @@
                 },
                 "required": ["settings"],
                 "title": "NotificationSettings",
+                "type": "object"
+            },
+            "NotificationSubject": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    }
+                },
+                "required": ["kind", "id"],
+                "title": "NotificationSubject",
                 "type": "object"
             },
             "NutritionSummary": {
@@ -7934,6 +8358,18 @@
                 "enum": ["breakfast", "lunch", "dinner", "snack"],
                 "type": "string"
             },
+            "SnoozeRequest": {
+                "properties": {
+                    "until": {
+                        "enum": ["tomorrow", "week"],
+                        "title": "Until",
+                        "type": "string"
+                    }
+                },
+                "required": ["until"],
+                "title": "SnoozeRequest",
+                "type": "object"
+            },
             "SocialReaderUpdate": {
                 "properties": {
                     "confirm": {
@@ -8186,6 +8622,17 @@
             "Str": {
                 "type": "string"
             },
+            "SubjectKind": {
+                "enum": [
+                    "food",
+                    "recipe",
+                    "recipe_ingredient",
+                    "fridge_item",
+                    "grocery_line",
+                    "member"
+                ],
+                "type": "string"
+            },
             "TextOrigin": {
                 "enum": ["pasted", "shared"],
                 "type": "string"
@@ -8204,6 +8651,22 @@
                 },
                 "required": ["token", "issued_at"],
                 "title": "TokenRotated",
+                "type": "object"
+            },
+            "Undone": {
+                "properties": {
+                    "message": {
+                        "title": "Message",
+                        "type": "string"
+                    },
+                    "status": {
+                        "const": "undone",
+                        "title": "Status",
+                        "type": "string"
+                    }
+                },
+                "required": ["status", "message"],
+                "title": "Undone",
                 "type": "object"
             },
             "UsualList": {
@@ -9030,6 +9493,125 @@
     },
     "openapi": "3.1.0",
     "paths": {
+        "/api/v1/agent/actions": {
+            "get": {
+                "operationId": "agent_list_actions",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentActionList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    }
+                },
+                "summary": "The household's recent agent changes, newest first",
+                "tags": ["agent"]
+            }
+        },
+        "/api/v1/agent/actions/{action_id}/undo": {
+            "post": {
+                "operationId": "agent_undo_action",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "action_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Action Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Undone"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Put one agent change back, within its 24 hours",
+                "tags": ["agent"]
+            }
+        },
         "/api/v1/flags": {
             "get": {
                 "operationId": "flags_list_flags",
@@ -12360,6 +12942,457 @@
                 "tags": ["me"]
             }
         },
+        "/api/v1/notices/marks/dismiss": {
+            "post": {
+                "operationId": "notices_dismiss_mark",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MarkDismissRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MarkDismissed"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Dismiss an open data-quality mark for the whole household",
+                "tags": ["notices"]
+            }
+        },
+        "/api/v1/notices/notices/{code}/act": {
+            "post": {
+                "description": "The web's ``POST /notices/:code/act``: the notice is looked up again for the\nhousehold, and exactly the food it names is added; one no longer open writes\nnothing (``gone``). A code with no one-tap action is not found.",
+                "operationId": "notices_act_notice",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "code",
+                        "required": true,
+                        "schema": {
+                            "title": "Code",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NoticeActRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NoticeActed"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Run an open notice's one-tap action (running low, missing for the plan)",
+                "tags": ["notices"]
+            }
+        },
+        "/api/v1/notices/notifications": {
+            "get": {
+                "operationId": "notices_list_notifications",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "bucket",
+                        "required": false,
+                        "schema": {
+                            "default": "all",
+                            "enum": ["all", "personal", "household"],
+                            "title": "Bucket",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Inbox"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The signed-in person's notification inbox",
+                "tags": ["notices"]
+            }
+        },
+        "/api/v1/notices/notifications/read": {
+            "post": {
+                "operationId": "notices_read_notifications",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MarkReadRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Changed"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Mark the signed-in person's notifications read",
+                "tags": ["notices"]
+            }
+        },
+        "/api/v1/notices/notifications/{notification_id}/dismiss": {
+            "post": {
+                "operationId": "notices_dismiss_notification",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "notification_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Notification Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DismissRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Changed"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request could not be understood"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Dismiss a notification for the person, or for everyone",
+                "tags": ["notices"]
+            }
+        },
+        "/api/v1/notices/notifications/{notification_id}/snooze": {
+            "post": {
+                "operationId": "notices_snooze_notification",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "notification_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Notification Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SnoozeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Changed"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request could not be understood"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Snooze a notification until tomorrow or for a week",
+                "tags": ["notices"]
+            }
+        },
         "/api/v1/nutrition/day-totals": {
             "get": {
                 "operationId": "nutrition_list_day_totals",
@@ -12456,6 +13489,46 @@
                     }
                 },
                 "summary": "Each logged day's totals over one local day or a range of days",
+                "tags": ["nutrition"]
+            }
+        },
+        "/api/v1/nutrition/exports": {
+            "post": {
+                "description": "Any signed-in person, in a household or not, exports their own data. It spends\nthe person's ``user:<id>`` bucket, the one TS's ``checkRateLimit`` spends; over\nit is a 429 and nothing is built.",
+                "operationId": "nutrition_create_export",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExportCreated"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "429": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Too many requests, retry shortly"
+                    }
+                },
+                "summary": "Export the signed-in person's data as a ZIP behind a 60-minute link",
                 "tags": ["nutrition"]
             }
         },

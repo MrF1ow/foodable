@@ -4,10 +4,13 @@ Over the real names: every error code, every flag, every job a domain declares, 
 every operationId and ``/api/v1`` path of the app as P5 composes it.
 """
 
+import ast
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+import foodable_api.domains
 from foodable_api.core.errors import Code
 from foodable_api.core.flags import FLAGS
 from foodable_api.core.naming import (
@@ -199,3 +202,60 @@ def test_the_gate_finds_an_untyped_answer_at_any_depth(
         },
     }
     assert untyped_spots(schema, "r", components) == spots
+
+
+# ---- I2 and Q40: a domain reads another domain through its service, never through
+# its ``jobs`` or ``repository``. The few repository reads that predate the rule are
+# listed, so a new one fails here instead of slipping in.
+
+DOMAINS_DIR = Path(next(iter(foodable_api.domains.__path__)))
+PRIVATE = ("repository", "jobs")
+
+# (importing domain, imported domain, module): reads from before the rule.
+GRANDFATHERED = {
+    ("foods", "household", "repository"),
+    ("foods", "rules", "repository"),
+    ("kitchen", "foods", "repository"),
+    ("kitchen", "rules", "repository"),
+    ("recipes", "foods", "repository"),
+    ("recipes", "rules", "repository"),
+}
+
+
+def _imported(node: ast.AST) -> list[tuple[str, str]]:
+    """The (domain, module) pairs an import statement pulls in."""
+    out: list[tuple[str, str]] = []
+    if isinstance(node, ast.ImportFrom) and node.module:
+        parts = node.module.split(".")
+        if parts[:2] != ["foodable_api", "domains"] or len(parts) < 3:
+            return out
+        if len(parts) >= 4:
+            out.append((parts[2], parts[3]))
+        else:
+            out.extend((parts[2], alias.name) for alias in node.names)
+    elif isinstance(node, ast.Import):
+        for alias in node.names:
+            parts = alias.name.split(".")
+            if parts[:2] == ["foodable_api", "domains"] and len(parts) >= 4:
+                out.append((parts[2], parts[3]))
+    return out
+
+
+def cross_domain_private_imports() -> set[tuple[str, str, str]]:
+    found: set[tuple[str, str, str]] = set()
+    for path in sorted(DOMAINS_DIR.glob("*/*.py")):
+        domain = path.parent.name
+        for node in ast.walk(ast.parse(path.read_text(), str(path))):
+            for other, module in _imported(node):
+                if other != domain and module in PRIVATE:
+                    found.add((domain, other, module))
+    return found
+
+
+def test_a_domain_reads_another_only_through_its_service() -> None:
+    assert cross_domain_private_imports() - GRANDFATHERED == set()
+
+
+def test_the_grandfathered_reads_are_still_real() -> None:
+    # A read that goes away comes off the list, so the list only ever shrinks.
+    assert GRANDFATHERED - cross_domain_private_imports() == set()

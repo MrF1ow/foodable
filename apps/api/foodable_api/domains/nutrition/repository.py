@@ -296,3 +296,64 @@ async def delete_person_meals(tx: Tx, user_id: str) -> None:
     """Every meal of a person; their items go with them (``on delete cascade``)."""
     with failing_as("delete meals"):
         await tx.execute("delete from public.meals where user_id = %s", (user_id,))
+
+
+async def all_meals(tx: Tx, user_id: str) -> list[dict[str, Any]]:
+    """Every meal, oldest first (``getAllMeals``)."""
+    with failing_as("get meals"):
+        return await tx.rows(
+            "select * from public.meals where user_id = %s "
+            "order by logged_at asc, id asc",
+            (user_id,),
+        )
+
+
+async def all_meal_items(tx: Tx, user_id: str) -> list[dict[str, Any]]:
+    """Every meal item (``getAllMealItems``)."""
+    with failing_as("get meal items"):
+        return await tx.rows(
+            sql.SQL(
+                "select {cols} from public.meal_items where user_id = %s "
+                "order by meal_id asc, sort_order asc, id asc"
+            ).format(cols=_ITEM_SELECT),
+            (user_id,),
+        )
+
+
+# ---- export archives (``db/exports.ts``)
+
+_PUT_ARCHIVE = (
+    "insert into public.export_archives (user_id, archive, expires_at) "
+    "values (%s, %s, %s::timestamptz) on conflict (user_id) do update "
+    "set archive = excluded.archive, created_at = now(), "
+    "expires_at = excluded.expires_at"
+)
+
+
+async def put_archive(tx: Tx, user_id: str, archive: bytes, expires_at: str) -> None:
+    """One row per person: this export overwrites the last."""
+    await tx.execute(_PUT_ARCHIVE, (user_id, archive, expires_at))
+
+
+async def is_member(tx: Tx, household_id: str, user_id: str) -> bool:
+    found = await tx.maybe_one(
+        "select 1 as ok from public.household_members "
+        "where household_id = %s and user_id = %s",
+        (household_id, user_id),
+        "load household member",
+    )
+    return found is not None
+
+
+async def read_archive(tx: Tx, user_id: str) -> bytes | None:
+    """The person's archive while it is live, as raw bytes."""
+    found = await tx.fetch(
+        "select archive from public.export_archives "
+        "where user_id = %s and expires_at > now()",
+        (user_id,),
+    )
+    return bytes(found[0]["archive"]) if found else None
+
+
+async def sweep_archives(tx: Tx) -> None:
+    await tx.execute("delete from public.export_archives where expires_at < now()")

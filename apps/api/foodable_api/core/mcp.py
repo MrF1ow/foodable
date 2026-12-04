@@ -47,6 +47,8 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import mcp_types as mt
 from fastmcp import FastMCP
+from fastmcp.resources.base import ResourceResult
+from fastmcp.resources.function_resource import FunctionResource
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.server.middleware.middleware import CallNext
@@ -57,6 +59,7 @@ from pydantic import BaseModel, Field, PrivateAttr, ValidationError
 from starlette.requests import Request
 
 from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.db import error_message
 from foodable_api.core.errors import (
     ApiError,
     Code,
@@ -583,8 +586,60 @@ def tool_not_found(name: str) -> MCPError:
     return MCPError(code=mt.INVALID_PARAMS, message=f"Tool {name} not found")
 
 
+type ResourceReader = Callable[[], Awaitable[str]]
+
+
+class RecordedResource(FunctionResource):
+    """A resource listed as recorded: FastMCP's own ``_meta.fastmcp`` is not added."""
+
+    def get_meta(self) -> dict[str, Any]:
+        return dict(self.meta) if self.meta else {}
+
+    def to_mcp_resource(self, **overrides: Any) -> mt.Resource:
+        return super().to_mcp_resource(
+            **{**overrides, "_meta": self.get_meta() or None}
+        )
+
+
+def text_resource(
+    mcp: FastMCP,
+    uri: str,
+    *,
+    name: str,
+    title: str,
+    description: str,
+    read: ResourceReader,
+) -> None:
+    """A ``text/plain`` resource read for the caller (``current_caller`` works in
+    ``read``). Anything ``read`` raises is the JSON-RPC error the TS server sent for
+    a throwing resource callback: ``-32603`` with the error's own message."""
+
+    async def handler() -> str:
+        try:
+            return await read()
+        except MCPError:
+            raise
+        except Exception as error:
+            message = (
+                str(error) if isinstance(error, ApiError) else error_message(error)
+            )
+            raise MCPError(code=mt.INTERNAL_ERROR, message=message) from error
+
+    mcp.add_resource(
+        RecordedResource.from_function(
+            handler,
+            uri,
+            name=name,
+            title=title,
+            description=description,
+            mime_type="text/plain",
+        )
+    )
+
+
 class ViewerToolsMiddleware(Middleware):
-    """Decide ``tools/list`` and ``tools/call`` per request, from the viewer."""
+    """Decide ``tools/list`` and ``tools/call`` per request, from the viewer, and
+    name the caller of a ``resources/read``."""
 
     def __init__(self, resolve: ViewerResolver) -> None:
         self._resolve = resolve
@@ -627,6 +682,20 @@ class ViewerToolsMiddleware(Middleware):
         if isinstance(tool, RecordedTool) and not tool.visible_to(viewer):
             # A hidden tool is refused exactly like a name nobody ever registered.
             raise tool_not_found(name)
+        token = _viewer_kind.set(viewer.kind)
+        whole = _call_viewer.set(viewer)
+        try:
+            return await call_next(context)
+        finally:
+            _call_viewer.reset(whole)
+            _viewer_kind.reset(token)
+
+    async def on_read_resource(
+        self,
+        context: MiddlewareContext[mt.ReadResourceRequestParams],
+        call_next: CallNext[mt.ReadResourceRequestParams, ResourceResult],
+    ) -> ResourceResult:
+        viewer = await self._viewer()
         token = _viewer_kind.set(viewer.kind)
         whole = _call_viewer.set(viewer)
         try:

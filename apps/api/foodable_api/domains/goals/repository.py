@@ -152,3 +152,13 @@ async def latest_weight(tx: Tx, user_id: str) -> dict[str, Any] | None:
             (user_id,),
         )
     return found[0] if found else None
+
+
+async def all_days(tx: Tx, user_id: str) -> list[dict[str, Any]]:
+    """Every per-day override, oldest first (``getAllGoalDays``)."""
+    with failing_as("get goal days"):
+        return await tx.rows(
+            "select * from public.nutrition_goal_days where user_id = %s "
+            "order by date asc, id asc",
+            (user_id,),
+        )

@@ -14,7 +14,7 @@ from psycopg import errors as pg_errors
 
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor
-from foodable_api.core.db import DatabaseError, decode_cursor, encode_cursor, run
+from foodable_api.core.db import DatabaseError, Tx, decode_cursor, encode_cursor, run
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.guard import (
     DestructiveWrite,
@@ -235,3 +235,8 @@ async def delete_water_as_agent(
         else f"No water entry found with id {entry_id}."
     )
     return with_undo(text, done.undo)
+
+
+async def all_entries(tx: Tx, user_id: str) -> list[Entry]:
+    """Every entry the person logged, oldest first, for the export."""
+    return await repository.all_entries(tx, user_id)

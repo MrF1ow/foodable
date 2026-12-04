@@ -12,17 +12,31 @@ import contextvars
 import random
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 import pytest
+from fastmcp import FastMCP
 
 from foodable_api.core.actor import UserActor
 from foodable_api.core.db import run
+from foodable_api.core.guard import (
+    DestructiveWrite,
+    Done,
+    SnapshotRecorder,
+    ToolCaller,
+    UndoResult,
+    run_destructive,
+    undo_agent_action,
+)
+from foodable_api.core.mcp import RecordedTool, SentAsRecorded
+from foodable_api.core.notify import Notify
+from foodable_api.domains.foods import tools as foods_tools
 from foodable_api.domains.foods.service import Food
 from foodable_api.domains.kitchen import repository as repo
 from foodable_api.domains.kitchen import service
 from tests.core.conftest import HOUSEHOLD_ID, OWNER_ID, RealDb
+from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
 from tests.domains.kitchen.conftest import (
     DAIRY,
     EGGS,
@@ -1241,3 +1255,152 @@ async def test_a_typescript_eat_racing_an_api_eat_loses_no_movement(
     assert await asyncio.wait_for(by_ts, 120) == ["ok"]
     assert _milk_after_two_takes_of_50(kitchen) == (900, 2)
     assert await ledger_holds() == []
+
+
+# ---- an undo and a food merge take the same lock order (2026-12-03 amendment)
+
+
+async def _record_put_away_rows(kitchen: RealDb) -> str:
+    """An agent action that added the carton and its checked line (as an agent's
+    add would): undoing it removes both. Its undo replays the line before the
+    carton (children first), so a lock taken on reaching each row would hold the
+    line while it waits for the carton."""
+    _carton_in(kitchen, FRIDGE)
+    _milk_line(kitchen, checked=True)
+
+    async def write(
+        rec: SnapshotRecorder, _household_id: str, _notify: Notify
+    ) -> DestructiveWrite[None]:
+        rec.inserted("fridge_items", [_CARTON])
+        rec.inserted("grocery_lines", [_LINE])
+        return DestructiveWrite(value=None, summary="Added Milk")
+
+    done = await run_destructive(ToolCaller(OWNER), "delete_grocery_line", write)
+    assert isinstance(done, Done)
+    return str(kitchen.scalar("select id::text from public.agent_actions"))
+
+
+async def test_an_undo_and_a_put_away_of_the_same_rows_do_not_deadlock(
+    kitchen: RealDb,
+) -> None:
+    """The put-away locks the milk's items, then its line; the undo locks every
+    kitchen row it writes up front in the same order (items, places or stores,
+    lines), so it never holds the line while it waits for the carton. A third
+    session holds the carton until both queue: the put-away first."""
+    action_id = await _record_put_away_rows(kitchen)
+    outside = contextvars.copy_context()  # the undo runs its own transaction
+    with psycopg.connect(kitchen.owner_url) as blocker:
+        blocker.execute(
+            "select 1 from public.fridge_items where id = %s for update", (_CARTON,)
+        )
+        put = asyncio.create_task(
+            call_tool(OWNER, "put_away_grocery_lines", {"line_ids": [_LINE]})
+        )
+        await _waiting_on_a_lock(kitchen, 1)
+        undo = asyncio.create_task(
+            undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action_id), context=outside
+        )
+        await _waiting_on_a_lock(kitchen, 2)
+        blocker.commit()
+    done = await asyncio.wait_for(asyncio.gather(put, undo, return_exceptions=True), 30)
+    assert not [r for r in done if isinstance(r, BaseException)], done
+    put_away, undone = done
+    assert isinstance(put_away, dict)
+    assert put_away.get("isError") is not True, text(put_away)
+    # The put-away went first and changed the carton, so the undo refuses it whole.
+    assert isinstance(undone, UndoResult)
+    assert undone.status == "conflict", undone
+    assert _line_state(kitchen) == []
+    assert await ledger_holds() == []
+
+
+async def _merge_foods(keep_id: str, drop_id: str) -> dict[str, Any]:
+    mcp = FastMCP("foods")
+    foods_tools.register(mcp)
+    found = await mcp.get_tool("merge_foods")
+    assert isinstance(found, RecordedTool)
+    with _as(OWNER):
+        answered = await found.run({"keep_id": keep_id, "drop_id": drop_id})
+    return (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+
+
+async def test_a_food_merge_and_a_put_away_of_the_same_rows_do_not_deadlock(
+    kitchen: RealDb,
+) -> None:
+    """Two cartons of milk: ``older`` is stored first and sorts last. The merge's
+    repoint updates them in the order they are stored; the put-away locks them by
+    id. A merge that locked in its own scan order would hold ``older`` and wait
+    for ``newer`` while the put-away held ``newer`` and waited for ``older``. Two
+    sessions hold one carton each until both writes queue, then let the put-away
+    take ``newer`` before ``older`` comes free."""
+    older, newer = (
+        "ffffffff-0000-4000-8000-0000000000a1",
+        "00000000-0000-4000-8000-0000000000b2",
+    )
+    for item_id in (older, newer):
+        kitchen.execute(
+            "insert into public.fridge_items (id, household_id, location_id, kind, "
+            "display_name, amount, unit, food_id) values "
+            "(%s, %s, %s, 'food', 'Milk', 1000, 'ml', %s)",
+            (item_id, HOUSEHOLD_ID, FRIDGE, MILK),
+        )
+    kitchen.execute(
+        "insert into public.stock_movements (id, household_id, food_id, delta, unit, "
+        "reason) values (gen_random_uuid(), %s, %s, 2000, 'ml', 'adjust')",
+        (HOUSEHOLD_ID, MILK),
+    )
+    _milk_line(kitchen, checked=True)
+    hold = "select 1 from public.fridge_items where id = %s for update"
+    with (
+        psycopg.connect(kitchen.owner_url) as hold_older,
+        psycopg.connect(kitchen.owner_url) as hold_newer,
+    ):
+        hold_older.execute(hold, (older,))
+        hold_newer.execute(hold, (newer,))
+        put = asyncio.create_task(
+            call_tool(OWNER, "put_away_grocery_lines", {"line_ids": [_LINE]})
+        )
+        await _waiting_on_a_lock(kitchen, 1)
+        merge = asyncio.create_task(_merge_foods(FLOUR, MILK))
+        await _waiting_on_a_lock(kitchen, 2)
+        hold_newer.commit()
+        # The put-away now holds ``newer`` and waits for ``older``.
+        await _blocked_by(kitchen, hold_older, 1)
+        hold_older.commit()
+    done = await asyncio.wait_for(
+        asyncio.gather(put, merge, return_exceptions=True), 30
+    )
+    assert not [r for r in done if isinstance(r, BaseException)], done
+    for answer in done:
+        assert isinstance(answer, dict)
+        assert answer.get("isError") is not True, text(answer)
+    # Both ran: the put-away first, then the merge repointed every milk row.
+    assert (
+        kitchen.scalar(
+            "select count(*) from public.fridge_items where food_id = %s", (MILK,)
+        )
+        == 0
+    )
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
+
+
+async def _blocked_by(
+    real: RealDb, holder: psycopg.Connection[Any], count: int
+) -> None:
+    """Returns once ``count`` sessions wait on a lock ``holder`` holds, and none
+    waits on a session that has finished."""
+    pid = holder.info.backend_pid
+    for _ in range(600):
+        waiting = real.scalar(
+            "select count(*) from pg_stat_activity where datname = current_database() "
+            "and wait_event_type = 'Lock' and %s = any(pg_blocking_pids(pid))",
+            (pid,),
+        )
+        if waiting >= count:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"fewer than {count} sessions waited on {pid}")

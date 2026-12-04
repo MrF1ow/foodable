@@ -33,7 +33,7 @@ from tests.core.conftest import (
     seed_household,
     served,
 )
-from tests.support.mcp import ERAS, result
+from tests.support.mcp import ERA_2025, ERAS, initialize_params, result, rpc
 from tests.support.sample_tools import SAMPLE_DOMAIN
 
 HOUSEHOLD_TOKEN = "nt_hh_" + "q" * 43
@@ -217,3 +217,104 @@ async def test_a_person_has_goals_once_they_set_standing_ones(real_db: RealDb) -
     assert (await bearer_viewer(bearer_request(owner))).goals is True
     assert (await bearer_viewer(bearer_request(member))).goals is False
     assert (await bearer_viewer(bearer_request(HOUSEHOLD_TOKEN))).goals is True
+
+
+def _last_used(real: RealDb, token: str) -> Any:
+    return real.scalar(
+        "select last_used_at from public.oauth_tokens where token = %s", (token,)
+    )
+
+
+async def test_a_persons_token_records_its_use_at_most_every_ten_minutes(
+    real_db: RealDb,
+) -> None:
+    """``recordTokenUse`` in TS's bearer check: a person's token stamps
+    ``last_used_at``, unless it was stamped less than ten minutes before; the
+    household token has no such column."""
+    seed_household(real_db)
+    fresh = ts_store_token(real_db, MEMBER_ID)
+    recent = ts_store_token(real_db, MEMBER_ID)
+    stale = ts_store_token(real_db, OWNER_ID)
+    ts_rotate_household_token(real_db)
+    for token, ago in ((recent, "5 minutes"), (stale, "11 minutes")):
+        real_db.execute(
+            "update public.oauth_tokens set last_used_at = now() - %s::interval "
+            "where token = %s",
+            (ago, token),
+        )
+    before = {t: _last_used(real_db, t) for t in (fresh, recent, stale)}
+    async with served(auth_app(real_db), real_db) as client:
+        for token in (fresh, recent, stale, fresh, HOUSEHOLD_TOKEN):
+            await result(
+                client,
+                "tools/list",
+                era=ERA_2025,
+                headers={"authorization": f"Bearer {token}"},
+            )
+    assert before[fresh] is None
+    stamped = _last_used(real_db, fresh)
+    assert stamped is not None
+    assert _last_used(real_db, recent) == before[recent]
+    assert _last_used(real_db, stale) > before[stale]
+
+
+async def test_an_initialize_or_ping_only_client_is_stamped_too(
+    real_db: RealDb,
+) -> None:
+    """TS's ``authenticateBearer`` stamps every authenticated ``/mcp`` request, before
+    the call is even read: a client that only initializes, or only pings, is
+    stamped; an anonymous request or the household token stamps nothing."""
+    seed_household(real_db)
+    initializes = ts_store_token(real_db, MEMBER_ID)
+    pings = ts_store_token(real_db, OWNER_ID)
+    ts_rotate_household_token(real_db)
+    async with served(auth_app(real_db), real_db) as client:
+        await result(
+            client,
+            "initialize",
+            initialize_params(),
+            era=ERA_2025,
+            headers={"authorization": f"Bearer {initializes}"},
+        )
+        await result(
+            client, "ping", era=ERA_2025, headers={"authorization": f"Bearer {pings}"}
+        )
+        await result(
+            client,
+            "ping",
+            era=ERA_2025,
+            headers={"authorization": f"Bearer {HOUSEHOLD_TOKEN}"},
+        )
+        await rpc(client, "ping", era=ERA_2025)
+    assert _last_used(real_db, initializes) is not None
+    assert _last_used(real_db, pings) is not None
+
+
+async def test_a_stamp_that_fails_never_fails_the_request(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    token = ts_store_token(real_db, MEMBER_ID)
+    # Every write to the token fails; its lookup still reads it, so the ping is
+    # authenticated, and still answers.
+    real_db.execute(
+        "create function public.refuse_write() returns trigger language plpgsql "
+        "as $$ begin raise exception 'refused'; end $$; "
+        "create trigger refuse_write before update on public.oauth_tokens "
+        "for each row execute function public.refuse_write()"
+    )
+    try:
+        async with served(auth_app(real_db), real_db) as client:
+            answer = await result(
+                client,
+                "ping",
+                era=ERA_2025,
+                headers={"authorization": f"Bearer {token}"},
+            )
+        assert answer == {}
+        assert _last_used(real_db, token) is None
+    finally:
+        real_db.execute(
+            "drop trigger refuse_write on public.oauth_tokens; "
+            "drop function public.refuse_write()"
+        )

@@ -2,12 +2,12 @@
 #
 # The api serves /mcp, /api/v1, sign-in (/auth/*), OAuth registration and tokens
 # (/register, /token) and discovery (/.well-known/*; /mcp/.well-known/* rides on
-# /mcp/*) since P5. Every other path is the web's, including its own
-# /api/foods/search, /api/log/search and /api/log/meal/:id (only /api/v1/* goes to
-# the api), its sign-in form and the export downloads. A path moves to the api in
-# the phase that ports it, and not before: P15 adds /approve and /authorize (the
-# web's sign-in form still posts to /approve, and the web has no /login page for
-# the api's /authorize to send a person to), and P13 adds /exports/*.
+# /mcp/*) since P5, and the export downloads (/exports/*) since P13. Every other
+# path is the web's, including its own /api/foods/search, /api/log/search and
+# /api/log/meal/:id (only /api/v1/* goes to the api) and its sign-in form. A path
+# moves to the api in the phase that ports it, and not before: P15 adds /approve
+# and /authorize (the web's sign-in form still posts to /approve, and the web has
+# no /login page for the api's /authorize to send a person to).
 # apps/api/tests/test_main.py fails when this file sends the api a path it has no
 # route for. No health path is routed: the platform checks the api and the web
 # directly.
@@ -38,7 +38,7 @@
 	@compressible not path /mcp /mcp/*
 	encode @compressible zstd gzip
 
-	@api path /mcp /mcp/* /api/v1/* /auth/* /register /token /.well-known/*
+	@api path /mcp /mcp/* /api/v1/* /auth/* /register /token /.well-known/* /exports/*
 	handle @api {
 		reverse_proxy {$API_UPSTREAM:api:8080} {
 			flush_interval -1

@@ -8513,10 +8513,11 @@ def _dismissal_key_string(n: Notice) -> str:
 
 
 async def open_plan_notices(
-    actor: Actor, household_id: str, today: str
+    actor: Actor, household_id: str, today: str, *, include_dismissed: bool = False
 ) -> list[Notice]:
     """The plan half of ``noticesFor`` (``actionable``): the missing-for-plan notices
-    of the next ``PLAN_NOTICE_DAYS`` days the household has not dismissed."""
+    of the next ``PLAN_NOTICE_DAYS`` days the household has not dismissed, or every
+    one with ``include_dismissed`` (``dismissNotice`` looks a mark up that way)."""
     db = Db(actor)
     async with db.tx() as tx:
         dismissed = dismissed_key_set(await list_for_household(tx, household_id))
@@ -8537,7 +8538,49 @@ async def open_plan_notices(
         foods_by_id=foods.effective_foods_from_listed(listed),
         today=today,
     )
-    return sort_notices(n for n in found if _dismissal_key_string(n) not in dismissed)
+    return sort_notices(
+        n
+        for n in found
+        if include_dismissed or _dismissal_key_string(n) not in dismissed
+    )
+
+
+async def plan_missing_lines_of_food(
+    actor: Actor, household_id: str, today: str, food_id: str
+) -> list[PlanMissingLine]:
+    """The plan notice's one-tap action (``notice-actions.ts`` ``addPlanMissing``):
+    what the plans of the next ``PLAN_NOTICE_DAYS`` days are missing of this one
+    food, worked out from the plan as it is now (one line per kind of unit)."""
+    db = Db(actor)
+    plans = await PlanStore(db).list_plans(
+        household_id, today, add_plan_days(today, PLAN_NOTICE_DAYS - 1)
+    )
+    all_recipes = await db.list_recipes(household_id)
+    all_ingredients = await db.list_household_ingredients(household_id)
+    async with db.tx() as tx:
+        items = await kitchen.list_items(tx, household_id)
+    versions = await load_plan_version_sources(db, household_id, plans, all_ingredients)
+    plan_recipes = plan_recipes_of(plans, all_recipes, all_ingredients, versions)
+    planned = {p.recipe_id for p in plans}
+    async with db.tx() as tx:
+        foods_by_id = await foods.effective_foods_by_ids(
+            FoodsStore(tx),
+            household_id,
+            [
+                *(r.food_id for r in all_ingredients if r.recipe_id in planned),
+                *version_food_ids(versions),
+                *(i.food_id for i in items),
+            ],
+        )
+    missing = missing_for_plan(
+        plans,
+        plan_recipes,
+        [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items],
+        date_from=today,
+        days=PLAN_NOTICE_DAYS,
+        foods_by_id=foods_by_id,
+    )
+    return [line for line in missing if line.food_id == food_id]
 
 
 # ---- the plan tools' reads and writes (``mcp/tools/plan.ts``)

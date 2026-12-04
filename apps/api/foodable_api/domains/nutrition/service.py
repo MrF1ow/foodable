@@ -13,10 +13,15 @@ Timestamps resolve through ``profile.parse_logged_at`` (``resolve_write_timestam
 for one meal, ``resolve_logged_at`` for an import row).
 """
 
+import hashlib
+import hmac
 import math
 import re
+import struct
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import datetime
+from functools import cmp_to_key
 from typing import Any, Literal
 
 from fastmcp.tools.base import ToolResult
@@ -24,7 +29,7 @@ from psycopg import errors as pg_errors
 
 from foodable_api.core import clock, js_date
 from foodable_api.core import insights as ins
-from foodable_api.core.actor import Actor
+from foodable_api.core.actor import Actor, HouseholdActor, SystemActor
 from foodable_api.core.collation import locale_compare, sort_key
 from foodable_api.core.db import DatabaseError, Tx, run
 from foodable_api.core.errors import ApiError, Code
@@ -38,7 +43,13 @@ from foodable_api.core.guard import (
     with_undo,
 )
 from foodable_api.core.ids import new_id
-from foodable_api.core.js_number import math_round, number_to_string, string_to_number
+from foodable_api.core.insights import GOAL_DAY_FIELDS
+from foodable_api.core.js_number import (
+    is_integer,
+    math_round,
+    number_to_string,
+    string_to_number,
+)
 from foodable_api.core.js_text import JS_SPACE_RUN, js_length, js_trim, json_stringify
 from foodable_api.core.mcp import text_result
 from foodable_api.core.notify import Notify
@@ -53,6 +64,7 @@ from foodable_api.domains.foods import service as foods
 from foodable_api.domains.goals import service as goals
 from foodable_api.domains.nutrition import repository
 from foodable_api.domains.profile import service as profile
+from foodable_api.domains.profile.service import WeightUnit
 from foodable_api.domains.water import service as water
 from foodable_api.domains.weight import service as weight
 
@@ -2545,6 +2557,19 @@ async def trends_result(
     )
 
 
+async def weekly_summary_text(actor: Actor, user_id: str, alcohol: Alcohol) -> str:
+    """The ``nutrition://weekly-summary`` resource: the person's last seven local
+    days as ``computeWeeklyDigest`` writes them."""
+    tz = await profile.user_timezone(actor, user_id)
+    end = profile.today_in_tz(tz)
+    start = shift_local_date(end, -6)
+    meals = await meals_between(actor, user_id, start, end, tz, items=False)
+    water_entries = await _water_between(actor, user_id, start, end, tz)
+    _, for_date = await goals.goals_for_range(actor, user_id, start, end)
+    buckets = ins.build_daily_buckets(meals, water_entries, start, end, tz)
+    return ins.compute_weekly_digest(ins.gate_alcohol(buckets, alcohol), for_date)
+
+
 async def patterns_text(
     actor: Actor, user_id: str, days: int | None, end_date: str | None
 ) -> str:
@@ -2801,3 +2826,732 @@ async def delete_meal_as_agent(
         else f"No meal found with id {meal_id}."
     )
     return with_undo(text, done.undo)
+
+
+# ---------------------------------------------------------------------------
+# The whole-account export
+#
+# The whole-account export (``domain/export.ts``, ``domain/export-link.ts``,
+# ``src/zip.ts``): seven CSVs and a README in a store-only ZIP, kept one per person in
+# ``export_archives`` and handed out behind a 60-minute ``e1.`` HMAC link.
+#
+# ``docs/agents/data-export.md`` holds the invariants: every CSV pairs each timestamp
+# with a ``timezone`` column and emits its header with zero rows, ``meals.csv`` is the
+# importer's columns exactly (the one file with a way back in), alcohol is not gated on
+# the person's alcohol tracking, and the archive is byte-for-byte what TypeScript
+# builds from the same rows at the same instant (sizes and offsets are UTF-8 byte
+# lengths; the DOS date is read in UTC).
+#
+# The rows come from each domain's service (Q40); this module is pure apart from
+# ``export_all_data``.
+
+type ExportRow = Mapping[str, Any]
+
+# Signed link lifetime; the sweep ages archives out on the same horizon.
+EXPORT_TTL_SECONDS = 60 * 60
+
+# ---------------------------------------------------------------------------
+# The link (``export-link.ts``)
+
+TOKEN_VERSION = "e1"  # noqa: S105 - the link format version, not a secret
+EXPORT_KEY_INFO = "foodable export link v1"
+# Matched whole (``fullmatch``): JS's ``$`` has no match before a trailing newline.
+_USER_ID = re.compile(r"[0-9a-f-]{36}", re.IGNORECASE | re.ASCII)
+
+
+def derive_export_signing_key(session_secret: str) -> str:
+    """A purpose-specific signing key, never the raw session secret."""
+    return hmac.new(
+        session_secret.encode(), EXPORT_KEY_INFO.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def _sign(payload: str, session_secret: str) -> str:
+    key = derive_export_signing_key(session_secret).encode()
+    return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
+
+
+def sign_export_token(user_id: str, expires_at_ms: float, session_secret: str) -> str:
+    """A URL path segment valid until ``expires_at_ms``."""
+    if not _USER_ID.fullmatch(user_id):
+        raise ValueError("invalid user id")
+    if not math.isfinite(expires_at_ms):
+        raise ValueError("invalid expiry")
+    exp = math.floor(expires_at_ms / 1000)
+    payload = f"{TOKEN_VERSION}.{user_id}.{exp}"
+    return f"{payload}.{_sign(payload, session_secret)}"
+
+
+def verify_export_token(token: str, now_ms: float, session_secret: str) -> str | None:
+    """The user id a valid token names, else None (expired, tampered, malformed)."""
+    if not token:
+        return None
+    parts = token.split(".")
+    if len(parts) != 4:
+        return None
+    version, user_id, exp_raw, mac = parts
+    if version != TOKEN_VERSION or not user_id or not exp_raw or not mac:
+        return None
+    if not _USER_ID.fullmatch(user_id):
+        return None
+    # ``Number(expRaw)`` then ``Number.isInteger``, and the payload signs it back as
+    # ``String(exp)``: " 4102444800", "+4102444800" and "4102444800e0" all verify.
+    exp = string_to_number(exp_raw)
+    if not is_integer(exp) or exp * 1000 <= now_ms:
+        return None
+    payload = f"{TOKEN_VERSION}.{user_id}.{number_to_string(exp)}"
+    expected = _sign(payload, session_secret)
+    if not hmac.compare_digest(mac.encode(), expected.encode()):
+        return None
+    return user_id
+
+
+# ---------------------------------------------------------------------------
+# The ZIP writer (``src/zip.ts``)
+
+_LOCAL_HEADER_SIG = 0x04034B50
+_CENTRAL_HEADER_SIG = 0x02014B50
+_EOCD_SIG = 0x06054B50
+_VERSION_NEEDED = 20
+_FLAG_UTF8 = 0x0800
+
+
+def _crc_table() -> list[int]:
+    table: list[int] = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = 0xEDB88320 ^ (c >> 1) if c & 1 else c >> 1
+        table.append(c)
+    return table
+
+
+_CRC = _crc_table()
+
+
+def crc32(data: bytes) -> int:
+    c = 0xFFFFFFFF
+    for byte in data:
+        c = _CRC[(c ^ byte) & 0xFF] ^ (c >> 8)
+    return c ^ 0xFFFFFFFF
+
+
+def _dos_date_time(at_ms: float) -> tuple[int, int]:
+    """MS-DOS time and date, read in UTC (two-second units, years from 1980)."""
+    year, month, day, hour, minute, second, _ = js_date.fields(at_ms)
+    if year < 1980:
+        return 0, (1 << 5) | 1
+    time = (hour << 11) | (minute << 5) | (second >> 1)
+    date = ((year - 1980) << 9) | (month << 5) | day
+    return time, date
+
+
+def _utf8(text: str) -> bytes:
+    """``TextEncoder``: a lone surrogate becomes U+FFFD."""
+    return text.encode("utf-8", "replace") if _has_surrogate(text) else text.encode()
+
+
+def _has_surrogate(text: str) -> bool:
+    return any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
+
+
+def build_zip(entries: Sequence[tuple[str, str]], modified_at_ms: float) -> bytes:
+    """A store-only ZIP of ``(name, text)`` entries, in the order given."""
+    time, date = _dos_date_time(modified_at_ms)
+    prepared: list[tuple[bytes, bytes, int, int]] = []
+    offset = 0
+    for name, text in entries:
+        raw_name, data = _utf8(name), _utf8(text)
+        prepared.append((raw_name, data, crc32(data), offset))
+        offset += 30 + len(raw_name) + len(data)
+    central_offset = offset
+    out = bytearray()
+    for raw_name, data, crc, _ in prepared:
+        out += struct.pack(
+            "<IHHHHHIIIHH",
+            _LOCAL_HEADER_SIG,
+            _VERSION_NEEDED,
+            _FLAG_UTF8,
+            0,
+            time,
+            date,
+            crc,
+            len(data),
+            len(data),
+            len(raw_name),
+            0,
+        )
+        out += raw_name
+        out += data
+    central_size = 0
+    for raw_name, data, crc, entry_offset in prepared:
+        out += struct.pack(
+            "<IHHHHHHIIIHHHHHII",
+            _CENTRAL_HEADER_SIG,
+            _VERSION_NEEDED,
+            _VERSION_NEEDED,
+            _FLAG_UTF8,
+            0,
+            time,
+            date,
+            crc,
+            len(data),
+            len(data),
+            len(raw_name),
+            0,
+            0,
+            0,
+            0,
+            0,
+            entry_offset,
+        )
+        out += raw_name
+        central_size += 46 + len(raw_name)
+    out += struct.pack(
+        "<IHHHHIIH",
+        _EOCD_SIG,
+        0,
+        0,
+        len(prepared),
+        len(prepared),
+        central_size,
+        central_offset,
+        0,
+    )
+    return bytes(out)
+
+
+# ---------------------------------------------------------------------------
+# The CSVs
+
+_NEEDS_QUOTES = re.compile(r"[\",\r\n]")
+
+
+def csv_escape(value: object) -> str:
+    """``csvEscape``: quoted only when it holds a delimiter, quote or newline; a
+    boolean is its word, null is an empty cell."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        text = "true" if value else "false"
+    elif isinstance(value, int | float):
+        text = number_to_string(float(value))
+    else:
+        text = str(value)
+    if _NEEDS_QUOTES.search(text):
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+
+def local(at: object, tz: str) -> str:
+    """``formatLocalDateTime`` of a stored instant (``new Date(value)``)."""
+    if isinstance(at, datetime):
+        return profile.format_local_date_time(at, tz)
+    ms = js_date.parse(str(at))
+    if math.isnan(ms):
+        raise js_date.InvalidDateError
+    return profile.format_local_date_time(ms, tz)
+
+
+MEALS_CSV_COLUMNS = (
+    "id",
+    "logged_at",
+    "timezone",
+    "meal_type",
+    "description",
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+    "notes",
+)
+
+
+def _lines(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
+    return "\n".join([",".join(header), *(",".join(r) for r in rows)])
+
+
+def build_meals_csv(meals: Sequence[ExportRow], tz: str) -> str:
+    """``buildMealsCsv``: the importer's columns, ``logged_at`` in ``tz``."""
+    return _lines(
+        MEALS_CSV_COLUMNS,
+        [
+            [
+                csv_escape(m.get("id")),
+                csv_escape(local(m["logged_at"], tz)),
+                csv_escape(tz),
+                *(
+                    csv_escape(m.get(c))
+                    for c in (
+                        "meal_type",
+                        "description",
+                        "calories",
+                        "protein_g",
+                        "carbs_g",
+                        "fat_g",
+                        "fiber_g",
+                        "sugar_g",
+                        "alcohol_g",
+                        "caffeine_mg",
+                        "notes",
+                    )
+                ),
+            ]
+            for m in meals
+        ],
+    )
+
+
+MEAL_ITEM_CSV_COLUMNS = (
+    "meal_id",
+    "id",
+    "logged_at",
+    "timezone",
+    "food_id",
+    "recipe_id",
+    "label",
+    "amount",
+    "unit",
+    "grams",
+    "portions",
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+    "sort_order",
+)
+
+
+def meal_items_for_csv(
+    items: Sequence[ExportRow], meals: Sequence[ExportRow]
+) -> list[ExportRow]:
+    """Each item with its meal's ``logged_at`` (its own ``created_at`` without one)."""
+    logged_at = {m["id"]: m["logged_at"] for m in meals}
+    return [
+        {**i, "logged_at": logged_at.get(i["meal_id"], i.get("created_at"))}
+        for i in items
+    ]
+
+
+def build_meal_items_csv(items: Sequence[ExportRow], tz: str) -> str:
+    return _lines(
+        MEAL_ITEM_CSV_COLUMNS,
+        [
+            [
+                csv_escape(i.get("meal_id")),
+                csv_escape(i.get("id")),
+                csv_escape(local(i["logged_at"], tz)),
+                csv_escape(tz),
+                *(csv_escape(i.get(c)) for c in MEAL_ITEM_CSV_COLUMNS[4:]),
+            ]
+            for i in items
+        ],
+    )
+
+
+WATER_CSV_COLUMNS = ("id", "logged_at", "timezone", "amount_ml", "notes")
+
+
+def build_water_csv(entries: Sequence[ExportRow], tz: str) -> str:
+    return _lines(
+        WATER_CSV_COLUMNS,
+        [
+            [
+                csv_escape(e.get("id")),
+                csv_escape(local(e["logged_at"], tz)),
+                csv_escape(tz),
+                csv_escape(e.get("amount_ml")),
+                csv_escape(e.get("notes")),
+            ]
+            for e in entries
+        ],
+    )
+
+
+WEIGHT_CSV_COLUMNS = (
+    "id",
+    "logged_at",
+    "timezone",
+    "weight_g",
+    "weight_display",
+    "weight_unit",
+    "notes",
+)
+
+
+def build_weight_csv(entries: Sequence[ExportRow], tz: str, unit: WeightUnit) -> str:
+    return _lines(
+        WEIGHT_CSV_COLUMNS,
+        [
+            [
+                csv_escape(e.get("id")),
+                csv_escape(local(e["logged_at"], tz)),
+                csv_escape(tz),
+                csv_escape(e.get("weight_g")),
+                csv_escape(weight.from_grams(float(e["weight_g"]), unit)),
+                csv_escape(unit),
+                csv_escape(e.get("notes")),
+            ]
+            for e in entries
+        ],
+    )
+
+
+GOALS_CSV_COLUMNS = (
+    "daily_calories",
+    "daily_protein_g",
+    "daily_carbs_g",
+    "daily_fat_g",
+    "daily_fiber_g",
+    "daily_sugar_g",
+    "daily_alcohol_g",
+    "daily_caffeine_mg",
+    "daily_water_ml",
+    "target_weight_g",
+    "goal_name",
+    "goal_note",
+    "goals_set_on",
+    "updated_at",
+    "timezone",
+)
+
+
+def build_goals_csv(record: ExportRow | None, tz: str) -> str:
+    """Header only when the person never set goals."""
+    rows: list[list[str]] = []
+    if record is not None:
+        rows.append(
+            [
+                *(csv_escape(record.get(c)) for c in GOALS_CSV_COLUMNS[:13]),
+                csv_escape(local(record["updated_at"], tz)),
+                csv_escape(tz),
+            ]
+        )
+    return _lines(GOALS_CSV_COLUMNS, rows)
+
+
+GOAL_DAYS_CSV_COLUMNS = ("date", *GOAL_DAY_FIELDS, "timezone")
+
+
+def build_goal_days_csv(rows: Sequence[ExportRow], tz: str) -> str:
+    ordered = sorted(
+        rows,
+        key=cmp_to_key(lambda a, b: locale_compare(str(a["date"]), str(b["date"]))),
+    )
+    return _lines(
+        GOAL_DAYS_CSV_COLUMNS,
+        [
+            [
+                csv_escape(r.get("date")),
+                *(csv_escape(r.get(f)) for f in GOAL_DAY_FIELDS),
+                csv_escape(tz),
+            ]
+            for r in ordered
+        ],
+    )
+
+
+PROFILE_CSV_COLUMNS = (
+    "timezone",
+    "preferred_weight_unit",
+    "preferred_drink_unit",
+    "alcohol_tracking_enabled",
+    "widgets_enabled",
+    "created_at",
+    "updated_at",
+)
+
+
+def build_profile_csv(record: ExportRow | None, tz: str) -> str:
+    """Header only with no profile row; ``timezone`` is the zone the timestamps are
+    in."""
+    rows: list[list[str]] = []
+    if record is not None:
+        rows.append(
+            [
+                csv_escape(tz),
+                csv_escape(record.get("preferred_weight_unit")),
+                csv_escape(record.get("preferred_drink_unit")),
+                csv_escape(record.get("alcohol_tracking_enabled")),
+                csv_escape(record.get("widgets_enabled")),
+                csv_escape(local(record["created_at"], tz)),
+                csv_escape(local(record["updated_at"], tz)),
+            ]
+        )
+    return _lines(PROFILE_CSV_COLUMNS, rows)
+
+
+EXPORT_ARCHIVE_FILES = (
+    "meals.csv",
+    "meal_items.csv",
+    "water.csv",
+    "weight.csv",
+    "goals.csv",
+    "goal_days.csv",
+    "profile.csv",
+    "README.txt",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Counts:
+    meals: int
+    water: int
+    weight: int
+    meal_items: int
+    goal_days: int
+
+
+def build_export_readme(
+    *,
+    generated_at_ms: float,
+    tz: str,
+    tz_configured: bool,
+    weight_unit: str,
+    counts: Counts,
+) -> str:
+    """``buildExportReadme``: which zone the wall clocks are in, the units, and what
+    can be read back in."""
+
+    def rows(n: int) -> str:
+        return f"{n} row{'' if n == 1 else 's'}"
+
+    tz_note = (
+        f"Every timestamp in this archive is a local wall clock in {tz}, the timezone "
+        'set on your account. Each file repeats it in a "timezone" column so no file '
+        "has to be read next to this one."
+        if tz_configured
+        else "No timezone has ever been set on this account, so every timestamp in "
+        "this archive is expressed in UTC (that is also what the server assumes when "
+        "it buckets your days). Set one with set_timezone and export again if you "
+        'want your own wall clock. Each file repeats the zone in a "timezone" column.'
+    )
+    return "\n".join(
+        [
+            "Foodable — full data export",
+            "================================",
+            "",
+            f"Generated {profile.format_local_date_time(generated_at_ms, tz)} ({tz}).",
+            "",
+            tz_note,
+            "",
+            "Files",
+            "-----",
+            f"meals.csv     {rows(counts.meals)} — every meal you have logged: time, "
+            "description, calories and macros.",
+            f"meal_items.csv {rows(counts.meal_items)} — foods and recipe portions "
+            "that make up a meal, keyed by meal_id. Empty (header only) when meals were "
+            "logged as free text. Not re-imported.",
+            f"water.csv     {rows(counts.water)} — every water entry, in millilitres.",
+            f"weight.csv    {rows(counts.weight)} — every weigh-in, as stored grams "
+            f"and as {weight_unit}.",
+            "goals.csv     your current daily targets — one row, or a header alone "
+            "if you have never set goals.",
+            f"goal_days.csv {rows(counts.goal_days)} — per-day goal overrides, one "
+            "row per calendar day; header only when you have none.",
+            "profile.csv   your settings: timezone, preferred units, and display toggles "
+            "— one row, or a header alone if you have no profile yet.",
+            "README.txt    this file.",
+            "",
+            "Units",
+            "-----",
+            "The unit is part of every column name, because these columns do not all "
+            "agree:",
+            "  * _g columns are grams; alcohol_g and daily_alcohol_g are grams of pure "
+            "ethanol, not the volume of the drink.",
+            "  * caffeine_mg and daily_caffeine_mg are MILLIGRAMS, unlike every gram "
+            "column beside them. A cup of coffee is about 95 mg.",
+            "  * amount_ml and daily_water_ml are millilitres.",
+            "  * weight_g and target_weight_g are grams — the canonical form the "
+            f"server stores. weight.csv also gives weight_display in {weight_unit}, with "
+            "weight_unit naming it, so you do not have to divide anything by hand.",
+            "  * calories are kcal.",
+            "An empty cell means nothing was ever recorded there. It does not mean zero "
+            "— a meal logged before caffeine tracking existed has an empty "
+            "caffeine_mg, not a 0.",
+            "",
+            "Re-importing",
+            "------------",
+            "Only meals.csv can be read back in. Hand it to start_meal_import (which "
+            "parses it in your browser) or to bulk_import_meals; its column names are "
+            "exactly the ones the importer expects, and re-importing the same file twice "
+            "is a no-op rather than a set of duplicates.",
+            "water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv and "
+            "meal_items.csv are export-only for now — there is no import path for "
+            "them, so keep this archive if you want that history back.",
+            "",
+        ]
+    )
+
+
+# ---------------------------------------------------------------------------
+# The whole export (``exportAllData``)
+
+
+@dataclass(frozen=True, slots=True)
+class ExportRows:
+    meals: Sequence[ExportRow]
+    meal_items: Sequence[ExportRow]
+    water: Sequence[ExportRow]
+    weight: Sequence[ExportRow]
+    goals: ExportRow | None
+    goal_days: Sequence[ExportRow]
+    profile: ExportRow | None
+
+
+def build_archive(rows: ExportRows, generated_at_ms: float) -> tuple[Counts, bytes]:
+    """The archive's bytes from the rows, as ``exportAllData`` builds them."""
+    counts = Counts(
+        meals=len(rows.meals),
+        water=len(rows.water),
+        weight=len(rows.weight),
+        meal_items=len(rows.meal_items),
+        goal_days=len(rows.goal_days),
+    )
+    configured = rows.profile.get("timezone") if rows.profile is not None else None
+    tz = str(configured) if configured is not None else "UTC"
+    stored_unit = rows.profile.get("preferred_weight_unit") if rows.profile else None
+    weight_unit: WeightUnit = "lb" if stored_unit == "lb" else "kg"
+    contents = {
+        "meals.csv": build_meals_csv(rows.meals, tz),
+        "meal_items.csv": build_meal_items_csv(
+            meal_items_for_csv(rows.meal_items, rows.meals), tz
+        ),
+        "water.csv": build_water_csv(rows.water, tz),
+        "weight.csv": build_weight_csv(rows.weight, tz, weight_unit),
+        "goals.csv": build_goals_csv(rows.goals, tz),
+        "goal_days.csv": build_goal_days_csv(rows.goal_days, tz),
+        "profile.csv": build_profile_csv(rows.profile, tz),
+        "README.txt": build_export_readme(
+            generated_at_ms=generated_at_ms,
+            tz=tz,
+            tz_configured=configured is not None,
+            weight_unit=weight_unit,
+            counts=counts,
+        ),
+    }
+    archive = build_zip(
+        [(name, contents[name]) for name in EXPORT_ARCHIVE_FILES], generated_at_ms
+    )
+    return counts, archive
+
+
+def is_empty(rows: ExportRows) -> bool:
+    """Nothing logged, no goals and no profile row: no archive at all."""
+    return (
+        not rows.meals
+        and not rows.water
+        and not rows.weight
+        and not rows.goal_days
+        and rows.goals is None
+        and rows.profile is None
+    )
+
+
+async def load_rows(actor: Actor, user_id: str) -> ExportRows:
+    """Every row the archive holds, each domain read through its service, in one
+    snapshot."""
+    async with run(actor) as tx:
+        meals = await repository.all_meals(tx, user_id)
+        items = await repository.all_meal_items(tx, user_id)
+        water_rows = await water.all_entries(tx, user_id)
+        weight_rows = await weight.all_entries(tx, user_id)
+        goal_row = await goals.goals_row(tx, user_id)
+        day_rows = await goals.all_day_rows(tx, user_id)
+        profile_row = await profile.profile_row(tx, user_id)
+    return ExportRows(
+        meals, items, water_rows, weight_rows, goal_row, day_rows, profile_row
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ExportResult:
+    counts: Counts
+    goals: bool
+    profile: bool
+    # None only when the account has nothing at all to export.
+    download_path: str | None
+
+
+async def export_all_data(
+    actor: Actor,
+    user_id: str,
+    session_secret: str,
+    now_ms: Callable[[], float] = clock.now_ms,
+) -> ExportResult:
+    rows = await load_rows(actor, user_id)
+    counts = Counts(
+        len(rows.meals),
+        len(rows.water),
+        len(rows.weight),
+        len(rows.meal_items),
+        len(rows.goal_days),
+    )
+    if is_empty(rows):
+        return ExportResult(counts, False, False, None)
+    generated_at = now_ms()
+    counts, archive = build_archive(rows, generated_at)
+    await put_archive(actor, user_id, archive, EXPORT_TTL_SECONDS)
+    token = sign_export_token(
+        user_id, now_ms() + EXPORT_TTL_SECONDS * 1000, session_secret
+    )
+    return ExportResult(
+        counts, rows.goals is not None, rows.profile is not None, f"/exports/{token}"
+    )
+
+
+async def put_archive(
+    actor: Actor, user_id: str, archive: bytes, ttl_seconds: int
+) -> None:
+    """One row per person: each export overwrites the last. The household token
+    exports a member's data, but the row belongs to its user and row level security
+    lets only that user write it, so it is written as the system, for a member of the
+    token's household only."""
+    expires_at = js_date.iso_string(clock.now_ms() + ttl_seconds * 1000)
+    if not isinstance(actor, HouseholdActor):
+        async with run(actor) as tx:
+            await repository.put_archive(tx, user_id, archive, expires_at)
+        return
+    async with run(SystemActor()) as tx:
+        if not await repository.is_member(tx, actor.household_id, user_id):
+            raise RuntimeError("not a household member")
+        await repository.put_archive(tx, user_id, archive, expires_at)
+
+
+async def read_archive(user_id: str) -> bytes | None:
+    """The live archive a verified link names. No session here: the signed link is
+    the only credential, so the read runs as the system."""
+    async with run(SystemActor()) as tx:
+        return await repository.read_archive(tx, user_id)
+
+
+async def sweep_expired_archives() -> None:
+    async with run(SystemActor()) as tx:
+        await repository.sweep_archives(tx)
+
+
+def summary_text(result: ExportResult, url: str) -> str:
+    """The tool's answer: every file's row count, zeros included."""
+    c = result.counts
+    contents = ", ".join(
+        [
+            f"{c.meals} meal{'' if c.meals == 1 else 's'}",
+            f"{c.water} water {'entry' if c.water == 1 else 'entries'}",
+            f"{c.weight} weight {'entry' if c.weight == 1 else 'entries'}",
+            "nutrition goals" if result.goals else "no nutrition goals set",
+            f"{c.goal_days} per-day goal override{'' if c.goal_days == 1 else 's'}",
+            "profile settings" if result.profile else "no profile settings",
+        ]
+    )
+    return (
+        f"Exported all data to a ZIP archive: {contents}.\n"
+        f"Download (link valid for 60 minutes): {url}"
+    )

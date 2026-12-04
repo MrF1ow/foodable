@@ -462,6 +462,19 @@ const affectsApiTests = (p: string) =>
  *   mintSiteSession) to compare the REST cook with it;
  * - the safe fetcher test (apps/api/tests/core/test_safe_fetch.py) decodes pages
  *   through fetch-safe.ts's createSafeFetcher;
+ * - the notices, agent and export tests (apps/api/tests/domains/notices/,
+ *   tests/domains/agent/, the export half of tests/domains/nutrition/
+ *   test_service.py) read and write the inbox with TS's
+ *   syncHouseholdNotifications, markRead, snooze, setPref and
+ *   dismiss (db/notifications.ts, db/notice-dismissals.ts), list and undo agent
+ *   actions both ways (domain/agent-actions.ts over db/agent-actions.ts), and
+ *   build and sign exports as domain/export.ts and domain/export-link.ts do;
+ * - the export route's twin tests (tests/domains/nutrition/test_routes.py)
+ *   download an api-issued link through exports-route.ts and spend the person's
+ *   bucket with rate-limit.ts's checkRateLimit;
+ * - the one-tap notice tests (tests/domains/notices/test_routes.py) act as
+ *   domain/notice-actions.ts's actOnNotice does, with the web's stores and
+ *   householdClock (db/restock.ts, db/weigh-ins.ts);
  * A change to one of these, or to anything they import, can break that, and on a
  * PR only check-changed decides whether the api tests run. check-changed.test.ts
  * keeps this list equal to what the Python tests import; a phase that ports a
@@ -478,11 +491,13 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/grocery.ts",
     "apps/server/src/db/household.ts",
     "apps/server/src/db/invites.ts",
+    "apps/server/src/db/notice-dismissals.ts",
     "apps/server/src/db/notifications.ts",
     "apps/server/src/db/nutrition.ts",
     "apps/server/src/db/plans.ts",
     "apps/server/src/db/profiles.ts",
     "apps/server/src/db/recipes.ts",
+    "apps/server/src/db/restock.ts",
     "apps/server/src/db/rules.ts",
     "apps/server/src/db/settings.ts",
     "apps/server/src/db/share-links.ts",
@@ -490,14 +505,17 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/db/sql.ts",
     "apps/server/src/db/stock.ts",
     "apps/server/src/db/tokens.ts",
+    "apps/server/src/db/weigh-ins.ts",
     "apps/server/src/domain/agent-actions.ts",
     "apps/server/src/domain/csv.ts",
+    "apps/server/src/domain/export-link.ts",
     "apps/server/src/domain/export.ts",
     "apps/server/src/domain/food-quantity.ts",
     "apps/server/src/domain/foods.ts",
     "apps/server/src/domain/ids.ts",
     "apps/server/src/domain/import.ts",
     "apps/server/src/domain/insights.ts",
+    "apps/server/src/domain/notice-actions.ts",
     "apps/server/src/domain/notifications.ts",
     "apps/server/src/domain/plan.ts",
     "apps/server/src/domain/product-score-display.ts",
@@ -513,6 +531,7 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/domain/stock.ts",
     "apps/server/src/domain/tz.ts",
     "apps/server/src/domain/units.ts",
+    "apps/server/src/exports-route.ts",
     "apps/server/src/fetch-safe.ts",
     "apps/server/src/food-search.ts",
     "apps/server/src/foods.ts",
@@ -523,6 +542,7 @@ export const API_TS_ENTRIES: readonly string[] = [
     "apps/server/src/mcp/shared.ts",
     "apps/server/src/meal-write.ts",
     "apps/server/src/normalize.ts",
+    "apps/server/src/rate-limit.ts",
     "apps/server/src/restock-runner.ts",
     "apps/server/src/site-session.ts",
     "apps/server/src/web/routes/share-links-load.ts",

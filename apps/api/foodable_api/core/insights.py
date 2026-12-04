@@ -745,3 +745,234 @@ def compute_meal_patterns(buckets: list[DailyBucket], tz: str = "UTC") -> str:
         ]
         sections.append("\n".join(["Outlier days (>2σ from avg):", *lines]))  # noqa: RUF001
     return "\n\n".join(sections)
+
+
+# ---- weekly digest
+
+
+@dataclass(frozen=True, slots=True)
+class DigestTarget:
+    """A week's target for one goal: ``full`` (one value, ``averaged`` when the days
+    differ), ``partial`` (set on ``covered`` of ``total`` days) or ``none``."""
+
+    kind: Literal["full", "partial", "none"]
+    value: float = 0.0
+    averaged: bool = False
+    covered: int = 0
+    total: int = 0
+
+    def wire(self) -> dict[str, Any]:
+        if self.kind == "full":
+            return {"kind": "full", "value": self.value, "averaged": self.averaged}
+        if self.kind == "partial":
+            return {"kind": "partial", "covered": self.covered, "total": self.total}
+        return {"kind": "none"}
+
+
+def _weekly_digest_target(
+    buckets: list[DailyBucket],
+    goals_on: GoalsByDate,
+    name: str,
+    direction: StatDirection,
+    partial_nutrient: str | None = None,
+    caffeine_field: bool = False,
+) -> DigestTarget:
+    """``weeklyDigestTarget``."""
+    source = (
+        [b for b in buckets if day_carries(b.meals, partial_nutrient)]
+        if partial_nutrient
+        else buckets
+    )
+    raw = [_goal_number(goals_on, b.date, name) for b in source]
+    applicable = [t for t in raw if t is not None and target_applies(t, direction)]
+    if not applicable:
+        return DigestTarget("none")
+    if len(applicable) < len(source):
+        return DigestTarget("partial", covered=len(applicable), total=len(source))
+    first = applicable[0]
+    if all(t == first for t in applicable):
+        # One shared target prints exactly as stored; only caffeine is whole mg.
+        return DigestTarget("full", math_round(first) if caffeine_field else first)
+    avg = mean(applicable)
+    value = math_round(avg) if caffeine_field else js_round(avg)
+    return DigestTarget("full", value, averaged=True)
+
+
+def _best_and_roughest(
+    meal_days: list[DailyBucket], goals_on: GoalsByDate
+) -> tuple[DailyBucket, DailyBucket]:
+    """The logged day closest to and furthest from its own calorie goal when every
+    one has a goal, else the lowest and the highest (``reduce`` with no seed: ties
+    keep the earlier day for the closest and the later one for the furthest)."""
+
+    def goal(b: DailyBucket) -> float:
+        return _goal_number(goals_on, b.date, "daily_calories") or 0.0
+
+    per_day = all(
+        (t := _goal_number(goals_on, b.date, "daily_calories")) is not None and t > 0
+        for b in meal_days
+    )
+    best = worst = meal_days[0]
+    for b in meal_days[1:]:
+        if per_day:
+            if not abs(best.calories - goal(best)) <= abs(b.calories - goal(b)):
+                best = b
+            if not abs(worst.calories - goal(worst)) >= abs(b.calories - goal(b)):
+                worst = b
+        else:
+            if not best.calories < b.calories:
+                best = b
+            if not worst.calories > b.calories:
+                worst = b
+    return best, worst
+
+
+def best_and_roughest(
+    buckets: Sequence[DailyBucket], goals_on: GoalsByDate
+) -> tuple[DailyBucket, DailyBucket] | None:
+    """The best and roughest of the days with meals; None when there are none."""
+    meal_days = [b for b in buckets if b.meals]
+    return _best_and_roughest(meal_days, goals_on) if meal_days else None
+
+
+def compute_weekly_digest(
+    buckets: list[DailyBucket], goals: Row | GoalsByDate | None
+) -> str:
+    """``computeWeeklyDigest``: the logged-day count, daily averages against the
+    targets, and the best and roughest day of the week."""
+    if not buckets:
+        return "No data in the past week."
+    goals_on = _goals_on(goals)
+    days = len(buckets)
+    logged = [b for b in buckets if non_empty(b)]
+
+    def avg_of(name: str) -> float:
+        return js_round(mean([b.value(name) for b in buckets]))
+
+    def covered(nutrient: str) -> tuple[float | None, int]:
+        carrying = [b for b in buckets if day_carries(b.meals, nutrient)]
+        if not carrying:
+            return None, 0
+        return js_round(mean([b.value(nutrient) for b in carrying])), len(carrying)
+
+    fiber, fiber_days = covered("fiber_g")
+    sugar, sugar_days = covered("sugar_g")
+    alcohol, alcohol_days = covered("alcohol_g")
+    caffeine, caffeine_days = covered("caffeine_mg")
+    caffeine_avg = math_round(caffeine) if caffeine is not None else None
+    total_meals = 0
+    for b in buckets:
+        total_meals += len(b.meals)
+
+    lines = [
+        f"Weekly digest — {buckets[0].date} to {buckets[-1].date}",
+        "",
+        f"Logged {len(logged)}/{days} days, {total_meals} meals total.",
+        "",
+        f"Daily averages (per calendar day; {len(logged)} of {days} days logged):"
+        if len(logged) < days
+        else "Daily averages:",
+    ]
+
+    def line(
+        label: str,
+        val: float,
+        unit: str,
+        target: DigestTarget,
+        noun: Literal["target", "limit"] = "target",
+        over: int | None = None,
+    ) -> str:
+        note = (
+            f" — over {over} of {days} days with data"
+            if over is not None and over < days
+            else ""
+        )
+        if target.kind == "partial":
+            return (
+                f"  {label}: {n(val)}{unit}{note} — target set on "
+                f"{target.covered} of {target.total} days"
+            )
+        if target.kind == "none":
+            return f"  {label}: {n(val)}{unit}{note}"
+        value = target.value
+        if not target_applies(value, "ceiling" if noun == "limit" else "floor"):
+            return f"  {label}: {n(val)}{unit}{note}"
+        if value == 0:
+            verdict = f"{n(val)}{unit} over" if val > 0 else "clear"
+            return f"  {label}: {n(val)}{unit} / 0{unit} limit ({verdict}){note}"
+        pct = js_round((val / value) * 100, 0)
+        vary = f" (daily {noun}s vary; averaged)" if target.averaged else ""
+        return (
+            f"  {label}: {n(val)}{unit} / {n(value)}{unit} {noun} ({n(pct)}%)"
+            f"{vary}{note}"
+        )
+
+    def target(
+        name: str, direction: StatDirection, nutrient: str | None = None
+    ) -> DigestTarget:
+        return _weekly_digest_target(buckets, goals_on, name, direction, nutrient)
+
+    lines.append(
+        line("Calories", avg_of("calories"), " kcal", target("daily_calories", "floor"))
+    )
+    lines.append(
+        line("Protein", avg_of("protein_g"), "g", target("daily_protein_g", "floor"))
+    )
+    lines.append(
+        line("Carbs", avg_of("carbs_g"), "g", target("daily_carbs_g", "floor"))
+    )
+    lines.append(line("Fat", avg_of("fat_g"), "g", target("daily_fat_g", "floor")))
+    if fiber is not None:
+        fiber_target = target("daily_fiber_g", "floor", "fiber_g")
+        lines.append(line("Fiber", fiber, "g", fiber_target, "target", fiber_days))
+    if sugar is not None:
+        sugar_target = target("daily_sugar_g", "ceiling", "sugar_g")
+        lines.append(line("Sugar", sugar, "g", sugar_target, "limit", sugar_days))
+    if alcohol is not None and alcohol > 0:
+        alcohol_target = target("daily_alcohol_g", "ceiling", "alcohol_g")
+        lines.append(
+            line("Alcohol", alcohol, "g", alcohol_target, "limit", alcohol_days)
+        )
+    if caffeine_avg is not None and caffeine_avg > 0:
+        caffeine_target = _weekly_digest_target(
+            buckets, goals_on, "daily_caffeine_mg", "ceiling", "caffeine_mg", True
+        )
+        lines.append(
+            line(
+                "Caffeine",
+                caffeine_avg,
+                " mg",
+                caffeine_target,
+                "limit",
+                caffeine_days,
+            )
+        )
+    lines.append(
+        line(
+            "Water",
+            js_round(mean([b.water_ml for b in buckets])),
+            " ml",
+            target("daily_water_ml", "floor"),
+        )
+    )
+
+    found = best_and_roughest(logged, goals_on)
+    if found is not None:
+        best, worst = found
+        lines.append("")
+        lines.append(
+            f"Best day: {best.date} ({n(best.calories)} kcal, "
+            f"{n(js_round(best.protein_g))}g P)"
+        )
+        lines.append(
+            f"Roughest day: {worst.date} ({n(worst.calories)} kcal, "
+            f"{n(js_round(worst.protein_g))}g P)"
+        )
+
+    if all(goals_on(b.date) is None for b in buckets):
+        lines.append("")
+        lines.append(
+            "(Tip: call set_nutrition_goals to get target-based coaching in future "
+            "digests.)"
+        )
+    return "\n".join(lines)

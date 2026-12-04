@@ -17,9 +17,10 @@ from dataclasses import dataclass
 from typing import Literal, overload
 
 from starlette.requests import Request
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from foodable_api.core.actor import HouseholdActor, SystemActor, UserActor
-from foodable_api.core.auth.oauth import lookup_oauth_token
+from foodable_api.core.auth.oauth import lookup_oauth_token, record_token_use
 from foodable_api.core.auth.viewer import household_of
 from foodable_api.core.db import run
 from foodable_api.core.flags import enabled_api_flags
@@ -152,7 +153,12 @@ async def bearer_viewer(request: Request) -> McpViewer:
     token = bearer_token(request)
     if not token:
         return McpViewer(kind="user")
-    lookup = await lookup_bearer(token)
+    stashed = request.scope.get(_LOOKUP)
+    lookup = (
+        stashed.lookup
+        if isinstance(stashed, _Stash) and stashed.token == token
+        else await lookup_bearer(token)
+    )
     if isinstance(lookup, BearerRefused):
         return McpViewer(kind="user")
     if isinstance(lookup, BearerHousehold):
@@ -173,3 +179,38 @@ async def bearer_viewer(request: Request) -> McpViewer:
         actor=actor,
         client=lookup.client_name,
     )
+
+
+# The request's bearer lookup, kept in the ASGI scope for the viewer to reuse.
+_LOOKUP = "foodable.bearer_lookup"
+
+
+@dataclass(frozen=True, slots=True)
+class _Stash:
+    token: str
+    lookup: BearerLookup
+
+
+class McpTokenUseMiddleware:
+    """``authenticateBearer``'s ``recordTokenUse``: every ``/mcp`` request a person's
+    token authenticates stamps its use, whatever it asks (``initialize``, ``ping``
+    and notifications included), before the request is read.
+
+    TS does not await the stamp; awaiting it here keeps its write ahead of the call's
+    own. It is throttled and never fails the request. The lookup is kept in the scope,
+    so the viewer does not read the token again.
+    """
+
+    def __init__(self, app: ASGIApp, path: str = "/mcp") -> None:
+        self.app = app
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == self.path:
+            token = bearer_token(Request(scope))
+            if token:
+                lookup = await lookup_bearer(token)
+                scope[_LOOKUP] = _Stash(token, lookup)
+                if isinstance(lookup, BearerUser):
+                    await record_token_use(token, lookup.last_used_at)
+        await self.app(scope, receive, send)

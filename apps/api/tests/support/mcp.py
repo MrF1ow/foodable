@@ -55,6 +55,8 @@ async def rpc(
         sent["mcp-method"] = method
         if method == "tools/call":
             sent["mcp-name"] = params["name"]
+        elif method == "resources/read":
+            sent["mcp-name"] = params["uri"]
         params["_meta"] = {
             "io.modelcontextprotocol/protocolVersion": ERA_2026,
             "io.modelcontextprotocol/clientCapabilities": {},

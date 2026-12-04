@@ -4,11 +4,14 @@
 from typing import Any
 
 from fastmcp import FastMCP
+from fastmcp.server.dependencies import get_http_request
 from fastmcp.tools.base import ToolResult
 from mcp.types import TextContent
 
 from foodable_api.core import clock
 from foodable_api.core.guard import destructive_outcome
+from foodable_api.core.mcp import text_resource
+from foodable_api.core.origin import base_url
 from foodable_api.core.tool_context import current_context
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.goals import service as goals
@@ -16,6 +19,7 @@ from foodable_api.domains.nutrition import service
 from foodable_api.domains.nutrition.schemas import (
     BULK_IMPORT_MEALS_SPEC,
     DELETE_MEAL_SPEC,
+    EXPORT_ALL_DATA_SPEC,
     GET_MEAL_PATTERNS_SPEC,
     GET_MEALS_SPEC,
     GET_NUTRITION_SUMMARY_SPEC,
@@ -27,6 +31,7 @@ from foodable_api.domains.nutrition.schemas import (
     UPDATE_MEAL_SPEC,
     BulkImportMealsArgs,
     DeleteMealArgs,
+    ExportAllDataArgs,
     GetMealPatternsArgs,
     GetMealsArgs,
     GetNutritionSummaryArgs,
@@ -374,6 +379,32 @@ async def get_weight_trends(args: GetWeightTrendsArgs) -> object:
     )
 
 
+async def export_all_data(args: ExportAllDataArgs) -> object:
+    ctx = current_context()
+
+    async def handle() -> ToolResult:
+        user_id = await ctx.actor_user_id(args.user_id)
+        request = get_http_request()
+        settings = request.app.state.settings
+        result = await service.export_all_data(
+            ctx.actor, user_id, settings.session_secret
+        )
+        # No link means the account had nothing at all, not even a profile row.
+        if result.download_path is None:
+            return _text("No data to export yet.")
+        url = base_url(request, settings) + result.download_path
+        return _text(service.summary_text(result, url))
+
+    return await ctx.analytics("export_all_data", handle)
+
+
+async def weekly_summary() -> str:
+    ctx = current_context()
+    user_id = await ctx.actor_user_id(None, "read")
+    display = await service.display_for(ctx.actor)
+    return await service.weekly_summary_text(ctx.actor, user_id, display.alcohol)
+
+
 def register(mcp: FastMCP) -> None:
     meal_logged = widget_meta("meal-logged")
     mcp.add_tool(
@@ -413,10 +444,23 @@ def register(mcp: FastMCP) -> None:
         )
     )
     mcp.add_tool(GET_MEAL_PATTERNS_SPEC.tool(GetMealPatternsArgs, get_meal_patterns))
+    mcp.add_tool(EXPORT_ALL_DATA_SPEC.tool(ExportAllDataArgs, export_all_data))
     mcp.add_tool(
         GET_WEIGHT_TRENDS_SPEC.tool(
             GetWeightTrendsArgs,
             get_weight_trends,
             widget_meta=widget_meta("weight-trends"),
         )
+    )
+    text_resource(
+        mcp,
+        "nutrition://weekly-summary",
+        name="weekly-summary",
+        title="Weekly Nutrition Summary",
+        description=(
+            "Rolling 7-day digest: logged-day count, daily averages vs targets, and "
+            "the best/roughest day of the week. Good to pull at the start of a chat "
+            "for proactive check-ins."
+        ),
+        read=weekly_summary,
     )

@@ -44,6 +44,7 @@ from pydantic import (
     PlainValidator,
     WrapValidator,
 )
+from pydantic.fields import FieldInfo
 
 from foodable_api.core.js_text import postgres_text
 from foodable_api.core.tool_context import ToolArgs
@@ -127,6 +128,8 @@ const kind = (schema) => {
             return { type: "pipe", in: kind(def.in), out: kind(def.out) };
         case "transform":
             return { type: "transform" };
+        case "union":
+            return { type: "union", options: def.options.map(kind) };
         default:
             return { type: "unknown:" + def.type };
     }
@@ -160,6 +163,12 @@ def _split(annotation: Any) -> tuple[Any, list[Any]]:
     metadata: list[Any] = []
     while get_origin(annotation) is Annotated:
         inner, *meta = get_args(annotation)
+        # A ``Field(...)`` inside the annotation (a union member's) is its constraints.
+        meta = [
+            part
+            for m in meta
+            for part in (m.metadata if isinstance(m, FieldInfo) else [m])
+        ]
         metadata = [*meta, *metadata]
         annotation = _resolve(inner)
     return annotation, metadata
@@ -226,6 +235,9 @@ def _base_kind(annotation: Any, metadata: list[Any]) -> dict[str, Any]:
 
 def _plain_kind(inner: Any, metadata: list[Any]) -> dict[str, Any]:
     """The zod-shaped kind the type and the zod markers make."""
+    # ``z.union([...])``: each member, in order, as zod tries them.
+    if (members := _union_members(inner)) is not None and type(None) not in members:
+        return {"type": "union", "options": [_base_kind(m, []) for m in members]}
     for meta in metadata:
         # ``z.preprocess(fn, schema)``: a function first, then ``ZOD_PIPE_OUT``.
         if (out_marker := getattr(meta, "ZOD_PIPE_OUT", None)) is not None:
