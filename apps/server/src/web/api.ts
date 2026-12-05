@@ -26,6 +26,7 @@ import type { Context } from "hono";
 import { getConnInfo } from "hono/bun";
 import { createMiddleware } from "hono/factory";
 import { getClientIpConfig, resolveClientIp } from "../client-ip.js";
+import { redactUrlsInText } from "../net.js";
 
 export type WebApi = ReturnType<typeof createApiClient>;
 
@@ -61,18 +62,45 @@ export function setApiTimeoutForTests(ms: number | null): void {
     timeoutMs = ms ?? API_TIMEOUT_MS;
 }
 
-/** The api did not answer: it is down, unreachable or took longer than the timeout. */
+/**
+ * The api did not answer: it is down, unreachable or took longer than the timeout.
+ *
+ * The fetch error it stands for is not kept: Bun's names the whole api URL
+ * (`path`), and a share read or a sign-in page carries a token or a sign-in
+ * handle in it, so any log line that printed this error, or its cause, would
+ * print the secret. `causeCode` (`ECONNREFUSED`, …) and the cause's message with
+ * every URL redacted (`redactUrlsInText`) are what a log may say.
+ */
 export class ApiUnavailableError extends Error {
     readonly reason: "timeout" | "unreachable";
+    readonly causeCode: string | null;
+    readonly causeMessage: string | null;
     constructor(reason: "timeout" | "unreachable", cause?: unknown) {
         super(
             reason === "timeout"
                 ? `api did not answer within ${timeoutMs} ms`
                 : "api could not be reached",
-            { cause },
         );
         this.name = "ApiUnavailableError";
         this.reason = reason;
+        const code =
+            cause && typeof cause === "object" && "code" in cause
+                ? (cause as { code: unknown }).code
+                : null;
+        this.causeCode = typeof code === "string" ? code : null;
+        this.causeMessage =
+            cause instanceof Error ? redactUrlsInText(cause.message) : null;
+    }
+
+    /** One log line's worth: the reason, the cause's code and its redacted message. */
+    get logText(): string {
+        const code = this.causeCode;
+        const said = this.causeMessage;
+        const detail =
+            code && said && !said.startsWith(code)
+                ? `${code}: ${said}`
+                : (said ?? code);
+        return detail ? `${this.message} (${detail})` : this.message;
     }
 }
 

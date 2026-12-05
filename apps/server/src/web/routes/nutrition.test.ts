@@ -1,10 +1,11 @@
+import { signedInContext } from "../../test-support/fake-api.js";
 import { afterAll, describe, expect, mock, test } from "bun:test";
 import { Hono } from "hono";
 import type { HouseholdMember } from "../../household.js";
 import * as actualHousehold from "../../db/household.js";
 import * as actualProfiles from "../../db/profiles.js";
 import * as actualLoadersToday from "../loaders-today.js";
-import * as actualLoadersPlan from "../loaders-plan.js";
+import * as actualLoadersRecipes from "../loaders-recipes.js";
 import { buildWeekPlanView } from "../pages/v2/recipes-plan.js";
 import * as actualAttention from "../attention.js";
 import { nutritionRoutes } from "./nutrition.js";
@@ -22,7 +23,7 @@ import * as actualNutrition from "../../db/nutrition.js";
 const realHousehold = { ...actualHousehold };
 const realProfiles = { ...actualProfiles };
 const realLoadersToday = { ...actualLoadersToday };
-const realLoadersPlan = { ...actualLoadersPlan };
+const realLoadersRecipes = { ...actualLoadersRecipes };
 const realAttention = { ...actualAttention };
 const realNutrition = { ...actualNutrition };
 
@@ -91,10 +92,10 @@ function todayViewForDate(date: string) {
     };
 }
 
-// This week reads the plans table; these tests do not run against one.
-mock.module("../loaders-plan.js", () => ({
-    ...realLoadersPlan,
-    loadWeekPlanView: async () =>
+// This week reads the plans table (through the api); these tests run on neither.
+mock.module("../loaders-recipes.js", () => ({
+    ...realLoadersRecipes,
+    loadTodayWeek: async () =>
         buildWeekPlanView({
             today: "2026-11-10",
             plans: [],
@@ -153,7 +154,7 @@ afterAll(() => {
     mock.module("../../db/household.js", () => realHousehold);
     mock.module("../../db/profiles.js", () => realProfiles);
     mock.module("../loaders-today.js", () => realLoadersToday);
-    mock.module("../loaders-plan.js", () => realLoadersPlan);
+    mock.module("../loaders-recipes.js", () => realLoadersRecipes);
     mock.module("../../db/nutrition.js", () => realNutrition);
     mock.module("../attention.js", () => realAttention);
 });
@@ -289,10 +290,15 @@ describe("GET /", () => {
     });
 
     test("v2 log sheet validation error re-renders today with sheet open", async () => {
-        const page = await renderDashboardPage(ALICE, undefined, undefined, {
-            amountOpenOnLoad: true,
-            amountError: "Enter a valid amount",
-        });
+        const page = await renderDashboardPage(
+            signedInContext(ALICE),
+            undefined,
+            undefined,
+            {
+                amountOpenOnLoad: true,
+                amountError: "Enter a valid amount",
+            },
+        );
         expect(page.html).toContain("fd-today-page");
         expect(page.html).toContain('id="fd-log-amount"');
         expect(page.html).toContain("Enter a valid amount");

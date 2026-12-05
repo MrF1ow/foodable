@@ -29,7 +29,9 @@ export async function apiFailureResponse(
     err: unknown,
 ): Promise<Response | null> {
     if (err instanceof ApiUnavailableError) {
-        console.error(`web: ${err.message}`, err.cause ?? "");
+        // Never the fetch error itself: it names the api URL, and a share read's
+        // or a sign-in page's carries a token or a sign-in handle (api.ts).
+        console.error(`web: ${err.logText}`);
         return c.html(unavailableHtml(), err.reason === "timeout" ? 504 : 502);
     }
     if (!(err instanceof ApiCallError)) return null;

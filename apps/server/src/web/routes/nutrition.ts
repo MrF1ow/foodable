@@ -10,7 +10,7 @@ nutritionRoutes.route("/", todayAgainRoutes);
 
 nutritionRoutes.get("/", requireSiteUser, async (c) => {
     const page = await renderDashboardPage(
-        c.get("userId"),
+        c,
         c.req.query("member"),
         undefined,
         undefined,

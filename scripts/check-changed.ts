@@ -211,6 +211,12 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^(scripts\/parity\/|apps\/api\/tests\/(parity|fixtures)\/|apps\/server\/tests\/parity\/(pages\/|assets\.json))/,
             tests: /^apps\/server\/tests\/parity\/.+\.test\.ts$/,
         },
+        // api-failure-log.test.ts reads the api's secret path prefixes
+        // (core/log_paths.py) to hold the web's list (net.ts) in step.
+        {
+            when: /^apps\/api\/foodable_api\/core\/log_paths\.py$/,
+            tests: /^apps\/server\/src\/web\/api-failure-log\.test\.ts$/,
+        },
         // migrate-python.test.ts runs the Python runner against the Bun one and
         // compares their ledgers and schemas; nothing imports the Python.
         {

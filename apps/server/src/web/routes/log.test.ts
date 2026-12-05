@@ -49,7 +49,7 @@ import {
 } from "../../rate-limit.js";
 import * as actualAttention from "../attention.js";
 import * as actualLoadersToday from "../loaders-today.js";
-import * as actualLoadersPlan from "../loaders-plan.js";
+import * as actualLoadersRecipes from "../loaders-recipes.js";
 import { buildWeekPlanView } from "../pages/v2/recipes-plan.js";
 import { buildPreviewTodayView } from "../pages/v2/today.js";
 
@@ -66,7 +66,7 @@ const realFoodSearch = { ...actualFoodSearch };
 const realAttention = { ...actualAttention };
 const realFoods = { ...actualFoods };
 const realLoadersToday = { ...actualLoadersToday };
-const realLoadersPlan = { ...actualLoadersPlan };
+const realLoadersRecipes = { ...actualLoadersRecipes };
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -418,10 +418,10 @@ mock.module("../attention.js", () => ({
     },
 }));
 
-// This week reads the plans table; these tests do not run against one.
-mock.module("../loaders-plan.js", () => ({
-    ...realLoadersPlan,
-    loadWeekPlanView: async () =>
+// This week reads the plans table (through the api); these tests run on neither.
+mock.module("../loaders-recipes.js", () => ({
+    ...realLoadersRecipes,
+    loadTodayWeek: async () =>
         buildWeekPlanView({
             today: "2026-11-10",
             plans: [],
@@ -447,7 +447,7 @@ afterAll(() => {
     mock.module("../../foods.js", () => realFoods);
     mock.module("../attention.js", () => realAttention);
     mock.module("../loaders-today.js", () => realLoadersToday);
-    mock.module("../loaders-plan.js", () => realLoadersPlan);
+    mock.module("../loaders-recipes.js", () => realLoadersRecipes);
     // oxlint-disable-next-line foodable/no-db-mock-outside-windows -- restores stubs taken before mock
     mock.module("../../db/household.js", () => realHousehold);
     // oxlint-disable-next-line foodable/no-db-mock-outside-windows -- restores stubs taken before mock

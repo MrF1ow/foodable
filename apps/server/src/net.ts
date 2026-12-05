@@ -38,8 +38,23 @@ function routedPath(pathname: string): string {
 }
 
 /**
- * Strip export download tokens and share link tokens before a path hits the
- * access log. A share token is the whole credential for a public page.
+ * Paths whose next segment is a bearer secret or a sign-in handle: everything
+ * after the prefix is dropped from a log line. The api's
+ * `core/log_paths.py` keeps the same list (a test holds the two in step): the
+ * first two are the web's own pages, a share view carries the share link's
+ * token on the web's way to the api, and a login session's id is the handle of
+ * a pending sign-in.
+ */
+export const SECRET_PATH_PREFIXES: readonly (readonly string[])[] = [
+    ["exports"],
+    ["s"],
+    ["api", "v1", "recipes", "share-views"],
+    ["auth", "login-sessions"],
+];
+
+/**
+ * Strip export download tokens, share link tokens and sign-in handles before a
+ * path hits a log line. A share token is the whole credential for a public page.
  * The match runs on the path the router sees, so a percent-encoded spelling of
  * the first segment ("/%73/<token>") is redacted like "/s/<token>".
  */
@@ -55,12 +70,35 @@ export function redactPathForAccessLog(pathname: string): string {
         // one does, a path we cannot read is a path we do not print.
         return "/[redacted]";
     }
-    const [, first = "", ...rest] = routed.replace(/\/{2,}/g, "/").split("/");
-    if (first.toLowerCase() === "exports" && rest.join("/") !== "") {
-        return "/exports/[redacted]";
-    }
-    if (first.toLowerCase() === "s" && rest.join("/") !== "") {
-        return "/s/[redacted]";
+    const parts = routed
+        .replace(/\/{2,}/g, "/")
+        .split("/")
+        .slice(1);
+    const lowered = parts.map((p) => p.toLowerCase());
+    for (const prefix of SECRET_PATH_PREFIXES) {
+        if (
+            prefix.every((segment, i) => lowered[i] === segment) &&
+            parts.slice(prefix.length).join("/") !== ""
+        ) {
+            return `/${prefix.join("/")}/[redacted]`;
+        }
     }
     return pathname;
+}
+
+/**
+ * A text safe to print: every http(s) URL in it keeps its origin and loses
+ * whatever follows a secret path prefix, and its query (a sign-in handle rides
+ * `?ls=`). For an error a fetch threw, which names the URL it could not reach.
+ */
+export function redactUrlsInText(text: string): string {
+    return text.replace(/https?:\/\/[^\s"'<>]+/gi, (raw) => {
+        let url: URL;
+        try {
+            url = new URL(raw);
+        } catch {
+            return "[redacted url]";
+        }
+        return `${url.origin}${redactPathForAccessLog(url.pathname)}${url.search ? "?[redacted]" : ""}`;
+    });
 }

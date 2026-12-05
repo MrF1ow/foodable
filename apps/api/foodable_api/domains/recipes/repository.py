@@ -10,8 +10,10 @@ TS's, so either server reads and writes the same rows the same way.
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, LiteralString
+
+from psycopg import sql
 
 from foodable_api.core.db import (
     Tx,
@@ -191,6 +193,115 @@ async def lock_recipe_for_edit(tx: Tx, household_id: str, recipe_id: str) -> Non
             )
 
 
+async def hold_recipe(tx: Tx, household_id: str, recipe_id: str) -> bool:
+    """A key-share lock on the recipe row (what a foreign key to it takes), taken
+    before any food or child row a write files under it. Only a delete waits."""
+    if not is_uuid(recipe_id):
+        return False
+    with failing_as("lock recipe"):
+        got = await tx.rows(
+            "select id from public.recipes where id = %s::uuid "
+            "and household_id = %s for key share",
+            (recipe_id, household_id),
+        )
+    return bool(got)
+
+
+async def hold_ingredient(
+    tx: Tx, household_id: str, recipe_id: str, ingredient_id: str
+) -> bool:
+    """A key-share lock on one base line (what a version row's foreign key to it
+    takes), after the recipe and its food and before the version row. Only a delete
+    of the line waits; False when it is gone."""
+    if not (is_uuid(recipe_id) and is_uuid(ingredient_id)):
+        return False
+    with failing_as("lock recipe ingredient"):
+        got = await tx.rows(
+            "select id from public.recipe_ingredients where id = %s::uuid "
+            "and recipe_id = %s::uuid and household_id = %s for key share",
+            (ingredient_id, recipe_id, household_id),
+        )
+    return bool(got)
+
+
+async def foods_named_by_recipes(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> frozenset[str]:
+    """The foods the recipes' lines and versions are filed under, read without a
+    lock (``lock_until_stable``'s plan)."""
+    ids = [r for r in recipe_ids if is_uuid(r)]
+    if not ids:
+        return frozenset()
+    with failing_as("list recipe foods"):
+        got = await tx.rows(
+            "select food_id::text as food_id from public.recipe_ingredients "
+            "where household_id = %s and recipe_id = any(%s::uuid[]) "
+            "and food_id is not null union "
+            "select food_id::text from public.recipe_variant_overrides "
+            "where household_id = %s and recipe_id = any(%s::uuid[]) "
+            "and food_id is not null",
+            (household_id, ids, household_id, ids),
+        )
+    return frozenset(str(r["food_id"]) for r in got)
+
+
+async def foods_of_recipe_rows(
+    tx: Tx,
+    household_id: str,
+    ingredient_ids: Sequence[str],
+    override_ids: Sequence[str],
+) -> frozenset[str]:
+    """The foods these lines and version rows are filed under now, read without a
+    lock (``lock_until_stable``'s plan): a merge repoints them to its kept food."""
+    lines = [i for i in ingredient_ids if is_uuid(i)]
+    versions = [i for i in override_ids if is_uuid(i)]
+    if not lines and not versions:
+        return frozenset()
+    with failing_as("read recipe line foods"):
+        got = await tx.rows(
+            "select food_id::text as food_id from public.recipe_ingredients "
+            "where household_id = %s and id = any(%s::uuid[]) "
+            "and food_id is not null union "
+            "select food_id::text from public.recipe_variant_overrides "
+            "where household_id = %s and id = any(%s::uuid[]) "
+            "and food_id is not null",
+            (household_id, lines, household_id, versions),
+        )
+    return frozenset(str(r["food_id"]) for r in got)
+
+
+async def key_share_foods(tx: Tx, household_id: str, food_ids: frozenset[str]) -> None:
+    """Key-share locks on these foods, in id order (the sort sits under the row
+    locks, so they are taken in that order), in one statement."""
+    ids = sorted(f for f in food_ids if is_uuid(f))
+    if not ids:
+        return
+    with failing_as("lock foods"):
+        await tx.execute(
+            "select id from public.foods where household_id = %s "
+            "and id = any(%s::uuid[]) order by id for key share",
+            (household_id, ids),
+        )
+
+
+async def lock_recipes_for_delete(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> None:
+    """A batch delete's recipe locks, taken up front before any food: each
+    recipe's align lock shared, then the rows ``for update``, by id (what each
+    single delete takes)."""
+    ids = sorted({r for r in recipe_ids if is_uuid(r)})
+    with failing_as("lock recipes"):
+        for key in sorted(align_lock_key(r) for r in ids):
+            await advisory_xact_lock_shared(tx, key)
+        for recipe_id in ids:
+            await tx.execute(
+                "select id from public.recipes where id = %s::uuid "
+                "and household_id = %s for update",
+                (recipe_id, household_id),
+            )
+
+
 async def delete_recipe(
     tx: Tx, household_id: str, recipe_id: str, *, draft_only: bool
 ) -> bool:
@@ -297,31 +408,41 @@ async def insert_ingredient(tx: Tx, row: Row) -> Row:
     return saved
 
 
-async def update_ingredient(tx: Tx, row: Row) -> Row | None:
+# The columns an ingredient edit may change. The rest (``id``, ``household_id``,
+# ``recipe_id``, ``kind``) never change.
+INGREDIENT_EDIT_COLS: frozenset[LiteralString] = frozenset(
+    {"display_name", "amount", "unit", "food_id", "sort_order", "note"}
+)
+
+
+async def update_ingredient(
+    tx: Tx,
+    household_id: str,
+    recipe_id: str,
+    ingredient_id: str,
+    changes: Mapping[str, Any],
+) -> Row | None:
+    """Writes only the columns in ``changes``. A merge repoints ``food_id`` on lines
+    without the recipe's lock, so an edit that wrote the whole line back from its
+    read would undo the merge (F165): an amount edit never names ``food_id``."""
+    cols = sorted(c for c in INGREDIENT_EDIT_COLS if c in changes)
+    if len(cols) != len(changes):
+        raise ValueError(f"not an ingredient edit column: {sorted(changes)}")
+    sets = sql.SQL(", ").join(
+        sql.SQL("{} = %s").format(sql.Identifier(c)) for c in cols
+    )
+    query = sql.SQL(
+        "update public.recipe_ingredients set {sets} "
+        "where id = %s and household_id = %s and recipe_id = %s "
+        "returning {ret}"
+    ).format(sets=sets, ret=sql.SQL(INGREDIENT_COLS))
     with failing_as("update recipe ingredient"):
         saved = await tx.maybe_one(
-            "update public.recipe_ingredients set id = %s, household_id = %s, "  # noqa: S608 - fixed text
-            "recipe_id = %s, kind = %s, display_name = %s, amount = %s, unit = %s, "
-            "food_id = %s, sort_order = %s, note = %s "
-            "where id = %s and household_id = %s "
-            f"returning {INGREDIENT_COLS}",
-            (
-                row["id"],
-                row["household_id"],
-                row["recipe_id"],
-                row["kind"],
-                row["display_name"],
-                row["amount"],
-                row["unit"],
-                row["food_id"],
-                row["sort_order"],
-                row["note"],
-                row["id"],
-                row["household_id"],
-            ),
+            query,
+            (*(changes[c] for c in cols), ingredient_id, household_id, recipe_id),
             "update recipe ingredient",
         )
-        await touch_recipe(tx, row["household_id"], row["recipe_id"])
+        await touch_recipe(tx, household_id, recipe_id)
         return saved
 
 
@@ -371,6 +492,21 @@ async def get_portion(
             "where household_id = %s and recipe_id = %s and user_id = %s",
             (household_id, recipe_id, user_id),
             "load recipe portion",
+        )
+
+
+async def list_portions(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> list[Row]:
+    """Every member's saved portions of the given recipes, in one read."""
+    if not recipe_ids:
+        return []
+    with failing_as("list recipe portions"):
+        return await tx.rows(
+            f"select {PORTION_COLS} from public.recipe_portions "  # noqa: S608 - fixed text
+            "where household_id = %s and recipe_id = any(%s::uuid[]) "
+            "order by recipe_id, user_id",
+            (household_id, list(recipe_ids)),
         )
 
 
@@ -491,8 +627,11 @@ async def set_favourite(
     tx: Tx, household_id: str, user_id: str, recipe_id: str, on: bool
 ) -> bool:
     with failing_as("set recipe favourite"):
+        # Key share: a delete of the recipe waits for this write, or this one
+        # finds it gone, never a favourite left pointing at nothing.
         found = await tx.rows(
-            "select id from public.recipes where id = %s and household_id = %s",
+            "select id from public.recipes where id = %s and household_id = %s "
+            "for key share",
             (recipe_id, household_id),
         )
         if not found:
@@ -585,10 +724,12 @@ async def read_override_for_ingredient(
 ) -> Row | None:
     """The person's row for one base ingredient, under its version lock."""
     await advisory_xact_lock(tx, version_lock_key(recipe_id, user_id, ingredient_id))
+    # Locked, so a merge repointing its food meanwhile is waited for and read: the
+    # food it carries forward is never the merged-away one.
     return await tx.maybe_one(
         f"select {OVERRIDE_COLS} from public.recipe_variant_overrides "  # noqa: S608 - fixed text
         "where household_id = %s::uuid and recipe_id = %s::uuid "
-        "and user_id = %s::uuid and ingredient_id = %s::uuid",
+        "and user_id = %s::uuid and ingredient_id = %s::uuid for update",
         (household_id, recipe_id, user_id, ingredient_id),
         "read recipe version",
     )
@@ -1100,6 +1241,26 @@ async def clear_refusal(tx: Tx, household_id: str, host: str) -> None:
         "delete from public.fetch_host_refusals where household_id = %s and host = %s",
         (household_id, host),
     )
+
+
+async def list_live_refusal_hosts(tx: Tx, household_id: str, now_iso: str) -> list[str]:
+    """``listAllRefusalHosts``: every refusal still in force, newest first."""
+    rows = await tx.rows(
+        "select host from public.fetch_host_refusals where household_id = %s "
+        "and expires_at > %s::timestamptz order by refused_at desc, host desc",
+        (household_id, now_iso),
+    )
+    return [str(r["host"]) for r in rows]
+
+
+async def clear_live_refusals(tx: Tx, household_id: str, now_iso: str) -> int:
+    """Every refusal still in force (``listRefusals``' rows), gone; how many."""
+    rows = await tx.rows(
+        "delete from public.fetch_host_refusals where household_id = %s "
+        "and expires_at > %s::timestamptz returning host",
+        (household_id, now_iso),
+    )
+    return len(rows)
 
 
 async def get_dead_link(

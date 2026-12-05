@@ -2070,3 +2070,25 @@ def test_a_shared_name_that_collides_is_cut_and_numbered_as_typescript_does() ->
         if want != have
     ]
     assert diffs == []
+
+
+def test_an_override_row_keeps_the_timestamp_text_postgres_json_gives() -> None:
+    # Rows come through json_agg, as in the Bun store, so a row key's timestamp
+    # is the text Postgres's JSON writes, which the pages post back.
+    row = {
+        "id": "o1",
+        "household_id": "h",
+        "recipe_id": "r",
+        "user_id": "u",
+        "ingredient_id": None,
+        "action": "add",
+        "amount": None,
+        "unit": None,
+        "food_id": None,
+        "display_name": "Salt",
+        "created_at": "2026-11-27T09:00:00+00:00",
+        "updated_at": "2026-11-27T09:00:00.25+00:00",
+    }
+    o = service.override_from_row(row)
+    assert o.created_at == "2026-11-27T09:00:00+00:00"
+    assert service.override_key(o) == "o1@2026-11-27T09:00:00.25+00:00"

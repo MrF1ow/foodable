@@ -477,6 +477,36 @@ async def test_a_secret_token_in_a_path_is_never_logged(
     assert "/s/[redacted]" in text
 
 
+async def test_a_share_view_or_sign_in_handle_in_an_api_path_is_never_logged(
+    pg: TempPostgres, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="foodable.http")
+    async with serving(app_with_routes(DATABASE_URL=pg.owner_url)) as client:
+        await client.get("/api/v1/recipes/share-views/sharetoken123")
+        await client.get("/api/v1/recipes/share-views/sharetoken456/document")
+        await client.get("/API/v1//Recipes/share-views/sharetoken789")
+        await client.get("/api/v1/recipes/%73hare-views/sharetokenabc")
+        await client.get("/auth/login-sessions/signinhandle1")
+    lines = [m for m in caplog.messages if m.startswith("[req] GET ")]
+    assert len(lines) == 5
+    text = "\n".join(caplog.messages)
+    for secret in ("sharetoken", "signinhandle"):
+        assert secret not in text
+    assert text.count("/api/v1/recipes/share-views/[redacted]") == 4
+    assert "/auth/login-sessions/[redacted]" in text
+
+
+def test_redact_path_for_access_log_keeps_paths_without_a_secret() -> None:
+    for path in (
+        "/api/v1/recipes/share-views",
+        "/api/v1/recipes/share-links/0b6c2f5e-2f1c-4a52-9d0e-6a0d1f3f7e11",
+        "/api/v1/recipes/abc",
+        "/auth/login-sessions",
+        "/auth/login",
+    ):
+        assert redact_path_for_access_log(path) == path, path
+
+
 def test_redact_path_for_access_log_matches_the_bun_app() -> None:
     cases = {
         "/exports/tok": "/exports/[redacted]",

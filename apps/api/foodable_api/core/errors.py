@@ -25,6 +25,7 @@ from pydantic import ValidationError as PydanticValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from foodable_api.core.db import DatabaseError, error_message
+from foodable_api.core.log_paths import redact_path_for_access_log
 
 logger = logging.getLogger("foodable.errors")
 
@@ -333,7 +334,10 @@ def install_error_handlers(app: FastAPI) -> None:
         if not lost_a_lock_race(exc):
             raise exc
         logger.warning(
-            "[db] %s %s lost a lock race: %s", request.method, request.url.path, exc
+            "[db] %s %s lost a lock race: %s",
+            request.method,
+            redact_path_for_access_log(request.url.path),
+            exc,
         )
         return problem_response(ApiError(Code.conflict, CONCURRENT_CHANGE))
 

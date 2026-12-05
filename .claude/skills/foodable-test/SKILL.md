@@ -37,7 +37,7 @@ STACK=$(mktemp -d); echo "STACK=$STACK"
 bun run db:dev init        # needs initdb (PATH or PG_BIN=<bin dir>) and uv
 ```
 
-The web reads sign-in, consent, Settings, the Kitchen (fridge, groceries, stores, places, usuals, Saved and the product pages) and avatars from the Python api (`API_URL`), so start the api first. Without `API_URL` and a running api every app page is the error page. From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
+The web reads sign-in, consent, Settings, the Kitchen (fridge, groceries, stores, places, usuals, Saved and the product pages), recipes, the week plan, share links (`/s/`, `/share/`, Settings › Shared links), shared import and avatars from the Python api (`API_URL`), so start the api first. Without `API_URL` and a running api every app page is the error page. From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
 
 ```bash
 . "$STACK/env"; DB="$(bun run db:dev url | tail -1)"; cd apps/api
@@ -95,6 +95,7 @@ bun run db:dev status   # "stopped", exit 1
 - **Barcode scans** hit live Open Food Facts (tests stub it); `barcode-camera` off: check:nav fixture pages take `?camera=off`, a real stack `FOODABLE_FLAGS=barcode-camera:off` on the api; `*-camera-off` previews.
 - **A flag for one run:** an isolated stack has each flag's fallback (kill switches on, `mcp-share-links` off). The api evaluates every flag, so put `FOODABLE_FLAGS=<flag>:all` (on) or `<flag>:off` (off) on the **api's** command line (`internal`, lists); give the web the same value too, for the code still in TS. It beats the owner's Settings › Flags value for the flags it lists (the page shows such a flag held, "Set by the environment", and keeps the owner's row), and both servers ignore it while `RAILWAY_TOKEN` is set. Or switch the flag as the owner in Settings › Flags (`/settings/flags`), which needs no restart.
 - **Chat widgets:** background `bun run harness` (:8787, or `HARNESS_PORT`); `/host?widget=<key>&theme=dark`, plus `&state=` for product-score `full|partial|none`, restock-nudge `costco|stores|onlist|empty`, week-plan `design|busy|future|empty`; `attention` paints a populated inbox. CDP eval inside the widget iframe needs Chromium `--disable-site-isolation-trials`.
+- **Web forms against the real api:** `real-api-*.db.test.ts` (`describeDb`) start the api with `startRealApi`, which runs `uv run --frozen --project <copy>/apps/api`: that re-syncs the venv the copy's `apps/api` points at. A copy (QA worktree, archive) that links the checkout's `.venv` rewrites the checkout's editable install; give the copy its own venv, or a `uv` shim on `PATH` that runs a venv's python.
 - **App-wide middleware (body limit, CORS):** import `app` from `apps/server/src/index.ts`.
 - **MCP tools and both protocol eras:** `bun run test -t "/mcp" apps/server/src/mcp.test.ts` drives both eras in-process.
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.

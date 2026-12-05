@@ -1,6 +1,5 @@
 import { Hono, type Context } from "hono";
 
-import { listAllRefusalHosts } from "../loaders.js";
 import { formText } from "../form.js";
 import type { ApiSchemas } from "@foodable/contract";
 import {
@@ -79,11 +78,6 @@ import {
     duplicatesBackFrom,
     type DuplicateMergePost,
 } from "../pages/v2/settings-duplicates.js";
-import {
-    normalizeMemoryHost,
-    type FetchMemoryStore,
-} from "../../domain/fetch-memory.js";
-import { recipeFetchMemory } from "../../db/fetch-memory.js";
 import { householdPlacesRoutes } from "./household-places.js";
 import { householdStoresRoutes } from "./household-stores.js";
 import { isInviteId } from "../../db/invites.js";
@@ -328,24 +322,23 @@ householdRoutes.post(
     "/settings/household/fetch-refusals/clear",
     requireManager,
     async (c) => {
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const hostRaw = formText(body, "host").trim();
-        const memory: FetchMemoryStore = recipeFetchMemory();
-        if (hostRaw === "") {
-            const hosts = await listAllRefusalHosts(memory, member.householdId);
-            for (const host of hosts) {
-                await memory.clearRefusal(member.householdId, host);
-            }
-            // toast: none
-            return c.redirect(READERS_PATH, 303);
-        }
-        const host = normalizeMemoryHost(hostRaw);
-        if (!host) {
-            const page = await readersFormError(c, "Enter a valid host.");
+        // Blank clears every host still refusing; a host that normalizes to
+        // nothing is the api's 422, shown on the readers page.
+        try {
+            await unwrap(
+                webApi(c).DELETE("/api/v1/recipes/fetch-refusals", {
+                    params: { query: hostRaw === "" ? {} : { host: hostRaw } },
+                }),
+            );
+        } catch (err) {
+            const page = await readersFormError(
+                c,
+                formRefusal(err, "Enter a valid host."),
+            );
             return c.html(page.html, page.status);
         }
-        await memory.clearRefusal(member.householdId, host);
         // toast: none
         return c.redirect(READERS_PATH, 303);
     },

@@ -12,29 +12,28 @@
 // Location is logged and kept in history), not a toast cookie, not a log line,
 // not analytics. The response is no-store. A failure answers without it.
 
-import { now } from "../../domain/clock.js";
-import { Hono } from "hono";
-import { getProfile } from "../../db/profiles.js";
-import { liveRecipesStore } from "../../db/recipes.js";
-import { liveShareLinkStore } from "../../db/share-links.js";
-import {
-    createShareLink,
-    revokeShareLink,
-    shareLinkUrl,
-    ShareLinkInputError,
-    type ShareLink,
-} from "../../domain/sharing.js";
+import { Hono, type Context } from "hono";
+import { shareLinkUrl } from "../../domain/sharing.js";
 import { getBaseUrl } from "../../url.js";
+import {
+    ApiCallError,
+    firstErrorMessage,
+    unwrap,
+    unwrapEmpty,
+    webApi,
+} from "../api.js";
 import { viewerChromeWithAttention } from "../attention.js";
 import { formText } from "../form.js";
 import { gatedRoute } from "../gated.js";
+import { rowId } from "../kitchen-api.js";
 import {
     renderSharedLinksRoute,
     renderGroceryListPage,
     renderRecipeDetailRoute,
     renderRecipesListPage,
 } from "../loaders.js";
-import { requireMember, siteMember } from "../middleware.js";
+import { memberOf, requireMember, resolveSiteViewer } from "../middleware.js";
+import { apiProfile } from "../settings-api.js";
 import { SHARED_LINKS_PATH } from "../pages/v2/settings-household-shared-links.js";
 import {
     GROCERY_SHARE_SHEET_ID,
@@ -50,12 +49,30 @@ const BAD_EXPIRY = "Choose how long the link should work.";
 
 export const shareLinkManageRoutes = new Hono();
 
-type Made = { link: ShareLink; token: string };
+/** A link the api made: when it stops working, and its token (in `url`, shown once). */
+type Made = { expiresAt: string | null; token: string };
+
+/**
+ * Makes a link through the api. The address shown is built on this site's own
+ * origin (`getBaseUrl`, as TS's was), from the token in the api's `url`.
+ */
+async function makeLink(
+    c: Context,
+    body: {
+        kind: "recipe" | "grocery_list";
+        recipe_id?: string;
+        expires_in_days?: number | null;
+    },
+): Promise<Made> {
+    const made = await unwrap(
+        webApi(c).POST("/api/v1/recipes/share-links", { body }),
+    );
+    const token = made.url.slice(made.url.lastIndexOf("/s/") + 3);
+    return { expiresAt: made.link.expires_at ?? null, token };
+}
 
 async function createdPage(
-    userId: string,
-    member: NonNullable<ReturnType<typeof siteMember>>,
-    origin: string,
+    c: Context,
     made: Made,
     shown: {
         what: string;
@@ -64,14 +81,16 @@ async function createdPage(
         active: "recipes" | "grocery";
     },
 ): Promise<string> {
-    const profile = await getProfile(userId);
-    const chrome = await viewerChromeWithAttention(profile, member);
+    const viewer = await resolveSiteViewer(c);
+    const member = viewer ? memberOf(viewer) : null;
+    if (!member) throw new Error("share link: no member on a member route");
+    const chrome = await viewerChromeWithAttention(await apiProfile(c), member);
     return renderShareCreatedPage({
         chrome,
-        url: shareLinkUrl(origin, made.token),
+        url: shareLinkUrl(getBaseUrl(c), made.token),
         what: shown.what,
         name: shown.name,
-        expiresAt: made.link.expiresAt,
+        expiresAt: made.expiresAt,
         backHref: shown.backHref,
         active: shown.active,
     });
@@ -82,12 +101,9 @@ shareLinkManageRoutes.post(
     requireMember,
     gatedRoute("mcp-share-links", { notFound: true }),
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const recipeId = c.req.param("id");
         const notFound = async () => {
-            // The live recipes store throws a raw cast error on a non-uuid.
-            const page = await renderRecipesListPage(userId, {
+            const page = await renderRecipesListPage(c, {
                 error: "That recipe is not in your household.",
             });
             return c.html(page.html, 404);
@@ -96,37 +112,39 @@ shareLinkManageRoutes.post(
         const body = await c.req.parseBody();
         const expiry = parseShareExpiry(formText(body, "expires"));
         if (!expiry.ok) {
-            const page = await renderRecipeDetailRoute(userId, recipeId, {
+            const page = await renderRecipeDetailRoute(c, recipeId, {
                 error: BAD_EXPIRY,
                 openModalId: RECIPE_SHARE_SHEET_ID,
             });
             return c.html(page.html, page.status === 200 ? 400 : page.status);
         }
-        const recipes = liveRecipesStore();
         let made: Made;
         try {
-            made = await createShareLink(
-                liveShareLinkStore(),
-                {
-                    householdId: member.householdId,
-                    kind: "recipe",
-                    targetId: recipeId,
-                    createdBy: userId,
-                    expiresInDays: expiry.days,
-                },
-                now(),
-                recipes,
-            );
+            made = await makeLink(c, {
+                kind: "recipe",
+                recipe_id: recipeId,
+                expires_in_days: expiry.days,
+            });
         } catch (err) {
-            if (err instanceof ShareLinkInputError) return notFound();
+            // A recipe the household does not hold, or a draft (no link).
+            if (
+                err instanceof ApiCallError &&
+                (err.status === 404 || err.status === 422)
+            ) {
+                return notFound();
+            }
             throw err;
         }
-        const recipe = await recipes.getRecipe(member.householdId, recipeId);
+        const rows = await unwrap(
+            webApi(c).GET("/api/v1/recipes/recipe-rows", {
+                params: { query: { recipe_id: recipeId, ingredients: false } },
+            }),
+        );
         c.header("Cache-Control", "no-store");
         return c.html(
-            await createdPage(userId, member, getBaseUrl(c), made, {
+            await createdPage(c, made, {
                 what: "recipe",
-                name: recipe?.name ?? null,
+                name: rows.recipes[0]?.name ?? null,
                 backHref: `/recipes/${recipeId}`,
                 active: "recipes",
             }),
@@ -139,8 +157,6 @@ shareLinkManageRoutes.post(
     requireMember,
     gatedRoute("mcp-share-links", { notFound: true }),
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const expiry = parseShareExpiry(formText(body, "expires"));
         if (!expiry.ok) {
@@ -152,22 +168,17 @@ shareLinkManageRoutes.post(
         }
         let made: Made;
         try {
-            made = await createShareLink(
-                liveShareLinkStore(),
-                {
-                    householdId: member.householdId,
-                    kind: "grocery_list",
-                    targetId: null,
-                    createdBy: userId,
-                    expiresInDays: expiry.days,
-                },
-                now(),
-                liveRecipesStore(),
-            );
+            made = await makeLink(c, {
+                kind: "grocery_list",
+                expires_in_days: expiry.days,
+            });
         } catch (err) {
-            if (err instanceof ShareLinkInputError) {
+            if (err instanceof ApiCallError && err.status === 422) {
                 const page = await renderGroceryListPage(c, {
-                    error: err.message,
+                    error:
+                        err.detail ??
+                        firstErrorMessage(err) ??
+                        "Could not make the link.",
                     openModalId: GROCERY_SHARE_SHEET_ID,
                 });
                 return c.html(page.html, 400);
@@ -176,7 +187,7 @@ shareLinkManageRoutes.post(
         }
         c.header("Cache-Control", "no-store");
         return c.html(
-            await createdPage(userId, member, getBaseUrl(c), made, {
+            await createdPage(c, made, {
                 what: "grocery list",
                 name: null,
                 backHref: "/kitchen/groceries",
@@ -192,29 +203,28 @@ shareLinkManageRoutes.get(
     requireMember,
     gatedRoute("mcp-share-links", { notFound: true }),
     async (c) => {
-        const page = await renderSharedLinksRoute(c.get("userId"));
+        const page = await renderSharedLinksRoute(c);
         return c.html(page.html, page.status);
     },
 );
 
 // Revoking is idempotent: a link already revoked answers like a fresh one. A
 // link of another household, an unknown id and a non-uuid are the same 404
-// (the store scopes the update to the session's household).
+// (the api scopes the revoke to the session's household).
 shareLinkManageRoutes.post(
     `${SHARED_LINKS_PATH}/:id/revoke`,
     requireMember,
     gatedRoute("mcp-share-links", { notFound: true }),
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
-        const link = await revokeShareLink(
-            liveShareLinkStore(),
-            member.householdId,
-            c.req.param("id"),
-            now(),
-        );
-        if (!link) {
-            const page = await renderSharedLinksRoute(userId, {
+        try {
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/recipes/share-links/{link_id}", {
+                    params: { path: { link_id: rowId(c.req.param("id")) } },
+                }),
+            );
+        } catch (err) {
+            if (!(err instanceof ApiCallError && err.status === 404)) throw err;
+            const page = await renderSharedLinksRoute(c, {
                 error: "That link was not found.",
             });
             return c.html(page.html, page.status === 200 ? 404 : page.status);

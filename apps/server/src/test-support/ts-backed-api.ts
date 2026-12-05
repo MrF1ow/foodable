@@ -10,6 +10,7 @@
 // Every import is dynamic, so a test's `mock.module` applies.
 import { problem, type FakeApi, type FakeRequest } from "./fake-api.js";
 import type { HouseholdMember } from "../household.js";
+import { installTsBackedRecipes } from "./ts-backed-recipes.js";
 import {
     installTsBackedGrocery,
     installTsBackedKitchen,
@@ -135,7 +136,11 @@ async function settingsOut(householdId: string): Promise<Json> {
  * and `mcp-share-links` as the TS flags evaluate it for the link's creator, so a
  * db test of `/s/` sets the flag as before.
  */
-async function shareAdmission(req: FakeRequest, token: string) {
+async function shareAdmission(
+    req: FakeRequest,
+    token: string,
+    document: boolean,
+) {
     const { rateLimitKeyForIp } = await import("../client-ip.js");
     const { checkShareRateLimit } = await import("../rate-limit.js");
     const { liveShareLinkStore } = await import("../db/share-links.js");
@@ -158,7 +163,31 @@ async function shareAdmission(req: FakeRequest, token: string) {
     if (!link || !(await tsShareLinksEnabledFor(link))) {
         return problem(404, "not_found");
     }
-    return { json: {} };
+    // The object, read as the link's household (row level security confines
+    // it there, whatever `targetId` names).
+    const { withActor } = await import("../db/actor.js");
+    const { liveRecipesStore } = await import("../db/recipes.js");
+    const { liveGroceryStore } = await import("../db/grocery.js");
+    const { liveSettingsStore } = await import("../db/settings.js");
+    const { liveFoodsStore } = await import("../db/foods.js");
+    const { loadShareDocument, loadShareView } =
+        await import("../web/routes/share-links-load.js");
+    const shown = await withActor<object | null>(
+        { kind: "household", householdId: link.householdId },
+        () =>
+            document
+                ? loadShareDocument(link, {
+                      recipes: liveRecipesStore(),
+                      foods: liveFoodsStore(),
+                  })
+                : loadShareView(link, {
+                      recipes: liveRecipesStore(),
+                      grocery: liveGroceryStore(),
+                      settings: liveSettingsStore(),
+                  }),
+    );
+    if (!shown) return problem(404, "not_found");
+    return { json: shown as unknown as Json };
 }
 
 async function tsShareLinksEnabledFor(
@@ -216,6 +245,7 @@ const VIEWS: Record<string, Record<string, string>> = {
         members: "/api/v1/household/members",
         stores: "/api/v1/kitchen/stores?limit=500",
         places: "/api/v1/kitchen/fridge-locations?limit=500",
+        links: "/api/v1/recipes/share-links",
     },
     "/api/v1/views/settings/household/invites": {
         profile: "/api/v1/profile/profiles/me",
@@ -257,6 +287,39 @@ const VIEWS: Record<string, Record<string, string>> = {
     "/api/v1/views/settings/saved": {
         profile: "/api/v1/profile/profiles/me",
         foods: "/api/v1/foods/food-rows",
+        recipes: "/api/v1/recipes/recipe-rows?ingredients=false",
+    },
+    // The recipe pages (P17): `{also}` is every food the rows read before it name.
+    "/api/v1/views/recipe-pages/list": {
+        profile: "/api/v1/profile/profiles/me",
+        recipes: "/api/v1/recipes/recipe-rows",
+        fridge: "/api/v1/kitchen/fridge-rows",
+        week: "/api/v1/recipes/plan-rows",
+        foods: "/api/v1/foods/food-rows?{also}",
+    },
+    "/api/v1/views/recipe-pages/recipes/{recipe_id}": {
+        profile: "/api/v1/profile/profiles/me",
+        recipes: "/api/v1/recipes/recipe-rows?recipe_id={recipe_id}",
+        members: "/api/v1/household/members",
+        fridge: "/api/v1/kitchen/fridge-rows",
+        foods: "/api/v1/foods/food-rows?{also}",
+        grocery: "/api/v1/kitchen/grocery-rows",
+        upcoming: "/api/v1/recipes/plan-rows?days=57&versions=false",
+    },
+    "/api/v1/views/recipe-pages/week": {
+        profile: "/api/v1/profile/profiles/me",
+        week: "/api/v1/recipes/plan-rows",
+        recipes: "/api/v1/recipes/recipe-rows",
+        fridge: "/api/v1/kitchen/fridge-rows",
+        foods: "/api/v1/foods/food-rows?{also}",
+    },
+    // `links` is null while `mcp-share-links` is off (the part's 404).
+    "/api/v1/views/settings/shared-links": {
+        profile: "/api/v1/profile/profiles/me",
+        links: "/api/v1/recipes/share-links",
+        recipes: "/api/v1/recipes/recipe-rows?ingredients=false",
+        members: "/api/v1/household/members",
+        timezone: "/api/v1/household/settings",
     },
     "/api/v1/views/settings/possible-duplicates": {
         profile: "/api/v1/profile/profiles/me",
@@ -272,20 +335,27 @@ const VIEWS: Record<string, Record<string, string>> = {
 };
 
 /** Parts a view answers as null when they are not found. */
-const NULL_WHEN_NOT_FOUND = new Set(["product"]);
+const NULL_WHEN_NOT_FOUND = new Set(["product", "links"]);
 
 /** `also=<id>` for each food the page's list lines and fridge items name. */
 function alsoQuery(page: Json): string {
+    const recipes = page.recipes as
+        { ingredients?: Json[]; overrides?: Json[] } | undefined;
     const rows = [
+        ...(recipes?.ingredients ?? []),
+        ...(recipes?.overrides ?? []),
+        ...((page.week as { overrides?: Json[] } | undefined)?.overrides ?? []),
         ...((page.grocery as { lines?: Json[] } | undefined)?.lines ?? []),
         ...((page.fridge as { items?: Json[] } | undefined)?.items ?? []),
     ];
-    return rows
-        .flatMap((row) =>
-            typeof row.food_id === "string" ? [row.food_id] : [],
-        )
-        .map((id) => `also=${encodeURIComponent(id)}`)
-        .join("&");
+    const ids = [
+        ...new Set(
+            rows.flatMap((row) =>
+                typeof row.food_id === "string" ? [row.food_id] : [],
+            ),
+        ),
+    ];
+    return ids.map((id) => `also=${encodeURIComponent(id)}`).join("&");
 }
 
 async function composedView(
@@ -356,8 +426,14 @@ async function composedPage(
         page.place_count = (
             page.places as { locations: unknown[] }
         ).locations.length;
+        page.share_link_count =
+            (page.links as { links: unknown[] } | null)?.links.length ?? null;
         delete page.stores;
         delete page.places;
+        delete page.links;
+    }
+    if (typeof page.timezone === "object" && page.timezone !== null) {
+        page.timezone = (page.timezone as Json).effective_timezone;
     }
     return Response.json({ viewer, page });
 }
@@ -373,15 +449,16 @@ export function installTsBackedApi(fake: FakeApi): void {
     installTsBackedStores(fake);
     installTsBackedUsuals(fake);
     installTsBackedFoodPages(fake);
+    installTsBackedRecipes(fake);
 
     // ---- the public share view (no sign-in)
     fake.fallback("GET", "/api/v1/recipes/share-views/{token}", (req, p) =>
-        shareAdmission(req, p.token!),
+        shareAdmission(req, p.token!, false),
     );
     fake.fallback(
         "GET",
         "/api/v1/recipes/share-views/{token}/document",
-        (req, p) => shareAdmission(req, p.token!),
+        (req, p) => shareAdmission(req, p.token!, true),
     );
 
     // ---- the person's own settings

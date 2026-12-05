@@ -1,3 +1,4 @@
+import { signedInContext } from "../../test-support/fake-api.js";
 import {
     afterAll,
     beforeEach,
@@ -29,6 +30,7 @@ import {
     setRecipeVariant,
 } from "../../domain/recipe-variants.js";
 import { recheckRecipe, saveRecipeDraft } from "../../domain/recipe-import.js";
+import * as mentionsCheck from "../../domain/recipe-mentions-check.js";
 import * as actualAttention from "../attention.js";
 import * as actualNoticeDismissals from "../../db/notice-dismissals.js";
 import * as actualGrocery from "../../db/grocery.js";
@@ -387,7 +389,7 @@ function cookFormBodyFromHtml(html: string): string {
 
 describe("renderRecipesListPage", () => {
     test("renders the list body", async () => {
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(page.status).toBe(200);
         expect(page.html).toContain("fd-recipes-page");
         expect(page.html).toContain("Pancakes");
@@ -396,16 +398,16 @@ describe("renderRecipesListPage", () => {
 
     test("the shared-recipe import form follows mcp-share-links", async () => {
         setFlagsForTests(createMemoryFlags({ "mcp-share-links": false }));
-        const off = await renderRecipesListPage(ALICE, {});
+        const off = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(off.html).toContain('action="/recipes/import"');
         expect(off.html).not.toContain("/recipes/import-shared");
         setFlagsForTests(createMemoryFlags({ "mcp-share-links": true }));
-        const on = await renderRecipesListPage(ALICE, {});
+        const on = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(on.html).toContain('action="/recipes/import-shared"');
     });
 
     test("an import error reaches the page as a headline with its reason", async () => {
-        const page = await renderRecipesListPage(ALICE, {
+        const page = await renderRecipesListPage(signedInContext(ALICE), {
             importError: "This site asks apps not to read this page.",
             importErrorReason: "Paste the recipe instead.",
         });
@@ -415,7 +417,7 @@ describe("renderRecipesListPage", () => {
     });
 
     test("duplicate import surfaces open link", async () => {
-        const page = await renderRecipesListPage(ALICE, {
+        const page = await renderRecipesListPage(signedInContext(ALICE), {
             importDuplicateRecipeId: "11111111-1111-4111-8111-111111111112",
         });
         expect(page.html).toContain("You already have this recipe");
@@ -451,7 +453,7 @@ describe("renderRecipesListPage", () => {
             amount: 2,
             unit: "each",
         });
-        const page = await renderRecipesListPage(ALICE, {
+        const page = await renderRecipesListPage(signedInContext(ALICE), {
             q: "egg",
             filter: "quick",
         });
@@ -462,7 +464,10 @@ describe("renderRecipesListPage", () => {
 
 describe("renderRecipeDetailRoute", () => {
     test("renders the recipe page", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(page.status).toBe(200);
         expect(page.html).toContain("fd-recipe-detail");
         expect(page.html).toContain("fd-recipe-bar");
@@ -471,14 +476,20 @@ describe("renderRecipeDetailRoute", () => {
 
     test("Share is offered only while mcp-share-links is on", async () => {
         setFlagsForTests(createMemoryFlags({ "mcp-share-links": false }));
-        const off = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const off = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(off.html).not.toContain("fd-recipe-share");
         expect(off.html).not.toContain("/share");
         // The ⋯ stays: the star is still in it.
         expect(off.html).toContain('aria-label="Actions for Pancakes"');
         expect(off.html).toContain("Add to favourites");
         setFlagsForTests(createMemoryFlags({ "mcp-share-links": true }));
-        const on = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const on = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(on.html).toContain('id="fd-recipe-share-sheet"');
         expect(on.html).toContain(`action="/recipes/${db.recipeId}/share"`);
         const start = on.html.indexOf('<header class="fd-detail-bar');
@@ -487,7 +498,10 @@ describe("renderRecipeDetailRoute", () => {
     });
 
     test("the page carries the cook sheet with a preview of what the cook takes", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(page.html).toContain('id="fd-recipe-cook-sheet"');
         expect(page.html).toContain(">Takes</h3>");
         // 2 portions of a 2-portion recipe: 100 g of the 500 g of flour
@@ -500,9 +514,13 @@ describe("renderRecipeDetailRoute", () => {
     });
 
     test("?cook=1 opens the sheet on load", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            openCook: true,
-        });
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                openCook: true,
+            },
+        );
         expect(page.html).toContain("data-sheet-open-on-load");
     });
 });
@@ -604,7 +622,10 @@ describe("GET /recipes/:id/cook/preview", () => {
 
 describe("POST /recipes/:id/cook/confirm", () => {
     test("cooks and logs exactly one portion of the recipe to the chosen slot", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         body.set("servings", "4");
         body.set("meal_type", "lunch");
@@ -634,7 +655,10 @@ describe("POST /recipes/:id/cook/confirm", () => {
     });
 
     test("a double submit cooks and logs once", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         const first = await postConfirm(body);
         expect(first.status).toBe(303);
@@ -646,7 +670,10 @@ describe("POST /recipes/:id/cook/confirm", () => {
     });
 
     test("a double submit with the switch off cooks once", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         body.set("log_serving", "0");
         const first = await postConfirm(body);
@@ -665,7 +692,10 @@ describe("POST /recipes/:id/cook/confirm", () => {
     });
 
     test("with the switch off it cooks and logs nothing", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         body.set("log_serving", "0");
         const res = await postConfirm(body);
@@ -676,7 +706,10 @@ describe("POST /recipes/:id/cook/confirm", () => {
     });
 
     test("a shortfall is cooked anyway and the toast says so", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         body.set("servings", "20");
         body.delete("expected");
@@ -690,7 +723,10 @@ describe("POST /recipes/:id/cook/confirm", () => {
     });
 
     test("lists what moved when the kitchen changed after the preview", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         // Someone cooked or discarded flour between the preview and the confirm.
         const [item] = await db.fridgeStore.listItems(HH);
@@ -715,7 +751,10 @@ describe("POST /recipes/:id/cook/confirm", () => {
     }
 
     test("two submits in flight at once cook and log once", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         const [a, b] = await Promise.all([
             postConfirm(body),
@@ -731,21 +770,28 @@ describe("POST /recipes/:id/cook/confirm", () => {
     });
 
     test("a meal that cannot be saved cooks nothing and re-opens the sheet", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         db.failInsert = true;
         const res = await postConfirm(body);
         expect(res.status).toBe(400);
         const html = await res.text();
         expect(html).toContain("data-sheet-open-on-load");
-        expect(html).toContain("meal store down");
+        // The api's failure has no words for the person (a 500).
+        expect(html).toContain("Could not cook that. Try again.");
         expect(await cookMovements()).toHaveLength(0);
         expect(await flourLeft()).toBe(500);
         expect(db.meals).toHaveLength(0);
     });
 
     test("a cook that fails takes the just-logged meal back", async () => {
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         const body = cookSheetBody(page.html);
         const insertMovement = db.stockStore.insertMovement;
         db.stockStore.insertMovement = async () => {
@@ -754,7 +800,9 @@ describe("POST /recipes/:id/cook/confirm", () => {
         try {
             const res = await postConfirm(body);
             expect(res.status).toBe(400);
-            expect(await res.text()).toContain("ledger down");
+            expect(await res.text()).toContain(
+                "Could not cook that. Try again.",
+            );
         } finally {
             db.stockStore.insertMovement = insertMovement;
         }
@@ -968,7 +1016,8 @@ describe("steps-mention warnings on the recipe page", () => {
     }
 
     async function pageOf(recipeId: string): Promise<string> {
-        return (await renderRecipeDetailRoute(ALICE, recipeId)).html;
+        return (await renderRecipeDetailRoute(signedInContext(ALICE), recipeId))
+            .html;
     }
 
     const ingredientNames = async (recipeId: string) =>
@@ -1145,22 +1194,26 @@ describe("steps-mention warnings on the recipe page", () => {
 
     test("a warning lookup that fails leaves the page whole, without the card", async () => {
         const id = await friedRice();
-        const original = db.foodsStore.listAllAliases;
-        db.foodsStore.listAllAliases = async (...args) => {
-            if (new Error().stack?.includes("mentionVocabulary")) {
-                throw new Error("aliases are down");
-            }
-            return original.apply(db.foodsStore, args);
-        };
+        // The web runs the check over the view's rows; a check that throws
+        // is advice lost, never the page.
+        const failing = spyOn(
+            mentionsCheck,
+            "recipeMentionWarnings",
+        ).mockImplementation(async () => {
+            throw new Error("mention check broke");
+        });
         const logged = spyOn(console, "error").mockImplementation(() => {});
         try {
-            const page = await renderRecipeDetailRoute(ALICE, id);
+            const page = await renderRecipeDetailRoute(
+                signedInContext(ALICE),
+                id,
+            );
             expect(page.status).toBe(200);
             expect(page.html).toContain("fd-recipe-detail");
             expect(page.html).not.toContain("fd-mention");
             expect(logged).toHaveBeenCalled();
         } finally {
-            db.foodsStore.listAllAliases = original;
+            failing.mockRestore();
             logged.mockRestore();
         }
     });
@@ -1182,7 +1235,7 @@ describe("favourites on the pages", () => {
         await db.recipesStore.setFavourite(HH, ALICE, db.recipeId, true);
         await db.recipesStore.setFavourite(HH, BOB, porridge, true);
 
-        const mine = await renderRecipesListPage(ALICE, {
+        const mine = await renderRecipesListPage(signedInContext(ALICE), {
             filter: "favourites",
         });
         expect(mine.html).toContain("Pancakes");
@@ -1193,13 +1246,13 @@ describe("favourites on the pages", () => {
         );
         expect(mine.html).toContain('data-fd-recipes-filter-count="1"');
 
-        const bobs = await renderRecipesListPage(BOB, {
+        const bobs = await renderRecipesListPage(signedInContext(BOB), {
             filter: "favourites",
         });
         expect(bobs.html).toContain("Porridge");
         expect(bobs.html).not.toContain("Pancakes");
 
-        const all = await renderRecipesListPage(ALICE, {});
+        const all = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(all.html).toContain("Pancakes");
         expect(all.html).toContain("Porridge");
     });
@@ -1208,7 +1261,7 @@ describe("favourites on the pages", () => {
         const porridge = await second();
         await db.recipesStore.setFavourite(HH, ALICE, db.recipeId, true);
         await db.recipesStore.setFavourite(HH, BOB, porridge, true);
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         const card = (id: string) =>
             page.html.match(
                 new RegExp(
@@ -1220,7 +1273,7 @@ describe("favourites on the pages", () => {
     });
 
     test("with nothing starred the filter says so", async () => {
-        const page = await renderRecipesListPage(ALICE, {
+        const page = await renderRecipesListPage(signedInContext(ALICE), {
             filter: "favourites",
         });
         expect(page.html).toContain("No favourites yet");
@@ -1228,11 +1281,17 @@ describe("favourites on the pages", () => {
 
     test("the recipe page's star item reflects the viewer's own state", async () => {
         await db.recipesStore.setFavourite(HH, BOB, db.recipeId, true);
-        const unstarred = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const unstarred = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(unstarred.html).toContain("Add to favourites");
         expect(unstarred.html).not.toContain("Remove from favourites");
         await db.recipesStore.setFavourite(HH, ALICE, db.recipeId, true);
-        const starred = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const starred = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(starred.html).toContain("Remove from favourites");
     });
 });
@@ -1313,12 +1372,18 @@ describe("POST /recipes/:id/plan", () => {
     });
 
     test("the recipe page the redirect lands on shows the planned day", async () => {
-        const before = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const before = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(before.html).not.toContain("fd-recipe-planned");
         const day = addPlanDays(todayUtc(), 2);
         const res = await add({ date: day, slot: "lunch", servings: "3" });
         expect(res.status).toBe(303);
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(page.html).toContain("fd-recipe-planned");
         expect(page.html).toContain(`Planned · ${planDayLabel(day)} · lunch`);
     });
@@ -1338,7 +1403,10 @@ describe("POST /recipes/:id/plan", () => {
             date: todayUtc(),
             slot: "snack",
         });
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(page.html).toContain(`Planned · ${planDayLabel(far)} · dinner`);
         expect(page.html).not.toContain(`${planDayLabel(todayUtc())} · snack`);
     });
@@ -1440,7 +1508,7 @@ describe("POST /recipes/:id/plan", () => {
             servings: 2,
         });
         // The list shows that one entry, not a second or a sum.
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(
             page.html.match(/<button[^>]*class="fd-mini-card/g),
         ).toHaveLength(1);
@@ -1454,7 +1522,10 @@ describe("POST /recipes/:id/plan", () => {
         expect(again.headers.get("location")).toBe(`/recipes/${db.recipeId}`);
         expect(toastOf(again)).toBeNull();
         expect(await planned()).toHaveLength(1);
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(page.html).toContain(`Planned · ${planDayLabel(day)} · dinner`);
     });
 
@@ -2282,7 +2353,9 @@ describe("POST /recipes/:id/ingredients/:foodId/add-to-grocery", () => {
         expect(again.status).toBe(303);
         expect(toastOf(again)).toBeNull();
         expect(await db.groceryStore.listLines(HH)).toHaveLength(1);
-        const html = (await renderRecipeDetailRoute(ALICE, db.recipeId)).html;
+        const html = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), db.recipeId)
+        ).html;
         expect(html).toContain("On the list");
         expect(html).not.toContain(
             `/recipes/${db.recipeId}/ingredients/${db.flourId}/add-to-grocery`,
@@ -2291,7 +2364,9 @@ describe("POST /recipes/:id/ingredients/:foodId/add-to-grocery", () => {
 
     test("the page's ingredient menu posts exactly this route", async () => {
         await createGroceryStore(db.settingsStore, HH, "Market");
-        const html = (await renderRecipeDetailRoute(ALICE, db.recipeId)).html;
+        const html = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), db.recipeId)
+        ).html;
         expect(html).toContain(
             `action="/recipes/${db.recipeId}/ingredients/${db.flourId}/add-to-grocery"`,
         );
@@ -2483,7 +2558,7 @@ describe("This week on the pages", () => {
             slot: "dinner",
             servings: 2,
         });
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(page.html).toContain("fd-plan-planned");
         // One card per planned day; the days with nothing planned draw none.
         expect(
@@ -2507,7 +2582,7 @@ describe("This week on the pages", () => {
             repeat: "weekdays",
             createdBy: ALICE,
         });
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         const strip = page.html.match(
             /<div class="fd-plan-planned__scroll">[\s\S]*?<\/section>/,
         )![0];
@@ -2538,7 +2613,7 @@ describe("This week on the pages", () => {
             slot: "dinner",
             servings: 2,
         });
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(page.html).toContain("Pancakes");
         // Kiritimati is a day ahead of UTC for most of every day: its today
         // is the first day of the week, so the planned card is there.
@@ -2556,14 +2631,14 @@ describe("This week on the pages", () => {
             slot: "dinner",
             servings: 2,
         });
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(page.html).not.toContain("fd-plan-edit-");
         expect(page.html).not.toContain("Planned this week");
         expect(await planned()).toHaveLength(1);
     });
 
     test("an empty week shows no planned section and no missing link", async () => {
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(page.html).not.toContain("Planned this week");
         expect(page.html).not.toContain("fd-plan-missing-sheet");
     });
@@ -2576,7 +2651,7 @@ describe("This week on the pages", () => {
             slot: "dinner",
             servings: 20,
         });
-        const page = await renderRecipesListPage(ALICE, {});
+        const page = await renderRecipesListPage(signedInContext(ALICE), {});
         expect(page.html).toContain("1 ingredient missing");
         expect(page.html).toContain('action="/recipes/plan/add-missing"');
         expect(page.html).toContain("Flour");
@@ -2584,25 +2659,36 @@ describe("This week on the pages", () => {
 
     test("?plan_date sends each card's Plan to that day", async () => {
         const day = addPlanDays(todayUtc(), 3);
-        const page = await renderRecipesListPage(ALICE, { planDate: day });
+        const page = await renderRecipesListPage(signedInContext(ALICE), {
+            planDate: day,
+        });
         expect(page.html).toContain("Pick one for");
         expect(page.html).toContain(
             `href="/recipes/${db.recipeId}?plan=1&amp;date=${day}"`,
         );
-        const junk = await renderRecipesListPage(ALICE, { planDate: "nope" });
+        const junk = await renderRecipesListPage(signedInContext(ALICE), {
+            planDate: "nope",
+        });
         expect(junk.html).not.toContain("Pick one for");
     });
 
     test("the recipe page offers Add to plan, open on ?plan=1 with the day", async () => {
-        const closed = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const closed = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(closed.html).toContain('id="fd-recipe-plan-sheet"');
         expect(closed.html).not.toMatch(
             /fd-recipe-plan-sheet"[^>]*data-sheet-open-on-load/,
         );
         const day = addPlanDays(todayUtc(), 4);
-        const open = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            plan: { open: true, date: day },
-        });
+        const open = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                plan: { open: true, date: day },
+            },
+        );
         expect(open.html).toMatch(
             /<dialog[^>]*id="fd-recipe-plan-sheet"[^>]*data-sheet-open-on-load/,
         );
@@ -3211,7 +3297,10 @@ describe("recipe versions on the recipe page", () => {
 
     test("the page shows the viewer's own version, and the pull-down lists the household", async () => {
         await giveVersion(ALICE, 60);
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId);
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+        );
         expect(page.html).toContain("Per serving · Alice · 1 change from base");
         expect(page.html).toContain("Yours · base 100 g");
         expect(page.html).toContain(">60 g</span>");
@@ -3232,28 +3321,43 @@ describe("recipe versions on the recipe page", () => {
 
     test("another person's version and the base are one address away", async () => {
         await giveVersion(BOB, 40);
-        const bob = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: BOB,
-        });
+        const bob = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: BOB,
+            },
+        );
         expect(bob.html).toContain("Per serving · Bob · 1 change from base");
         expect(bob.html).toMatch(/Bob(?:&#0?39;|&#x27;|')s · base 100 g/);
         expect(bob.html).toContain(">40 g</span>");
-        const base = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: "base",
-        });
+        const base = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: "base",
+            },
+        );
         expect(base.html).toContain("Per serving · Base");
         expect(base.html).not.toContain("from base");
         expect(base.html).toContain(">100 g</span>");
         // An address that names nobody in the household shows the viewer's own.
-        const stranger = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: "33333333-3333-4333-8333-333333333333",
-        });
+        const stranger = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: "33333333-3333-4333-8333-333333333333",
+            },
+        );
         expect(stranger.html).toContain("Per serving · Alice");
     });
 
     test("only the owner and admins are offered Compare versions", async () => {
         db.bobRole = "member";
-        const member = await renderRecipeDetailRoute(BOB, db.recipeId);
+        const member = await renderRecipeDetailRoute(
+            signedInContext(BOB),
+            db.recipeId,
+        );
         // The viewer comes right after Base.
         expect(labelsOf(pullDown(member.html))).toEqual([
             "Base",
@@ -3264,15 +3368,22 @@ describe("recipe versions on the recipe page", () => {
         expect(member.html).not.toContain("versions/align");
         expect(member.html).not.toContain("versions/reset");
         db.bobRole = "admin";
-        const admin = await renderRecipeDetailRoute(BOB, db.recipeId);
+        const admin = await renderRecipeDetailRoute(
+            signedInContext(BOB),
+            db.recipeId,
+        );
         expect(labelsOf(pullDown(admin.html))).toContain("Compare versions");
     });
 
     test("the cook follows the version shown: its amounts come off the kitchen and its portion is logged", async () => {
         await giveVersion(BOB, 40);
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: BOB,
-        });
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: BOB,
+            },
+        );
         expect(page.html).toContain(
             `data-fd-cook-preview-url="/recipes/${db.recipeId}/cook/preview/${BOB}"`,
         );
@@ -3294,9 +3405,13 @@ describe("recipe versions on the recipe page", () => {
     test("cooking Bob's version as Alice logs her portion from her own version", async () => {
         await giveVersion(BOB, 40);
         await giveVersion(ALICE, 60);
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: BOB,
-        });
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: BOB,
+            },
+        );
         const body = cookSheetBody(page.html);
         body.set("servings", "4");
         expect((await postConfirm(body)).status).toBe(303);
@@ -3312,9 +3427,13 @@ describe("recipe versions on the recipe page", () => {
         await giveVersion(BOB, 40);
         const bob = cookSheetBody(
             (
-                await renderRecipeDetailRoute(ALICE, db.recipeId, {
-                    member: BOB,
-                })
+                await renderRecipeDetailRoute(
+                    signedInContext(ALICE),
+                    db.recipeId,
+                    {
+                        member: BOB,
+                    },
+                )
             ).html,
         );
         bob.set("servings", "2");
@@ -3325,9 +3444,13 @@ describe("recipe versions on the recipe page", () => {
         );
         const base = cookSheetBody(
             (
-                await renderRecipeDetailRoute(ALICE, db.recipeId, {
-                    member: "base",
-                })
+                await renderRecipeDetailRoute(
+                    signedInContext(ALICE),
+                    db.recipeId,
+                    {
+                        member: "base",
+                    },
+                )
             ).html,
         );
         base.set("servings", "2");
@@ -3340,9 +3463,13 @@ describe("recipe versions on the recipe page", () => {
 
     test("a cook of the base that fails shows the base again, and a resubmit cooks the base", async () => {
         await giveVersion(ALICE, 60);
-        const base = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: "base",
-        });
+        const base = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: "base",
+            },
+        );
         const body = cookSheetBody(base.html);
         body.set("servings", "0");
         const failed = await postConfirm(body);
@@ -3359,18 +3486,26 @@ describe("recipe versions on the recipe page", () => {
 
     test("the base is cooked when the base is shown, or when the version names nobody in the household", async () => {
         await giveVersion(BOB, 40);
-        const base = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: "base",
-        });
+        const base = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: "base",
+            },
+        );
         const baseBody = cookSheetBody(base.html);
         expect(baseBody.has("version")).toBe(false);
         baseBody.set("servings", "4");
         expect((await postConfirm(baseBody)).status).toBe(303);
         expect(await flourLeft()).toBe(300);
         // A forged version is not a version.
-        const page = await renderRecipeDetailRoute(ALICE, db.recipeId, {
-            member: "base",
-        });
+        const page = await renderRecipeDetailRoute(
+            signedInContext(ALICE),
+            db.recipeId,
+            {
+                member: "base",
+            },
+        );
         const forged = cookSheetBody(page.html);
         forged.set("servings", "4");
         forged.set("version", "33333333-3333-4333-8333-333333333333");
@@ -3766,7 +3901,8 @@ describe("drafts in the app", () => {
     test("a draft's page shows what is left and Save, and no Cook, Plan or Share", async () => {
         setFlagsForTests(createMemoryFlags({ "mcp-share-links": true }));
         const id = await draftOf();
-        const html = (await renderRecipeDetailRoute(ALICE, id)).html;
+        const html = (await renderRecipeDetailRoute(signedInContext(ALICE), id))
+            .html;
         expect(html).toContain('id="fd-recipe-draft"');
         expect(html).toContain(`action="/recipes/${id}/save"`);
         expect(html).toContain("Add the steps.");
@@ -3779,7 +3915,9 @@ describe("drafts in the app", () => {
         expect(html).not.toContain(">Plan<");
         expect(html.toLowerCase()).not.toContain("unverified");
         // A saved recipe's page has no Save and no draft bar.
-        const saved = (await renderRecipeDetailRoute(ALICE, db.recipeId)).html;
+        const saved = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), db.recipeId)
+        ).html;
         expect(saved).not.toContain("/save");
         expect(saved).not.toContain("fd-recipe-draft");
         expect(saved).toContain(">Cook<");
@@ -3821,7 +3959,9 @@ describe("drafts in the app", () => {
             importedAt: "2026-09-01T12:00:00.000Z",
             expiresAt: "2026-12-01T12:00:00.000Z",
         });
-        const html = (await renderRecipeDetailRoute(ALICE, old)).html;
+        const html = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), old)
+        ).html;
         expect(html).toContain('id="fd-recipe-draft-bar"');
         expect(html).toContain(`action="/recipes/${old}/save"`);
         expect(html).toContain("deleted on Tue 1 Dec");
@@ -3837,7 +3977,9 @@ describe("drafts in the app", () => {
             "verified",
         );
         // After Save the page is a saved recipe's: no draft bar, Cook is back.
-        const saved = (await renderRecipeDetailRoute(ALICE, old)).html;
+        const saved = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), old)
+        ).html;
         expect(saved).not.toContain("fd-recipe-draft");
         expect(saved).toContain(">Cook<");
     });
@@ -3893,7 +4035,8 @@ describe("drafts in the app", () => {
     test("the list shows a member their own drafts with their expiry, apart from the recipes", async () => {
         const mine = await draftOf({ name: "Bob draft", creatorId: BOB });
         await draftOf({ name: "Alice draft" });
-        const html = (await renderRecipesListPage(BOB, {})).html;
+        const html = (await renderRecipesListPage(signedInContext(BOB), {}))
+            .html;
         expect(html).toContain('id="fd-recipes-drafts"');
         expect(html).toContain(`href="/recipes/${mine}"`);
         expect(html).toContain("deleted Tue 1 Dec unless saved");
@@ -3903,15 +4046,17 @@ describe("drafts in the app", () => {
         expect(all).not.toContain("Bob draft");
         expect(html).toContain("1 saved");
         // A search never finds a draft either.
-        const searched = (await renderRecipesListPage(BOB, { q: "draft" }))
-            .html;
+        const searched = (
+            await renderRecipesListPage(signedInContext(BOB), { q: "draft" })
+        ).html;
         expect(searched).not.toContain('class="fd-recipe-card');
     });
 
     test("the owner's list shows every household draft, so one another member imported can be reached", async () => {
         const theirs = await draftOf({ name: "Bob draft", creatorId: BOB });
         const mine = await draftOf({ name: "Alice draft" });
-        const html = (await renderRecipesListPage(ALICE, {})).html;
+        const html = (await renderRecipesListPage(signedInContext(ALICE), {}))
+            .html;
         const drafts = html.slice(
             html.indexOf('id="fd-recipes-drafts"'),
             html.indexOf("fd-recipes-all-heading"),
@@ -3919,7 +4064,9 @@ describe("drafts in the app", () => {
         expect(drafts).toContain(`href="/recipes/${theirs}"`);
         expect(drafts).toContain(`href="/recipes/${mine}"`);
         // The owner may discard it from its page.
-        const page = (await renderRecipeDetailRoute(ALICE, theirs)).html;
+        const page = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), theirs)
+        ).html;
         expect(page).toContain(`action="/recipes/${theirs}/discard"`);
     });
 
@@ -3934,10 +4081,14 @@ describe("drafts in the app", () => {
         process.env[PARITY_NOW_ENV] = "2026-11-20T15:00:00.000Z";
         try {
             const id = await draftOf({ expiresAt: "2026-12-01T02:00:00.000Z" });
-            const page = (await renderRecipeDetailRoute(ALICE, id)).html;
+            const page = (
+                await renderRecipeDetailRoute(signedInContext(ALICE), id)
+            ).html;
             expect(page).toContain("deleted on Mon 30 Nov");
             expect(page).not.toContain("2026-12-01");
-            const list = (await renderRecipesListPage(ALICE, {})).html;
+            const list = (
+                await renderRecipesListPage(signedInContext(ALICE), {})
+            ).html;
             expect(list).toContain("deleted Mon 30 Nov unless saved");
         } finally {
             if (was === undefined) delete process.env[PARITY_NOW_ENV];
@@ -3947,10 +4098,12 @@ describe("drafts in the app", () => {
 
     test("with only drafts, the list does not say there are no recipes", async () => {
         await db.recipesStore.deleteRecipe(HH, db.recipeId);
-        const none = (await renderRecipesListPage(ALICE, {})).html;
+        const none = (await renderRecipesListPage(signedInContext(ALICE), {}))
+            .html;
         expect(none).toContain("No recipes yet");
         await draftOf({ name: "Alice draft" });
-        const html = (await renderRecipesListPage(ALICE, {})).html;
+        const html = (await renderRecipesListPage(signedInContext(ALICE), {}))
+            .html;
         expect(html).toContain('id="fd-recipes-drafts"');
         expect(html).toContain("0 saved");
         expect(html).not.toContain("No recipes yet");
@@ -3958,9 +4111,12 @@ describe("drafts in the app", () => {
 
     test("a draft has no favourite star, and starring one is refused", async () => {
         const id = await draftOf();
-        const html = (await renderRecipeDetailRoute(ALICE, id)).html;
+        const html = (await renderRecipeDetailRoute(signedInContext(ALICE), id))
+            .html;
         expect(html).not.toContain("favourites");
-        const saved = (await renderRecipeDetailRoute(ALICE, db.recipeId)).html;
+        const saved = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), db.recipeId)
+        ).html;
         expect(saved).toContain("favourites");
         const res = await postFavourite(
             new URLSearchParams({ on: "1", back: "recipe" }),
@@ -3986,11 +4142,14 @@ describe("drafts in the app", () => {
 
     test("a draft's page offers Discard draft, which deletes it and goes back to Recipes", async () => {
         const id = await draftOf();
-        const html = (await renderRecipeDetailRoute(ALICE, id)).html;
+        const html = (await renderRecipeDetailRoute(signedInContext(ALICE), id))
+            .html;
         expect(html).toContain("Discard draft");
         expect(html).toContain(`action="/recipes/${id}/discard"`);
         expect(html).not.toContain(`action="/recipes/${id}/delete"`);
-        const saved = (await renderRecipeDetailRoute(ALICE, db.recipeId)).html;
+        const saved = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), db.recipeId)
+        ).html;
         expect(saved).not.toContain("Discard draft");
         const res = await postDiscard(id);
         expect(res.status).toBe(303);
@@ -4003,7 +4162,9 @@ describe("drafts in the app", () => {
 
     test("Discard from a stale page keeps a draft saved since, and says so in place", async () => {
         const id = await draftOf({ steps: "1. Simmer" });
-        const stale = (await renderRecipeDetailRoute(ALICE, id)).html;
+        const stale = (
+            await renderRecipeDetailRoute(signedInContext(ALICE), id)
+        ).html;
         expect(stale).toContain(`action="/recipes/${id}/discard"`);
         // Someone saves it while the page is open.
         expect((await postSave(id, BOB)).status).toBe(303);
@@ -4018,7 +4179,8 @@ describe("drafts in the app", () => {
 
     test("only the importer or the owner sees and may use Discard draft", async () => {
         const id = await draftOf();
-        const asBob = (await renderRecipeDetailRoute(BOB, id)).html;
+        const asBob = (await renderRecipeDetailRoute(signedInContext(BOB), id))
+            .html;
         expect(asBob).toContain(`action="/recipes/${id}/save"`);
         expect(asBob).not.toContain("Discard draft");
         expect(asBob).not.toContain(`/recipes/${id}/discard`);
@@ -4026,7 +4188,8 @@ describe("drafts in the app", () => {
         expect(refused.status).toBe(403);
         expect(await db.recipesStore.getRecipe(HH, id)).not.toBeNull();
         const bobs = await draftOf({ name: "Bob stew", creatorId: BOB });
-        const own = (await renderRecipeDetailRoute(BOB, bobs)).html;
+        const own = (await renderRecipeDetailRoute(signedInContext(BOB), bobs))
+            .html;
         expect(own).toContain(`action="/recipes/${bobs}/discard"`);
         expect((await postDiscard(bobs, BOB)).status).toBe(303);
         expect(await db.recipesStore.getRecipe(HH, bobs)).toBeNull();

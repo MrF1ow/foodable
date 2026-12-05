@@ -13,10 +13,11 @@
 // object cannot be loaded, and a deploy where the pages are not switched on.
 // A visitor cannot tell them apart, so they cannot probe which tokens exist.
 //
-// Whether a link opens is the api's word (Q16, Q17, I7): its share view holds
-// the per-IP budget, the token's life and `mcp-share-links` as Settings › Flags
-// set it, the one flag value the agent's sharing tools also follow. The web asks
-// it first, with the visitor's address and no cookie, then renders the page.
+// The api answers for the link (Q16, Q17, I7, F154): its share view holds the
+// per-IP budget, the token's life, `mcp-share-links` as Settings › Flags set it
+// (the one flag value the agent's sharing tools also follow) and the object,
+// read as the link's household. The web asks it with the visitor's address and
+// no cookie, and only renders what it answers.
 //
 // Not exempted anywhere, by where it is mounted (src/index.ts): it comes
 // before the flash-toast and legacy-redirect middleware, so neither touches
@@ -24,25 +25,12 @@
 // onto anyway. There is no CSRF layer to exempt (the page is GET only, with no
 // form), and the Turbo login reload meta only lives on the login template.
 
-import { now as clockNow } from "../../domain/clock.js";
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
-import { withActor } from "../../db/actor.js";
-import { liveGroceryStore } from "../../db/grocery.js";
-import { liveFoodsStore } from "../../db/foods.js";
-import { liveRecipesStore } from "../../db/recipes.js";
-import { liveSettingsStore } from "../../db/settings.js";
-import { liveShareLinkStore } from "../../db/share-links.js";
-import {
-    resolveShareToken,
-    type ShareLink,
-    type ShareLinkStore,
-    type ShareView,
-} from "../../domain/sharing.js";
-import type { ShareDocument } from "../../domain/sharing-document.js";
+import type { ApiSchemas } from "@foodable/contract";
+import type { ShareView } from "../../domain/sharing.js";
 import { renderShareViewPage } from "../pages/share-view.js";
 import { anonymousApi, ApiCallError } from "../api.js";
-import { loadShareDocument, loadShareView } from "./share-links-load.js";
 
 /** One body for every refusal, so a caller cannot tell the causes apart. */
 export const SHARE_NOT_FOUND_BODY = "Not found";
@@ -61,31 +49,77 @@ const SHARE_HEADERS = {
         "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 } as const;
 
-/** The api's answer for a token: it opens, it is the one 404, or the visitor is over budget. */
-export type ShareAdmission =
-    | { open: true }
+/** The api's answer for a token: what it shows, the one 404, or the visitor is over budget. */
+export type ShareRead =
+    | { open: true; view: ShareView }
+    | { open: true; document: unknown }
     | { open: false }
     | { open: false; retryAfterSeconds: number };
 
+/** The api's share view as the page lays it out. */
+export function shareViewOf(
+    wire: ApiSchemas["ShareViewOut"],
+): ShareView | null {
+    if (wire.kind === "recipe") {
+        const recipe = wire.recipe;
+        if (!recipe) return null;
+        return {
+            kind: "recipe",
+            recipe: {
+                name: recipe.name,
+                portions: recipe.portions,
+                instructions: recipe.instructions ?? null,
+                tags: recipe.tags,
+                ingredients: recipe.ingredients.map((i) => ({
+                    name: i.name,
+                    amount: i.amount ?? null,
+                    unit: i.unit ?? null,
+                    note: i.note ?? null,
+                })),
+            },
+        };
+    }
+    const list = wire.list;
+    if (!list) return null;
+    return {
+        kind: "grocery_list",
+        list: {
+            stores: list.stores.map((store) => ({
+                name: store.name,
+                lines: store.lines.map((line) => ({
+                    name: line.name,
+                    amount: line.amount,
+                    unit: line.unit,
+                    checked: line.checked,
+                })),
+            })),
+        },
+    };
+}
+
 /**
- * Asks the api's share view whether `token` opens (`.../document` for the
+ * Asks the api's share view what `token` shows (`.../document` for the
  * portable recipe). No cookie goes: a visitor has no identity. A 5xx or an api
  * that does not answer is the app's error page (web/api-failure.ts).
  */
-export async function apiShareAdmission(
+export async function apiShareRead(
     c: Context,
     token: string,
     document: boolean,
-): Promise<ShareAdmission> {
+): Promise<ShareRead> {
     const api = anonymousApi(c);
-    const { response } = document
+    const { data, response } = document
         ? await api.GET("/api/v1/recipes/share-views/{token}/document", {
               params: { path: { token } },
           })
         : await api.GET("/api/v1/recipes/share-views/{token}", {
               params: { path: { token } },
           });
-    if (response.ok) return { open: true };
+    if (response.ok) {
+        if (document) return { open: true, document: data };
+        const view = shareViewOf(data as ApiSchemas["ShareViewOut"]);
+        return view ? { open: true, view } : { open: false };
+    }
     if (response.status === 429) {
         const after = Number(response.headers.get("retry-after"));
         return {
@@ -98,57 +132,9 @@ export async function apiShareAdmission(
 }
 
 export type ShareLinksDeps = {
-    links: ShareLinkStore;
-    /** The view for a live link, or null when its object cannot be loaded. */
-    load(link: ShareLink): Promise<ShareView | null>;
-    /**
-     * The portable recipe document for a live recipe link (`/s/:token.json`),
-     * or null when there is none: a grocery-list link, a recipe that cannot
-     * be loaded, or one outside the document's bounds.
-     */
-    loadDocument(link: ShareLink): Promise<ShareDocument | null>;
-    /** The api's budget, token and flag check (`apiShareAdmission`). */
-    admit(
-        c: Context,
-        token: string,
-        document: boolean,
-    ): Promise<ShareAdmission>;
-    now(): Date;
+    /** What a token shows (`apiShareRead`). */
+    read(c: Context, token: string, document: boolean): Promise<ShareRead>;
 };
-
-/**
- * The shared object is read as the link's household, not as the system: row
- * level security then confines every read to that household, whatever the
- * link's `targetId` says.
- */
-function liveLoad(link: ShareLink): Promise<ShareView | null> {
-    return withActor({ kind: "household", householdId: link.householdId }, () =>
-        loadShareView(link, {
-            recipes: liveRecipesStore(),
-            grocery: liveGroceryStore(),
-            settings: liveSettingsStore(),
-        }),
-    );
-}
-
-function liveLoadDocument(link: ShareLink): Promise<ShareDocument | null> {
-    return withActor({ kind: "household", householdId: link.householdId }, () =>
-        loadShareDocument(link, {
-            recipes: liveRecipesStore(),
-            foods: liveFoodsStore(),
-        }),
-    );
-}
-
-function liveDeps(): ShareLinksDeps {
-    return {
-        links: liveShareLinkStore(),
-        load: liveLoad,
-        loadDocument: liveLoadDocument,
-        admit: apiShareAdmission,
-        now: () => clockNow(),
-    };
-}
 
 const DOCUMENT_SUFFIX = ".json";
 
@@ -168,11 +154,7 @@ const shareHeaders: MiddlewareHandler = async (c, next) => {
 export function createShareLinksRoutes(
     overrides: Partial<ShareLinksDeps> = {},
 ): Hono {
-    // The live stores are taken per request, not once at import: the route
-    // table is built when src/index.ts is first imported, and a store fixed
-    // then is whatever that moment's module answered (in a test process, a
-    // mock another file installed and has since put back).
-    const depsNow = (): ShareLinksDeps => ({ ...liveDeps(), ...overrides });
+    const deps: ShareLinksDeps = { read: apiShareRead, ...overrides };
     const router = new Hono();
 
     router.use("/s", shareHeaders);
@@ -184,34 +166,28 @@ export function createShareLinksRoutes(
     // exactly ".json": `<token>.JSON`, `<token>.json.json` and the like leave
     // a non-token that resolves to nothing, the same 404 as any other.
     router.get("/s/:file", async (c) => {
-        const deps = depsNow();
         const file = c.req.param("file");
         const wantsDocument = file.endsWith(DOCUMENT_SUFFIX);
         const token = wantsDocument
             ? file.slice(0, -DOCUMENT_SUFFIX.length)
             : file;
-        const admission = await deps.admit(c, token, wantsDocument);
-        if ("retryAfterSeconds" in admission) {
-            c.header("Retry-After", String(admission.retryAfterSeconds));
+        // `/s/.json` names no token: there is no share view to ask.
+        if (token === "") return notFound(c);
+        const read = await deps.read(c, token, wantsDocument);
+        if ("retryAfterSeconds" in read) {
+            c.header("Retry-After", String(read.retryAfterSeconds));
             return c.text("Too many requests", 429);
         }
-        if (!admission.open) return notFound(c);
-        const link = await resolveShareToken(deps.links, token, deps.now());
-        if (!link) return notFound(c);
-        if (wantsDocument) {
-            // Recipes only: a grocery-list link has no document.
-            if (link.kind !== "recipe") return notFound(c);
-            const doc = await deps.loadDocument(link);
-            if (!doc) return notFound(c);
-            // No credentials are involved and the token is a bearer secret,
-            // so the global CORS policy is harmless here.
-            return c.body(JSON.stringify(doc), 200, {
+        if (!read.open) return notFound(c);
+        if ("document" in read) {
+            // Recipes only (the api's 404 for a grocery-list link). No
+            // credentials are involved and the token is a bearer secret, so
+            // the global CORS policy is harmless here.
+            return c.body(JSON.stringify(read.document), 200, {
                 "Content-Type": "application/json; charset=utf-8",
             });
         }
-        const view = await deps.load(link);
-        if (!view) return notFound(c);
-        return c.html(renderShareViewPage(view));
+        return c.html(renderShareViewPage(read.view));
     });
 
     // Anything else under /s (no token, a path past the token, a POST) is the

@@ -5357,20 +5357,30 @@ class RecipeDetail(BaseModel):
 
 
 class IngredientCreate(BaseModel):
-    """A catalog ``food_id``, or a ``name`` resolved to a catalog food."""
+    """A catalog ``food_id``, or a ``name`` resolved to a catalog food. A name that
+    looks like a food already there is a 409 with ``similar`` unless ``new_food``;
+    ``remember_alias`` keeps the name typed as an alias of the food picked."""
 
     food_id: UUID | None = None
     name: str | None = None
     amount: float | None = None
     unit: str | None = None
     note: str | None = None
+    new_food: bool = False
+    remember_alias: str | None = None
 
 
 class IngredientUpdate(BaseModel):
+    """Only the fields sent change. The food is ``food_id``, or ``food_name`` asked
+    about like an add (``new_food``, ``remember_alias``)."""
+
     amount: float | None = None
     unit: str | None = None
     note: str | None = None
     food_id: UUID | None = None
+    food_name: str | None = None
+    new_food: bool = False
+    remember_alias: str | None = None
 
 
 class RecipeSaved(BaseModel):
@@ -5419,12 +5429,16 @@ class VariantCleared(BaseModel):
 class CookCreate(BaseModel):
     """The web's cook sheet: ``total_portions`` (up to 999), whose version
     (``version``: a member of the household, else the base) and ``submit_key``,
-    one submit of the sheet, so a repeat takes nothing."""
+    one submit of the sheet, so a repeat takes nothing. With ``log_serving`` one
+    portion is logged to the viewer under ``meal_type`` (else the slot of the
+    viewer's clock), in the same transaction as the cook."""
 
     total_portions: float
     deduct_stock: bool = True
     version: UUID | None = None
     submit_key: str | None = None
+    log_serving: bool = False
+    meal_type: str | None = None
 
 
 class CookShortfallOut(BaseModel):
@@ -5449,11 +5463,14 @@ class CookOut(BaseModel):
 
 
 class PlanCreate(BaseModel):
+    """``slot`` and ``repeat`` are checked by the plan rules, so a bad one reads as
+    the web's words ("A repeat must be one of once, weekly, …")."""
+
     recipe_id: UUID
     date: str
-    slot: Slot
+    slot: str
     servings: float | None = None
-    repeat: Repeat | None = None
+    repeat: str | None = None
     days: list[float] | None = None
     member_ids: list[UUID] = Field(default_factory=list[UUID])
 
@@ -5470,8 +5487,14 @@ class PlanOut(BaseModel):
 
 
 class PlanCreated(BaseModel):
+    """``planned_servings``: the plan's own servings as stored; ``asked_servings``:
+    what this request would have planned (its servings, or the named people's
+    portions). An ``already_planned`` answer with the two equal is a repeat."""
+
     plan: PlanOut
     already_planned: bool
+    planned_servings: float
+    asked_servings: float
 
 
 class ShareLinkCreate(BaseModel):
@@ -5513,11 +5536,11 @@ class GroceryLineAdded(BaseModel):
 class PlanUpdate(BaseModel):
     """Only the fields sent change. ``days`` goes with ``repeat`` ``days``."""
 
-    recipe_id: UUID | None = None
+    recipe_id: str | None = None
     date: str | None = None
-    slot: Slot | None = None
+    slot: str | None = None
     servings: float | None = None
-    repeat: Repeat | None = None
+    repeat: str | None = None
     days: list[float] | None = None
 
 
@@ -5568,6 +5591,9 @@ class PlanMissingSkippedLine(BaseModel):
 
 
 class PlanMissingAdded(BaseModel):
+    """``missing``: how many lines the week was missing before any was added."""
+
+    missing: int
     added: list[PlanMissingAddedLine]
     on_list: list[PlanMissingListedLine]
     unknown: list[PlanMissingUnknownLine]
@@ -5586,6 +5612,9 @@ class ImportFromUrl(BaseModel):
     credit: str | None = None
     text_origin: TextOrigin = "pasted"
     retry: bool = False
+    # What the paused reader's check reads when it is not ``text`` (the web's
+    # caption beside a website link, which the import itself does not read).
+    paused_text: str | None = None
 
 
 class ImportFromText(BaseModel):
@@ -5818,3 +5847,180 @@ class ShareViewOut(BaseModel):
     kind: Literal["recipe", "grocery_list"]
     recipe: SharedRecipeOut | None = None
     list: SharedGroceryListOut | None = None
+
+
+# ---- the rows the web's recipe pages lay out (``/api/v1/views/recipe-pages``)
+
+
+class RecipeRow(BaseModel):
+    """A recipe row as stored, every column the pages read."""
+
+    id: str
+    household_id: str
+    creator_id: str
+    name: str
+    yield_portions: float
+    instructions: str | None
+    source_url: str | None
+    tags: list[str]
+    notes: str | None
+    prep_minutes: float | None
+    cook_minutes: float | None
+    verification: Verification
+    draft_expires_at: str | None
+    updated_at: str | None
+
+
+class IngredientRow(BaseModel):
+    id: str
+    household_id: str
+    recipe_id: str
+    display_name: str
+    quantity: QuantityOut | None
+    food_id: str | None
+    sort_order: int
+    note: str | None
+
+
+class OverrideRow(BaseModel):
+    """One line of a member's version of a recipe."""
+
+    id: str
+    household_id: str
+    recipe_id: str
+    user_id: str
+    ingredient_id: str | None
+    action: VariantAction
+    amount: float | None
+    unit: str | None
+    food_id: str | None
+    display_name: str | None
+    created_at: str
+    updated_at: str
+
+
+class PortionRow(BaseModel):
+    recipe_id: str
+    household_id: str
+    user_id: str
+    portion_count: float
+
+
+class ImportProblemRow(BaseModel):
+    code: str
+    message: str
+    ingredient_id: str | None
+    line: str | None
+
+
+class ImportRow(BaseModel):
+    """What an import kept: its source, the lines it could not read, the problems
+    its check found and the mention warnings dismissed."""
+
+    recipe_id: str
+    household_id: str
+    source_kind: str
+    source_url: str | None
+    source_text: str | None
+    source_text_origin: str | None
+    transcript: str | None
+    credit: str | None
+    unresolved_lines: list[str]
+    problems: list[ImportProblemRow]
+    dismissed_mentions: list[str]
+    imported_at: str
+
+
+class RecipeRows(BaseModel):
+    """The household's recipes (saved and drafts) and their ingredients, or one
+    recipe's rows (``recipe_id``) with its versions, portions and import too. The
+    viewer's favourites either way."""
+
+    recipes: list[RecipeRow]
+    ingredients: list[IngredientRow]
+    overrides: list[OverrideRow]
+    portions: list[PortionRow]
+    imports: list[ImportRow]
+    favourite_ids: list[str]
+
+
+class PlanRow(BaseModel):
+    """A plan entry: a stored one-off, or one day of a repeat (``rule_id``, its id
+    ``rule:<rule>:<day>``)."""
+
+    id: str
+    household_id: str
+    recipe_id: str
+    date: str
+    slot: Slot
+    servings: float
+    member_ids: list[str]
+    created_by: str | None
+    created_at: str
+    rule_id: str | None
+
+
+class PlanRuleRow(BaseModel):
+    id: str
+    household_id: str
+    recipe_id: str
+    slot: Slot
+    servings: float
+    starts_on: str
+    repeat: Repeat
+    days: list[int]
+    ends_on: str | None
+    skipped_on: list[str]
+    member_ids: list[str]
+    created_by: str | None
+    created_at: str
+
+
+class PlanRows(BaseModel):
+    """The plan entries from ``date_from`` to ``date_to``, the repeats they are days
+    of, and what a plan naming people is totalled from (those recipes' versions and
+    the named people's portions). ``today`` and ``timezone`` are the household's."""
+
+    today: str
+    timezone: str
+    plans: list[PlanRow]
+    rules: list[PlanRuleRow]
+    overrides: list[OverrideRow]
+    portions: list[PortionRow]
+
+
+class FavouriteSet(BaseModel):
+    on: bool
+
+
+class MentionKey(BaseModel):
+    """A mention warning, by the key its card posted."""
+
+    key: str
+
+
+class UnresolvedLineResolve(BaseModel):
+    """An unreadable import line made an ingredient: a catalog ``food_id``, or a
+    ``name`` asked about like an add."""
+
+    line: str
+    food_id: UUID | None = None
+    name: str | None = None
+    amount: float | None = None
+    unit: str | None = None
+    new_food: bool = False
+    remember_alias: str | None = None
+
+
+class UnresolvedLineDrop(BaseModel):
+    line: str
+
+
+class FetchRefusalList(BaseModel):
+    """The hosts still refusing recipe links, newest first."""
+
+    hosts: list[str]
+
+
+class FetchRefusalsCleared(BaseModel):
+    cleared: int

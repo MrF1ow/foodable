@@ -1,7 +1,7 @@
 /**
  * Select several rows, act once. Saved foods & recipes is the one list with a
  * select mode: its POST takes the ticked rows as `food_ids[]` and
- * `recipe_ids[]` and runs them as one transaction (`src/db/bulk.ts`). The
+ * `recipe_ids[]` and the api runs them as one transaction. The
  * Kitchen tabs have none (their bulk routes are gone).
  *
  * Success is a 303 back to the list, with no toast: the list shows what
@@ -12,19 +12,11 @@
  * list comes back with the search it was on (`q` from `return_to`).
  */
 import { Hono } from "hono";
-import {
-    BulkSelectionError,
-    parseBulkIds,
-    type BulkResult,
-} from "../../domain/bulk.js";
-import { FoodsInputError } from "../../domain/foods.js";
-import { can } from "../../domain/permissions.js";
-import { RecipeForbiddenError } from "../../domain/recipes.js";
-import { bulkDeleteSavedItems } from "../../db/bulk.js";
+import { BulkSelectionError, parseBulkIds } from "../../domain/bulk.js";
 import { ApiCallError, unwrap, webApi } from "../api.js";
 import { formText } from "../form.js";
 import { renderSettingsSavedV2Route } from "../loaders.js";
-import { requireMember, siteMember } from "../middleware.js";
+import { requireMember } from "../middleware.js";
 import { safeReturnPath } from "../usual-products-path.js";
 
 export const bulkRoutes = new Hono();
@@ -44,13 +36,7 @@ function refusal(err: unknown): string {
     ) {
         return err.detail;
     }
-    if (
-        err instanceof BulkSelectionError ||
-        err instanceof FoodsInputError ||
-        err instanceof RecipeForbiddenError
-    ) {
-        return err.message;
-    }
+    if (err instanceof BulkSelectionError) return err.message;
     console.error("bulk action failed", err);
     return GENERIC_ERROR;
 }
@@ -108,7 +94,7 @@ async function act(
         fallback: string;
         /** How `return_to` becomes a path; the default is `safeReturnPath`. */
         resolve?: (raw: string, fallback: string) => string;
-        run: (body: FormBody) => Promise<BulkResult>;
+        run: (body: FormBody) => Promise<unknown>;
         render: (message: string, returnTo: string) => ReturnType<Render>;
     },
 ): Promise<Response> {
@@ -133,7 +119,6 @@ async function act(
 }
 
 bulkRoutes.post("/settings/saved/bulk/delete", requireMember, (c) => {
-    const member = siteMember(c);
     return act(c, {
         fallback: SAVED_PATH,
         resolve: savedReturnPath,
@@ -144,25 +129,20 @@ bulkRoutes.post("/settings/saved/bulk/delete", requireMember, (c) => {
                 // Same refusal as an empty list, in one place.
                 parseBulkIds(undefined);
             }
-            if (recipeIds == null) {
-                // Foods only: the api archives them, all or nothing.
-                return unwrap(
-                    webApi(c).POST("/api/v1/foods/saved-archives", {
-                        body: { food_ids: formValues(foodIds) },
-                    }),
-                );
-            }
-            // A batch with recipes stays on the TS stores until the recipes
-            // move to the api, so it commits whole in one transaction.
-            return bulkDeleteSavedItems({
-                householdId: member.householdId,
-                foodIds: foodIds == null ? [] : parseBulkIds(foodIds),
-                recipeIds: parseBulkIds(recipeIds),
-                actor: {
-                    userId: c.get("userId"),
-                    isOwner: can(member, "recipe.delete_any").ok,
-                },
-            });
+            // The api archives the foods and deletes the recipes, all or
+            // nothing, in one transaction; a recipe the member may not delete
+            // refuses the whole batch.
+            return unwrap(
+                webApi(c).POST("/api/v1/foods/saved-archives", {
+                    body: {
+                        food_ids: foodIds == null ? [] : formValues(foodIds),
+                        recipe_ids:
+                            recipeIds == null
+                                ? undefined
+                                : formValues(recipeIds),
+                    },
+                }),
+            );
         },
         render: (error, returnTo) =>
             renderSettingsSavedV2Route(c, {

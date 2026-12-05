@@ -15,11 +15,17 @@ which joins an open transaction of the same caller, so an edit commits where the
 TypeScript edit commits and the rows one TypeScript transaction writes share its
 ``now()``.
 
-Locks. A recipe's edit takes the recipe's align lock shared, then its row
-(``repository.lock_recipe_for_edit``); an align takes the align lock exclusive, then
-the row; a delete takes the align lock shared, then the row ``for update``. A cook
-locks the kitchen rows it changes in the kitchen's one global order (fridge items,
-then places and stores, then grocery lines, each by id), all items up front.
+Locks, in the api's one order (written out in ``domains/kitchen/repository.py``):
+a recipe row, then foods, then kitchen rows, then the recipe's lines and versions.
+A recipe's edit takes the recipe's align lock shared, then its row
+(``repository.lock_recipe_for_edit``), then the foods its lines and versions name
+(``hold_recipe_foods``); an align takes the align lock exclusive, then the row,
+then those foods; a delete takes the align lock shared, the row ``for update``,
+then those foods, before its cascade. A write filing a row under a recipe it does
+not edit (a version row, a plan's repeat day) key-share locks the recipe first. A
+line or version row is written column by column, never back whole from a read. A
+cook locks the kitchen rows it changes in the kitchen's one global order (fridge
+items, then places and stores, then grocery lines, each by id), all items up front.
 """
 
 import base64
@@ -58,7 +64,9 @@ from foodable_api.core.db import (
     Tx,
     advisory_xact_lock,
     failing_as,
+    lock_until_stable,
     run,
+    widen_set,
 )
 from foodable_api.core.dismissals import (
     DismissalKey,
@@ -68,7 +76,7 @@ from foodable_api.core.dismissals import (
     key_string,
     list_for_household,
 )
-from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.errors import CONCURRENT_CHANGE, ApiError, Code
 from foodable_api.core.guard import (
     DestructiveWrite,
     Refused,
@@ -105,7 +113,12 @@ from foodable_api.core.js_text import (
     unicode_class,
 )
 from foodable_api.core.mcp import text_result
-from foodable_api.core.notify import NotificationEvent, Notify, notifier_for
+from foodable_api.core.notify import (
+    NotificationEvent,
+    Notify,
+    NotifyQueue,
+    notifier_for,
+)
 from foodable_api.core.quantity import (
     Factors,
     canonical_factor,
@@ -122,7 +135,7 @@ from foodable_api.core.quantity import (
 )
 from foodable_api.core.tool_context import CallerActor
 from foodable_api.domains.foods import service as foods
-from foodable_api.domains.foods.repository import FoodsStore
+from foodable_api.domains.foods.repository import FoodLock, FoodsStore, widen_locks
 from foodable_api.domains.foods.service import EffectiveFood, Food, id_tag
 from foodable_api.domains.household import service as household
 from foodable_api.domains.kitchen import service as kitchen
@@ -488,6 +501,17 @@ def _iso_text(value: Any) -> str:
     return text if ms is None else iso_string(float(ms))
 
 
+def _ts_iso(value: Any) -> str:
+    """TS ``overrideFromRow``'s ``iso``: a ``Date`` as ``toISOString``, text as it is.
+
+    Rows come through ``rows()`` (``json_agg``), so a timestamp is the text
+    Postgres's JSON gives it (``...T09:00:00+00:00``), as in the Bun store. A row
+    key carries it, and the pages post that key back."""
+    if isinstance(value, datetime):
+        return iso_string(value.timestamp() * 1000)
+    return str(value)
+
+
 def override_from_row(row: Mapping[str, Any]) -> Override:
     return Override(
         id=str(row["id"]),
@@ -504,8 +528,8 @@ def override_from_row(row: Mapping[str, Any]) -> Override:
         display_name=None
         if row.get("display_name") is None
         else str(row["display_name"]),
-        created_at=_iso_text(row["created_at"]),
-        updated_at=_iso_text(row["updated_at"]),
+        created_at=_ts_iso(row["created_at"]),
+        updated_at=_ts_iso(row["updated_at"]),
     )
 
 
@@ -1285,12 +1309,14 @@ class Db:
 
     async def delete_recipe(self, household_id: str, recipe_id: str) -> bool:
         async with self.tx() as tx:
+            await _lock_for_delete(tx, household_id, recipe_id)
             return await repo.delete_recipe(
                 tx, household_id, recipe_id, draft_only=False
             )
 
     async def delete_draft(self, household_id: str, recipe_id: str) -> bool:
         async with self.tx() as tx:
+            await _lock_for_delete(tx, household_id, recipe_id)
             return await repo.delete_recipe(
                 tx, household_id, recipe_id, draft_only=True
             )
@@ -1325,10 +1351,38 @@ class Db:
             row = await repo.insert_ingredient(tx, ingredient_to_row(ingredient))
         return ingredient_from_row(row)
 
-    async def update_ingredient(self, ingredient: Ingredient) -> Ingredient | None:
+    async def update_ingredient(
+        self, ingredient: Ingredient, columns: Iterable[str]
+    ) -> Ingredient | None:
+        """Writes ``columns`` of ``ingredient`` and nothing else, so a column another
+        write changed meanwhile (a merge's ``food_id``) is never written back."""
+        row = ingredient_to_row(ingredient)
         async with self.tx() as tx:
-            row = await repo.update_ingredient(tx, ingredient_to_row(ingredient))
-        return None if row is None else ingredient_from_row(row)
+            saved = await repo.update_ingredient(
+                tx,
+                ingredient.household_id,
+                ingredient.recipe_id,
+                ingredient.id,
+                {c: row[c] for c in columns},
+            )
+        return None if saved is None else ingredient_from_row(saved)
+
+    async def hold_recipe(self, household_id: str, recipe_id: str) -> bool:
+        """A key-share lock on the recipe row: a write that files a row under the
+        recipe (a version row, a meal item, a plan) takes it before any food or
+        child row, as the lock order puts recipes first. False when it is gone."""
+        async with self.tx() as tx:
+            return await repo.hold_recipe(tx, household_id, recipe_id)
+
+    async def hold_food(self, household_id: str, food_id: str) -> None:
+        """Step 0 for a recipe write, after the recipe row: a key-share lock on the
+        food a line or version row is filed under, then the food read again. One
+        merged away or archived meanwhile is "Unknown food.", as a write made after
+        the merge is; the line is never filed under it."""
+        async with self.tx() as tx:
+            live = await FoodsStore(tx).lock_foods(household_id, {food_id: "key share"})
+        if not live.get(food_id):
+            raise RecipeInputError("Unknown food.")
 
     async def delete_ingredient(self, household_id: str, ingredient_id: str) -> bool:
         async with self.tx() as tx:
@@ -1344,7 +1398,11 @@ class Db:
         return None if row is None else portion_from_row(row)
 
     async def upsert_portion(self, portion: Portion) -> Portion:
+        """The recipe row first (key share): one deleted since the caller read it is
+        "Unknown recipe.", as a portion set after the delete is."""
         async with self.tx() as tx:
+            if not await repo.hold_recipe(tx, portion.household_id, portion.recipe_id):
+                raise RecipeInputError("Unknown recipe.")
             row = await repo.upsert_portion(
                 tx,
                 {
@@ -1432,12 +1490,32 @@ class Db:
             rows = await repo.list_overrides_by_food(tx, household_id, food_id)
         return [override_from_row(r) for r in rows]
 
-    async def save_override(self, given: NewOverride) -> Override:
+    async def save_override(
+        self, given: NewOverride, *, named_food: bool = True
+    ) -> Override:
         """``saveOverride``: the align lock shared; a row on a base ingredient merges
-        with the person's earlier one under that ingredient's version lock."""
+        with the person's earlier one under that ingredient's version lock.
+        ``named_food`` is a food the person picked, refused when it was merged away
+        meanwhile; an align rewriting another person's row only locks theirs."""
         async with self.tx() as tx:
             with failing_as("save recipe version"):
                 await repo.lock_versions(tx, given.recipe_id)
+                # The lock order: the recipe, then the food the row is filed
+                # under, then the base line it is about, then the person's row
+                # itself. A recipe or line deleted since the caller read it is
+                # refused as a change sent after the delete is.
+                if not await repo.hold_recipe(tx, given.household_id, given.recipe_id):
+                    raise RecipeInputError("Unknown recipe.")
+                if given.food_id is not None and named_food:
+                    await self.hold_food(given.household_id, given.food_id)
+                elif given.food_id is not None:
+                    await repo.key_share_foods(
+                        tx, given.household_id, frozenset({given.food_id})
+                    )
+                if given.ingredient_id is not None and not await repo.hold_ingredient(
+                    tx, given.household_id, given.recipe_id, given.ingredient_id
+                ):
+                    raise RecipeInputError(UNKNOWN_BASE_INGREDIENT)
                 row = given
                 if given.ingredient_id is not None:
                     earlier = await repo.read_override_for_ingredient(
@@ -1479,15 +1557,94 @@ class Db:
         self, household_id: str, recipe_id: str, user_id: str
     ) -> int:
         async with self.tx() as tx:
+            await repo.lock_versions(tx, recipe_id)
+            if await repo.hold_recipe(tx, household_id, recipe_id):
+                await hold_recipe_foods(tx, household_id, [recipe_id])
             return await repo.clear_variant(tx, household_id, recipe_id, user_id)
+
+
+async def hold_recipe_foods(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> frozenset[str]:
+    """Step 0 for a write holding these recipes: a key-share lock on every food
+    their lines and versions are filed under, before any line or version row is
+    touched. A merge locks its foods and then repoints those rows, so a write that
+    touched two of them before the food (a reorder, a delete's cascade, a reset)
+    would cross it. The set is read without a lock and read again once held
+    (``lock_until_stable``): a line a merge moved to its kept food meanwhile
+    brings that food in, in id order. Only a merge or an archive waits."""
+
+    async def plan() -> frozenset[str]:
+        return await repo.foods_named_by_recipes(tx, household_id, recipe_ids)
+
+    async def lock(ids: frozenset[str]) -> None:
+        await repo.key_share_foods(tx, household_id, ids)
+
+    return await lock_until_stable(tx, plan, lock, widen_set)
+
+
+async def hold_resolved_foods[T](
+    tx: Tx,
+    household_id: str,
+    resolve: Callable[[], Awaitable[T]],
+    food_ids: Callable[[T], Iterable[str]],
+) -> T:
+    """Step 0 for a write that files new rows under foods it finds by name, id or
+    barcode (an import's lines): a key-share lock on each food ``resolve`` found,
+    then ``resolve`` read again (``lock_until_stable``). A merge holding one is
+    waited for, and the lines are then found again: a name the merge moved to its
+    kept food finds that one, a food deleted meanwhile is made again, and an id
+    whose food went is "Unknown food.", each as an import made after it. So a line
+    is never filed under a food merged away, and a food deleted meanwhile never
+    reaches the foreign key. Returns the last resolution, read with every food it
+    names held."""
+    latest: list[T] = []
+
+    async def plan() -> frozenset[str]:
+        got = await resolve()
+        latest[:] = [got]
+        return frozenset(f for f in food_ids(got) if f)
+
+    async def lock(ids: frozenset[str]) -> None:
+        await repo.key_share_foods(tx, household_id, ids)
+
+    await lock_until_stable(tx, plan, lock, widen_set)
+    return latest[-1]
+
+
+async def hold_import_names(tx: Tx, household_id: str, names: Iterable[str]) -> None:
+    """The names an import may make a food under, each held by an advisory lock in
+    one fixed order (normalized name, as ``foods_household_name_uniq`` keys them),
+    before it resolves its lines in their own order. Two imports at once that make
+    the same new foods in opposite orders would each hold one name on that unique
+    index while waiting for the other's (a deadlock, "Try again"); holding the
+    names first, in order, makes the second wait for the first and then find its
+    foods, so both go through as d9caf985's one-by-one writes did. A write that
+    makes one food by name never waits on a second, so it needs no such lock."""
+    keys = sorted({foods.normalize_food_name(js_trim(n)) for n in names} - {""})
+    for key in keys:
+        await advisory_xact_lock(tx, f"food-name:{household_id}:{key}")
 
 
 async def with_recipe_lock[T](
     db: Db, household_id: str, recipe_id: str, fn: Callable[[], Awaitable[T]]
 ) -> T:
+    """The recipe's edit lock (``withRecipeLock``): its align lock shared, its row,
+    then the foods its lines and versions name (``hold_recipe_foods``), in the
+    api's lock order, before ``fn`` reads or writes anything."""
     async with db.tx() as tx:
         await repo.lock_recipe_for_edit(tx, household_id, recipe_id)
+        if repo.is_uuid(recipe_id):
+            await hold_recipe_foods(tx, household_id, [recipe_id])
         return await fn()
+
+
+async def _lock_for_delete(tx: Tx, household_id: str, recipe_id: str) -> None:
+    """A delete's locks before its cascade takes the lines and versions: the
+    recipe ``for update`` (its align lock shared first), then their foods."""
+    if repo.is_uuid(recipe_id):
+        await repo.lock_recipes_for_delete(tx, household_id, [recipe_id])
+        await hold_recipe_foods(tx, household_id, [recipe_id])
 
 
 async def with_foods[T](db: Db, fn: Callable[[FoodsStore], Awaitable[T]]) -> T:
@@ -1740,7 +1897,7 @@ async def update_recipe_ingredient(
         await guard_base_edit(
             db, recipe, lambda rows: (None, _replace_line(rows, proposed))
         )
-        saved = await db.update_ingredient(proposed)
+        saved = await db.update_ingredient(proposed, ("amount", "unit", "note"))
         if saved is None:
             raise RecipeInputError("Unknown ingredient.")
         return saved
@@ -1777,7 +1934,9 @@ async def reorder_recipe_ingredients(
             seen.add(ref)
         out: list[Ingredient] = []
         for index, ref in enumerate(ordered):
-            saved = await db.update_ingredient(replace(by_id[ref], sort_order=index))
+            saved = await db.update_ingredient(
+                replace(by_id[ref], sort_order=index), ("sort_order",)
+            )
             if saved is not None:
                 out.append(saved)
         return out
@@ -1806,6 +1965,7 @@ async def append_ingredient_under_lock(
     note: str | None,
 ) -> Ingredient:
     async def edit(recipe: Recipe) -> Ingredient:
+        await db.hold_food(household_id, food.id)
         existing = await db.list_ingredients(household_id, recipe.id)
         proposed = Ingredient(
             id=new_id(),
@@ -1926,6 +2086,7 @@ async def swap_ingredient_food(
         ingredient = await require_ingredient(
             db, household_id, recipe.id, ingredient_id
         )
+        await db.hold_food(household_id, food.id)
         new_note = (
             ingredient.note
             if note is _UNSET
@@ -1941,7 +2102,9 @@ async def swap_ingredient_food(
         await guard_base_edit(
             db, recipe, lambda rows: (None, _replace_line(rows, proposed))
         )
-        saved = await db.update_ingredient(proposed)
+        saved = await db.update_ingredient(
+            proposed, ("food_id", "display_name", "amount", "unit", "note")
+        )
         if saved is None:
             raise RecipeInputError("Unknown ingredient.")
         return saved
@@ -2344,6 +2507,11 @@ def _positive(value: float, label: str) -> float:
     return value
 
 
+UNKNOWN_BASE_INGREDIENT = (
+    "Unknown ingredient: use the id of one of the recipe's ingredients."
+)
+
+
 async def set_recipe_variant(
     db: Db,
     *,
@@ -2371,9 +2539,7 @@ async def set_recipe_variant(
     else:
         ingredient = next((r for r in base if r.id == ref), None)
         if ingredient is None:
-            raise RecipeInputError(
-                "Unknown ingredient: use the id of one of the recipe's ingredients."
-            )
+            raise RecipeInputError(UNKNOWN_BASE_INGREDIENT)
     unit_text = None if unit is None else canonical_unit_text(unit)
     if action == "remove":
         return await db.save_override(
@@ -2685,8 +2851,11 @@ async def align_change(
     async with run(actor) as tx:
         await repo.lock_align(tx, recipe_id)
         db = Db(actor, tx)
-        # The base ingredient is locked before anything is read and before any
-        # override row is touched (the order removing the ingredient takes).
+        # The foods the recipe's lines and versions name, before any of those rows
+        # (the lock order). Then the base ingredient, before anything is read and
+        # before any override row is touched (the order removing it takes).
+        if repo.is_uuid(recipe_id):
+            await hold_recipe_foods(tx, household_id, [recipe_id])
         await repo.lock_base_ingredient(tx, household_id, ref)
         recipe = await db.get_recipe(household_id, recipe_id)
         if recipe is None:
@@ -2825,7 +2994,7 @@ async def align_change(
                     await drop(row)
                     continue
                 await drop(row, counted=False)
-                await db.save_override(
+                await db.save_override(  # an amount row: no food
                     NewOverride(
                         household_id,
                         recipe.id,
@@ -2877,7 +3046,8 @@ async def align_change(
                     unit=quantity.unit if quantity else "g",
                     food_id=None if keeps_food else cooked_before.food_id,
                     display_name=None if keeps_food else cooked_before.display_name,
-                )
+                ),
+                named_food=False,
             )
             result.kept.append((row.user_id, "amount" if keeps_food else "food"))
         return result
@@ -2930,6 +3100,8 @@ async def reset_variant(
     the admin was shown, or nothing when they are no longer those."""
     async with run(actor) as tx:
         await repo.lock_align(tx, recipe_id)
+        if repo.is_uuid(recipe_id):
+            await hold_recipe_foods(tx, household_id, [recipe_id])
         db = Db(actor, tx)
         _recipe, _all, mine = await _own_rows(db, household_id, recipe_id, user_id)
         shown = set(row_keys)
@@ -3224,25 +3396,34 @@ async def remove_ingredient_as_agent(
         rec: SnapshotRecorder, household_id: str, _notify: Notify
     ) -> DestructiveWrite[bool]:
         db = Db(caller.actor, rec.tx)
-        recipe = await db.get_recipe(household_id, recipe_id)
-        ingredient = next(
-            (
-                r
-                for r in await db.list_ingredients(household_id, recipe_id)
-                if r.id == ingredient_id
-            ),
-            None,
-        )
-        await rec.capture_cascade("recipe_ingredients", [{"id": ingredient_id}])
-        await capture_dismissals(
-            rec, household_id, dismissed_on("recipe_ingredient", [ingredient_id])
-        )
-        await rec.capture_by_ids("recipes", [recipe_id], "updated")
-        await rec.capture_by_keys(
-            "recipe_imports", [{"recipe_id": recipe_id}], "updated"
-        )
-        removed = await remove_recipe_ingredient(
-            db, household_id, recipe_id, ingredient_id
+
+        # The recipe's lock (its row, then its foods) before the captures lock the
+        # line and the recipe row, in the api's lock order.
+        async def body() -> tuple[Recipe | None, Ingredient | None, bool]:
+            recipe = await db.get_recipe(household_id, recipe_id)
+            ingredient = next(
+                (
+                    r
+                    for r in await db.list_ingredients(household_id, recipe_id)
+                    if r.id == ingredient_id
+                ),
+                None,
+            )
+            await rec.capture_cascade("recipe_ingredients", [{"id": ingredient_id}])
+            await capture_dismissals(
+                rec, household_id, dismissed_on("recipe_ingredient", [ingredient_id])
+            )
+            await rec.capture_by_ids("recipes", [recipe_id], "updated")
+            await rec.capture_by_keys(
+                "recipe_imports", [{"recipe_id": recipe_id}], "updated"
+            )
+            removed = await remove_recipe_ingredient(
+                db, household_id, recipe_id, ingredient_id
+            )
+            return recipe, ingredient, removed
+
+        recipe, ingredient, removed = await with_recipe_lock(
+            db, household_id, recipe_id, body
         )
         return DestructiveWrite(
             value=removed,
@@ -3274,6 +3455,8 @@ async def clear_variant_as_agent(
     ) -> DestructiveWrite[int]:
         db = Db(caller.actor, rec.tx)
         await repo.lock_versions(rec.tx, recipe_id)
+        if await repo.hold_recipe(rec.tx, household_id, recipe_id):
+            await hold_recipe_foods(rec.tx, household_id, [recipe_id])
         ref = js_trim(ingredient_id).lower() if ingredient_id is not None else ""
         mine = [
             r
@@ -3468,28 +3651,31 @@ async def cook_recipe(
     them and takes nothing (``already_cooked``). It is read after the item locks,
     so of two submits in flight the second waits for the first and then sees it.
 
-    One transaction. Before any write it locks every fridge item the cook could draw
-    from, all of them, in the kitchen's one global order (by id,
-    ``kitchen.lock_items``), then reads the stock again; each draw then
-    takes the oldest expiry first as TS's does. So a cook and any other api write on
-    the same items queue in one order and never deadlock."""
+    One transaction. Before any write it takes the api's lock order (foods, then
+    items; ``kitchen.lock_foods_then_items``): a key-share lock on every food its
+    lines and the cooking members' versions draw (and the food of every item it may
+    draw from, a product's included), then every fridge item it could draw from, by
+    id. The recipe and its lines are read again once those are held, so a merge of
+    one of its foods is waited for (or waits for the cook) and a line the merge
+    repointed is cooked from the kept food's stock, as a cook after the merge is;
+    each draw then takes the oldest expiry first as TS's does. A cook and any other
+    api write on the same foods and items queue in one order and never deadlock."""
     async with run(actor) as tx:
         db = Db(actor, tx)
-        recipe, lines, yield_portions = await _load_cookable(
-            db, household_id, recipe_id, total_portions, members
-        )
-        steps, unmeasured = plan_cook_steps(
-            lines, yield_portions, total_portions, deduct_stock
-        )
         store = FoodsStore(tx)
-        try:
-            for step in steps:
-                if step.kind == "draw":
-                    await foods.find_food_by_id(store, household_id, step.food_id)
-        except foods.FoodsInputError as err:
-            raise kitchen.StockInputError(str(err.detail)) from err
-        draws = [s for s in steps if s.kind == "draw"]
-        if draws:
+        loaded: list[tuple[Recipe, list[CookStep], list[Unmeasured]]] = []
+
+        async def plan() -> kitchen.FoodsAndItems:
+            recipe, lines, yield_portions = await _load_cookable(
+                db, household_id, recipe_id, total_portions, members
+            )
+            steps, unmeasured = plan_cook_steps(
+                lines, yield_portions, total_portions, deduct_stock
+            )
+            loaded[:] = [(recipe, steps, unmeasured)]
+            draws = [s for s in steps if s.kind == "draw"]
+            if not draws:
+                return (frozenset(), frozenset())
             items = await kitchen.list_items(tx, household_id)
             ids = list(
                 dict.fromkeys(
@@ -3500,13 +3686,29 @@ async def cook_recipe(
                 )
             )
             family = await foods.foods_by_ids(store, household_id, ids)
-            pool: list[str] = []
-            for step in draws:
-                pool.extend(
-                    i.id
-                    for i in kitchen.decrement_pool(items, family, step.food_id, None)
-                )
-            await kitchen.lock_items(tx, household_id, pool)
+            pool = [
+                item
+                for step in draws
+                for item in kitchen.decrement_pool(items, family, step.food_id, None)
+            ]
+            return (
+                frozenset(
+                    [
+                        *(s.food_id for s in draws),
+                        *(i.food_id for i in pool if i.food_id),
+                    ]
+                ),
+                frozenset(i.id for i in pool),
+            )
+
+        await kitchen.lock_foods_then_items(tx, household_id, plan)
+        recipe, steps, unmeasured = loaded[-1]
+        try:
+            for step in steps:
+                if step.kind == "draw":
+                    await foods.find_food_by_id(store, household_id, step.food_id)
+        except foods.FoodsInputError as err:
+            raise kitchen.StockInputError(str(err.detail)) from err
         key = submit_key or None
         if key is not None and await kitchen.has_movement(
             tx, household_id, kitchen.cook_claim_id(household_id, recipe.id, key)
@@ -5761,8 +5963,15 @@ async def import_recipe_from_text(
     async with run(actor) as tx:
         db = Db(actor, tx)
         store = FoodsStore(tx)
-        resolved: list[tuple[int, Food, Quantity | None, str | None]] = []
-        for index, line in enumerate(lines):
+
+        async def resolve_lines() -> list[
+            tuple[int, Food, Quantity | None, str | None]
+        ]:
+            return [await resolve_line(index, line) for index, line in enumerate(lines)]
+
+        async def resolve_line(
+            index: int, line: ImportLine
+        ) -> tuple[int, Food, Quantity | None, str | None]:
             quantity, note = validated[index]
             try:
                 if line.food_id:
@@ -5797,7 +6006,16 @@ async def import_recipe_from_text(
                     quantity.amount, stored_food_unit(line.unit, food.default_unit)
                 )
             )
-            resolved.append((index, food, stored, note))
+            return (index, food, stored, note)
+
+        await hold_import_names(
+            tx,
+            household_id,
+            (line.name for line in lines if not line.food_id and not line.barcode),
+        )
+        resolved = await hold_resolved_foods(
+            tx, household_id, resolve_lines, lambda got: (f.id for _, f, _, _ in got)
+        )
         body = (
             parse_optional_text(instructions, "Instructions", 20_000)
             if instructions_given
@@ -6012,6 +6230,44 @@ async def add_recipe_to_grocery(
             None,
         )
 
+    async def hold_line_food(tx: Tx, food_id: str) -> str:
+        """The food a line is filed under, held (key share) and read again. A live
+        one is used. An archived one (deleted from Saved, or merged away while
+        this ran) is looked up through the recipe lines and version rows that
+        named it, read again with their foods held: a merge repointed them to its
+        kept food, which the line follows; a Saved delete left them on it, and
+        the line is filed under it as before. Only a food that is gone is
+        "Unknown food."."""
+        sources = (
+            [r.id for r in ingredients if r.food_id == food_id],
+            [o.id for o in overrides if o.food_id == food_id],
+        )
+        live: dict[str, bool] = {}
+
+        async def plan() -> frozenset[str]:
+            named = await repo.foods_of_recipe_rows(tx, household_id, *sources)
+            return frozenset({food_id, *named})
+
+        async def lock(ids: frozenset[str]) -> None:
+            live.clear()
+            live.update(await kitchen.lock_food_refs_of(tx, household_id, sorted(ids)))
+
+        await lock_until_stable(tx, plan, lock, widen_set)
+        if live.get(food_id):
+            return food_id
+        named = await repo.foods_of_recipe_rows(tx, household_id, *sources)
+        if food_id in named and food_id in live:
+            return food_id
+        moved = sorted(
+            (f for f in named if f != food_id and f in live),
+            key=lambda f: not live[f],
+        )
+        if moved:
+            return moved[0]
+        if food_id in live:
+            return food_id
+        raise RecipeInputError("Unknown food.")
+
     async def insert(
         kind: str,
         food_id: str | None,
@@ -6028,19 +6284,28 @@ async def add_recipe_to_grocery(
             display_name=line.display_name,
             family_by_id=family_by_id,
         )
+        section_id = section.id if section else other_section_id
         async with db.tx() as tx:
+            # The lock order: the food (key share, step 0), then the store and the
+            # section the line is filed into (key share, step 2), each read again
+            # once held, so nothing the insert's foreign keys name is gone by then.
+            filed = await hold_line_food(tx, food_id) if food_id else None
+            if not await kitchen.hold_store(tx, household_id, store_id):
+                raise RecipeInputError("Unknown store.")
+            if not await kitchen.hold_section(tx, household_id, section_id):
+                raise RecipeInputError("Unknown section.")
             return await kitchen.insert_line(
                 tx,
                 kitchen.Line(
                     id=new_id(),
                     household_id=household_id,
                     store_id=store_id,
-                    section_id=section.id if section else other_section_id,
+                    section_id=section_id,
                     kind=cast(Any, kind),
                     display_name=line.display_name,
                     amount=q.amount,
                     unit=q.unit,
-                    food_id=food_id,
+                    food_id=filed,
                     checked=False,
                     source=source,
                     source_fridge_item_id=None,
@@ -6674,6 +6939,14 @@ async def _locked_rule_day(
 ) -> tuple[PlanRule, RecipePlan] | None:
     parsed = parse_rule_entry_id(entry_id)
     if parsed is None:
+        return None
+    # The recipe row (key share) before the repeat's row: a move of one day files
+    # a one-off under the recipe after rewriting the repeat, and a recipe delete
+    # holds the recipe and then takes its repeats out.
+    unlocked = await repo.get_rule_row(tx, household_id, parsed[0])
+    if unlocked is None:
+        return None
+    if not await repo.hold_recipe(tx, household_id, str(unlocked["recipe_id"])):
         return None
     row = await repo.locked_rule_row(tx, household_id, parsed[0])
     if row is None:
@@ -7365,6 +7638,10 @@ async def update_planned_recipe(
         events.clear()
         entry = await store.get_plan(household_id, plan_id)
         if entry is None:
+            return None
+        # The recipe row before any plan or repeat row this update rewrites (a
+        # repeat ended, then one started, files under the recipe again).
+        if not await db.hold_recipe(household_id, entry.recipe_id):
             return None
         rule = (
             await store.get_rule(household_id, entry.rule_id)
@@ -8910,9 +9187,11 @@ async def plan_recipe_as_tool(
     repeat: str | None,
     days: Sequence[float] | None,
     member_ids: Sequence[str],
+    stored: list[float] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """``plan_recipe``: the web app's Add to plan, for an agent. ``member_ids`` are
-    already checked household members."""
+    already checked household members. ``stored`` gets the plan's own servings, as
+    written (the web compares them with what it asked for)."""
     household_id = me.household_id
     if not repo.is_uuid(recipe_id):
         raise ValueError("Recipe not found.")
@@ -8947,6 +9226,8 @@ async def plan_recipe_as_tool(
     wire = plan_wire(
         outcome.plan, recipe.name, counted_servings(outcome.plan, portions)
     )
+    if stored is not None:
+        stored.append(outcome.plan.servings)
     tag = id_tag(wire["plan_id"], "plan_id")
     text = (
         f"Already planned, nothing changed: {plan_line(wire)}{tag}. To change its "
@@ -9108,13 +9389,14 @@ async def update_plan_as_agent(
     )
 
 
-async def add_plan_missing_read(
+async def add_plan_missing_counted(
     actor: Actor,
     household_id: str,
     date_from: str | None,
     food_ids: Sequence[str] | None,
-) -> tuple[str, dict[str, Any]]:
-    """``add_plan_missing_to_groceries``: the week's missing lines on the list."""
+) -> tuple[str, dict[str, Any], int]:
+    """``add_plan_missing_to_groceries``: the week's missing lines on the list, and
+    how many lines the week was missing (the web's "nothing is missing")."""
     today = await kitchen.household_today(actor, household_id)
     start = today if date_from is None else check_plan_day(js_trim(date_from), today)
     inputs = await load_week_plan_inputs(actor, household_id, start)
@@ -9140,7 +9422,7 @@ async def add_plan_missing_read(
             text = "No foods were chosen, so nothing was added."
         else:
             text = "None of those foods is missing for the plan, so nothing was added."
-        return text, structured
+        return text, structured, len(missing)
     try:
         result = await add_missing_to_groceries(actor, household_id, lines)
     except kitchen.KitchenInputError as err:
@@ -9218,7 +9500,20 @@ async def add_plan_missing_read(
             )
             + "."
         )
-    return "\n".join(parts), structured
+    return "\n".join(parts), structured, len(missing)
+
+
+async def add_plan_missing_read(
+    actor: Actor,
+    household_id: str,
+    date_from: str | None,
+    food_ids: Sequence[str] | None,
+) -> tuple[str, dict[str, Any]]:
+    """``add_plan_missing_to_groceries``: the week's missing lines on the list."""
+    text, structured, _missing = await add_plan_missing_counted(
+        actor, household_id, date_from, food_ids
+    )
+    return text, structured
 
 
 # ======== share links (``domain/sharing.ts``, ``sharing-document.ts``,
@@ -10125,6 +10420,25 @@ def _has_shipped_nutrition(food: Mapping[str, Any]) -> bool:
     return any(food.get(key) is not None for key in _DOC_NUTRIENTS)
 
 
+# A shared import's line plan (amount, unit, matched or made food) and a food it
+# makes (identity key, name, nutrition).
+type _SharedPlanned = tuple[float | None, str | None, tuple[str, str, str]]
+type _SharedNewFood = tuple[str, str, Mapping[str, Any]]
+
+
+async def _insert_import_food(store: FoodsStore, food: Food) -> Food:
+    """A shared import's new food. Another import of the same name waits on the
+    name lock and matches it, but a one-food write by name (an ingredient add)
+    can commit the same name in between: the import is then refused as a lost
+    race ("Try again", nothing saved), and the retry matches that food."""
+    try:
+        return await foods.insert_food(store, food)
+    except DatabaseError as err:
+        if foods.is_name_taken(err):
+            raise ApiError(Code.conflict, CONCURRENT_CHANGE) from err
+        raise
+
+
 async def import_shared_document(
     tx: Tx, household_id: str, creator_id: str, doc: Mapping[str, Any]
 ) -> SharedImportResult:
@@ -10139,23 +10453,37 @@ async def import_shared_document(
         )
         return key or foods.normalize_food_name(name)
 
-    keys: set[str] = set()
-    new_foods: list[tuple[str, str, Mapping[str, Any]]] = []
-    planned: list[tuple[float | None, str | None, tuple[str, str, str]]] = []
-    for line in doc["ingredients"]:
-        found = await foods.find_manual_food(
-            store, household_id, "food", line["food_name"]
-        )
-        if found is not None:
-            planned.append(
-                (line["amount"], line["unit"], ("matched", found.id, found.name))
+    async def match() -> tuple[list[_SharedPlanned], list[_SharedNewFood]]:
+        keys: set[str] = set()
+        new_foods: list[_SharedNewFood] = []
+        planned: list[_SharedPlanned] = []
+        for line in doc["ingredients"]:
+            found = await foods.find_manual_food(
+                store, household_id, "food", line["food_name"]
             )
-            continue
-        key = identity(line["food_name"])
-        if key not in keys:
-            keys.add(key)
-            new_foods.append((key, line["food_name"], dict(line["food"])))
-        planned.append((line["amount"], line["unit"], ("create", key, "")))
+            if found is not None:
+                planned.append(
+                    (line["amount"], line["unit"], ("matched", found.id, found.name))
+                )
+                continue
+            key = identity(line["food_name"])
+            if key not in keys:
+                keys.add(key)
+                new_foods.append((key, line["food_name"], dict(line["food"])))
+            planned.append((line["amount"], line["unit"], ("create", key, "")))
+        return planned, new_foods
+
+    await hold_import_names(
+        tx, household_id, (line["food_name"] for line in doc["ingredients"])
+    )
+    # The matched foods held (key share) and matched again, so a merge or delete
+    # of one meanwhile is waited for and the line follows it (hold_resolved_foods).
+    planned, new_foods = await hold_resolved_foods(
+        tx,
+        household_id,
+        match,
+        lambda got: (ref for _, _, (kind, ref, _) in got[0] if kind == "matched"),
+    )
     saved = await db.list_recipes(household_id, "verified")
     drafts = await db.list_recipes(household_id, "unverified")
     name = unique_recipe_name(doc["name"], [r.name for r in [*saved, *drafts]])
@@ -10164,7 +10492,7 @@ async def import_shared_document(
     created: dict[str, tuple[str, str]] = {}
     for key, food_name, n in new_foods:
         shipped = _has_shipped_nutrition(n)
-        food = await foods.insert_food(
+        food = await _insert_import_food(
             store,
             foods.new_food(
                 household_id,
@@ -12474,15 +12802,24 @@ async def _save_imported_recipe(
         async with run(actor) as tx:
             db = Db(actor, tx)
             store = FoodsStore(tx)
-            resolved = [
-                (
-                    item,
-                    await foods.find_or_create_manual_food_for_recipe_import(
-                        store, household_id, "food", item.name
-                    ),
-                )
-                for item in prepared.items
-            ]
+
+            async def resolve_items() -> list[tuple[Any, Food]]:
+                return [
+                    (
+                        item,
+                        await foods.find_or_create_manual_food_for_recipe_import(
+                            store, household_id, "food", item.name
+                        ),
+                    )
+                    for item in prepared.items
+                ]
+
+            await hold_import_names(
+                tx, household_id, (item.name for item in prepared.items)
+            )
+            resolved = await hold_resolved_foods(
+                tx, household_id, resolve_items, lambda got: (f.id for _, f in got)
+            )
             recipe = await create_recipe(
                 db,
                 household_id=household_id,
@@ -12953,6 +13290,469 @@ def import_outcome_wire(outcome: ImportOutcome) -> dict[str, Any]:
         "from_memory": outcome.from_memory,
         "remembered_until": outcome.remembered_until,
     }
+
+
+# ======== the web's recipe pages: their rows, and the writes the web made itself
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeRowSet:
+    """``/api/v1/recipes/recipe-rows``: the recipes and their ingredients, or one
+    recipe's rows with its versions, portions and import; the viewer's favourites."""
+
+    recipes: list[Recipe]
+    ingredients: list[Ingredient]
+    overrides: list[Override]
+    portions: list[Portion]
+    imports: list[RecipeImport]
+    favourite_ids: list[str]
+
+
+async def recipe_rows(
+    db: Db,
+    household_id: str,
+    user_id: str,
+    recipe_id: str | None,
+    *,
+    ingredients: bool = True,
+) -> RecipeRowSet:
+    """Every recipe (saved by name, then the drafts by name) and every ingredient;
+    with ``recipe_id``, that recipe alone (none when it is not the household's)."""
+    async with db.tx() as tx:
+        favourites = await repo.list_favourites(tx, household_id, user_id)
+        if recipe_id is None:
+            saved = await repo.list_recipes(tx, household_id, "verified")
+            drafts = await repo.list_recipes(tx, household_id, "unverified")
+            lines = (
+                await repo.list_household_ingredients(tx, household_id)
+                if ingredients
+                else []
+            )
+            return RecipeRowSet(
+                [recipe_from_row(r) for r in [*saved, *drafts]],
+                [ingredient_from_row(r) for r in lines],
+                [],
+                [],
+                [],
+                favourites,
+            )
+        row = await repo.get_recipe(tx, household_id, recipe_id)
+        if row is None:
+            return RecipeRowSet([], [], [], [], [], favourites)
+        recipe = recipe_from_row(row)
+        lines = await repo.list_ingredients(tx, household_id, recipe.id)
+        overrides = await repo.list_overrides(tx, household_id, recipe.id)
+        portions = await repo.list_portions(tx, household_id, [recipe.id])
+        imported = await repo.get_import(tx, household_id, recipe.id)
+    return RecipeRowSet(
+        [recipe],
+        [ingredient_from_row(r) for r in lines],
+        [override_from_row(r) for r in overrides],
+        [portion_from_row(r) for r in portions],
+        [] if imported is None else [import_from_row(imported)],
+        favourites,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PlanRowSet:
+    """``/api/v1/recipes/plan-rows``: the plan entries of a span of days, the repeats
+    they are days of, and the versions and portions a plan naming people reads."""
+
+    today: str
+    timezone: str
+    plans: list[RecipePlan]
+    rules: list[PlanRule]
+    overrides: list[Override]
+    portions: list[Portion]
+
+
+async def delete_saved_items(
+    actor: Actor,
+    household_id: str,
+    raw_food_ids: Sequence[str],
+    raw_recipe_ids: Sequence[str],
+    user_id: str,
+    is_owner: bool,
+    notify: Notify,
+) -> tuple[Literal["applied", "already"], int]:
+    """``bulkDeleteSavedItems`` with recipes: one transaction behind the batch lock,
+    the foods archived and the recipes deleted as each row's Delete does. A food
+    already archived counts as done, so a repeat of a mixed selection is
+    ``already``; a batch mixing work with rows that are gone is refused whole, and
+    so is one naming a recipe the member may not delete (a 422 with the single
+    Delete's words: the list shows it in place, as TS did). Each recipe deleted
+    tells the household once the batch has committed."""
+    food_ids = foods.parse_bulk_ids(raw_food_ids) if raw_food_ids else []
+    recipe_ids = foods.parse_bulk_ids(raw_recipe_ids)
+    queue = NotifyQueue(notify)
+    async with run(actor) as tx:
+        await advisory_xact_lock(tx, foods.bulk_lock_key(household_id, "saved-delete"))
+        store = FoodsStore(tx)
+        # The lock order puts a recipe row before any food (a member's ingredient
+        # add holds the recipe, then key-share locks the food it names), so the
+        # recipes are locked first, then the foods and their links.
+        await repo.lock_recipes_for_delete(tx, household_id, recipe_ids)
+
+        async def food_locks() -> dict[str, FoodLock]:
+            # The foods archived, and those the recipes' lines and versions name
+            # (key share, before the deletes' cascades touch those rows).
+            named = await repo.foods_named_by_recipes(tx, household_id, recipe_ids)
+            archived = (
+                await foods.archive_locks(store, household_id, food_ids)
+                if food_ids
+                else {}
+            )
+            return widen_locks(archived, dict.fromkeys(named, "key share"))
+
+        await foods.lock_foods_until_stable(store, household_id, food_locks)
+        food_rows = (
+            await foods.foods_by_ids(store, household_id, food_ids) if food_ids else {}
+        )
+        db = Db(actor, tx)
+        recipe_rows: dict[str, Recipe] = {}
+        for recipe_id in recipe_ids:
+            recipe = await db.get_recipe(household_id, recipe_id)
+            if recipe is not None:
+                recipe_rows[recipe_id] = recipe
+        todo: list[tuple[Literal["food", "recipe"], str]] = []
+        unknown = 0
+        for food_id in food_ids:
+            food = food_rows.get(food_id)
+            if food is None:
+                unknown += 1
+            elif food.archived_at is None:
+                todo.append(("food", food_id))
+        for recipe_id in recipe_ids:
+            if recipe_id in recipe_rows:
+                todo.append(("recipe", recipe_id))
+            else:
+                unknown += 1
+        if not todo:
+            return "already", 0
+        if unknown:
+            raise foods.FoodsInputError(foods.BULK_STALE)
+        for kind, row_id in todo:
+            if kind == "recipe":
+                try:
+                    assert_can_delete(recipe_rows[row_id], user_id, is_owner)
+                except RecipeForbiddenError as err:
+                    raise RecipeInputError(err.detail or "") from err
+        for kind, row_id in todo:
+            if kind == "food":
+                await foods.update_food(
+                    store, household_id, row_id, foods.FoodPatch(archived=True)
+                )
+            else:
+                await delete_recipe(
+                    db, household_id, row_id, user_id, is_owner, queue.notify
+                )
+    await queue.flush()
+    return "applied", len(todo)
+
+
+async def household_timezone(actor: Actor, household_id: str) -> str:
+    """The zone the household's days are counted in (``householdClock``)."""
+    config = await household.config_wire(actor, household_id)
+    return str(config["effective_timezone"])
+
+
+async def plan_rows(
+    actor: Actor, household_id: str, days: int, *, versions: bool
+) -> PlanRowSet:
+    """The entries of ``days`` days from the household's today (``listPlans``), the
+    repeats they name, and, with ``versions``, every override of a recipe some
+    entry names people for and those recipes' saved portions (what
+    ``loadPlanVersionSources`` reads, in two reads instead of one per person)."""
+    timezone = await household_timezone(actor, household_id)
+    today = await kitchen.household_today(actor, household_id)
+    db = Db(actor)
+    async with db.tx() as tx:
+        store = PlanStore(Db(actor, tx))
+        plans = await store.list_plans(
+            household_id, today, add_plan_days(today, days - 1)
+        )
+        rule_ids = [r for r in dict.fromkeys(p.rule_id for p in plans) if r]
+        rules: list[PlanRule] = []
+        for rule_id in rule_ids:
+            rule = await store.get_rule(household_id, rule_id)
+            if rule is not None:
+                rules.append(rule)
+        named = list(dict.fromkeys(p.recipe_id for p in plans if p.member_ids))
+        overrides: list[Override] = []
+        portions: list[Portion] = []
+        if versions and named:
+            overrides = [
+                override_from_row(r)
+                for r in await repo.list_overrides_for_recipes(tx, household_id, named)
+            ]
+            portions = [
+                portion_from_row(r)
+                for r in await repo.list_portions(tx, household_id, named)
+            ]
+    return PlanRowSet(today, timezone, plans, rules, overrides, portions)
+
+
+async def set_recipe_favourite(
+    db: Db, household_id: str, user_id: str, recipe_id: str, on: bool
+) -> None:
+    """The star: ``on`` says which state to move to, so a double submit cannot
+    flip it back. A draft is not in the list yet (409)."""
+    recipe = await db.get_recipe(household_id, recipe_id)
+    if recipe is None:
+        raise ApiError(Code.not_found)
+    if is_draft(recipe):
+        raise ApiError(Code.conflict, RECIPE_DRAFT_REFUSAL)
+    if not await db.set_favourite(household_id, user_id, recipe_id, on):
+        raise ApiError(Code.not_found)
+
+
+async def _flagged_mention(
+    db: Db, household_id: str, recipe_id: str, key: str
+) -> MentionWarning:
+    """``flaggedMention``: the warning a key names, or why there is none."""
+    recipe = await db.get_recipe(household_id, recipe_id)
+    if recipe is None:
+        raise RecipeInputError("Unknown recipe.")
+    import_row = await db.get_import(household_id, recipe_id)
+    if not import_row:
+        raise RecipeInputError("This recipe has no step check.")
+    ingredients = await db.list_ingredients(household_id, recipe_id)
+    warnings = await recipe_mention_warnings(
+        db, household_id, recipe, ingredients, import_row
+    )
+    wanted = mention_key(js_trim(key))
+    warning = next((w for w in warnings if w.key == wanted), None)
+    if warning is None:
+        raise RecipeInputError(
+            "That food is no longer flagged: it was added or dismissed."
+        )
+    return warning
+
+
+async def dismiss_flagged_mention(
+    actor: Actor, household_id: str, recipe_id: str, key: str
+) -> None:
+    """``dismissFlaggedMention``: a warning that is still showing, dismissed. Under
+    the recipe's lock, so a second tap reads the first one's dismissal."""
+    async with run(actor) as tx:
+        db = Db(actor, tx)
+
+        async def body() -> None:
+            warning = await _flagged_mention(db, household_id, recipe_id, key)
+            await dismiss_recipe_mention(
+                db, household_id, recipe_id, warning.key, stored=True
+            )
+
+        await with_recipe_lock(db, household_id, recipe_id, body)
+
+
+def _mention_fallback(food: Food) -> Quantity:
+    """What a mentioned food is added as when the steps give no amount."""
+    if food.serving is not None:
+        return Quantity(food.serving.amount, food.serving.unit)
+    return Quantity(1, "each")
+
+
+async def add_mentioned_ingredient(
+    actor: Actor, household_id: str, recipe_id: str, key: str
+) -> Ingredient:
+    """``addMentionedIngredient``: the food a warning names, added with the amount and
+    note its step gave. One transaction under the recipe's lock, so two taps on one
+    card add it once and the second is told it is no longer flagged."""
+    async with run(actor) as tx:
+        db = Db(actor, tx)
+
+        async def body() -> Ingredient:
+            warning = await _flagged_mention(db, household_id, recipe_id, key)
+            store = FoodsStore(tx)
+            if warning.food_id:
+                try:
+                    food = await foods.find_food_by_id(
+                        store, household_id, warning.food_id
+                    )
+                except foods.FoodsInputError as err:
+                    raise RecipeInputError(
+                        "That food is no longer in the catalog."
+                    ) from err
+            else:
+                try:
+                    food = await foods.find_or_create_manual_food_for_recipe_import(
+                        store, household_id, "food", warning.food
+                    )
+                except foods.FoodsInputError as err:
+                    raise RecipeInputError(str(err.detail or err)) from err
+            quantity = (
+                Quantity(warning.amount, "each")
+                if warning.amount is not None
+                else _mention_fallback(food)
+            )
+            return await add_ingredient_by_id(
+                db,
+                household_id,
+                recipe_id,
+                food.id,
+                amount=quantity.amount,
+                unit=quantity.unit,
+                note=warning.note,
+            )
+
+        return await with_recipe_lock(db, household_id, recipe_id, body)
+
+
+async def resolve_line_as_ingredient(
+    actor: Actor,
+    household_id: str,
+    recipe_id: str,
+    line: str,
+    *,
+    food_id: str | None,
+    name: str | None,
+    amount: float | None,
+    unit: str | None,
+    on_similar: OnSimilar,
+) -> Ingredient:
+    """``resolveLineAsIngredient``: an unreadable import line, added as the food named,
+    then cleared and the check run again; one transaction under the recipe's lock."""
+    wanted = js_trim(line)
+    async with run(actor) as tx:
+        db = Db(actor, tx)
+
+        async def body() -> Ingredient:
+            await require_recipe(db, household_id, recipe_id)
+            import_row = await db.get_import(household_id, recipe_id)
+            if not wanted or not (
+                import_row
+                and any(js_trim(x) == wanted for x in import_row.unresolved_lines)
+            ):
+                raise RecipeInputError("That line is already handled.")
+            if food_id is not None:
+                added = await add_ingredient_by_id(
+                    db, household_id, recipe_id, food_id, amount=amount, unit=unit
+                )
+            else:
+                added = await add_manual_ingredient(
+                    db,
+                    household_id,
+                    recipe_id,
+                    name or "",
+                    amount=amount,
+                    unit=unit,
+                    on_similar=on_similar,
+                )
+            await resolve_unresolved_lines(db, household_id, recipe_id, [wanted])
+            return added
+
+        return await with_recipe_lock(db, household_id, recipe_id, body)
+
+
+async def list_fetch_refusals(actor: Actor, household_id: str) -> list[str]:
+    """The hosts that refused a recipe link and are still remembered."""
+    async with run(actor) as tx:
+        return await repo.list_live_refusal_hosts(tx, household_id, now_iso())
+
+
+async def clear_fetch_refusals(
+    actor: Actor, household_id: str, host: str | None
+) -> int:
+    """Settings > Household's blocked links: one host when given, else every one in
+    force. A host that normalizes to nothing is refused."""
+    async with run(actor) as tx:
+        if host is None:
+            return await repo.clear_live_refusals(tx, household_id, now_iso())
+        normalized = normalize_memory_host(host)
+        if not normalized:
+            raise ApiError(Code.invalid_input, "Enter a valid host.")
+        await repo.clear_refusal(tx, household_id, normalized)
+        return 1
+
+
+async def asked_plan_servings(
+    db: Db,
+    household_id: str,
+    recipe_id: str,
+    member_ids: Sequence[str],
+    servings: float | None,
+) -> float:
+    """What an Add to plan asked for: with people named, their saved portions
+    (``defaultPlanServings``), else its servings or the recipe's yield."""
+    recipe = await require_recipe(db, household_id, recipe_id)
+    if member_ids:
+        members = [m.lower() for m in member_ids]
+        portions = await _portions_of(db, household_id, recipe.id, members)
+        return default_plan_servings(recipe.yield_portions, members, portions)
+    return servings if servings is not None else recipe.yield_portions
+
+
+@dataclass(frozen=True, slots=True)
+class SheetCook:
+    """The cook sheet's answer: ``repeat`` when this submit already ran (its meal
+    was logged, or its cook was), else what the cook took."""
+
+    repeat: bool
+    cooked: CookResult | None
+
+
+async def cook_from_sheet(
+    actor: Actor,
+    household_id: str,
+    recipe_id: str,
+    total_portions: float,
+    *,
+    version: str | None,
+    viewer_id: str,
+    submit_key: str | None,
+    log_serving: bool,
+    meal_type: str,
+) -> SheetCook:
+    """The web's cook sheet (``/recipes/:id/cook/confirm``), as it ran in TS. With
+    ``log_serving`` one portion is logged to the viewer first, its idempotency key
+    ``cook:<recipe>:<submit key>`` claiming the submit (a repeat cooks nothing),
+    then the cook; a cook that fails takes that meal back out. Without it the key
+    claims the cook itself (``cook_recipe``'s ``submit_key``)."""
+    members = [MemberPortion(version, total_portions)] if version else []
+    inserted_id: str | None = None
+    if log_serving:
+        built = await nutrition.meal_write_from_items(
+            actor,
+            household_id,
+            [nutrition.MealItemSpec(recipe_id=recipe_id, portions=1)],
+            None,
+            viewer_id,
+        )
+        meal = nutrition.MealWrite(
+            description=built.description,
+            meal_type=meal_type,
+            **cast("dict[str, Any]", built.totals),
+            items=built.items,
+            item_digest=built.item_digest,
+            idempotency_key=f"cook:{recipe_id}:{submit_key}" if submit_key else None,
+        )
+        done = await nutrition.insert_meal(actor, viewer_id, meal)
+        if done.deduplicated:
+            return SheetCook(True, None)
+        inserted_id = done.meal["id"]
+    try:
+        cooked = await cook_recipe(
+            actor,
+            household_id,
+            recipe_id,
+            total_portions,
+            members=members,
+            deduct_stock=True,
+            actor_user_id=viewer_id,
+            submit_key=None if log_serving else submit_key,
+        )
+    except Exception:
+        if inserted_id is not None:
+            try:
+                await nutrition.delete_meal(actor, viewer_id, str(inserted_id))
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "cook sheet: could not remove the meal after a failed cook"
+                )
+        raise
+    return SheetCook(cooked.already_cooked, cooked)
 
 
 # Installed once everything it hands out is defined.

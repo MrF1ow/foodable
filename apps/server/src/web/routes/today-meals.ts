@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
     deleteMeal,
     getMealById,
@@ -53,14 +53,14 @@ async function requireOwnedMeal(
 }
 
 async function todayEditError(
-    userId: string,
+    c: Context,
     mealId: string,
     error: string,
     member?: string,
     date?: string,
 ) {
     const page = await renderDashboardPage(
-        userId,
+        c,
         member,
         undefined,
         undefined,
@@ -199,7 +199,7 @@ todayMealsRoutes.post("/meals/:id/edit", requireMember, async (c) => {
                   ? err.message
                   : "Could not save this meal.";
         const page = await todayEditError(
-            userId,
+            c,
             id,
             message,
             memberQuery ?? undefined,

@@ -2275,16 +2275,34 @@ export function installTsBackedFoodPages(fake: FakeApi): void {
         if (!member) return problem(403, "no_household");
         const { parseBulkIds } = await import("../domain/bulk.js");
         const { bulkDeleteSavedItems } = await import("../db/bulk.js");
+        const { can } = await import("../domain/permissions.js");
+        const sent = body(req);
+        // With `recipe_ids` the recipes go in the same transaction; a recipe
+        // the member may not delete refuses the batch as 422 (the api's words).
+        const withRecipes = sent.recipe_ids != null;
         try {
+            const foodIds = sent.food_ids as unknown[] | undefined;
             return {
                 json: await bulkDeleteSavedItems({
                     householdId: member.householdId,
-                    foodIds: parseBulkIds(body(req).food_ids),
-                    recipeIds: [],
-                    actor: { userId: member.userId, isOwner: false },
+                    foodIds:
+                        withRecipes && (foodIds?.length ?? 0) === 0
+                            ? []
+                            : parseBulkIds(foodIds),
+                    recipeIds: withRecipes ? parseBulkIds(sent.recipe_ids) : [],
+                    actor: {
+                        userId: member.userId,
+                        isOwner: can(member, "recipe.delete_any").ok,
+                    },
                 }),
             };
         } catch (err) {
+            if (
+                err instanceof Error &&
+                err.constructor.name === "RecipeForbiddenError"
+            ) {
+                return problem(422, "invalid_input", err.message);
+            }
             return kitchenRefused(err);
         }
     });

@@ -638,7 +638,11 @@ class FoodPairMergeCreate(BaseModel):
 
 
 class SavedBulkArchive(BaseModel):
-    food_ids: list[str]
+    """``recipe_ids`` deletes those recipes in the same batch (the recipes half of
+    Saved foods & recipes); without it the foods alone are archived."""
+
+    food_ids: list[str] = []
+    recipe_ids: list[str] | None = None
 
 
 class BulkDone(BaseModel):

@@ -68,6 +68,8 @@ export type SettingsHouseholdV2View = {
     restock: RestockPreferences;
     /** The household's active share links; absent (the flag is off) leaves the row out. */
     sharedLinks?: readonly SharedLinkRow[];
+    /** How many there are, when the loader has the count alone (the api's view). */
+    sharedLinkCount?: number;
 };
 
 export function roleLabel(role: HouseholdMember["role"]): string {
@@ -164,11 +166,12 @@ function householdRows(view: SettingsHouseholdV2View): Html[] {
             }),
         );
     }
-    if (view.sharedLinks) {
+    const sharedLinkCount = view.sharedLinkCount ?? view.sharedLinks?.length;
+    if (sharedLinkCount !== undefined) {
         rows.push(
             itemRow({
                 title: "Shared links",
-                value: String(view.sharedLinks.length),
+                value: String(sharedLinkCount),
                 trailing: { kind: "chevron" },
                 href: SHARED_LINKS_PATH,
             }),

@@ -441,6 +441,21 @@ P16_OPERATIONS = [
     "/api/v1/views/settings/stores",
 ]
 
+P17_OPERATIONS = [
+    "/api/v1/recipes/fetch-refusals",
+    "/api/v1/recipes/plan-rows",
+    "/api/v1/recipes/recipe-rows",
+    "/api/v1/recipes/recipes/{recipe_id}/favourites/me",
+    "/api/v1/recipes/recipes/{recipe_id}/mention-dismissals",
+    "/api/v1/recipes/recipes/{recipe_id}/mention-ingredients",
+    "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines/drop",
+    "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines/resolve",
+    "/api/v1/views/recipe-pages/list",
+    "/api/v1/views/recipe-pages/recipes/{recipe_id}",
+    "/api/v1/views/recipe-pages/week",
+    "/api/v1/views/settings/shared-links",
+]
+
 # The export download a signed link names: at the root, out of the contract.
 P13_ROOT_ROUTES = [("GET", "/exports/{token}")]
 
@@ -474,11 +489,19 @@ def test_the_kitchen_serves_22_paths_and_30_operations() -> None:
     assert sum(len(ops) for ops in kitchen.values()) == KITCHEN_METHODS
 
 
-def test_the_recipes_domain_serves_25_paths_and_32_operations() -> None:
+# P17's recipe operations (the raw rows, the star, the mention and unresolved-line
+# writes, the refusals clear): one method each.
+P17_RECIPE_METHODS = 9
+
+
+def test_the_recipes_domain_serves_33_paths_and_40_operations() -> None:
     paths = create_app(make_settings(APP_ENV="production")).openapi()["paths"]
     recipes = {p: ops for p, ops in paths.items() if p.startswith("/api/v1/recipes/")}
-    assert len(recipes) == len(P12_OPERATIONS) == 25
-    assert sum(len(ops) for ops in recipes.values()) == P12_METHODS
+    p17 = [p for p in P17_OPERATIONS if p.startswith("/api/v1/recipes/")]
+    assert len(recipes) == len(P12_OPERATIONS) + len(p17) == 33
+    assert sum(len(ops) for ops in recipes.values()) == (
+        P12_METHODS + P17_RECIPE_METHODS
+    )
 
 
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
@@ -494,6 +517,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P13_OPERATIONS
         + P15_OPERATIONS
         + P16_OPERATIONS
+        + P17_OPERATIONS
     )
 
 

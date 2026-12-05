@@ -24,6 +24,7 @@ from foodable_api.domains.household.schemas import (
 from foodable_api.domains.kitchen.schemas import FridgeRows, GroceryRows
 from foodable_api.domains.notices.schemas import DismissalKeys
 from foodable_api.domains.profile.schemas import ProfileOut
+from foodable_api.domains.recipes.schemas import PlanRows, RecipeRows, ShareLinkList
 from foodable_api.domains.rules.schemas import HouseholdRules
 
 
@@ -64,11 +65,15 @@ class SettingsAiConnectionsView(BaseModel):
 
 
 class SettingsHouseholdPage(BaseModel):
+    """``share_link_count``: the live share links, null while ``mcp-share-links`` is
+    off (the page has no Shared links row)."""
+
     profile: ProfileOut
     settings: HouseholdSettings
     members: MemberDirectory
     store_count: int
     place_count: int
+    share_link_count: int | None
 
 
 class SettingsHouseholdView(BaseModel):
@@ -157,12 +162,15 @@ class SettingsPlacesView(BaseModel):
 
 
 class SettingsSavedPage(BaseModel):
+    """The catalog, and the recipes (``recipes`` without their ingredients)."""
+
     profile: ProfileOut
     foods: FoodCatalog
+    recipes: RecipeRows
 
 
 class SettingsSavedView(BaseModel):
-    """Saved foods & recipes: the foods half (the recipes come with their area)."""
+    """Saved foods & recipes."""
 
     viewer: Me
     page: SettingsSavedPage | None
@@ -194,3 +202,72 @@ class SettingsDuplicatesView(BaseModel):
 
     viewer: Me
     page: SettingsDuplicatesPage | None
+
+
+# ---- the recipe pages: the rows each one lays out
+
+
+class RecipeListPage(BaseModel):
+    """Recipes: every recipe and ingredient, the catalog, the fridge and the week."""
+
+    profile: ProfileOut
+    recipes: RecipeRows
+    foods: FoodCatalog
+    fridge: FridgeRows
+    week: PlanRows
+
+
+class RecipeListView(BaseModel):
+    viewer: Me
+    page: RecipeListPage | None
+
+
+class RecipePagePage(BaseModel):
+    """One recipe's page (and its compare page and cook sheet): the recipe's rows
+    (none when it is not the household's), the members, the catalog, the fridge, the
+    list and the recipe's plans of the weeks ahead."""
+
+    profile: ProfileOut
+    recipes: RecipeRows
+    members: MemberDirectory
+    foods: FoodCatalog
+    fridge: FridgeRows
+    grocery: GroceryRows
+    upcoming: PlanRows
+
+
+class RecipePageView(BaseModel):
+    viewer: Me
+    page: RecipePagePage | None
+
+
+class RecipeWeekPage(BaseModel):
+    """This week as Today shows it: the plans, every recipe and ingredient, the
+    fridge and the catalog."""
+
+    profile: ProfileOut
+    week: PlanRows
+    recipes: RecipeRows
+    fridge: FridgeRows
+    foods: FoodCatalog
+
+
+class RecipeWeekView(BaseModel):
+    viewer: Me
+    page: RecipeWeekPage | None
+
+
+class SettingsSharedLinksPage(BaseModel):
+    """Settings > Household > Shared links: ``links`` is null while
+    ``mcp-share-links`` is off (the page is a 404)."""
+
+    profile: ProfileOut
+    links: ShareLinkList | None
+    recipes: RecipeRows
+    members: MemberDirectory
+    timezone: str
+
+
+class SettingsSharedLinksView(BaseModel):
+    viewer: Me
+    page: SettingsSharedLinksPage | None

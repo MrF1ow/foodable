@@ -12,7 +12,6 @@ import re
 import time
 from collections.abc import Sequence
 from typing import Any, cast
-from urllib.parse import unquote
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
@@ -24,6 +23,7 @@ from foodable_api.core.config import Settings
 from foodable_api.core.errors import ApiError, Code, problem_response
 from foodable_api.core.js_number import math_round
 from foodable_api.core.js_text import SurrogateMarks, js_trim, text_decoder_decode
+from foodable_api.core.log_paths import redact_path_for_access_log
 from foodable_api.core.mcp_entry import Refused, Served, entry, modern_status
 
 logger = logging.getLogger("foodable.http")
@@ -73,24 +73,6 @@ def mask_ip(ip: str | None) -> str:
             return ":".join(part.lstrip("0") or "0" for part in head) + ":x"
     octets = str(address).split(".")
     return f"{octets[0]}.{octets[1]}.{octets[2]}.x"
-
-
-def redact_path_for_access_log(path: str) -> str:
-    """A path safe to print: the token of ``/exports/<token>`` and ``/s/<token>`` goes.
-
-    The match runs on the path the router sees (one percent-decode, ``%25`` kept
-    encoded) with repeated slashes collapsed and case ignored, so no spelling of the
-    first segment logs a token.
-    """
-    decoded = unquote(path.replace("%25", "%2525")) if "%" in path else path
-    parts = re.sub(r"/{2,}", "/", decoded).split("/")
-    first = parts[1] if len(parts) > 1 else ""
-    if "/".join(parts[2:]):
-        if first.lower() == "exports":
-            return "/exports/[redacted]"
-        if first.lower() == "s":
-            return "/s/[redacted]"
-    return path
 
 
 def _raw_path(scope: Scope) -> str:

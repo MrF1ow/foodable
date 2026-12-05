@@ -1,12 +1,10 @@
 // Settings › Household read from the api (Q11): the household's settings, its
 // members, one member, the readers page, the invites and the freshly rotated
 // token. Household and Invites are one composite view each (I8); the others
-// take the viewer and their profile from the Settings view. Shared links and
-// blocked links are still read through the TS stores until their areas move.
+// take the viewer and their profile from the Settings view. The shared-link
+// count and the blocked links come from the api too (P17).
 import type { Context } from "hono";
 import type { ApiSchemas } from "@foodable/contract";
-import { listAllRefusalHosts } from "./loaders.js";
-import { recipeFetchMemory } from "../db/fetch-memory.js";
 import type { HouseholdInvite } from "../db/invites.js";
 import {
     canManageHousehold,
@@ -20,7 +18,7 @@ import type { SocialReaderId } from "../copy/social-readers.js";
 import { unwrap, webApi, ApiCallError } from "./api.js";
 import { notAllowedHtml, notFoundHtml } from "./gates.js";
 import { viewerMay } from "./middleware.js";
-import { loadSharedLinkRows, ownerFirst } from "./loaders.js";
+import { ownerFirst } from "./loaders.js";
 import { renderSettingsHouseholdV2Page } from "./pages/v2/settings-household.js";
 import { renderHouseholdInvitesPage } from "./pages/v2/settings-household-invites.js";
 import { renderHouseholdTokenPage } from "./pages/v2/settings-household-token.js";
@@ -98,8 +96,8 @@ export async function householdSettingsPage(
     // only place on the web to revoke a public link, so a failed read must fail
     // the page, not hide it. With `mcp-share-links` off there are no links to
     // list and no row.
-    const sharedLinks = base.chrome.flags.mcpShareLinks
-        ? await loadSharedLinkRows(householdId, members)
+    const sharedLinkCount = base.chrome.flags.mcpShareLinks
+        ? (base.page.share_link_count ?? undefined)
         : undefined;
     return {
         status: 200,
@@ -122,7 +120,7 @@ export async function householdSettingsPage(
             effectiveTimezone: settings.effective_timezone,
             effectiveTimezoneDefaulted: settings.timezone_defaulted,
             restock: restockOf(settings),
-            sharedLinks,
+            sharedLinkCount,
         }),
     };
 }
@@ -179,7 +177,9 @@ export async function householdReadersPage(
     const { member } = base;
     const [settings, blocked] = await Promise.all([
         apiHousehold(c),
-        listAllRefusalHosts(recipeFetchMemory(), member.householdId),
+        unwrap(webApi(c).GET("/api/v1/recipes/fetch-refusals")).then(
+            (listed) => listed.hosts,
+        ),
     ]);
     return {
         status: 200,

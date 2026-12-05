@@ -1,81 +1,49 @@
 import { Hono, type Context } from "hono";
+import type { ApiProblem, ApiSchemas } from "@foodable/contract";
 import {
-    loadCookPreview,
     renderDashboardPage,
     renderRecipeCompareRoute,
     renderRecipeDetailRoute,
     renderRecipesListPage,
 } from "../loaders.js";
-
+import {
+    cookRowsOf,
+    loadCookPreview,
+    recipePageView,
+} from "../loaders-recipes.js";
 import {
     compactFormFields,
     formAmount,
     formOptionalNumber,
     formText,
-    isSimilarFoodsError,
     manualOnSimilar,
-    rememberAliasIfRequested,
 } from "../form.js";
 import { requireMember, requireSiteUser, siteMember } from "../middleware.js";
 import {
-    addRecipeIngredientById,
-    addRecipeManualIngredient,
-    assertCanDeleteRecipe,
-    deleteRecipe,
-    editRecipeIngredient,
-    isRecipeDraft,
-    RecipeEditBreaksCheckError,
-    RecipeForbiddenError,
-    removeRecipeIngredient,
-    resolveLineAsIngredient,
-    toTasteNote,
-    measuredNote,
-    resolveUnresolvedLines,
-    saveRecipeDraft,
+    ApiCallError,
+    firstErrorMessage,
+    unwrap,
+    unwrapEmpty,
+    webApi,
+} from "../api.js";
+import { resolveSiteViewer, viewerMay } from "../middleware.js";
+import { rowId, similarFoodsErrorOf } from "../kitchen-api.js";
+// Pure: the sheet's words and checks, no store.
+import {
     RecipeInputError,
-    RecipeUnverifiedError,
-    type RecipeLineFood,
+    measuredNote,
+    toTasteNote,
 } from "../../domain/recipes.js";
 import {
-    getHouseholdConfig,
-    getHouseholdMembership,
-    listHouseholdMembers,
-} from "../../db/household.js";
-import { can } from "../../domain/permissions.js";
-import { liveSocialReaderStatusStore } from "../../db/social-readers.js";
-import { liveFridgeStore } from "../../db/fridge.js";
-import { liveFoodsStore } from "../../db/foods.js";
-import { liveGroceryStore } from "../../db/grocery.js";
-import {
-    liveRecipesStore,
-    liveRecipeVariantsStore,
-    recipeAlignTransaction,
-} from "../../db/recipes.js";
-import {
-    alignChange,
-    clearRecipeVariant,
-    compareVersions,
-    previewReset,
-    resetVariant,
-    setRecipeVariant,
     VARIANT_ACTIONS,
     type VariantAction,
 } from "../../domain/recipe-variants.js";
-import { liveSettingsStore } from "../../db/settings.js";
-import { inStockTransaction, liveStockStore } from "../../db/stock.js";
-import { deleteMeal, insertMeal } from "../../db/nutrition.js";
-import { getProfile } from "../../db/profiles.js";
-import { mealWriteFromItems } from "../../meal-write.js";
-import { guessMealType, validateTz } from "../../domain/tz.js";
 import {
     COOK_SHEET_ID,
     cookPreviewChanges,
     parseExpectedCook,
     renderCookPreviewRegion,
-    type CookSlot,
 } from "../pages/v2/recipes-page-cook.js";
-import { MealItemsError } from "../../domain/meals.js";
-import { cookClaimId, cookRecipe } from "../../domain/stock.js";
 import { buildDidYouMeanModal } from "../components/did-you-mean.js";
 import { cookSheetToastFlash } from "../components/toast-flash.js";
 import { redirectWithToast } from "../components/toast.js";
@@ -85,29 +53,18 @@ import {
     importOutcomeMessage,
     importOutcomeParts,
     importOutcomeShowsPasteStep,
-    importRecipeFromUrl,
-    importRecipeFromSharedText,
     RECIPE_DRAFT_REFUSAL,
+    type RecipeImportOutcome,
+    type RecipeImportStatus,
+    type RecipeProblemCode,
+    type RecipeSourceKind,
 } from "../../domain/recipe-import.js";
 import {
     cleanRecipeLink,
     recipeSource,
     validateRecipeLink,
 } from "../../domain/recipe-link.js";
-import {
-    RECIPE_LINK_READER_PAUSED_WEB_MESSAGE,
-    recipeFetchMemory,
-    recipeImportFetcher,
-    linkImportPaused,
-    recipeLinkReaderEnabled,
-} from "../../recipe-url-fetcher.js";
-import { run } from "../../db/sql.js";
 import { looksLikeSharedRecipeLink } from "../../domain/sharing-source.js";
-import { viewerFlagsFor } from "../attention.js";
-import {
-    addMentionedIngredient,
-    dismissFlaggedMention,
-} from "../../domain/recipe-mentions-check.js";
 import { parseFilterParam } from "../../domain/recipe-filters.js";
 import { answerSharedRecipeImport } from "./recipes-shared-import.js";
 import { recipesListV2Href } from "../pages/v2/recipes-list.js";
@@ -125,27 +82,8 @@ import {
     PLAN_SLOT_LABEL,
     type PlanEditDraft,
 } from "../pages/v2/recipes-plan.js";
-import {
-    checkPlanServingsCapped,
-    defaultPlanServings,
-    planRecipe,
-    PlanInputError,
-    parseRuleEntryId,
-    unplanRecipe,
-    updatePlannedRecipe,
-} from "../../domain/plan.js";
-import {
-    addMissingToGroceries,
-    addPlanDays,
-    missingForPlan,
-    pickMissingLines,
-    WEEK_PLAN_DAYS,
-} from "../../domain/plan-week.js";
-import { householdToday } from "../../db/restock.js";
-import { addGroceryFoodById, GroceryInputError } from "../../domain/grocery.js";
-import { liveNotifier } from "../../db/notify.js";
-import { liveRecipePlansStore, planTransaction } from "../../db/plans.js";
-import { loadWeekPlanInputs } from "../loaders-plan.js";
+import { parseRuleEntryId } from "../../domain/plan.js";
+import { WEEK_PLAN_DAYS } from "../../domain/plan-week.js";
 
 export const recipesRoutes = new Hono();
 
@@ -166,17 +104,110 @@ function importOriginPrefill(origin: "shared" | "pasted") {
         : {};
 }
 
-async function recipeImportDeps(householdId: string) {
-    const config = await getHouseholdConfig(householdId);
+/** What the api says when the link reader is paused (`recipe-link-reader` off). */
+const READER_PAUSED =
+    "Recipe link reading is paused. Paste the recipe instead.";
+
+/** The api's import outcome as the import sheet reads it. */
+function importOutcomeOf(
+    wire: ApiSchemas["ImportOutcomeOut"],
+): RecipeImportOutcome {
     return {
-        recipes: liveRecipesStore(),
-        foods: liveFoodsStore(),
-        fetcher: await recipeImportFetcher({ householdId }),
-        memory: recipeFetchMemory(),
-        transaction: <T>(fn: () => Promise<T>) => run(async () => fn()),
-        readers: config.preferences.socialReaders,
-        readerStatus: liveSocialReaderStatusStore(),
+        status: wire.status as RecipeImportStatus,
+        recipeId: wire.recipe_id ?? null,
+        recipeName: wire.recipe_name ?? null,
+        verification: wire.verification ?? null,
+        problems: wire.problems.map((p) => ({
+            code: p.code as RecipeProblemCode,
+            message: p.message,
+            ingredientId: p.ingredient_id ?? null,
+            line: p.line ?? null,
+        })),
+        source: wire.source
+            ? {
+                  kind: wire.source.kind as RecipeSourceKind,
+                  url: wire.source.url ?? null,
+                  label: wire.source.label,
+              }
+            : null,
+        unresolvedLines: wire.unresolved_lines,
+        readerFailure: wire.reader_failure ?? null,
+        fromMemory: wire.from_memory,
+        rememberedUntil: wire.remembered_until ?? null,
     };
+}
+
+/** Import from a link (or its caption) through the api. */
+async function importFromUrl(
+    c: Context,
+    input: {
+        url: string;
+        text?: string;
+        credit?: string;
+        textOrigin: "shared" | "pasted";
+        retry?: boolean;
+        /** What the pause check reads, when it is not `text` (the caption beside a website link). */
+        pausedText?: string;
+    },
+): Promise<{ outcome: RecipeImportOutcome; paused: boolean }> {
+    const wire = await unwrap(
+        webApi(c).POST("/api/v1/recipes/imports/url", {
+            body: {
+                url: input.url,
+                text: input.text,
+                credit: input.credit,
+                text_origin: input.textOrigin,
+                retry: input.retry === true,
+                paused_text: input.pausedText,
+            },
+        }),
+    );
+    return {
+        outcome: importOutcomeOf(wire),
+        paused:
+            wire.status === "paste_needed" && wire.message === READER_PAUSED,
+    };
+}
+
+/**
+ * An api refusal as a recipe form answers it: the api's words and the status
+ * TS gave (403 for a refusal by role, 400 for the rest). A recipe or line that
+ * is gone reads "Unknown recipe." as TS's did. Signed out, a gate or a failure
+ * of the api is the app's (`api-failure.ts`).
+ */
+function refusalOf(err: unknown): { message: string; status: 400 | 403 } {
+    if (err instanceof ApiCallError) {
+        if (err.status === 404) {
+            return { message: err.detail ?? "Unknown recipe.", status: 400 };
+        }
+        if (err.status === 403) {
+            return {
+                message: err.detail ?? "You can't do that.",
+                status: 403,
+            };
+        }
+        if (err.status === 409 || err.status === 422) {
+            return {
+                message:
+                    err.detail ??
+                    firstErrorMessage(err) ??
+                    "Could not update the recipe.",
+                status: 400,
+            };
+        }
+    }
+    throw err;
+}
+
+const COOK_FAILED = "Could not cook that. Try again.";
+
+/** A draft refused where only a saved recipe may go (cook, log, plan, list). */
+function isDraftRefusal(err: unknown): boolean {
+    return (
+        err instanceof ApiCallError &&
+        (err.status === 409 || err.status === 422) &&
+        err.detail === RECIPE_DRAFT_REFUSAL
+    );
 }
 
 function redirectIfUnverified(
@@ -184,10 +215,7 @@ function redirectIfUnverified(
     recipeId: string,
     err: unknown,
 ) {
-    if (
-        err instanceof RecipeUnverifiedError ||
-        (err instanceof MealItemsError && err.code === "recipe_unverified")
-    ) {
+    if (isDraftRefusal(err)) {
         return redirectWithToast(
             c,
             `/recipes/${recipeId}`,
@@ -198,7 +226,7 @@ function redirectIfUnverified(
 }
 
 async function recipeFormError(
-    userId: string,
+    c: Context,
     recipeId: string,
     err: unknown,
     opts: {
@@ -217,15 +245,8 @@ async function recipeFormError(
         imported?: boolean;
     } = {},
 ) {
-    const message =
-        err instanceof RecipeForbiddenError ||
-        err instanceof RecipeInputError ||
-        err instanceof RecipeUnverifiedError
-            ? err.message
-            : err instanceof Error
-              ? err.message
-              : "Could not update the recipe.";
-    const page = await renderRecipeDetailRoute(userId, recipeId, {
+    const { message, status } = refusalOf(err);
+    const page = await renderRecipeDetailRoute(c, recipeId, {
         error: message,
         openModalId: opts.openModalId,
         cookServings: opts.servings,
@@ -233,12 +254,11 @@ async function recipeFormError(
         member: opts.version,
         imported: opts.imported,
     });
-    const status = err instanceof RecipeForbiddenError ? 403 : (400 as const);
-    return { html: page.html, status: status as 400 | 403 };
+    return { html: page.html, status };
 }
 
 recipesRoutes.get("/recipes", requireSiteUser, async (c) => {
-    const page = await renderRecipesListPage(c.get("userId"), {
+    const page = await renderRecipesListPage(c, {
         q: c.req.query("q") ?? "",
         filter: c.req.query("filter") ?? "",
         planDate: c.req.query("plan_date") ?? "",
@@ -247,8 +267,6 @@ recipesRoutes.get("/recipes", requireSiteUser, async (c) => {
 });
 
 recipesRoutes.post("/recipes/import", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const pasteStep = formText(body, "import_step") === "paste";
     const textOnly = formText(body, "text_only") === "1";
@@ -271,7 +289,7 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
                 ? recipeSource(pinValidated.url).kind
                 : null;
             if (pinKind === "pinterest") {
-                const page = await renderRecipesListPage(userId, {
+                const page = await renderRecipesListPage(c, {
                     importUrl: cleanedPinUrl,
                     importPasteStep: true,
                     importPasteText: text,
@@ -293,8 +311,8 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
     // importer while `mcp-share-links` is on. With the flag off, a pasted share
     // link is read as any other URL.
     if (!pasteStep && looksLikeSharedRecipeLink(importUrl)) {
-        const flags = await viewerFlagsFor(member);
-        if (flags.mcpShareLinks) {
+        const viewer = await resolveSiteViewer(c);
+        if (viewer?.flags.mcpShareLinks) {
             return answerSharedRecipeImport(c, importUrl, "field");
         }
     }
@@ -305,7 +323,7 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
             ? recipeSource(pinValidated.url).kind
             : null;
         if (pinKind === "pinterest") {
-            const page = await renderRecipesListPage(userId, {
+            const page = await renderRecipesListPage(c, {
                 importUrl: cleanedPinUrl,
                 importError: "Paste the recipe website link or the recipe.",
                 importPasteStep: true,
@@ -317,21 +335,23 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
         }
     }
 
-    const importDeps = await recipeImportDeps(member.householdId);
-
     if (
         pasteStep &&
         textOnly &&
         pinOrPageUrl.trim() === "" &&
         text.trim() !== ""
     ) {
-        const outcome = await importRecipeFromSharedText(importDeps, {
-            householdId: member.householdId,
-            creatorId: userId,
-            text,
-            credit: credit.trim() || undefined,
-            textOrigin,
-        });
+        const outcome = importOutcomeOf(
+            await unwrap(
+                webApi(c).POST("/api/v1/recipes/imports/text", {
+                    body: {
+                        text,
+                        credit: credit.trim() || undefined,
+                        text_origin: textOrigin,
+                    },
+                }),
+            ),
+        );
         if (
             outcome.status === "imported" ||
             outcome.status === "unverified_needs_review"
@@ -339,7 +359,7 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
             // toast: none — the recipe page shows what came in
             return c.redirect(`/recipes/${outcome.recipeId!}?imported=1`, 303);
         }
-        const page = await renderRecipesListPage(userId, {
+        const page = await renderRecipesListPage(c, {
             ...importErrorOf(outcome),
             importPasteStep: true,
             importPasteText: text,
@@ -352,42 +372,29 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
         return c.html(page.html, 422);
     }
 
-    if (
-        importUrl.trim() !== "" &&
-        linkImportPaused({
-            text,
-            readerEnabled: await recipeLinkReaderEnabled(member.householdId),
-        })
-    ) {
-        const importLinkValidated = validateRecipeLink(importUrl);
-        const pausedUrl = importLinkValidated.ok
-            ? cleanRecipeLink(importLinkValidated.url)
-            : pinOrPageUrl;
-        const linkInfo = importLinkValidated.ok
-            ? recipeSource(importLinkValidated.url)
-            : null;
-        const page = await renderRecipesListPage(userId, {
-            importUrl: pausedUrl,
-            importError: RECIPE_LINK_READER_PAUSED_WEB_MESSAGE,
-            importPasteStep: true,
-            importPasteText: text.trim() !== "" ? text : undefined,
-            importCredit: credit,
-            importSourceKind: linkInfo?.kind,
-            importSourceLabel: linkInfo?.label,
-            ...importOriginPrefill(textOrigin),
-        });
-        return c.html(page.html, 422);
-    }
-
-    let outcome = await importRecipeFromUrl(importDeps, {
-        householdId: member.householdId,
-        creatorId: userId,
+    const first = await importFromUrl(c, {
         url: importUrl,
         text: websiteUrl ? undefined : text,
         credit: credit.trim() || undefined,
         textOrigin,
         retry,
+        pausedText: text,
     });
+    if (first.paused) {
+        // The link reader is off and there is no caption to read instead.
+        const page = await renderRecipesListPage(c, {
+            importUrl: first.outcome.source?.url ?? pinOrPageUrl,
+            importError: READER_PAUSED,
+            importPasteStep: true,
+            importPasteText: text.trim() !== "" ? text : undefined,
+            importCredit: credit,
+            importSourceKind: first.outcome.source?.kind,
+            importSourceLabel: first.outcome.source?.label,
+            ...importOriginPrefill(textOrigin),
+        });
+        return c.html(page.html, 422);
+    }
+    let outcome = first.outcome;
     const onPinStep =
         pasteStep &&
         websiteUrl !== "" &&
@@ -404,21 +411,21 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
         // on the Pinterest step with their text and creator kept.
         const websiteError = importOutcomeMessage(outcome);
         if (text.trim() !== "") {
-            outcome = await importRecipeFromUrl(importDeps, {
-                householdId: member.householdId,
-                creatorId: userId,
-                url: cleanedPinUrl,
-                text,
-                credit: credit.trim() || undefined,
-                textOrigin,
-            });
+            outcome = (
+                await importFromUrl(c, {
+                    url: cleanedPinUrl,
+                    text,
+                    credit: credit.trim() || undefined,
+                    textOrigin,
+                })
+            ).outcome;
         }
         if (
             outcome.status !== "imported" &&
             outcome.status !== "unverified_needs_review" &&
             outcome.status !== "duplicate"
         ) {
-            const page = await renderRecipesListPage(userId, {
+            const page = await renderRecipesListPage(c, {
                 importUrl: cleanedPinUrl,
                 importPasteStep: true,
                 importPasteText: text,
@@ -442,7 +449,7 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
         return c.redirect(`/recipes/${outcome.recipeId!}?imported=1`, 303);
     }
     if (outcome.status === "duplicate") {
-        const page = await renderRecipesListPage(userId, {
+        const page = await renderRecipesListPage(c, {
             importUrl: pinOrPageUrl,
             importDuplicateRecipeId: outcome.recipeId ?? undefined,
         });
@@ -455,7 +462,7 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
         text.trim() !== "" &&
         !importOutcomeShowsPasteStep(outcome.status)
     ) {
-        const page = await renderRecipesListPage(userId, {
+        const page = await renderRecipesListPage(c, {
             importUrl: textOnly ? pinOrPageUrl : cleanedPinUrl,
             ...importErrorOf(outcome),
             importPasteStep: true,
@@ -471,7 +478,7 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
     }
     const pasteRender = importOutcomeShowsPasteStep(outcome.status);
     const pasteLinkUrl = outcome.source?.url ?? cleanedPinUrl;
-    const page = await renderRecipesListPage(userId, {
+    const page = await renderRecipesListPage(c, {
         importUrl: pasteRender ? pasteLinkUrl : pinOrPageUrl,
         ...importErrorOf(outcome),
         importPasteStep: pasteRender,
@@ -487,61 +494,49 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
 });
 
 recipesRoutes.get("/recipes/:id", requireSiteUser, async (c) => {
-    const page = await renderRecipeDetailRoute(
-        c.get("userId"),
-        c.req.param("id"),
-        {
-            member: c.req.query("member"),
-            openCook: c.req.query("cook") === "1",
-            imported: c.req.query("imported") === "1",
-            openIngredient: c.req.query("ingredient"),
-            openAdd: c.req.query("add") === "1",
-            plan: {
-                open: c.req.query("plan") === "1",
-                date: c.req.query("date"),
-            },
+    const page = await renderRecipeDetailRoute(c, c.req.param("id"), {
+        member: c.req.query("member"),
+        openCook: c.req.query("cook") === "1",
+        imported: c.req.query("imported") === "1",
+        openIngredient: c.req.query("ingredient"),
+        openAdd: c.req.query("add") === "1",
+        plan: {
+            open: c.req.query("plan") === "1",
+            date: c.req.query("date"),
         },
-    );
+    });
     return c.html(page.html, page.status);
 });
 
 /** Compare versions: the owner's and admins' page. A member is refused on the recipe. */
 recipesRoutes.get("/recipes/:id/compare", requireSiteUser, async (c) => {
-    const page = await renderRecipeCompareRoute(
-        c.get("userId"),
-        c.req.param("id"),
-        { openFor: c.req.query("make") },
-    );
+    const page = await renderRecipeCompareRoute(c, c.req.param("id"), {
+        openFor: c.req.query("make"),
+    });
     return c.html(page.html, page.status);
 });
 
 /** The most servings the cook sheet takes in one go. */
 const COOK_SERVINGS_MAX = 999;
 
-const COOK_SLOTS: readonly CookSlot[] = [
-    "breakfast",
-    "lunch",
-    "dinner",
-    "snack",
-];
-
 /**
  * The member whose version a cook is for, from the sheet's `version` field or
  * the preview's address. A person who is not in the household names no
  * version, so the base is cooked.
  */
-async function cookVersionOf(
-    householdId: string,
+function cookVersionOf(
+    page: RecipePage | null,
     raw: string,
-): Promise<string | undefined> {
-    const id = raw.trim();
-    if (!UUID_SHAPE.test(id)) return undefined;
-    const membership = await getHouseholdMembership(id, householdId);
-    return membership?.userId;
+): string | undefined {
+    const id = raw.trim().toLowerCase();
+    if (!page || !UUID_SHAPE.test(id)) return undefined;
+    return page.members.members.find((m) => m.user_id.toLowerCase() === id)
+        ?.user_id;
 }
 
+type RecipePage = NonNullable<ApiSchemas["RecipePageView"]["page"]>;
+
 async function cookPreviewResponse(c: Context, versionRaw: string) {
-    const member = siteMember(c);
     const servings = Number(c.req.query("servings") ?? "");
     c.header("Cache-Control", "no-store");
     if (!Number.isFinite(servings) || servings <= 0) {
@@ -559,12 +554,16 @@ async function cookPreviewResponse(c: Context, versionRaw: string) {
             400,
         );
     }
-    const { preview, error, places } = await loadCookPreview(
-        member.householdId,
-        c.req.param("id") ?? "",
-        servings,
-        await cookVersionOf(member.householdId, versionRaw),
-    );
+    const recipeId = c.req.param("id") ?? "";
+    const { page } = await recipePageView(c, recipeId);
+    const { preview, error, places } = page
+        ? await loadCookPreview(
+              cookRowsOf(siteMember(c).householdId, page),
+              recipeId,
+              servings,
+              cookVersionOf(page, versionRaw),
+          )
+        : { preview: null, error: undefined, places: undefined };
     return c.html(
         renderCookPreviewRegion(preview, error, places),
         preview ? 200 : 400,
@@ -581,29 +580,15 @@ recipesRoutes.get("/recipes/:id/cook/preview/:version", requireMember, (c) =>
 );
 
 /**
- * The cook sheet's Cook button: cook the recipe for `servings` portions (the
- * same `cookRecipe` the old form runs), then, with the switch on, log one
- * portion of it to the viewer under the sheet's slot.
- *
- * With the switch on, the meal is written first and its idempotency key,
- * `cook:<recipe>:<submit_key>`, is what claims the submit: the write is atomic,
- * so of two requests carrying the same sheet only one inserts, and the other
- * sees `deduplicated` and cooks nothing. Cooking comes second; if it throws,
- * the meal just inserted is deleted again, so a failed cook leaves neither a
- * logged serving nor a taken ingredient, and a retry from the re-rendered sheet
- * starts clean. A meal that cannot be built (an unverified recipe, say) fails
- * before anything is written.
- *
- * With the switch off there is no meal to claim the submit, so the key claims
- * the cook itself: it names the ledger rows the cook writes
- * (`cookRecipe`'s `submitKey`), and a second request for the same sheet finds
- * them and takes nothing. The whole cook is one transaction, so a throw part
- * way through leaves every ingredient as it was and a request that loses the
- * race to the same sheet is rolled back whole and answered as a repeat.
+ * The cook sheet's Cook button: cook the recipe for `servings` portions, then,
+ * with the switch on, log one portion of it to the viewer under the sheet's
+ * slot. The api does both in one transaction, and `submit_key` (one submit of
+ * the sheet) claims it, so of two requests carrying the same sheet only one
+ * cooks and the other is answered as a repeat. A failed cook leaves neither a
+ * logged serving nor a taken ingredient, and a retry from the re-rendered
+ * sheet starts clean.
  */
 recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     const body = await c.req.parseBody();
     const servings = formAmount(body, "servings");
@@ -614,156 +599,84 @@ recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
         .slice(0, 64);
     // The version the sheet cooked, and so the one the page shows again: the
     // person it named, or the base when it named nobody.
-    const cookedVersion = () =>
-        cookVersionOf(member.householdId, formText(body, "version")).catch(
-            () => undefined,
-        );
-    const backTo = async () =>
-        `/recipes/${recipeId}?member=${encodeURIComponent((await cookedVersion()) ?? "base")}`;
-    // The meal this request inserted, to take back if the cook fails.
-    let insertedMealId: string | null = null;
-    // With a meal, its key claims the submit; without one the cook does.
-    const cookKey = !logServing && submitKey ? submitKey : null;
+    const { page } = await recipePageView(c, recipeId);
+    const version = cookVersionOf(page, formText(body, "version"));
+    const backTo = `/recipes/${recipeId}?member=${encodeURIComponent(version ?? "base")}`;
     try {
         if (!Number.isFinite(servings) || servings <= 0) {
-            throw new RecipeInputError("Enter servings greater than zero.");
-        }
-        if (servings > COOK_SERVINGS_MAX) {
-            throw new RecipeInputError(
-                `Keep it to ${COOK_SERVINGS_MAX} servings or fewer.`,
+            throw localRefusal(
+                new RecipeInputError("Enter servings greater than zero."),
             );
         }
-        const profile = await getProfile(userId);
-        const slotRaw = formText(body, "meal_type").trim().toLowerCase();
-        const slot: CookSlot =
-            COOK_SLOTS.find((s) => s === slotRaw) ??
-            (guessMealType(
-                profile?.timezone && validateTz(profile.timezone)
-                    ? profile.timezone
-                    : "UTC",
-            ) as CookSlot);
-        // Whose version the sheet cooked: that person's amounts come off the
-        // kitchen. The portion logged for the viewer is worked out from the
-        // viewer's own version (the base when they have none), as
-        // `cook_recipe` logs each person from their own.
-        const version = await cookedVersion();
-        const meal = logServing
-            ? await mealWriteFromItems(
-                  member.householdId,
-                  [{ recipeId, portions: 1 }],
-                  undefined,
-                  userId,
-              )
-            : null;
+        if (servings > COOK_SERVINGS_MAX) {
+            throw localRefusal(
+                new RecipeInputError(
+                    `Keep it to ${COOK_SERVINGS_MAX} servings or fewer.`,
+                ),
+            );
+        }
         // What this cook is about to take, to compare with what the sheet
-        // showed. A recipe it cannot plan fails in cookRecipe below.
-        const { preview } = await loadCookPreview(
-            member.householdId,
-            recipeId,
-            servings,
-            version,
-        );
+        // showed. A recipe it cannot plan fails in the cook below.
+        const { preview } = page
+            ? await loadCookPreview(
+                  cookRowsOf(siteMember(c).householdId, page),
+                  recipeId,
+                  servings,
+                  version,
+              )
+            : { preview: null };
         const changedNames = preview
             ? cookPreviewChanges(
                   parseExpectedCook(formText(body, "expected")),
                   preview,
               )
             : [];
-        if (meal) {
-            const inserted = await insertMeal(userId, {
-                description: meal.description,
-                meal_type: slot,
-                ...meal.totals,
-                items: meal.items,
-                item_digest: meal.item_digest,
-                idempotency_key: submitKey
-                    ? `cook:${recipeId}:${submitKey}`
-                    : undefined,
-            });
-            if (inserted.deduplicated) {
-                // toast: none
-                return c.redirect(await backTo(), 303);
-            }
-            insertedMealId = inserted.meal.id;
-        }
-        const cooked = await inStockTransaction(() =>
-            cookRecipe(
-                liveRecipesStore(),
-                liveFridgeStore(),
-                liveStockStore(),
-                liveFoodsStore(),
-                {
-                    householdId: member.householdId,
-                    recipeId,
-                    totalPortions: servings,
-                    deductStock: true,
-                    actorUserId: userId,
-                    submitKey: cookKey,
-                    ...(version
-                        ? {
-                              memberPortions: [
-                                  { userId: version, portions: servings },
-                              ],
-                              variants: liveRecipeVariantsStore(),
-                          }
-                        : {}),
+        const cooked = await unwrap(
+            webApi(c).POST("/api/v1/recipes/recipes/{recipe_id}/cook", {
+                params: { path: { recipe_id: rowId(recipeId) } },
+                body: {
+                    total_portions: servings,
+                    deduct_stock: true,
+                    version,
+                    submit_key: submitKey || undefined,
+                    log_serving: logServing,
+                    meal_type: logServing
+                        ? formText(body, "meal_type")
+                        : undefined,
                 },
-            ),
+            }),
         );
-        if (cooked.alreadyCooked) {
+        if (cooked.already_cooked) {
             // toast: none
-            return c.redirect(await backTo(), 303);
+            return c.redirect(backTo, 303);
         }
         const flash = cookSheetToastFlash({
-            shortNames: cooked.shortfalls.map((row) => row.displayName),
-            unmeasuredNames: cooked.unmeasured.map((row) => row.displayName),
+            shortNames: cooked.shortfalls.map((row) => row.display_name),
+            unmeasuredNames: cooked.unmeasured.map((row) => row.display_name),
             changedNames,
         });
         if (flash) {
-            return redirectWithToast(
-                c,
-                await backTo(),
-                flash.key,
-                flash.params,
-            );
+            return redirectWithToast(c, backTo, flash.key, flash.params);
         }
         // toast: none — the recipe page and Today show what was cooked
-        return c.redirect(await backTo(), 303);
+        return c.redirect(backTo, 303);
     } catch (err) {
-        // A request for the same sheet that got in first has cooked by now
-        // (this one was rolled back against it): that is a repeat, not an
-        // error to show.
-        if (
-            cookKey &&
-            (await liveStockStore()
-                .hasMovement(
-                    member.householdId,
-                    cookClaimId(member.householdId, recipeId, cookKey),
-                )
-                .catch(() => false))
-        ) {
-            // toast: none
-            return c.redirect(await backTo(), 303);
-        }
-        if (insertedMealId) {
-            try {
-                await deleteMeal(userId, insertedMealId);
-            } catch (undoErr) {
-                console.error(
-                    "cook confirm: could not remove the meal after a failed cook",
-                    undoErr,
-                );
-            }
-        }
         const blocked = redirectIfUnverified(c, recipeId, err);
         if (blocked) return blocked;
-        const page = await recipeFormError(userId, recipeId, err, {
+        // The api's own failure has no words for the person: the cook and its
+        // meal were rolled back together, so the sheet opens again to retry.
+        const failure =
+            err instanceof ApiCallError && err.status >= 500
+                ? (console.error("cook failed", err),
+                  localRefusal(new RecipeInputError(COOK_FAILED)))
+                : err;
+        const failed = await recipeFormError(c, recipeId, failure, {
             openModalId: COOK_SHEET_ID,
             servings: Number.isFinite(servings) ? servings : undefined,
             // The base stays the base: a resubmit cooks what was chosen.
-            version: (await cookedVersion()) ?? "base",
+            version: version ?? "base",
         });
-        return c.html(page.html, page.status);
+        return c.html(failed.html, failed.status);
     }
 });
 
@@ -777,25 +690,24 @@ const UUID_SHAPE =
  * filter the list was showing, never from an address in the form.
  */
 recipesRoutes.post("/recipes/:id/favourite", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody();
-    const recipe = await liveRecipesStore().getRecipe(
-        member.householdId,
-        recipeId,
-    );
-    if (!recipe) return c.text("Not found", 404);
-    // A draft is not in the list yet: Save it first.
-    if (isRecipeDraft(recipe)) return c.text(RECIPE_DRAFT_REFUSAL, 409);
-    const found = await liveRecipesStore().setFavourite(
-        member.householdId,
-        userId,
-        recipeId,
-        formText(body, "on") === "1",
-    );
-    if (!found) return c.text("Not found", 404);
+    try {
+        await unwrapEmpty(
+            webApi(c).PUT("/api/v1/recipes/recipes/{recipe_id}/favourites/me", {
+                params: { path: { recipe_id: recipeId } },
+                body: { on: formText(body, "on") === "1" },
+            }),
+        );
+    } catch (err) {
+        if (err instanceof ApiCallError && err.status === 404) {
+            return c.text("Not found", 404);
+        }
+        // A draft is not in the list yet: Save it first.
+        if (isDraftRefusal(err)) return c.text(RECIPE_DRAFT_REFUSAL, 409);
+        throw err;
+    }
     if (formText(body, "back") === "list") {
         const list = recipesListV2Href({
             q: formText(body, "q"),
@@ -820,37 +732,29 @@ recipesRoutes.post(
     "/recipes/:id/ingredients/:foodId/add-to-grocery",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const recipeId = c.req.param("id");
         const foodId = c.req.param("foodId");
         if (!UUID_SHAPE.test(recipeId) || !UUID_SHAPE.test(foodId)) {
             return c.text("Not found", 404);
         }
-        const recipes = liveRecipesStore();
-        const recipe = await recipes.getRecipe(member.householdId, recipeId);
-        if (!recipe) return c.text("Not found", 404);
-        // A draft is not on the list yet: Save it first.
-        if (isRecipeDraft(recipe)) return c.text(RECIPE_DRAFT_REFUSAL, 409);
-        const ingredients = await recipes.listIngredients(
-            member.householdId,
-            recipeId,
-        );
-        if (!ingredients.some((row) => row.foodId === foodId)) {
-            return c.text("Not found", 404);
-        }
         try {
-            await addGroceryFoodById(
-                liveGroceryStore(),
-                liveSettingsStore(),
-                liveFoodsStore(),
-                // An unticked line for the food is the one this lands on, as
-                // `add_grocery_line` does; the page shows it as on the list.
-                { householdId: member.householdId, foodId, reuseListed: true },
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/recipes/recipes/{recipe_id}/foods/{food_id}/grocery",
+                    {
+                        params: {
+                            path: { recipe_id: recipeId, food_id: foodId },
+                        },
+                    },
+                ),
             );
         } catch (err) {
-            if (!(err instanceof GroceryInputError)) throw err;
-            const page = await recipeFormError(userId, recipeId, err);
+            if (err instanceof ApiCallError && err.status === 404) {
+                return c.text("Not found", 404);
+            }
+            // A draft is not on the list yet: Save it first.
+            if (isDraftRefusal(err)) return c.text(RECIPE_DRAFT_REFUSAL, 409);
+            const page = await recipeFormError(c, recipeId, err);
             return c.html(page.html, page.status);
         }
         // Back on the view it was posted from (the base, or the viewer's own
@@ -861,43 +765,46 @@ recipesRoutes.post(
     },
 );
 
+/** The start of a refusal of an edit that would make a saved recipe fail its check. */
+const BREAKS_CHECK = "That change would break this saved recipe:";
+
 /**
  * Add the food a warning names to the recipe, with the amount and note its step
  * gave, at once. A food that is no longer flagged (added, dismissed, or on a
  * recipe nobody checks) goes back to the page with a toast saying so.
  */
 recipesRoutes.post("/recipes/:id/mentions/add", requireMember, async (c) => {
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
-    const recipe = await liveRecipesStore().getRecipe(
-        member.householdId,
-        recipeId,
-    );
-    if (!recipe) return c.text("Not found", 404);
     const body = await c.req.parseBody();
     try {
-        await addMentionedIngredient(
-            { recipes: liveRecipesStore(), foods: liveFoodsStore() },
-            member.householdId,
-            recipeId,
-            formText(body, "key"),
+        await unwrap(
+            webApi(c).POST(
+                "/api/v1/recipes/recipes/{recipe_id}/mention-ingredients",
+                {
+                    params: { path: { recipe_id: recipeId } },
+                    body: { key: formText(body, "key") },
+                },
+            ),
         );
         // toast: none
         return c.redirect(`/recipes/${recipeId}`, 303);
     } catch (err) {
-        if (!(err instanceof RecipeInputError)) throw err;
+        if (err instanceof ApiCallError && err.status === 404) {
+            return c.text("Not found", 404);
+        }
+        const { message } = refusalOf(err);
         // A saved recipe that the line would break: answer in place with
         // what it would break, like every other refused edit.
-        if (err instanceof RecipeEditBreaksCheckError) {
-            const page = await recipeFormError(member.userId, recipeId, err);
+        if (message.startsWith(BREAKS_CHECK)) {
+            const page = await recipeFormError(c, recipeId, err);
             return c.html(page.html, page.status);
         }
         return redirectWithToast(
             c,
             `/recipes/${recipeId}`,
             "recipes.mention.error",
-            { message: truncateToastParam(err.message) },
+            { message: truncateToastParam(message) },
         );
     }
 });
@@ -907,29 +814,29 @@ recipesRoutes.post(
     "/recipes/:id/mentions/dismiss",
     requireMember,
     async (c) => {
-        const member = siteMember(c);
         const recipeId = c.req.param("id");
         if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
-        const recipe = await liveRecipesStore().getRecipe(
-            member.householdId,
-            recipeId,
-        );
-        if (!recipe) return c.text("Not found", 404);
         const body = await c.req.parseBody();
         try {
-            await dismissFlaggedMention(
-                { recipes: liveRecipesStore(), foods: liveFoodsStore() },
-                member.householdId,
-                recipeId,
-                formText(body, "key"),
+            await unwrapEmpty(
+                webApi(c).POST(
+                    "/api/v1/recipes/recipes/{recipe_id}/mention-dismissals",
+                    {
+                        params: { path: { recipe_id: recipeId } },
+                        body: { key: formText(body, "key") },
+                    },
+                ),
             );
         } catch (err) {
-            if (!(err instanceof RecipeInputError)) throw err;
+            if (err instanceof ApiCallError && err.status === 404) {
+                return c.text("Not found", 404);
+            }
+            const { message } = refusalOf(err);
             return redirectWithToast(
                 c,
                 `/recipes/${recipeId}`,
                 "recipes.mention.error",
-                { message: truncateToastParam(err.message) },
+                { message: truncateToastParam(message) },
             );
         }
         // toast: none (the card is gone)
@@ -951,14 +858,29 @@ function sheetAmount(body: Record<string, string | File>): number | null {
     return amount === 0 ? null : amount;
 }
 
-/** The food a sheet names: the one picked from the similar foods, else the typed name. */
+/**
+ * The food a sheet names, as the api takes it: the one picked from the similar
+ * foods (`food_id`, through `rowId`), else the typed name with whether a new
+ * food may be made. Null when it names none.
+ */
 function sheetFood(
     body: Record<string, string | File>,
-): RecipeLineFood | undefined {
+):
+    | { food_id: string; new_food: false }
+    | { name: string; new_food: boolean }
+    | null {
     const foodId = formText(body, "food_id").trim();
-    if (foodId) return { foodId };
+    if (foodId) return { food_id: rowId(foodId), new_food: false };
     const name = formText(body, "food_name").trim();
-    return name ? { name, onSimilar: manualOnSimilar(body) } : undefined;
+    return name ? { name, new_food: manualOnSimilar(body) === "create" } : null;
+}
+
+/** The name typed, to keep as an alias of the food picked (the similar-foods question's "remember"). */
+function rememberAliasOf(
+    body: Record<string, string | File>,
+): string | undefined {
+    if (formText(body, "remember_alias") !== "1") return undefined;
+    return formText(body, "alias_name") || undefined;
 }
 
 /** What a sheet posted, kept to show again and to post again after a similar-foods question. */
@@ -985,6 +907,17 @@ function sheetMember(body: Record<string, string | File>): string | undefined {
     return /^[A-Za-z0-9_-]{1,64}$/.test(member) ? member : undefined;
 }
 
+/** A recipe or line that is gone: the sheet's form answers 404. */
+function isGoneRefusal(err: unknown): boolean {
+    return (
+        err instanceof ApiCallError &&
+        (err.status === 404 ||
+            (err.status === 422 &&
+                (err.detail === "Unknown recipe." ||
+                    err.detail === "Unknown ingredient.")))
+    );
+}
+
 /**
  * A refused ingredient write answers in place: the recipe page again, on the
  * view it was posted from, with the sheet that was posted open on load, holding
@@ -992,7 +925,6 @@ function sheetMember(body: Record<string, string | File>): string | undefined {
  */
 async function ingredientSheetAnswer(
     c: Context,
-    userId: string,
     recipeId: string,
     sheetId: string,
     action: string,
@@ -1001,39 +933,33 @@ async function ingredientSheetAnswer(
 ) {
     const typed = sheetFields(body);
     const member = sheetMember(body);
-    if (isSimilarFoodsError(err)) {
-        const didYouMean = buildDidYouMeanModal(err, typed, sheetId, action);
+    const similar = similarFoodsErrorOf(err);
+    if (similar) {
+        const didYouMean = buildDidYouMeanModal(
+            similar,
+            typed,
+            sheetId,
+            action,
+        );
         if (didYouMean) {
-            const page = await renderRecipeDetailRoute(userId, recipeId, {
+            const page = await renderRecipeDetailRoute(c, recipeId, {
                 edit: { open: sheetId, typed, didYouMean },
                 member,
             });
             return c.html(page.html, page.status === 200 ? 409 : page.status);
         }
     }
-    if (
-        !(err instanceof RecipeInputError) &&
-        !(err instanceof RecipeForbiddenError)
-    ) {
-        throw err;
-    }
-    if (
-        err.message === "Unknown recipe." ||
-        err.message === "Unknown ingredient."
-    ) {
-        return c.text("Not found", 404);
-    }
-    const page = await renderRecipeDetailRoute(userId, recipeId, {
-        edit: { open: sheetId, error: err.message, typed },
+    if (isGoneRefusal(err)) return c.text("Not found", 404);
+    // The sheet's own checks (an amount, a name) are TS's words still.
+    const { message, status } =
+        err instanceof RecipeInputError
+            ? { message: err.message, status: 400 as const }
+            : refusalOf(err);
+    const page = await renderRecipeDetailRoute(c, recipeId, {
+        edit: { open: sheetId, error: message, typed },
         member,
     });
-    const status = err instanceof RecipeForbiddenError ? 403 : 400;
     return c.html(page.html, page.status === 200 ? status : page.status);
-}
-
-function requireRecipeEdit(member: ReturnType<typeof siteMember>) {
-    const refusal = can(member, "recipe.edit");
-    if (!refusal.ok) throw new RecipeForbiddenError(refusal.reason);
 }
 
 /**
@@ -1046,8 +972,6 @@ recipesRoutes.post(
     "/recipes/:id/ingredients/:ingredientId",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const recipeId = c.req.param("id");
         const ingredientId = c.req.param("ingredientId");
         if (!UUID_SHAPE.test(recipeId) || !UUID_SHAPE.test(ingredientId)) {
@@ -1055,40 +979,46 @@ recipesRoutes.post(
         }
         const body = await c.req.parseBody();
         try {
-            requireRecipeEdit(member);
             const amount = sheetAmount(body);
             const note = formText(body, "note").trim();
-            const edited = await editRecipeIngredient(
-                liveRecipesStore(),
-                liveFoodsStore(),
-                {
-                    householdId: member.householdId,
-                    recipeId,
-                    ingredientId,
-                    amount,
-                    unit: formText(body, "unit"),
-                    // "0 is to taste" (the sheet says so): the person's note
-                    // stays and says it, so the check accepts the line; an
-                    // amount again takes the added "to taste" back off.
-                    note:
-                        amount === null
-                            ? toTasteNote(note)
-                            : measuredNote(note),
-                    food: sheetFood(body),
-                },
+            const food = sheetFood(body);
+            await unwrap(
+                webApi(c).PATCH(
+                    "/api/v1/recipes/recipes/{recipe_id}/ingredients/{ingredient_id}",
+                    {
+                        params: {
+                            path: {
+                                recipe_id: recipeId,
+                                ingredient_id: ingredientId,
+                            },
+                        },
+                        body: {
+                            amount,
+                            unit: formText(body, "unit"),
+                            // "0 is to taste" (the sheet says so): the person's
+                            // note stays and says it, so the check accepts the
+                            // line; an amount again takes the added "to taste"
+                            // back off.
+                            note:
+                                amount === null
+                                    ? toTasteNote(note)
+                                    : measuredNote(note),
+                            ...(food === null
+                                ? { new_food: false }
+                                : "food_id" in food
+                                  ? { food_id: food.food_id, new_food: false }
+                                  : {
+                                        food_name: food.name,
+                                        new_food: food.new_food,
+                                    }),
+                            remember_alias: rememberAliasOf(body),
+                        },
+                    },
+                ),
             );
-            if (edited.foodId) {
-                await rememberAliasIfRequested(
-                    liveFoodsStore(),
-                    member.householdId,
-                    body,
-                    edited.foodId,
-                );
-            }
         } catch (err) {
             return ingredientSheetAnswer(
                 c,
-                userId,
                 recipeId,
                 ingredientSheetId(ingredientId),
                 `/recipes/${recipeId}/ingredients/${ingredientId}`,
@@ -1110,8 +1040,6 @@ recipesRoutes.post(
     "/recipes/:id/ingredients/:ingredientId/remove",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const recipeId = c.req.param("id");
         const ingredientId = c.req.param("ingredientId");
         if (!UUID_SHAPE.test(recipeId) || !UUID_SHAPE.test(ingredientId)) {
@@ -1119,17 +1047,23 @@ recipesRoutes.post(
         }
         const body = await c.req.parseBody();
         try {
-            requireRecipeEdit(member);
-            await removeRecipeIngredient(
-                liveRecipesStore(),
-                member.householdId,
-                recipeId,
-                ingredientId,
+            await unwrapEmpty(
+                webApi(c).DELETE(
+                    "/api/v1/recipes/recipes/{recipe_id}/ingredients/{ingredient_id}",
+                    {
+                        params: {
+                            path: {
+                                recipe_id: recipeId,
+                                ingredient_id: ingredientId,
+                            },
+                        },
+                    },
+                ),
             );
         } catch (err) {
             if (
-                err instanceof RecipeInputError &&
-                err.message === "Unknown ingredient."
+                err instanceof ApiCallError &&
+                err.detail === "Unknown ingredient."
             ) {
                 // toast: none (it is already gone)
                 return c.redirect(
@@ -1139,7 +1073,6 @@ recipesRoutes.post(
             }
             return ingredientSheetAnswer(
                 c,
-                userId,
                 recipeId,
                 ingredientSheetId(ingredientId),
                 `/recipes/${recipeId}/ingredients/${ingredientId}`,
@@ -1159,45 +1092,28 @@ recipesRoutes.post(
  * writes nothing.
  */
 recipesRoutes.post("/recipes/:id/ingredients", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody();
     try {
-        requireRecipeEdit(member);
         const food = sheetFood(body);
         if (!food) throw new RecipeInputError("Enter a food name.");
-        const input = {
-            householdId: member.householdId,
-            recipeId,
-            amount: sheetAmount(body),
-            unit: formText(body, "unit") || undefined,
-        };
-        const added =
-            "foodId" in food
-                ? await addRecipeIngredientById(
-                      liveRecipesStore(),
-                      liveFoodsStore(),
-                      { ...input, foodId: food.foodId },
-                  )
-                : await addRecipeManualIngredient(
-                      liveRecipesStore(),
-                      liveFoodsStore(),
-                      { ...input, name: food.name, onSimilar: food.onSimilar },
-                  );
-        if (added.foodId) {
-            await rememberAliasIfRequested(
-                liveFoodsStore(),
-                member.householdId,
-                body,
-                added.foodId,
-            );
-        }
+        await unwrap(
+            webApi(c).POST("/api/v1/recipes/recipes/{recipe_id}/ingredients", {
+                params: { path: { recipe_id: recipeId } },
+                body: {
+                    ...("food_id" in food
+                        ? { food_id: food.food_id, new_food: false }
+                        : { name: food.name, new_food: food.new_food }),
+                    amount: sheetAmount(body),
+                    unit: formText(body, "unit") || undefined,
+                    remember_alias: rememberAliasOf(body),
+                },
+            }),
+        );
     } catch (err) {
         return ingredientSheetAnswer(
             c,
-            userId,
             recipeId,
             INGREDIENT_ADD_SHEET_ID,
             `/recipes/${recipeId}/ingredients`,
@@ -1218,53 +1134,45 @@ recipesRoutes.post(
     "/recipes/:id/unresolved/resolve",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const recipeId = c.req.param("id");
         if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
         const body = await c.req.parseBody();
         const line = formText(body, "line").trim();
         try {
-            requireRecipeEdit(member);
             const food = sheetFood(body);
             if (!food) throw new RecipeInputError("Enter a food name.");
-            const added = await resolveLineAsIngredient(
-                liveRecipesStore(),
-                liveFoodsStore(),
-                {
-                    householdId: member.householdId,
-                    recipeId,
-                    line,
-                    food,
-                    amount: sheetAmount(body),
-                    unit: formText(body, "unit") || undefined,
-                },
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines/resolve",
+                    {
+                        params: { path: { recipe_id: recipeId } },
+                        body: {
+                            line,
+                            ...("food_id" in food
+                                ? { food_id: food.food_id, new_food: false }
+                                : { name: food.name, new_food: food.new_food }),
+                            amount: sheetAmount(body),
+                            unit: formText(body, "unit") || undefined,
+                            remember_alias: rememberAliasOf(body),
+                        },
+                    },
+                ),
             );
-            if (added.foodId) {
-                await rememberAliasIfRequested(
-                    liveFoodsStore(),
-                    member.householdId,
-                    body,
-                    added.foodId,
-                );
-            }
         } catch (err) {
             // The page numbers the lines the check names: the non-blank ones.
+            const page = await recipePageView(c, recipeId);
             const lines = (
-                (
-                    await liveRecipesStore().getImport(
-                        member.householdId,
-                        recipeId,
-                    )
-                )?.unresolvedLines ?? []
+                page.page?.recipes.imports.find(
+                    (row) => row.recipe_id === recipeId,
+                )?.unresolved_lines ?? []
             )
                 .map((l) => l.trim())
                 .filter(Boolean);
             const index = lines.indexOf(line);
             if (
                 index < 0 &&
-                err instanceof RecipeInputError &&
-                err.message === "That line is already handled."
+                err instanceof ApiCallError &&
+                err.detail === "That line is already handled."
             ) {
                 // toast: none (the page shows what is left)
                 return c.redirect(
@@ -1274,7 +1182,6 @@ recipesRoutes.post(
             }
             return ingredientSheetAnswer(
                 c,
-                userId,
                 recipeId,
                 index >= 0 ? resolveSheetId(index) : INGREDIENT_ADD_SHEET_ID,
                 `/recipes/${recipeId}/unresolved/resolve`,
@@ -1289,26 +1196,24 @@ recipesRoutes.post(
 
 /** Drop an unreadable line: the check stops asking about it. */
 recipesRoutes.post("/recipes/:id/unresolved/drop", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody();
     try {
-        requireRecipeEdit(member);
-        const recipe = await liveRecipesStore().getRecipe(
-            member.householdId,
-            recipeId,
-        );
-        if (!recipe) return c.text("Not found", 404);
-        await resolveUnresolvedLines(
-            liveRecipesStore(),
-            member.householdId,
-            recipeId,
-            [formText(body, "line")],
+        await unwrapEmpty(
+            webApi(c).POST(
+                "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines/drop",
+                {
+                    params: { path: { recipe_id: recipeId } },
+                    body: { line: formText(body, "line") },
+                },
+            ),
         );
     } catch (err) {
-        const page = await recipeFormError(userId, recipeId, err, {
+        if (err instanceof ApiCallError && err.status === 404) {
+            return c.text("Not found", 404);
+        }
+        const page = await recipeFormError(c, recipeId, err, {
             version: sheetMember(body),
         });
         return c.html(page.html, page.status);
@@ -1370,20 +1275,28 @@ function planWhen(date: string, slot: keyof typeof PLAN_SLOT_LABEL): string {
 }
 
 /**
+ * A form figure as the api takes it. JSON has no NaN: a figure that is not a
+ * number goes as 0, which every check it reaches (servings, weekdays, an
+ * amount) refuses with the words TS gave the bad figure.
+ */
+function apiFigure(value: number | undefined): number | undefined {
+    if (value === undefined) return undefined;
+    return Number.isFinite(value) ? value : 0;
+}
+
+/** Weekdays as the api takes them: a value that is not one goes as -1, refused as TS refused it. */
+function apiWeekdays(days: number[]): number[] {
+    return days.map((day) => (Number.isFinite(day) ? day : -1));
+}
+
+/**
  * Add to plan, from the recipe page's sheet. Planning the same recipe on the
  * same day and slot twice is one plan, so a double submit changes nothing more.
  * A bad day, meal or servings re-renders the recipe page with the sheet open.
  */
 recipesRoutes.post("/recipes/:id/plan", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
-    const recipe = await liveRecipesStore().getRecipe(
-        member.householdId,
-        recipeId,
-    );
-    if (!recipe) return c.text("Not found", 404);
     const body = await c.req.parseBody({ all: true });
     const date = formText(body, "date").trim();
     const slot = formText(body, "slot");
@@ -1394,61 +1307,25 @@ recipesRoutes.post("/recipes/:id/plan", requireMember, async (c) => {
     const days = formNumberList(body, "days");
     const memberIds = formTextList(body, "member_ids");
     try {
-        // Naming people is a read of their versions: any member of the
-        // household may be named.
-        for (const id of memberIds) {
-            if (
-                !UUID_SHAPE.test(id) ||
-                !(await getHouseholdMembership(id, member.householdId))
-            ) {
-                throw new PlanInputError(
-                    "Pick people who are in the household.",
-                );
-            }
-        }
-        const memberPortions: Record<string, number> = {};
-        for (const id of memberIds) {
-            const saved = await liveRecipesStore().getPortion(
-                member.householdId,
-                recipeId,
-                id.toLowerCase(),
-            );
-            if (saved) memberPortions[id.toLowerCase()] = saved.portionCount;
-        }
-        const outcome = await planRecipe(
-            liveRecipePlansStore(),
-            {
-                householdId: member.householdId,
-                recipeId,
-                recipeName: recipe.name,
-                recipeIsDraft: isRecipeDraft(recipe),
-                recipeYield: recipe.yieldPortions,
-                date,
-                slot,
-                servings: servingsInput,
-                repeat,
-                days,
-                memberIds,
-                memberPortions,
-                today: await householdToday(member.householdId),
-                createdBy: userId,
-            },
-            {
-                transaction: planTransaction("plan-recipe", member.householdId),
-                notify: liveNotifier(member.householdId, userId),
-            },
+        const outcome = await unwrap(
+            webApi(c).POST("/api/v1/recipes/plans", {
+                body: {
+                    recipe_id: recipeId,
+                    date,
+                    slot,
+                    servings: apiFigure(servingsInput),
+                    // The api's plan rules refuse an unknown repeat in TS's words.
+                    repeat,
+                    days: apiWeekdays(days),
+                    // Naming people is a read of their versions: any member of
+                    // the household may be named (the api checks each).
+                    member_ids: memberIds.map(rowId),
+                },
+            }),
         );
-        if (!outcome) return c.text("Not found", 404);
         if (
-            outcome.alreadyPlanned &&
-            outcome.plan.servings !==
-                (memberIds.length > 0
-                    ? defaultPlanServings(
-                          recipe.yieldPortions,
-                          memberIds.map((id) => id.toLowerCase()),
-                          memberPortions,
-                      )
-                    : (servingsInput ?? recipe.yieldPortions))
+            outcome.already_planned &&
+            outcome.planned_servings !== outcome.asked_servings
         ) {
             // Nothing was written and the servings asked for are not the ones
             // planned: say so, and where it already is. The same servings
@@ -1457,14 +1334,21 @@ recipesRoutes.post("/recipes/:id/plan", requireMember, async (c) => {
                 c,
                 `/recipes/${recipeId}`,
                 "plan.already",
-                { when: planWhen(outcome.plan.date, outcome.plan.slot) },
+                {
+                    when: planWhen(
+                        outcome.plan.date,
+                        outcome.plan.slot as keyof typeof PLAN_SLOT_LABEL,
+                    ),
+                },
             );
         }
         // toast: none — the recipe page shows the plan ("Planned · day · meal")
         return c.redirect(`/recipes/${recipeId}`, 303);
     } catch (err) {
-        if (!(err instanceof PlanInputError)) throw err;
-        const page = await recipeFormError(userId, recipeId, err, {
+        if (err instanceof ApiCallError && err.status === 404) {
+            return c.text("Not found", 404);
+        }
+        const page = await recipeFormError(c, recipeId, err, {
             openModalId: PLAN_SHEET_ID,
             plan: {
                 date,
@@ -1479,6 +1363,20 @@ recipesRoutes.post("/recipes/:id/plan", requireMember, async (c) => {
 });
 
 /**
+ * Whether a plan entry is one of the week's, so its sheet can open again: only
+ * a plan in the week has one; any other (a past day's, still stored) can only
+ * be told about by a toast.
+ */
+async function planInWeek(c: Context, planId: string): Promise<boolean> {
+    const week = await unwrap(
+        webApi(c).GET("/api/v1/recipes/plan-rows", {
+            params: { query: { days: WEEK_PLAN_DAYS, versions: false } },
+        }),
+    );
+    return week.plans.some((plan) => plan.id === planId);
+}
+
+/**
  * Change a planned entry from the edit sheet on Today or Recipes: its recipe,
  * day, meal, servings and repeat (`updatePlannedRecipe`). Recipe, Day, Meal
  * and Servings change that one day; Repeat changes the series from that day
@@ -1487,20 +1385,12 @@ recipesRoutes.post("/recipes/:id/plan", requireMember, async (c) => {
  * typed values kept and the reason shown.
  */
 recipesRoutes.post("/recipes/plan/:planId/move", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody({ all: true });
     const backKind = parsePlanBack(formText(body, "back"));
     const back = planBackPath(backKind);
     const planId = c.req.param("planId");
     if (!isPlanEntryId(planId)) {
         // toast: none
-        return c.redirect(back, 303);
-    }
-    const plans = liveRecipePlansStore();
-    const existing = await plans.getPlan(member.householdId, planId);
-    if (!existing) {
-        // toast: none (the plan is already gone)
         return c.redirect(back, 303);
     }
     const dateInput = formText(body, "date").trim();
@@ -1511,50 +1401,42 @@ recipesRoutes.post("/recipes/plan/:planId/move", requireMember, async (c) => {
     const repeatInput = formText(body, "repeat").trim();
     const daysInput = formNumberList(body, "days");
     try {
-        if (recipeInput !== "" && !UUID_SHAPE.test(recipeInput)) {
-            throw new PlanInputError("Pick a recipe from the list.");
-        }
-        const today = await householdToday(member.householdId);
-        // A plan for named people has no servings of its own. The sheet
-        // posts the number it showed, so an unchanged one is no edit; any
-        // other is refused by `updatePlannedRecipe`.
-        const named = (existing.memberIds?.length ?? 0) > 0;
-        const servings =
-            servingsInput === undefined ||
-            (named && servingsInput === existing.servings)
-                ? undefined
-                : checkPlanServingsCapped(servingsInput);
-        // The same recipe already on that day and meal is "already planned":
-        // nothing moves and nothing is added to it.
-        const updated = await updatePlannedRecipe(
-            plans,
-            member.householdId,
-            planId,
-            {
-                recipeId: recipeInput === "" ? undefined : recipeInput,
-                date: dateInput,
-                slot: slotInput,
-                servings,
-                repeat: repeatInput === "" ? undefined : repeatInput,
-                // Weekdays go with a repeat of days only.
-                days: repeatInput === "days" ? daysInput : undefined,
-            },
-            {
-                recipes: liveRecipesStore(),
-                today,
-                notify: liveNotifier(member.householdId, member.userId),
-                transaction: planTransaction("plan-recipe", member.householdId),
-            },
+        // A plan for named people has no servings of its own: the api takes
+        // the number the sheet showed as no edit. The same recipe already on
+        // that day and meal is "already planned": nothing moves.
+        const updated = await unwrap(
+            webApi(c).PATCH("/api/v1/recipes/plans/{plan_id}", {
+                params: { path: { plan_id: planId } },
+                body: {
+                    recipe_id: recipeInput === "" ? undefined : recipeInput,
+                    date: dateInput,
+                    slot: slotInput,
+                    servings: apiFigure(servingsInput),
+                    repeat: repeatInput === "" ? undefined : repeatInput,
+                    // Weekdays go with a repeat of days only.
+                    days:
+                        repeatInput === "days"
+                            ? apiWeekdays(daysInput)
+                            : undefined,
+                },
+            }),
         );
-        if (updated?.alreadyPlanned) {
+        if (updated.already_planned) {
             return redirectWithToast(c, back, "plan.already", {
-                when: planWhen(updated.plan.date, updated.plan.slot),
+                when: planWhen(
+                    updated.plan.date,
+                    updated.plan.slot as keyof typeof PLAN_SLOT_LABEL,
+                ),
             });
         }
         // toast: none — the week shows where the plan landed (or that it is gone)
         return c.redirect(back, 303);
     } catch (err) {
-        if (!(err instanceof PlanInputError)) throw err;
+        if (err instanceof ApiCallError && err.status === 404) {
+            // toast: none (the plan is already gone)
+            return c.redirect(back, 303);
+        }
+        const { message } = refusalOf(err);
         const draft: PlanEditDraft = {
             planId,
             recipeId: recipeInput === "" ? undefined : recipeInput,
@@ -1563,30 +1445,22 @@ recipesRoutes.post("/recipes/plan/:planId/move", requireMember, async (c) => {
             servings: servingsInput,
             repeat: repeatInput === "" ? undefined : repeatInput,
             days: daysInput,
-            error: err.message,
+            error: message,
         };
-        // Only a plan in the week has a sheet to re-open; any other (a
-        // past day's, still stored) can only be told about by a toast.
-        const today = await householdToday(member.householdId);
-        const inWeek =
-            existing.date >= today &&
-            existing.date <= addPlanDays(today, WEEK_PLAN_DAYS - 1);
-        if (!inWeek) {
-            return redirectWithToast(c, back, "plan.notice", {
-                message: err.message,
-            });
+        if (!(await planInWeek(c, planId))) {
+            return redirectWithToast(c, back, "plan.notice", { message });
         }
         const page =
             backKind === "today"
                 ? await renderDashboardPage(
-                      userId,
+                      c,
                       undefined,
                       undefined,
                       undefined,
                       undefined,
                       { planEdit: draft },
                   )
-                : await renderRecipesListPage(userId, { planEdit: draft });
+                : await renderRecipesListPage(c, { planEdit: draft });
         return c.html(page.html, page.status === 200 ? 400 : page.status);
     }
 });
@@ -1597,29 +1471,23 @@ recipesRoutes.post("/recipes/plan/:planId/move", requireMember, async (c) => {
  * day on and the days before it stay.
  */
 recipesRoutes.post("/recipes/plan/:planId/remove", requireMember, async (c) => {
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const back = planBackPath(parsePlanBack(formText(body, "back")));
     const planId = c.req.param("planId");
     const scope = formText(body, "scope") === "series" ? "series" : "day";
     try {
         if (isPlanEntryId(planId)) {
-            await unplanRecipe(
-                liveRecipePlansStore(),
-                member.householdId,
-                planId,
-                {
-                    recipes: liveRecipesStore(),
-                    notify: liveNotifier(member.householdId, member.userId),
-                },
-                scope,
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/recipes/plans/{plan_id}", {
+                    params: { path: { plan_id: planId }, query: { scope } },
+                }),
             );
         }
     } catch (err) {
-        if (!(err instanceof PlanInputError)) throw err;
-        return redirectWithToast(c, back, "plan.notice", {
-            message: err.message,
-        });
+        if (!(err instanceof ApiCallError && err.status === 404)) {
+            const { message } = refusalOf(err);
+            return redirectWithToast(c, back, "plan.notice", { message });
+        }
     }
     // toast: none — the week shows it gone (a plan already gone is the same)
     return c.redirect(back, 303);
@@ -1632,8 +1500,6 @@ recipesRoutes.post("/recipes/plan/:planId/remove", requireMember, async (c) => {
  * check re-renders the recipe page with the reason.
  */
 recipesRoutes.post("/recipes/:id/variant", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody();
@@ -1644,24 +1510,31 @@ recipesRoutes.post("/recipes/:id/variant", requireMember, async (c) => {
                 `Pick what to change: ${VARIANT_ACTIONS.join(", ")}.`,
             );
         }
-        await setRecipeVariant(
-            liveRecipesStore(),
-            liveFoodsStore(),
-            liveRecipeVariantsStore(),
-            {
-                householdId: member.householdId,
-                recipeId,
-                userId,
-                action: action as VariantAction,
-                ingredientId: formText(body, "ingredient_id") || null,
-                amount: formOptionalNumber(body, "amount"),
-                unit: formText(body, "unit") || undefined,
-                foodId: formText(body, "food_id") || undefined,
-            },
+        const ingredientId = formText(body, "ingredient_id");
+        const foodId = formText(body, "food_id");
+        await unwrap(
+            webApi(c).POST(
+                "/api/v1/recipes/recipes/{recipe_id}/variants/me/changes",
+                {
+                    params: { path: { recipe_id: recipeId } },
+                    body: {
+                        action: action as VariantAction,
+                        ingredient_id: ingredientId
+                            ? rowId(ingredientId)
+                            : undefined,
+                        amount: apiFigure(formOptionalNumber(body, "amount")),
+                        unit: formText(body, "unit") || undefined,
+                        food_id: foodId ? rowId(foodId) : undefined,
+                    },
+                },
+            ),
         );
     } catch (err) {
-        if (!(err instanceof RecipeInputError)) throw err;
-        const page = await recipeFormError(userId, recipeId, err);
+        const page = await recipeFormError(
+            c,
+            recipeId,
+            err instanceof RecipeInputError ? localRefusal(err) : err,
+        );
         return c.html(page.html, page.status);
     }
     // toast: none — the page reloads on the recipe, now with the change saved
@@ -1674,31 +1547,34 @@ recipesRoutes.post("/recipes/:id/variant", requireMember, async (c) => {
  * reached from here.
  */
 recipesRoutes.post("/recipes/:id/variant/clear", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody();
     try {
-        await clearRecipeVariant(
-            liveRecipesStore(),
-            liveRecipeVariantsStore(),
-            {
-                householdId: member.householdId,
-                recipeId,
-                userId,
-                // Left out clears the whole version; present but blank is an
-                // ingredient that names nothing, which is refused, as it is
-                // over MCP.
-                ingredientId:
-                    "ingredient_id" in body
-                        ? formText(body, "ingredient_id")
-                        : null,
-            },
+        await unwrap(
+            webApi(c).DELETE(
+                "/api/v1/recipes/recipes/{recipe_id}/variants/me",
+                {
+                    params: {
+                        path: { recipe_id: recipeId },
+                        // Left out clears the whole version; present but blank is
+                        // an ingredient that names nothing, which is refused, as
+                        // it is over MCP.
+                        query:
+                            "ingredient_id" in body
+                                ? {
+                                      ingredient_id: formText(
+                                          body,
+                                          "ingredient_id",
+                                      ),
+                                  }
+                                : {},
+                    },
+                },
+            ),
         );
     } catch (err) {
-        if (!(err instanceof RecipeInputError)) throw err;
-        const page = await recipeFormError(userId, recipeId, err);
+        const page = await recipeFormError(c, recipeId, err);
         return c.html(page.html, page.status);
     }
     // toast: none — the page reloads on the recipe, the changes taken back
@@ -1706,15 +1582,35 @@ recipesRoutes.post("/recipes/:id/variant/clear", requireMember, async (c) => {
 });
 
 /**
- * Admin and owner only (`household.align_recipe_versions`). A member is
- * refused before anything is read or written.
+ * A refusal the web makes itself, before the api is asked (a form's own
+ * shape), as an api refusal would read: 422 with TS's words.
  */
-function alignRefusal(member: {
-    userId: string;
-    role: Parameters<typeof can>[0]["role"];
-}): RecipeForbiddenError | null {
-    const allowed = can(member, "household.align_recipe_versions");
-    return allowed.ok ? null : new RecipeForbiddenError(allowed.reason);
+function localRefusal(err: RecipeInputError): ApiCallError {
+    return new ApiCallError(422, {
+        type: "about:blank",
+        title: "Invalid input",
+        status: 422,
+        code: "invalid_input",
+        detail: err.message,
+    } as ApiProblem);
+}
+
+/** Admin and owner only: a member is refused before anything is read or written. */
+const ALIGN_REFUSAL = "Only the household owner or an admin can do that.";
+
+/** The align refusal for this viewer, or null (`household.align_recipe_versions`). */
+async function alignRefusal(c: Context): Promise<ApiCallError | null> {
+    const viewer = await resolveSiteViewer(c);
+    if (viewer && viewerMay(viewer, "household.align_recipe_versions")) {
+        return null;
+    }
+    return new ApiCallError(403, {
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        code: "forbidden",
+        detail: ALIGN_REFUSAL,
+    } as ApiProblem);
 }
 
 /**
@@ -1726,21 +1622,57 @@ function fromComparePage(body: Parameters<typeof formText>[0]): boolean {
 }
 
 /** A refusal shown in place on the Compare versions page. */
-async function compareFormError(
-    userId: string,
-    recipeId: string,
-    err: RecipeInputError | RecipeForbiddenError,
-) {
-    const page = await renderRecipeCompareRoute(userId, recipeId, {
-        error: err.message,
+async function compareFormError(c: Context, recipeId: string, err: unknown) {
+    const { message, status } = refusalOf(err);
+    const page = await renderRecipeCompareRoute(c, recipeId, {
+        error: message,
     });
-    const status =
-        page.status === 200
-            ? err instanceof RecipeForbiddenError
-                ? 403
-                : 400
-            : page.status;
-    return { html: page.html, status: status as 400 | 403 | 404 };
+    return {
+        html: page.html,
+        status: (page.status === 200 ? status : page.status) as 400 | 403 | 404,
+    };
+}
+
+/** A line's amount as TS's compare read gave it. */
+function lineQuantityOf(
+    q: ApiSchemas["QuantityOut"] | null | undefined,
+): { amount: number; unit: string } | null {
+    return q ? { amount: q.amount, unit: q.unit } : null;
+}
+
+/** One difference as TS's compare read gave it (its keys per kind). */
+function differenceOf(d: ApiSchemas["VersionDifferenceOut"]) {
+    const head = {
+        kind: d.kind,
+        ref: d.ref,
+        rowKey: d.row_key,
+        ingredientId: d.ingredient_id ?? null,
+        displayName: d.display_name,
+    };
+    switch (d.kind) {
+        case "removed":
+            return { ...head, base: lineQuantityOf(d.base) };
+        case "amount":
+            return {
+                ...head,
+                base: lineQuantityOf(d.base),
+                version: lineQuantityOf(d.version),
+            };
+        case "swapped":
+            return {
+                ...head,
+                foodId: d.food_id ?? null,
+                foodName: d.food_name ?? "",
+                base: lineQuantityOf(d.base),
+                version: lineQuantityOf(d.version),
+            };
+        default:
+            return {
+                ...head,
+                foodId: d.food_id ?? null,
+                version: lineQuantityOf(d.version),
+            };
+    }
 }
 
 /**
@@ -1749,35 +1681,46 @@ async function compareFormError(
  * align) and who uses the base. JSON, no page: the screen reads it.
  */
 recipesRoutes.get("/recipes/:id/versions", requireMember, async (c) => {
-    const member = siteMember(c);
-    const refusal = alignRefusal(member);
-    if (refusal) return c.json({ error: refusal.message }, 403);
+    const refusal = await alignRefusal(c);
+    if (refusal) return c.json({ error: refusal.detail }, 403);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) {
         return c.json({ error: "Not found" }, 404);
     }
-    const recipes = liveRecipesStore();
-    const recipe = await recipes.getRecipe(member.householdId, recipeId);
-    if (!recipe) return c.json({ error: "Not found" }, 404);
-    const [ingredients, overrides, members] = await Promise.all([
-        recipes.listIngredients(member.householdId, recipe.id),
-        liveRecipeVariantsStore().listOverrides(member.householdId, recipe.id),
-        listHouseholdMembers(member.householdId),
-    ]);
-    const names = new Map(members.map((m) => [m.userId, m.displayName]));
-    const compare = compareVersions(
-        { id: recipe.id, ingredients },
-        overrides,
-        members.map((m) => m.userId),
-    );
-    const named = (userId: string) => ({
-        userId,
-        displayName: names.get(userId) ?? "",
-    });
+    let compare: ApiSchemas["VersionsCompareOut"];
+    try {
+        compare = await unwrap(
+            webApi(c).GET("/api/v1/recipes/recipes/{recipe_id}/versions", {
+                params: { path: { recipe_id: recipeId } },
+            }),
+        );
+    } catch (err) {
+        if (err instanceof ApiCallError && err.status === 404) {
+            return c.json({ error: "Not found" }, 404);
+        }
+        if (err instanceof ApiCallError && err.status === 403) {
+            return c.json({ error: err.detail ?? ALIGN_REFUSAL }, 403);
+        }
+        throw err;
+    }
     return c.json({
-        ...compare,
-        versions: compare.versions.map((v) => ({ ...v, ...named(v.userId) })),
-        usingBase: compare.usingBase.map(named),
+        recipeId: compare.recipe_id,
+        base: compare.base.map((row) => ({
+            ingredientId: row.id,
+            displayName: row.display_name,
+            foodId: row.food_id ?? null,
+            quantity: lineQuantityOf(row.quantity),
+        })),
+        versions: compare.versions.map((v) => ({
+            userId: v.user_id,
+            overrideCount: v.override_count,
+            differences: v.differences.map(differenceOf),
+            displayName: v.display_name,
+        })),
+        usingBase: compare.using_base.map((u) => ({
+            userId: u.user_id,
+            displayName: u.display_name,
+        })),
     });
 });
 
@@ -1791,45 +1734,37 @@ recipesRoutes.get("/recipes/:id/versions", requireMember, async (c) => {
  * exists, or would break the recipe's check, is a 400 and changes nothing.
  */
 recipesRoutes.post("/recipes/:id/versions/align", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody();
     try {
-        const refusal = alignRefusal(member);
+        const refusal = await alignRefusal(c);
         if (refusal) throw refusal;
         const who = formText(body, "user_id");
         if (!UUID_SHAPE.test(who)) {
-            throw new RecipeInputError("Pick whose change to use.");
+            throw localRefusal(
+                new RecipeInputError("Pick whose change to use."),
+            );
         }
-        await alignChange(
-            {
-                recipes: liveRecipesStore(),
-                foods: liveFoodsStore(),
-                variants: liveRecipeVariantsStore(),
-                transaction: recipeAlignTransaction(recipeId),
-            },
-            {
-                householdId: member.householdId,
-                recipeId,
-                userId: who,
-                ref: formText(body, "ingredient_id"),
-                rowKey: formText(body, "row_key"),
-            },
+        await unwrap(
+            webApi(c).POST(
+                "/api/v1/recipes/recipes/{recipe_id}/versions/align",
+                {
+                    params: { path: { recipe_id: recipeId } },
+                    body: {
+                        user_id: who,
+                        ref: formText(body, "ingredient_id"),
+                        row_key: formText(body, "row_key"),
+                    },
+                },
+            ),
         );
     } catch (err) {
-        if (
-            !(err instanceof RecipeInputError) &&
-            !(err instanceof RecipeForbiddenError)
-        ) {
-            throw err;
-        }
         if (fromComparePage(body)) {
-            const page = await compareFormError(userId, recipeId, err);
+            const page = await compareFormError(c, recipeId, err);
             return c.html(page.html, page.status);
         }
-        const page = await recipeFormError(userId, recipeId, err);
+        const page = await recipeFormError(c, recipeId, err);
         return c.html(page.html, page.status);
     }
     if (fromComparePage(body)) {
@@ -1855,8 +1790,6 @@ recipesRoutes.post("/recipes/:id/versions/align", requireMember, async (c) => {
  * added or saved again since), nothing goes and the answer is a 400.
  */
 recipesRoutes.post("/recipes/:id/versions/reset", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     const body = await c.req.parseBody({ all: true });
     // Without confirm the answer is JSON, errors included; the confirmed
@@ -1867,52 +1800,52 @@ recipesRoutes.post("/recipes/:id/versions/reset", requireMember, async (c) => {
             ? c.text("Not found", 404)
             : c.json({ error: "Not found" }, 404);
     }
-    const input = {
-        householdId: member.householdId,
-        recipeId,
-        userId: formText(body, "user_id"),
-    };
+    const who = formText(body, "user_id");
     try {
-        const refusal = alignRefusal(member);
+        const refusal = await alignRefusal(c);
         if (refusal) throw refusal;
-        if (!UUID_SHAPE.test(input.userId)) {
-            throw new RecipeInputError("Pick whose version to reset.");
-        }
-        if (!confirmed) {
-            const preview = await previewReset(
-                liveRecipesStore(),
-                liveRecipeVariantsStore(),
-                input,
+        if (!UUID_SHAPE.test(who)) {
+            throw localRefusal(
+                new RecipeInputError("Pick whose version to reset."),
             );
-            return c.json({ confirmRequired: true, recipeId, ...preview });
+        }
+        const path = { recipe_id: recipeId, user_id: who };
+        if (!confirmed) {
+            const preview = await unwrap(
+                webApi(c).GET(
+                    "/api/v1/recipes/recipes/{recipe_id}/versions/{user_id}/reset",
+                    { params: { path } },
+                ),
+            );
+            return c.json({
+                confirmRequired: true,
+                recipeId,
+                userId: preview.user_id,
+                overrideCount: preview.override_count,
+                rowKeys: preview.row_keys,
+                differences: preview.differences.map(differenceOf),
+            });
         }
         // The rows the admin was shown, handed back by the confirm.
         const rowKeys = [body["row_keys"] ?? []]
             .flat()
             .filter((key): key is string => typeof key === "string");
-        await resetVariant(liveRecipesStore(), liveRecipeVariantsStore(), {
-            ...input,
-            rowKeys,
-            transaction: recipeAlignTransaction(recipeId),
-        });
+        await unwrap(
+            webApi(c).POST(
+                "/api/v1/recipes/recipes/{recipe_id}/versions/{user_id}/reset",
+                { params: { path }, body: { row_keys: rowKeys } },
+            ),
+        );
     } catch (err) {
-        if (
-            !(err instanceof RecipeInputError) &&
-            !(err instanceof RecipeForbiddenError)
-        ) {
-            throw err;
-        }
         if (!confirmed) {
-            return c.json(
-                { error: err.message },
-                err instanceof RecipeForbiddenError ? 403 : 400,
-            );
+            const { message, status } = refusalOf(err);
+            return c.json({ error: message }, status);
         }
         if (fromComparePage(body)) {
-            const page = await compareFormError(userId, recipeId, err);
+            const page = await compareFormError(c, recipeId, err);
             return c.html(page.html, page.status);
         }
-        const page = await recipeFormError(userId, recipeId, err);
+        const page = await recipeFormError(c, recipeId, err);
         return c.html(page.html, page.status);
     }
     if (fromComparePage(body)) {
@@ -1925,71 +1858,59 @@ recipesRoutes.post("/recipes/:id/versions/reset", requireMember, async (c) => {
 
 /**
  * "Missing for the plan · Add to groceries". What is missing is worked out
- * here, from the plan and the kitchen as they are now, never from the form.
- * Lines go on the list with source `plan`; a food the list already covers is
- * not doubled, so a second tap adds nothing. A line whose stock could not be
- * counted is added at the recipe's full amount and says so on the list.
+ * by the api, from the plan and the kitchen as they are now, never from the
+ * form. Lines go on the list with source `plan`; a food the list already
+ * covers is not doubled, so a second tap adds nothing. A line whose stock
+ * could not be counted is added at the recipe's full amount and says so on
+ * the list.
  */
 recipesRoutes.post("/recipes/plan/add-missing", requireMember, async (c) => {
-    const member = siteMember(c);
     const body = await c.req.parseBody({ all: true });
     const back = planBackPath(parsePlanBack(formText(body, "back")));
-    const inputs = await loadWeekPlanInputs(member.householdId);
-    const missing = missingForPlan(inputs.plans, inputs.recipes, inputs.stock, {
-        from: inputs.today,
-        days: WEEK_PLAN_DAYS,
-        foodsById: inputs.foodsById,
-    });
-    if (missing.length === 0) {
-        return redirectWithToast(c, back, "plan.missing.none");
-    }
     // The sheet posts `food_ids_sent` with its ticked boxes: exactly those
     // foods (found in what is missing now) go on, and none ticked adds
-    // nothing. A form without the marker (an old page) adds every line.
+    // nothing. A form without the marker (an old page) adds every line. A
+    // ticked id that is no food is in nothing missing, so it is left out.
     const sent = formText(body, "food_ids_sent") === "1";
-    const lines = pickMissingLines(
-        missing,
-        sent ? formTextList(body, "food_ids[]") : null,
-    );
-    if (lines.length === 0) {
+    let result: ApiSchemas["PlanMissingAdded"];
+    try {
+        result = await unwrap(
+            webApi(c).POST("/api/v1/recipes/plans/missing/grocery", {
+                body: {
+                    food_ids: sent
+                        ? formTextList(body, "food_ids[]").filter((id) =>
+                              UUID_SHAPE.test(id),
+                          )
+                        : undefined,
+                },
+            }),
+        );
+    } catch (err) {
+        const { message } = refusalOf(err);
+        return redirectWithToast(c, back, "plan.notice", { message });
+    }
+    if (result.missing === 0) {
+        return redirectWithToast(c, back, "plan.missing.none");
+    }
+    const picked =
+        result.added.length + result.on_list.length + result.skipped.length;
+    if (picked === 0) {
         // toast: none — nothing was ticked, so nothing changes
         return c.redirect(back, 303);
     }
-    const grocery = liveGroceryStore();
-    try {
-        const result = await addMissingToGroceries(
-            grocery,
-            liveSettingsStore(),
-            liveFoodsStore(),
-            { householdId: member.householdId, lines },
-            {
-                transaction: planTransaction(
-                    "plan-missing",
-                    member.householdId,
-                ),
-            },
-        );
-        if (result.added.length === 0) {
-            return redirectWithToast(c, back, "fridge.item.already-on-grocery");
-        }
-        if (result.unknown.length > 0) {
-            return redirectWithToast(c, back, "plan.missing.added.unknown", {
-                count: result.added.length,
-                names: truncateToastParam(
-                    result.unknown
-                        .map((entry) => entry.line.displayName)
-                        .join(", "),
-                ),
-            });
-        }
-        // toast: none
-        return c.redirect(back, 303);
-    } catch (err) {
-        if (!(err instanceof GroceryInputError)) throw err;
-        return redirectWithToast(c, back, "plan.notice", {
-            message: err.message,
+    if (result.added.length === 0) {
+        return redirectWithToast(c, back, "fridge.item.already-on-grocery");
+    }
+    if (result.unknown.length > 0) {
+        return redirectWithToast(c, back, "plan.missing.added.unknown", {
+            count: result.added.length,
+            names: truncateToastParam(
+                result.unknown.map((entry) => entry.display_name).join(", "),
+            ),
         });
     }
+    // toast: none
+    return c.redirect(back, 303);
 });
 
 /**
@@ -1999,22 +1920,18 @@ recipesRoutes.post("/recipes/plan/add-missing", requireMember, async (c) => {
  * recipe that is already saved changes nothing.
  */
 recipesRoutes.post("/recipes/:id/save", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     // The importer's landing carries its marker through a refused Save.
     const imported = formText(await c.req.parseBody(), "imported") === "1";
     try {
-        const refusal = can(member, "recipe.edit");
-        if (!refusal.ok) throw new RecipeForbiddenError(refusal.reason);
-        const result = await saveRecipeDraft(
-            liveRecipesStore(),
-            member.householdId,
-            recipeId,
+        const result = await unwrap(
+            webApi(c).POST("/api/v1/recipes/recipes/{recipe_id}/save", {
+                params: { path: { recipe_id: recipeId } },
+            }),
         );
         if (!result.saved) {
-            const page = await renderRecipeDetailRoute(userId, recipeId, {
+            const page = await renderRecipeDetailRoute(c, recipeId, {
                 imported,
                 // The draft card lists what is left; the banner only says so.
                 error: "Not saved yet. Fix what is listed below, then save it again.",
@@ -2022,16 +1939,10 @@ recipesRoutes.post("/recipes/:id/save", requireMember, async (c) => {
             return c.html(page.html, 422);
         }
     } catch (err) {
-        if (
-            !(err instanceof RecipeInputError) &&
-            !(err instanceof RecipeForbiddenError)
-        ) {
-            throw err;
-        }
-        if (err.message === "Unknown recipe.") {
+        if (err instanceof ApiCallError && err.status === 404) {
             return c.text("Not found", 404);
         }
-        const page = await recipeFormError(userId, recipeId, err, { imported });
+        const page = await recipeFormError(c, recipeId, err, { imported });
         return c.html(page.html, page.status);
     }
     // toast: none — the page reloads as a saved recipe
@@ -2046,50 +1957,26 @@ recipesRoutes.post("/recipes/:id/save", requireMember, async (c) => {
  * draft is only its importer's.
  */
 recipesRoutes.post("/recipes/:id/discard", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
-    const store = liveRecipesStore();
-    const alreadySaved = (name: string) =>
-        new RecipeInputError(
-            `${name} was already saved, so it was not discarded.`,
-        );
     try {
-        const refusal = can(member, "recipe.edit");
-        if (!refusal.ok) throw new RecipeForbiddenError(refusal.reason);
-        const recipe = await store.getRecipe(member.householdId, recipeId);
-        if (!recipe) return c.text("Not found", 404);
-        if (!isRecipeDraft(recipe)) throw alreadySaved(recipe.name);
-        assertCanDeleteRecipe(recipe, {
-            userId,
-            isOwner: can(member, "recipe.delete_any").ok,
-        });
-        if (!(await store.deleteDraftRecipe(member.householdId, recipeId))) {
-            const now = await store.getRecipe(member.householdId, recipeId);
-            if (!now) return c.text("Not found", 404);
-            throw alreadySaved(now.name);
-        }
-    } catch (err) {
-        if (
-            !(err instanceof RecipeInputError) &&
-            !(err instanceof RecipeForbiddenError)
-        ) {
-            throw err;
-        }
-        const page = await recipeFormError(userId, recipeId, err);
-        return c.html(
-            page.html,
-            err instanceof RecipeForbiddenError ? 403 : 409,
+        await unwrapEmpty(
+            webApi(c).DELETE("/api/v1/recipes/recipes/{recipe_id}/draft", {
+                params: { path: { recipe_id: recipeId } },
+            }),
         );
+    } catch (err) {
+        if (err instanceof ApiCallError && err.status === 404) {
+            return c.text("Not found", 404);
+        }
+        const page = await recipeFormError(c, recipeId, err);
+        return c.html(page.html, page.status === 403 ? 403 : 409);
     }
     // toast: none
     return c.redirect("/recipes", 303);
 });
 
 recipesRoutes.post("/recipes/:id/delete", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const recipeId = c.req.param("id");
     const body = await c.req.parseBody();
     const from = formText(body, "from");
@@ -2100,21 +1987,19 @@ recipesRoutes.post("/recipes/:id/delete", requireMember, async (c) => {
             ? "/settings/saved"
             : safeReturnPath(from, "/recipes");
     try {
-        await deleteRecipe(
-            liveRecipesStore(),
-            member.householdId,
-            recipeId,
-            {
-                userId,
-                isOwner: can(member, "recipe.delete_any").ok,
-            },
-            { notify: liveNotifier(member.householdId, userId) },
+        await unwrapEmpty(
+            webApi(c).DELETE("/api/v1/recipes/recipes/{recipe_id}", {
+                params: { path: { recipe_id: rowId(recipeId) } },
+            }),
         );
     } catch (err) {
-        const page = await recipeFormError(userId, recipeId, err, {
-            openModalId: `recipe-delete-${recipeId}`,
-        });
-        return c.html(page.html, page.status);
+        // A recipe already gone is deleted: the same answer as a delete.
+        if (!(err instanceof ApiCallError && err.status === 404)) {
+            const page = await recipeFormError(c, recipeId, err, {
+                openModalId: `recipe-delete-${recipeId}`,
+            });
+            return c.html(page.html, page.status);
+        }
     }
     // toast: none
     return c.redirect(returnTo, 303);

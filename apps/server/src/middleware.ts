@@ -6,7 +6,7 @@ import {
     actorForValidBearer,
     lookupBearerAsSystem,
 } from "./household-token.js";
-import { maskIp } from "./net.js";
+import { maskIp, redactPathForAccessLog } from "./net.js";
 import { resourceMetadataUrl } from "./discovery.js";
 import { getBaseUrl } from "./url.js";
 import { recordTokenUse } from "./token-use.js";
@@ -55,7 +55,7 @@ const BAN_STORE_RETRY_AFTER_SECONDS = 5;
 // to retry shortly instead. Logged, since nothing else surfaces it.
 function banStoreUnavailable(c: Context, err: unknown) {
     console.error(
-        `[ban] ban store unavailable on ${c.req.path}:`,
+        `[ban] ban store unavailable on ${redactPathForAccessLog(c.req.path)}:`,
         err instanceof Error ? err.message : String(err),
     );
     c.header("Retry-After", String(BAN_STORE_RETRY_AFTER_SECONDS));
@@ -117,7 +117,7 @@ async function rejectUnauthenticated(
     // rather than on every suppressed request that follows.
     if (ban.banned) {
         console.log(
-            `[ban] ${maskIp(clientIp(c))} repeated auth failures on ${c.req.path} — shedding for ${ban.retryAfterSeconds}s`,
+            `[ban] ${maskIp(clientIp(c))} repeated auth failures on ${redactPathForAccessLog(c.req.path)} — shedding for ${ban.retryAfterSeconds}s`,
         );
     }
 

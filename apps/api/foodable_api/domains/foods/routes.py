@@ -24,6 +24,7 @@ from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.js_text import js_trim
 from foodable_api.core.notify import NotifyQueue, notifier_for
+from foodable_api.core.permissions import can
 from foodable_api.domains.foods import repository as repo
 from foodable_api.domains.foods import service
 from foodable_api.domains.foods.repository import FoodsStore
@@ -64,6 +65,7 @@ from foodable_api.domains.foods.schemas import (
 from foodable_api.domains.household import service as household
 from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.profile import service as profile
+from foodable_api.domains.recipes import service as recipes_service
 
 router = APIRouter(prefix="/api/v1/foods", tags=["foods"])
 
@@ -907,7 +909,21 @@ async def create_saved_archive(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> BulkDone:
     """A repeat (every food already archived) is ``already``; a batch where some
-    foods are gone and others are not is refused whole."""
+    foods are gone and others are not is refused whole. With ``recipe_ids`` the
+    recipes are deleted in the same transaction (only the creator's or, with
+    ``recipe.delete_any``, anyone's)."""
+    if body.recipe_ids is not None:
+        household_id = _household(found)
+        status, count = await recipes_service.delete_saved_items(
+            found.actor,
+            household_id,
+            body.food_ids,
+            body.recipe_ids,
+            found.user_id,
+            can(found.user_id, found.role, "recipe.delete_any").ok,
+            notifier_for(found.actor, household_id, found.user_id),
+        )
+        return BulkDone(status=status, count=count)
     async with run(found.actor) as tx:
         status, count = await service.archive_saved_foods(
             FoodsStore(tx), _household(found), body.food_ids

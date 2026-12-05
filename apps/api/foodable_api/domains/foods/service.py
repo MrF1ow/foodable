@@ -5467,7 +5467,7 @@ async def merge_food_pair(
 
 
 BULK_MAX_IDS = 200
-_BULK_STALE = "Some of those are no longer there. Reload the page and select again."
+BULK_STALE = "Some of those are no longer there. Reload the page and select again."
 
 
 def bulk_lock_key(household_id: str, action: str) -> str:
@@ -5523,7 +5523,7 @@ async def archive_saved_foods(
     if not todo:
         return "already", 0
     if unknown:
-        raise FoodsInputError(_BULK_STALE)
+        raise FoodsInputError(BULK_STALE)
     for food_id in todo:
         await update_food(store, household_id, food_id, FoodPatch(archived=True))
     return "applied", len(todo)

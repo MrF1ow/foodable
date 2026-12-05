@@ -26,6 +26,10 @@ type Views = {
     "/api/v1/views/settings/saved": ApiSchemas["SettingsSavedView"];
     "/api/v1/views/settings/possible-duplicates": ApiSchemas["SettingsDuplicatesView"];
     "/api/v1/views/kitchen-pages/products/{food_id}": ApiSchemas["KitchenProductView"];
+    "/api/v1/views/recipe-pages/list": ApiSchemas["RecipeListView"];
+    "/api/v1/views/recipe-pages/recipes/{recipe_id}": ApiSchemas["RecipePageView"];
+    "/api/v1/views/recipe-pages/week": ApiSchemas["RecipeWeekView"];
+    "/api/v1/views/settings/shared-links": ApiSchemas["SettingsSharedLinksView"];
 };
 
 export type ViewPath = keyof Views;
@@ -48,6 +52,14 @@ export const SETTINGS_DUPLICATES_VIEW =
 /** A food's product page; read with `{ food_id }`. */
 export const KITCHEN_PRODUCT_VIEW =
     "/api/v1/views/kitchen-pages/products/{food_id}";
+/** Recipes: every recipe, the catalog, the fridge and the week. */
+export const RECIPE_LIST_VIEW = "/api/v1/views/recipe-pages/list";
+/** A recipe's page, compare page and cook sheet; read with `{ recipe_id }`. */
+export const RECIPE_PAGE_VIEW =
+    "/api/v1/views/recipe-pages/recipes/{recipe_id}";
+/** This week, as Today shows it. */
+export const RECIPE_WEEK_VIEW = "/api/v1/views/recipe-pages/week";
+export const SETTINGS_SHARED_LINKS_VIEW = "/api/v1/views/settings/shared-links";
 
 declare module "hono" {
     interface ContextVariableMap {

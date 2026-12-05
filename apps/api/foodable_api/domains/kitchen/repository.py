@@ -86,8 +86,15 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 
 # The one lock order every api write takes its row locks in, TS's own where TS
 # takes one (``removeFridgeLocation`` takes a place's items out before it deletes
-# the place):
+# the place). Advisory locks (a batch, the plan, a recipe's align and version
+# locks, an import's food names in name order) come before any row lock. Then:
 #
+#   R. recipes (``recipes.repository``), by id: ``for update`` to delete one (a
+#      single delete, or every recipe of a Saved bulk delete, all up front),
+#      ``no key update`` for an edit (``lock_recipe_for_edit``, after the align
+#      lock), ``key share`` for a write that files a row under the recipe
+#      (``hold_recipe``: a version row, a meal item, a plan's repeat day; what the
+#      foreign key would take, taken first). Only a delete waits for a key share.
 #   0. foods (``FoodsStore.lock_foods``), by id: ``update`` for both foods of a
 #      merge and for a food being archived; ``no key update`` for a food an edit
 #      rewrites, including a food whose link it rewrites (a merge repoints the
@@ -96,12 +103,51 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 #      old plain food's usual) and a food whose usual store a store delete clears;
 #      ``key share`` for a food a write files a row under (a fridge add, eat or
 #      put-away, a grocery add, filing a product, a usual product, the plain food
-#      and usual product a merge writes the kept food with) or whose item it takes
-#      out (an item or place delete);
+#      and usual product a merge writes the kept food with, a recipe line or a
+#      version row, a meal item) or whose item it takes out (an item or place
+#      delete);
 #   1. fridge items (``lock_items``), by id;
 #   2. place or store rows (``lock_places``, ``lock_stores``, ``write_store_order``),
 #      by id;
-#   3. grocery lines (``lock_lines``), by id.
+#   3. grocery lines (``lock_lines``), by id;
+#   4. a recipe's child rows (lines, versions, portions, plans and repeats), after
+#      its foods: a recipe write holding the recipe takes the key-share locks of
+#      every food its lines and versions name (``hold_recipe_foods``) and of the
+#      food it files under, then writes only the columns it changes. A merge
+#      repoints them last (``REF_TABLES``: items, lines, then recipe rows), and no
+#      write that holds one of them goes on to lock a step 1 to 3 row.
+#
+# A recipe comes before its foods because the recipe is what a recipe write
+# reaches first (it edits that recipe), and a merge or an archive never locks a
+# recipe: it holds its foods (step 0) and then repoints the lines and version rows
+# that name them (step 4) without the recipe's lock. A recipe write therefore
+# holds its foods before it touches any line or version row, so of a merge and a
+# write that both touch two such rows, one waits at the food, never crossed; and
+# it never writes back a line read before the merge's repoint (an amount edit
+# writes the amount, unit and note, never ``food_id``). A food it files a line
+# under is read again once held: one merged away meanwhile is refused as "Unknown
+# food.", as a write made after the merge is. The Saved bulk delete holds the
+# batch lock, locks its recipes (``for update``, by id), then its foods (``update``
+# to archive, ``key share`` for those its recipes' lines and versions name), then
+# archives and deletes; the batch lock keeps two batches from crossing. A cook
+# locks no recipe row and writes no row under it (a movement names the recipe
+# without a foreign key): it key-share locks every food its lines and versions
+# draw and the food of every item it may draw from (step 0), then those items
+# (step 1), and reads its lines again once both are held, so a line a merge
+# repointed meanwhile is cooked from the kept food (``lock_foods_then_items``).
+# Every other decrement (an eat, a toss, a quantity edit, an item delete) takes
+# its foods and items the same way, and so does a put-away, before its lines. An
+# import or a recipe's grocery add holds each food it files a line under (key
+# share) and reads it again before the insert; an import first holds the names it
+# may make a food under (advisory, in name order). A recipe's grocery add then
+# holds the store and the section each line is filed into (key share, step 2),
+# and a food archived meanwhile is followed through the recipe line a merge
+# repointed. A meal's items key-share lock the recipes and then the
+# foods they name, each by id, before any item is written. A week-plan write holds
+# one of the household's plan advisory locks (``plan-recipe`` for a plan or a
+# repeat, ``plan-missing`` for the week's missing foods), then the recipe a
+# repeat's day or an update files under (key share), before any plan or repeat
+# row; the missing-foods add then takes steps 0, 2 and 3 as a grocery add does.
 #
 # A food comes first because a merge moves every row of the dropped food: it holds
 # both foods (``for update``, which a key-share lock waits for), then locks the
@@ -160,6 +206,15 @@ _STORE_LOCKS: dict[RowLock, LiteralString] = {
     "where id = %s and household_id = %s for key share",
 }
 
+_SECTION_LOCKS: dict[RowLock, LiteralString] = {
+    "update": "select 1 from public.grocery_sections "
+    "where id = %s and household_id = %s for update",
+    "share": "select 1 from public.grocery_sections "
+    "where id = %s and household_id = %s for share",
+    "key share": "select 1 from public.grocery_sections "
+    "where id = %s and household_id = %s for key share",
+}
+
 
 async def _lock_rows(
     tx: Tx,
@@ -201,6 +256,16 @@ async def lock_stores(
     one a line may be filed into."""
     with failing_as("lock grocery stores"):
         return await _lock_rows(tx, household_id, modes, _STORE_LOCKS)
+
+
+async def lock_sections(
+    tx: Tx, household_id: str, modes: Mapping[str, RowLock]
+) -> set[str]:
+    """Row locks on these grocery sections, by id, right after their store's (step
+    2 of the lock order); returns the ids still there. ``key share`` for the one a
+    line is filed into, where the insert's foreign key would take it."""
+    with failing_as("lock grocery sections"):
+        return await _lock_rows(tx, household_id, modes, _SECTION_LOCKS)
 
 
 async def food_ids_with_usual_store(

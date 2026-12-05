@@ -129,8 +129,32 @@ async def replace_items(
     tx: Tx, user_id: str, meal_id: str, items: Sequence[dict[str, Any]], new_id: Any
 ) -> list[dict[str, Any]]:
     """Delete the meal's items, then insert ``items`` one by one, each with a new
-    id (``replaceMealItemsInTx``)."""
+    id (``replaceMealItemsInTx``).
+
+    Before any item is written, the recipes the items name and then their foods
+    are key-share locked, each by id (what the foreign keys take, in the api's lock
+    order: a recipe before a food), so a recipe delete or a food merge is waited
+    for up front instead of crossed item by item. A recipe or food deleted while
+    this waited is left off its item, as the delete's ``on delete set null`` would
+    have left it had the meal been logged just before."""
+    recipe_ids = sorted({str(i["recipe_id"]) for i in items if i.get("recipe_id")})
+    food_ids = sorted({str(i["food_id"]) for i in items if i.get("food_id")})
+    live: set[str] = set()
     with failing_as("replace meal items"):
+        if recipe_ids:
+            got = await tx.rows(
+                "select id::text as id from public.recipes "
+                "where id = any(%s::uuid[]) order by id for key share",
+                (recipe_ids,),
+            )
+            live.update(str(r["id"]).lower() for r in got)
+        if food_ids:
+            got = await tx.rows(
+                "select id::text as id from public.foods "
+                "where id = any(%s::uuid[]) order by id for key share",
+                (food_ids,),
+            )
+            live.update(str(r["id"]).lower() for r in got)
         await tx.execute(
             "delete from public.meal_items where user_id = %s and meal_id = %s",
             (user_id, meal_id),
@@ -139,6 +163,11 @@ async def replace_items(
     for index, item in enumerate(items):
         row = {
             **item,
+            **{
+                ref: None
+                for ref in ("recipe_id", "food_id")
+                if item.get(ref) and str(item[ref]).lower() not in live
+            },
             "id": new_id(),
             "meal_id": meal_id,
             "user_id": user_id,

@@ -1,3 +1,4 @@
+import { Context } from "hono";
 // The api, for the web's tests (I16's "FakeApi").
 //
 // The web asks `GET /api/v1/me` on every signed-in request. In a test the
@@ -19,6 +20,20 @@ export const TEST_SESSION_PREFIX = "test.";
 /** The `Cookie` header that signs `userId` in to the fake api. */
 export function testSessionCookie(userId: string): string {
     return `nm_session=${TEST_SESSION_PREFIX}${userId}`;
+}
+
+/**
+ * A request context signed in as `userId` (its fake-api session cookie), for a
+ * test that calls a page loader directly: the loader reads the api through it.
+ */
+export function signedInContext(userId: string): Context {
+    const c = new Context(
+        new Request("http://test/", {
+            headers: { cookie: testSessionCookie(userId) },
+        }),
+    );
+    c.set("userId", userId);
+    return c;
 }
 
 /** The user a fake session cookie names, or null. */

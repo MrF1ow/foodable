@@ -889,6 +889,33 @@ async def lock_food_refs_of(
     )
 
 
+type FoodsAndItems = tuple[frozenset[str], frozenset[str]]
+
+
+def _widen_foods_and_items(held: FoodsAndItems, now: FoodsAndItems) -> FoodsAndItems:
+    return (held[0] | now[0], held[1] | now[1])
+
+
+async def lock_foods_then_items(
+    tx: Tx, household_id: str, plan: Callable[[], Awaitable[FoodsAndItems]]
+) -> FoodsAndItems:
+    """Step 0 then step 1 of the lock order for a write that takes stock out of
+    fridge items it reads without a lock (an eat, a quantity edit, an item delete,
+    a cook, a decrement): ``plan`` names the foods (the food the write files under
+    and every food of an item it may draw from) and the items; the foods are
+    key-share locked by id, then the items by id, and ``plan`` is read again
+    (``lock_until_stable``). An item a merge moved meanwhile, or a line a merge
+    repointed, brings its new food in, and every lock is taken again in order, so
+    no food is ever locked after an item: a merge holding a food and waiting for an
+    item this write holds would close a deadlock."""
+
+    async def lock(held: FoodsAndItems) -> None:
+        await lock_food_refs_of(tx, household_id, sorted(held[0]))
+        await repo.lock_items(tx, household_id, sorted(held[1]))
+
+    return await lock_until_stable(tx, plan, lock, _widen_foods_and_items)
+
+
 async def _last_used_location(
     tx: Tx, items: Sequence[Item], household_id: str, food_id: str
 ) -> str | None:
@@ -1088,8 +1115,27 @@ async def apply_movement_in(tx: Tx, inp: MovementInput) -> Applied:
     if not unit:
         raise StockInputError("Enter a unit.")
     # The food first (the lock order in ``repo.lock_places``): a merge of it waits,
-    # or is waited for, and a food merged away meanwhile is refused as unknown.
-    await lock_food_refs_of(tx, inp.household_id, [inp.food_id])
+    # or is waited for, and a food merged away meanwhile is refused as unknown. A
+    # decrement takes the foods of every item it may draw from too (a product's),
+    # then those items, before it reads an amount (``lock_foods_then_items``).
+    if inp.delta > 0:
+        await lock_food_refs_of(tx, inp.household_id, [inp.food_id])
+    else:
+
+        async def draw_plan() -> FoodsAndItems:
+            items = await list_items(tx, inp.household_id)
+            family = await _family_map(tx, inp.household_id, items, inp.food_id)
+            try:
+                pool = decrement_pool(items, family, inp.food_id, inp.fridge_item_id)
+            except StockInputError:
+                # Refused below, after the food's own check, as before.
+                pool = []
+            return (
+                frozenset({inp.food_id, *(i.food_id for i in pool if i.food_id)}),
+                frozenset(i.id for i in pool),
+            )
+
+        await lock_foods_then_items(tx, inp.household_id, draw_plan)
     food = await _find_food(tx, inp.household_id, inp.food_id)
     now = clock.now()
     mint = inp.new_movement_id or new_id
@@ -1808,28 +1854,26 @@ def _shortfall_rows(applied: Applied) -> list[tuple[str, float, str]]:
 
 
 async def _lock_item_and_its_food(tx: Tx, household_id: str, item_id: str) -> None:
-    """The item's food, then the item (the lock order in ``repo.lock_places``). The
-    food is read from the item without a lock: a merge that moved the item meanwhile
-    has committed by the time the item is locked, and the write then locks the food
-    it moved it to (``apply_movement_in``), which no merge holds any more."""
-    before = next(
-        (i for i in await list_items(tx, household_id) if i.id == item_id), None
-    )
-    if before is not None:
-        await lock_food_refs_of(tx, household_id, [before.food_id])
-    await repo.lock_items(tx, household_id, [item_id])
+    """The item's food, then the item (the lock order in ``repo.lock_places``)."""
+    await _lock_items_and_their_foods(tx, household_id, [item_id])
 
 
 async def _lock_items_and_their_foods(
     tx: Tx, household_id: str, item_ids: Sequence[str]
 ) -> None:
-    """``_lock_item_and_its_food`` for several items: their foods (key share, step
-    0), then the items (step 1), each set by id. A merge moving one of these items
-    meanwhile is waited for before any item is held, so it never waits on one."""
-    wanted = set(item_ids)
-    foods_of = [i.food_id for i in await list_items(tx, household_id) if i.id in wanted]
-    await lock_food_refs_of(tx, household_id, foods_of)
-    await repo.lock_items(tx, household_id, list(item_ids))
+    """Their foods (key share, step 0), then the items (step 1), each set by id
+    (``lock_foods_then_items``). The foods are read from the items without a lock
+    and again once both are held: an item a merge moved meanwhile brings the food
+    it moved it to, and the locks are taken again in order, so the write never
+    locks that food late, against a second merge holding it and waiting for the
+    item this write holds."""
+    wanted = frozenset(item_ids)
+
+    async def plan() -> FoodsAndItems:
+        found = [i for i in await list_items(tx, household_id) if i.id in wanted]
+        return (frozenset(i.food_id for i in found if i.food_id), wanted)
+
+    await lock_foods_then_items(tx, household_id, plan)
 
 
 async def lock_place_for_delete(tx: Tx, household_id: str, location_id: str) -> None:
@@ -1861,6 +1905,14 @@ async def hold_store(tx: Tx, household_id: str, store_id: str) -> bool:
     """A store's key-share lock, taken just before a write that names it (step 2 of
     the lock order); False when the store is gone, deleted meanwhile included."""
     return store_id in await repo.lock_stores(tx, household_id, {store_id: "key share"})
+
+
+async def hold_section(tx: Tx, household_id: str, section_id: str) -> bool:
+    """A section's key-share lock, taken after its store's and just before a line is
+    filed into it; False when the section is gone, deleted meanwhile included."""
+    return section_id in await repo.lock_sections(
+        tx, household_id, {section_id: "key share"}
+    )
 
 
 async def lock_store_for_delete(
@@ -2018,7 +2070,8 @@ async def discard_as_agent(
         rec: SnapshotRecorder, household_id: str, _notify: Notify
     ) -> DestructiveWrite[Applied]:
         tx = rec.tx
-        await repo.lock_items(tx, household_id, [item_id])
+        # The item's food, then the item (step 0, then 1), as ``_take`` takes them.
+        await _lock_item_and_its_food(tx, household_id, item_id)
         item = next(
             (i for i in await list_items(tx, household_id) if i.id == item_id), None
         )
@@ -2156,7 +2209,8 @@ async def delete_items_as_agent(caller: ToolCaller, ids: Sequence[str]) -> objec
         missing = [i for i in unique if i not in by_id]
         if missing:
             raise _missing_error(missing)
-        await repo.lock_items(tx, household_id, unique)
+        # Their foods, then the items (step 0, then 1), as each delete takes them.
+        await _lock_items_and_their_foods(tx, household_id, unique)
         by_id = {i.id: i for i in await list_items(tx, household_id)}
         missing = [i for i in unique if i not in by_id]
         if missing:
@@ -3036,6 +3090,11 @@ async def _insert_from_food(
         food_id=food.id,
         display_name=food.name,
     )
+    # The section's key-share lock, after the store's: one deleted since the
+    # layout was read (a ``set_store_sections`` removal) is refused as gone, not
+    # with the foreign key's error.
+    if not await hold_section(tx, household_id, placed):
+        raise KitchenInputError("Unknown section.")
     line = Line(
         id=new_id(),
         household_id=household_id,
@@ -4240,20 +4299,34 @@ async def put_away_lines(
     chosen_ids: list[str] = []
     async with run(actor) as tx:
         unique = list(dict.fromkeys(line_ids))
+
         # The lock order (``repo.lock_places``): the foods the lines may file and
-        # every item of them (read from the lines unlocked), then the lines; then everything
-        # is read again and planned from that. Deleting an item locks the lines that
-        # name it after the item, so locking the lines first could deadlock with an
-        # eat. The place a new item goes into takes its key-share lock at the
-        # insert, as TS's does.
-        locked = await _put_away_foods(tx, household_id, unique, picks)
-        await lock_food_refs_of(tx, household_id, locked)
-        await repo.lock_items(
-            tx,
-            household_id,
-            [i.id for i in await list_items(tx, household_id) if i.food_id in locked],
+        # every item of them (read from the lines unlocked), then the lines; then
+        # the foods are read again (``lock_until_stable``): a line a merge
+        # repointed meanwhile, or a usual product changed, brings its food in and
+        # every lock is taken again in order, never a food after an item or a line.
+        # Deleting an item locks the lines that name it after the item, so locking
+        # the lines first could deadlock with an eat. The place a new item goes
+        # into takes its key-share lock at the insert, as TS's does.
+        async def plan() -> FoodsAndItems:
+            wanted = await _put_away_foods(tx, household_id, unique, picks)
+            return (
+                frozenset(wanted),
+                frozenset(
+                    i.id
+                    for i in await list_items(tx, household_id)
+                    if i.food_id in wanted
+                ),
+            )
+
+        async def lock(held: FoodsAndItems) -> None:
+            await lock_food_refs_of(tx, household_id, sorted(held[0]))
+            await repo.lock_items(tx, household_id, sorted(held[1]))
+            await repo.lock_lines(tx, household_id, unique)
+
+        locked = set(
+            (await lock_until_stable(tx, plan, lock, _widen_foods_and_items))[0]
         )
-        await repo.lock_lines(tx, household_id, unique)
         held = {x.id: x for x in await list_lines(tx, household_id)}
         selected: list[Line] = []
         for line_id in unique:
@@ -4350,8 +4423,9 @@ async def put_away_lines(
                     f"Enter an amount greater than zero for {row.line.display_name}."
                 )
         # Every item a line may merge into is locked already. A line whose food
-        # (or usual product) changed between the two reads needs its new food's
-        # items too: locked now, out of order, a window only that race opens.
+        # (or usual product) still changed after ``lock_until_stable`` gave up
+        # (past its retries) needs its new food's items too: locked now, out of
+        # order, a window only that race opens.
         extra = {row.chosen for row in resolved} - locked
         if extra:
             await repo.lock_items(
@@ -6240,10 +6314,15 @@ async def edit_line(
         # A line moved to another store takes that store's key-share lock, where the
         # update's foreign key would take it (after the line's own lock): a store
         # deleted since the layout was read is refused as gone.
-        if after.store_id != line.store_id and after.store_id not in (
+        moved = after.section_id != line.section_id
+        if (after.store_id != line.store_id or moved) and after.store_id not in (
             await repo.lock_stores(tx, household_id, {after.store_id: "key share"})
         ):
             raise KitchenInputError("Unknown store.")
+        # Then its section's, as an add takes them: one removed since the layout
+        # was read is refused as gone, not with the foreign key's error.
+        if moved and not await hold_section(tx, household_id, after.section_id):
+            raise KitchenInputError("Unknown section.")
         saved = await update_line(tx, after)
         if saved is None:
             raise KitchenInputError("The list changed. Try again.")

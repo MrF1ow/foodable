@@ -148,6 +148,7 @@ const HIGH_EXACT = new Set([
     "apps/server/src/test-support/fake-api.ts",
     "apps/server/src/test-support/ts-backed-api.ts",
     "apps/server/src/test-support/ts-backed-kitchen.ts",
+    "apps/server/src/test-support/ts-backed-recipes.ts",
     "apps/server/src/mcp/server.ts",
     "apps/server/src/mcp/shared.ts",
     MCP_SNAPSHOT,
@@ -374,6 +375,9 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     // stores, places, usuals and Saved all read through them.
     "apps/server/src/web/kitchen-api.ts": "web",
     "apps/server/src/view/kitchen.ts": "web",
+    // The recipe pages' row mappers and loaders (P17).
+    "apps/server/src/view/recipes.ts": "web",
+    "apps/server/src/web/loaders-recipes.ts": "web",
     "apps/server/src/web/pages/v2/settings-flags.ts": "settings",
     "apps/server/src/web/loaders-today.ts": "web",
     "apps/server/src/web/loaders-plan.ts": "web",

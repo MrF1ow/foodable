@@ -20,13 +20,16 @@ from foodable_api.core import flags as feature_flags
 from foodable_api.core.auth.viewer import Viewer, member_viewer, require_action
 from foodable_api.core.client_ip import client_ip, rate_limit_key_for_ip
 from foodable_api.core.errors import ApiError, Code, problem_responses
+from foodable_api.core.js_text import js_trim
 from foodable_api.core.origin import base_url
 from foodable_api.core.permissions import Target, can
 from foodable_api.core.rate_limit import RateLimiter
 from foodable_api.core.tool_context import CallerActor
+from foodable_api.core.tz import validate_tz
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.household import service as household
 from foodable_api.domains.kitchen import service as kitchen
+from foodable_api.domains.profile import service as profile
 from foodable_api.domains.recipes import service
 from foodable_api.domains.recipes.schemas import (
     AlignCreate,
@@ -36,28 +39,40 @@ from foodable_api.domains.recipes.schemas import (
     CookOut,
     CookShortfallOut,
     CookUnmeasuredOut,
+    FavouriteSet,
+    FetchRefusalList,
+    FetchRefusalsCleared,
     GroceryLineAdded,
     GroceryLineOut,
     ImportFromText,
     ImportFromUrl,
     ImportOutcomeOut,
     ImportProblemOut,
+    ImportProblemRow,
+    ImportRow,
     ImportShared,
     ImportSourceOut,
     IngredientCreate,
     IngredientOut,
+    IngredientRow,
     IngredientUpdate,
     LineChange,
     MemberOut,
     MemberVersionOut,
+    MentionKey,
+    OverrideRow,
     PlanCreate,
     PlanCreated,
     PlanMissingAdded,
     PlanMissingCreate,
     PlanOut,
+    PlanRow,
+    PlanRows,
+    PlanRuleRow,
     PlanUpdate,
     PlanUpdated,
     PortionOut,
+    PortionRow,
     PortionSet,
     QuantityOut,
     RecipeCreate,
@@ -67,6 +82,8 @@ from foodable_api.domains.recipes.schemas import (
     RecipeLineOut,
     RecipeList,
     RecipeOut,
+    RecipeRow,
+    RecipeRows,
     RecipeSaved,
     RecipeUpdate,
     RemainderLineOut,
@@ -82,6 +99,9 @@ from foodable_api.domains.recipes.schemas import (
     ShareLinkList,
     ShareLinkOut,
     ShareViewOut,
+    Slot,
+    UnresolvedLineDrop,
+    UnresolvedLineResolve,
     VariantAction,
     VariantChangeOut,
     VariantChangeSet,
@@ -94,11 +114,12 @@ from foodable_api.domains.recipes.schemas import (
 router = APIRouter(prefix="/api/v1/recipes", tags=["recipes"])
 
 _ERRORS = (Code.unauthenticated, Code.no_household)
-# The web's gates: reading needs a member; editing a recipe is ``recipe.edit``
-# (``requireRecipeEdit``); a person's own version and portions are
+# The web's gates: reading needs a member; editing a recipe is ``recipe.edit``;
+# a person's own version and portions are
 # ``recipe.edit_person``, open to every member for themselves.
 _EDITOR = require_action("recipe.edit")
 _PERSON = require_action("recipe.edit_person")
+_MANAGER = require_action("household.manage")
 
 
 # Leaves a field as it is (the service's own marker).
@@ -162,7 +183,8 @@ async def _require_ingredient(
 ) -> None:
     rows = await _db(found).list_ingredients(_household(found), str(recipe_id))
     if not any(r.id == str(ingredient_id) for r in rows):
-        raise ApiError(Code.not_found)
+        # Named, so the web can tell a line already gone from a recipe gone.
+        raise ApiError(Code.not_found, "Unknown ingredient.")
 
 
 # ---- recipes
@@ -298,9 +320,16 @@ async def delete_recipe(recipe_id: UUID, found: Viewer = _EDITOR) -> Response:
 )
 async def save_recipe(recipe_id: UUID, found: Viewer = _EDITOR) -> RecipeSaved:
     await _require(found, recipe_id)
-    saved, already, problems, recipe = await service.save_recipe_draft(
-        _db(found), _household(found), str(recipe_id)
-    )
+    try:
+        saved, already, problems, recipe = await service.save_recipe_draft(
+            _db(found), _household(found), str(recipe_id)
+        )
+    except service.RecipeInputError as err:
+        # A draft discarded while this save waited for its lock is gone, as it
+        # is to a save sent after the discard: 404, not a refusal to show.
+        if err.detail == "Unknown recipe.":
+            raise ApiError(Code.not_found) from err
+        raise
     return RecipeSaved(
         saved=saved,
         already_saved=already,
@@ -345,12 +374,30 @@ async def create_ingredient(
                 body.name,
                 amount=body.amount,
                 unit=body.unit,
+                on_similar="create" if body.new_food else "ask",
             )
         except foods.SimilarFoodsError as err:
-            raise ApiError(Code.conflict, str(err)) from err
+            raise _similar(err) from err
     else:
         raise ApiError(Code.invalid_input, "Pass food_id or name.")
+    await _remember_alias(found, row.food_id, body.remember_alias)
     return _ingredient(row)
+
+
+def _similar(err: foods.SimilarFoodsError) -> ApiError:
+    """ "Did you mean": a 409 with the foods it may be, as the Kitchen's adds."""
+    return ApiError(
+        Code.conflict, str(err), similar=foods.similar_foods_wire(err.entries)
+    )
+
+
+async def _remember_alias(
+    found: Viewer, food_id: str | None, alias: str | None
+) -> None:
+    """The name typed, kept as an alias of the food picked (the similar-foods
+    question's "remember"), after the write it named the food for."""
+    if alias and food_id:
+        await kitchen.remember_alias(found.actor, _household(found), food_id, alias)
 
 
 @router.patch(
@@ -370,16 +417,22 @@ async def update_ingredient(
     await _require(found, recipe_id)
     await _require_ingredient(found, recipe_id, ingredient_id)
     sent = body.model_dump(exclude_unset=True)
-    row = await service.edit_recipe_ingredient(
-        _db(found),
-        _household(found),
-        str(recipe_id),
-        str(ingredient_id),
-        amount=sent.get("amount", _UNSET),
-        unit=body.unit,
-        note=sent.get("note", _UNSET),
-        food_id=None if body.food_id is None else str(body.food_id),
-    )
+    try:
+        row = await service.edit_recipe_ingredient(
+            _db(found),
+            _household(found),
+            str(recipe_id),
+            str(ingredient_id),
+            amount=sent.get("amount", _UNSET),
+            unit=body.unit,
+            note=sent.get("note", _UNSET),
+            food_id=None if body.food_id is None else str(body.food_id),
+            food_name=body.food_name,
+            on_similar="create" if body.new_food else "ask",
+        )
+    except foods.SimilarFoodsError as err:
+        raise _similar(err) from err
+    await _remember_alias(found, row.food_id, body.remember_alias)
     return _ingredient(row)
 
 
@@ -473,13 +526,18 @@ async def create_variant_change(
         *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
     ),
 )
-async def clear_variant(recipe_id: UUID, found: Viewer = _PERSON) -> VariantCleared:
+async def clear_variant(
+    recipe_id: UUID, ingredient_id: str | None = None, found: Viewer = _PERSON
+) -> VariantCleared:
+    """``ingredient_id`` takes back that one change (the web's per-line Use the
+    base); left out, the whole version goes. Sent blank, it is refused."""
     await _require(found, recipe_id)
     cleared = await service.clear_recipe_variant(
         _db(found),
         household_id=_household(found),
         recipe_id=str(recipe_id),
         user_id=found.user_id,
+        ingredient_id=ingredient_id,
     )
     return VariantCleared(cleared=cleared)
 
@@ -488,6 +546,16 @@ async def clear_variant(recipe_id: UUID, found: Viewer = _PERSON) -> VariantClea
 
 # The cook sheet's cap (``COOK_SERVINGS_MAX``).
 COOK_SERVINGS_MAX = 999
+_COOK_SLOTS = ("breakfast", "lunch", "dinner", "snack")
+
+
+async def _meal_slot(found: Viewer, sent: str | None) -> str:
+    """The sheet's slot, else the meal of the viewer's clock (``guessMealType``)."""
+    slot = js_trim(sent or "").lower()
+    if slot in _COOK_SLOTS:
+        return slot
+    zone = await profile.user_timezone(found.actor, found.user_id)
+    return service.guess_meal_type(zone if validate_tz(zone) else "UTC")
 
 
 @router.post(
@@ -517,20 +585,42 @@ async def cook_recipe(
         for m in await household.list_members(found.actor, _household(found))
     }
     version = None if body.version is None else str(body.version).lower()
-    done = await service.cook_recipe(
-        found.actor,
-        _household(found),
-        str(recipe_id),
-        body.total_portions,
-        members=(
-            [service.MemberPortion(version, body.total_portions)]
-            if version in members
-            else []
-        ),
-        deduct_stock=body.deduct_stock,
-        actor_user_id=found.user_id,
-        submit_key=re.sub(r"[^A-Za-z0-9_-]", "", body.submit_key or "")[:64] or None,
-    )
+    submit_key = re.sub(r"[^A-Za-z0-9_-]", "", body.submit_key or "")[:64] or None
+    if body.log_serving:
+        sheet = await service.cook_from_sheet(
+            found.actor,
+            _household(found),
+            str(recipe_id),
+            body.total_portions,
+            version=version if version in members else None,
+            viewer_id=found.user_id,
+            submit_key=submit_key,
+            log_serving=True,
+            meal_type=await _meal_slot(found, body.meal_type),
+        )
+        if sheet.cooked is None:
+            return CookOut(
+                already_cooked=True,
+                total_portions=body.total_portions,
+                shortfalls=[],
+                unmeasured=[],
+            )
+        done = sheet.cooked
+    else:
+        done = await service.cook_recipe(
+            found.actor,
+            _household(found),
+            str(recipe_id),
+            body.total_portions,
+            members=(
+                [service.MemberPortion(version, body.total_portions)]
+                if version in members
+                else []
+            ),
+            deduct_stock=body.deduct_stock,
+            actor_user_id=found.user_id,
+            submit_key=submit_key,
+        )
     return CookOut(
         already_cooked=done.already_cooked,
         total_portions=done.total_portions,
@@ -597,6 +687,7 @@ async def create_plan(body: PlanCreate, found: Viewer = _EDITOR) -> PlanCreated:
     member_ids = await _household_members(
         found, body.member_ids, "Pick people who are in the household."
     )
+    stored: list[float] = []
     try:
         _text, out = await service.plan_recipe_as_tool(
             found.actor,
@@ -613,10 +704,19 @@ async def create_plan(body: PlanCreate, found: Viewer = _EDITOR) -> PlanCreated:
             repeat=body.repeat,
             days=body.days,
             member_ids=member_ids,
+            stored=stored,
         )
     except ValueError as err:
         raise ApiError(Code.not_found) from err
-    return PlanCreated(plan=_plan(out["plan"]), already_planned=out["already_planned"])
+    asked = await service.asked_plan_servings(
+        _db(found), _household(found), str(body.recipe_id), member_ids, body.servings
+    )
+    return PlanCreated(
+        plan=_plan(out["plan"]),
+        already_planned=out["already_planned"],
+        planned_servings=stored[0],
+        asked_servings=asked,
+    )
 
 
 @router.delete(
@@ -894,13 +994,17 @@ async def update_plan(
 async def add_plan_missing(
     body: PlanMissingCreate, found: Viewer = _EDITOR
 ) -> PlanMissingAdded:
-    _text, out = await service.add_plan_missing_read(
-        found.actor,
-        _household(found),
-        body.date_from,
-        None if body.food_ids is None else [str(f) for f in body.food_ids],
-    )
-    return PlanMissingAdded.model_validate(out)
+    try:
+        _text, out, missing = await service.add_plan_missing_counted(
+            found.actor,
+            _household(found),
+            body.date_from,
+            None if body.food_ids is None else [str(f) for f in body.food_ids],
+        )
+    except ValueError as err:
+        # A grocery rule refused a line (the web's ``GroceryInputError``).
+        raise ApiError(Code.invalid_input, str(err)) from err
+    return PlanMissingAdded.model_validate({**out, "missing": missing})
 
 
 # ---- imports
@@ -941,7 +1045,11 @@ async def import_from_url(
 ) -> ImportOutcomeOut:
     household_id = _household(found)
     reader_enabled = await service.recipe_link_reader_enabled(household_id)
-    if service.link_import_paused(body.text, reader_enabled):
+    # As the web did: a blank link is not held by the pause (it is invalid).
+    paused_text = body.paused_text if body.paused_text is not None else body.text
+    if service.js_trim(body.url) != "" and service.link_import_paused(
+        paused_text, reader_enabled
+    ):
         return _outcome(
             service.paused_import_outcome(body.url),
             service.RECIPE_LINK_READER_PAUSED_WEB_MESSAGE,
@@ -997,14 +1105,11 @@ async def import_shared(
     await _share_links_on(found)
     url = service.js_trim(body.url) if body.url is not None else ""
     document = body.document or ""
-    if (url != "") == (service.js_trim(document) != ""):
-        raise ApiError(
-            Code.invalid_input,
-            "Give either a url or a document, not both."
-            if url
-            else "Give a url (a share link) or a document (the recipe's JSON).",
-        )
+    if url != "" and service.js_trim(document) != "":
+        raise ApiError(Code.invalid_input, "Give either a url or a document, not both.")
     try:
+        # Neither given is an empty paste, which the importer refuses in the
+        # web's words ("Paste a share link or the recipe's JSON.").
         result = await service.import_shared_recipe_for_household(
             found.actor, _household(found), found.user_id, url or document
         )
@@ -1012,7 +1117,9 @@ async def import_shared(
         failure = service.shared_import_failure(err)
         if failure is None:
             raise
-        raise ApiError(Code.invalid_input, failure[1]) from err
+        # ``reason`` is the failure's kind (``not_found``: a link that no longer
+        # opens), which the web's error card words on its own.
+        raise ApiError(Code.invalid_input, failure[1], reason=failure[0]) from err
     return SharedImportOut(
         recipe=_recipe(result.recipe),
         matched=result.matched,
@@ -1157,6 +1264,335 @@ async def reset_version(
         row_keys=body.row_keys,
     )
     return ResetDone(reset=reset)
+
+
+# ---- the rows the web's recipe pages lay out, and the writes only the web makes
+
+
+def _row(recipe: service.Recipe) -> RecipeRow:
+    return RecipeRow(
+        id=recipe.id,
+        household_id=recipe.household_id,
+        creator_id=recipe.creator_id,
+        name=recipe.name,
+        yield_portions=recipe.yield_portions,
+        instructions=recipe.instructions,
+        source_url=recipe.source_url,
+        tags=list(recipe.tags),
+        notes=recipe.notes,
+        prep_minutes=recipe.prep_minutes,
+        cook_minutes=recipe.cook_minutes,
+        verification=recipe.verification,
+        draft_expires_at=recipe.draft_expires_at,
+        updated_at=recipe.updated_at,
+    )
+
+
+def _ingredient_row(row: service.Ingredient) -> IngredientRow:
+    return IngredientRow(
+        id=row.id,
+        household_id=row.household_id,
+        recipe_id=row.recipe_id,
+        display_name=row.display_name,
+        quantity=_quantity(row.quantity),
+        food_id=row.food_id,
+        sort_order=row.sort_order,
+        note=row.note,
+    )
+
+
+def _override_row(row: service.Override) -> OverrideRow:
+    return OverrideRow(
+        id=row.id,
+        household_id=row.household_id,
+        recipe_id=row.recipe_id,
+        user_id=row.user_id,
+        ingredient_id=row.ingredient_id,
+        action=cast("VariantAction", row.action),
+        amount=row.amount,
+        unit=row.unit,
+        food_id=row.food_id,
+        display_name=row.display_name,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _portion_row(row: service.Portion) -> PortionRow:
+    return PortionRow(
+        recipe_id=row.recipe_id,
+        household_id=row.household_id,
+        user_id=row.user_id,
+        portion_count=row.portion_count,
+    )
+
+
+def _import_row(row: service.RecipeImport) -> ImportRow:
+    return ImportRow(
+        recipe_id=row.recipe_id,
+        household_id=row.household_id,
+        source_kind=row.source_kind,
+        source_url=row.source_url,
+        source_text=row.source_text,
+        source_text_origin=row.source_text_origin,
+        transcript=row.transcript,
+        credit=row.credit,
+        unresolved_lines=list(row.unresolved_lines),
+        problems=[
+            ImportProblemRow(
+                code=p.code,
+                message=p.message,
+                ingredient_id=p.ingredient_id,
+                line=p.line,
+            )
+            for p in row.problems
+        ],
+        dismissed_mentions=list(row.dismissed_mentions),
+        imported_at=row.imported_at,
+    )
+
+
+@router.get(
+    "/recipe-rows",
+    operation_id="recipes_list_recipe_rows",
+    summary="Every recipe and ingredient, or one recipe's rows with its versions",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def list_recipe_rows(
+    recipe_id: UUID | None = None,
+    ingredients: bool = True,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> RecipeRows:
+    """The household's recipes, saved then drafts, each by name, with every
+    ingredient; with ``recipe_id``, that recipe (none when it is not the
+    household's), its ingredients, every member's version and portions, and its
+    import. The viewer's favourites either way. ``ingredients`` false leaves the
+    ingredients out (a page that lists the recipes alone)."""
+    rows = await service.recipe_rows(
+        _db(found),
+        _household(found),
+        found.user_id,
+        None if recipe_id is None else str(recipe_id),
+        ingredients=ingredients,
+    )
+    return RecipeRows(
+        recipes=[_row(r) for r in rows.recipes],
+        ingredients=[_ingredient_row(r) for r in rows.ingredients],
+        overrides=[_override_row(r) for r in rows.overrides],
+        portions=[_portion_row(r) for r in rows.portions],
+        imports=[_import_row(r) for r in rows.imports],
+        favourite_ids=rows.favourite_ids,
+    )
+
+
+def _plan_row(plan: service.RecipePlan) -> PlanRow:
+    return PlanRow(
+        id=plan.id,
+        household_id=plan.household_id,
+        recipe_id=plan.recipe_id,
+        date=plan.date,
+        slot=cast("Slot", plan.slot),
+        servings=plan.servings,
+        member_ids=list(plan.member_ids),
+        created_by=plan.created_by,
+        created_at=plan.created_at,
+        rule_id=plan.rule_id,
+    )
+
+
+def _rule_row(rule: service.PlanRule) -> PlanRuleRow:
+    return PlanRuleRow(
+        id=rule.id,
+        household_id=rule.household_id,
+        recipe_id=rule.recipe_id,
+        slot=cast("Slot", rule.slot),
+        servings=rule.servings,
+        starts_on=rule.starts_on,
+        repeat=cast("Repeat", rule.repeat),
+        days=list(rule.days),
+        ends_on=rule.ends_on,
+        skipped_on=list(rule.skipped_on),
+        member_ids=list(rule.member_ids),
+        created_by=rule.created_by,
+        created_at=rule.created_at,
+    )
+
+
+# The Recipes page's week, and how far ahead a recipe's page lists its plans.
+_PLAN_ROW_DAYS_MAX = 57
+
+
+@router.get(
+    "/plan-rows",
+    operation_id="recipes_list_plan_rows",
+    summary="The plan entries of the days ahead, their repeats and named versions",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def list_plan_rows(
+    days: int = 7,
+    versions: bool = True,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> PlanRows:
+    """``days`` days from the household's today (1 to 57), the repeats they are
+    days of, and with ``versions`` what plans naming people are totalled from."""
+    if not 1 <= days <= _PLAN_ROW_DAYS_MAX:
+        raise ApiError(Code.invalid_input, f"Ask for 1 to {_PLAN_ROW_DAYS_MAX} days.")
+    rows = await service.plan_rows(
+        found.actor, _household(found), days, versions=versions
+    )
+    return _plan_rows(rows)
+
+
+def _plan_rows(rows: service.PlanRowSet) -> PlanRows:
+    return PlanRows(
+        today=rows.today,
+        timezone=rows.timezone,
+        plans=[_plan_row(p) for p in rows.plans],
+        rules=[_rule_row(r) for r in rows.rules],
+        overrides=[_override_row(r) for r in rows.overrides],
+        portions=[_portion_row(r) for r in rows.portions],
+    )
+
+
+@router.put(
+    "/recipes/{recipe_id}/favourites/me",
+    operation_id="recipes_set_favourite",
+    summary="Star or unstar a saved recipe for the viewer; a draft is a 409",
+    status_code=204,
+    responses=problem_responses(
+        *_ERRORS, Code.not_found, Code.conflict, Code.invalid_input
+    ),
+)
+async def set_favourite(
+    recipe_id: UUID,
+    body: FavouriteSet,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> Response:
+    await service.set_recipe_favourite(
+        _db(found), _household(found), found.user_id, str(recipe_id), body.on
+    )
+    return Response(status_code=204)
+
+
+@router.post(
+    "/recipes/{recipe_id}/mention-ingredients",
+    operation_id="recipes_create_mention_ingredient",
+    summary="Add the food a step mentions, with the amount and note its step gave",
+    status_code=201,
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+)
+async def create_mention_ingredient(
+    recipe_id: UUID,
+    body: MentionKey,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> IngredientOut:
+    """Any member, as on the web (a warning is advice, not a recipe edit). A food
+    no longer flagged, or a saved recipe it would break, is a 422."""
+    await _require(found, recipe_id)
+    row = await service.add_mentioned_ingredient(
+        found.actor, _household(found), str(recipe_id), body.key
+    )
+    return _ingredient(row)
+
+
+@router.post(
+    "/recipes/{recipe_id}/mention-dismissals",
+    operation_id="recipes_create_mention_dismissal",
+    summary="Stop warning about a food a step mentions; the ingredients stay",
+    status_code=204,
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+)
+async def create_mention_dismissal(
+    recipe_id: UUID,
+    body: MentionKey,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> Response:
+    await _require(found, recipe_id)
+    await service.dismiss_flagged_mention(
+        found.actor, _household(found), str(recipe_id), body.key
+    )
+    return Response(status_code=204)
+
+
+@router.post(
+    "/recipes/{recipe_id}/unresolved-lines/resolve",
+    operation_id="recipes_resolve_unresolved_line",
+    summary="Make an unreadable import line an ingredient, then clear the line",
+    status_code=201,
+    responses=problem_responses(
+        *_ERRORS, Code.forbidden, Code.not_found, Code.conflict, Code.invalid_input
+    ),
+)
+async def resolve_unresolved_line(
+    recipe_id: UUID, body: UnresolvedLineResolve, found: Viewer = _EDITOR
+) -> IngredientOut:
+    await _require(found, recipe_id)
+    if body.food_id is None and not js_trim(body.name or ""):
+        raise ApiError(Code.invalid_input, "Enter a food name.")
+    try:
+        row = await service.resolve_line_as_ingredient(
+            found.actor,
+            _household(found),
+            str(recipe_id),
+            body.line,
+            food_id=None if body.food_id is None else str(body.food_id),
+            name=body.name,
+            amount=body.amount,
+            unit=body.unit,
+            on_similar="create" if body.new_food else "ask",
+        )
+    except foods.SimilarFoodsError as err:
+        raise _similar(err) from err
+    await _remember_alias(found, row.food_id, body.remember_alias)
+    return _ingredient(row)
+
+
+@router.post(
+    "/recipes/{recipe_id}/unresolved-lines/drop",
+    operation_id="recipes_drop_unresolved_line",
+    summary="Drop an unreadable import line: the check stops asking about it",
+    status_code=204,
+    responses=problem_responses(
+        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
+    ),
+)
+async def drop_unresolved_line(
+    recipe_id: UUID, body: UnresolvedLineDrop, found: Viewer = _EDITOR
+) -> Response:
+    await _require(found, recipe_id)
+    await service.resolve_unresolved_lines(
+        _db(found), _household(found), str(recipe_id), [body.line]
+    )
+    return Response(status_code=204)
+
+
+@router.get(
+    "/fetch-refusals",
+    operation_id="recipes_list_fetch_refusals",
+    summary="The sites still refusing recipe links (Settings > Household's readers)",
+    responses=problem_responses(*_ERRORS),
+)
+async def list_fetch_refusals(
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> FetchRefusalList:
+    hosts = await service.list_fetch_refusals(found.actor, _household(found))
+    return FetchRefusalList(hosts=hosts)
+
+
+@router.delete(
+    "/fetch-refusals",
+    operation_id="recipes_delete_fetch_refusals",
+    summary="Forget the sites that refused a recipe link: one host, or all of them",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def delete_fetch_refusals(
+    host: str | None = None,
+    found: Viewer = _MANAGER,
+) -> FetchRefusalsCleared:
+    """Owner and admins (Settings > Household's readers). Without ``host`` every
+    refusal still in force goes."""
+    cleared = await service.clear_fetch_refusals(found.actor, _household(found), host)
+    return FetchRefusalsCleared(cleared=cleared)
 
 
 # ---- the public share view (``GET /s/:token``): no sign-in

@@ -1,5 +1,5 @@
 import { now } from "../../domain/clock.js";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { searchFoodsByName } from "../../food-search.js";
 import type { FoodResult } from "../../foods.js";
 import { liveFoodsStore } from "../../db/foods.js";
@@ -611,10 +611,10 @@ type LogSheetRerender = Omit<
 >;
 
 async function logSheetErrorPage(
-    userId: string,
+    c: Context,
     sheet: LogSheetRerender,
 ): Promise<Response> {
-    const page = await renderDashboardPage(userId, undefined, undefined, sheet);
+    const page = await renderDashboardPage(c, undefined, undefined, sheet);
     return new Response(page.html, {
         status: page.status === 200 ? 400 : page.status,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -622,14 +622,14 @@ async function logSheetErrorPage(
 }
 
 async function logErrorPage(
-    userId: string,
+    c: Context,
     error: string,
     prefill: LogAmountPrefill,
     tz: string,
 ): Promise<Response> {
     // The error shows inside the reopened amount sheet only, not as a second
     // page-level banner too.
-    const page = await renderDashboardPage(userId, undefined, undefined, {
+    const page = await renderDashboardPage(c, undefined, undefined, {
         amountOpenOnLoad: true,
         amountError: error,
         amount: prefill,
@@ -761,7 +761,7 @@ logRoutes.post(FD_LOG_POST, requireMember, async (c) => {
             userId,
             prefill,
         );
-        return logErrorPage(userId, message, filled, tz);
+        return logErrorPage(c, message, filled, tz);
     }
 });
 
@@ -837,7 +837,7 @@ logRoutes.post(FD_LOG_QUICK_POST, requireMember, async (c) => {
                 : err instanceof Error
                   ? err.message
                   : "Could not log this meal.";
-        return logSheetErrorPage(userId, {
+        return logSheetErrorPage(c, {
             quickCaloriesOpenOnLoad: true,
             quickCaloriesError: message,
             quickCalories: prefill,
@@ -877,7 +877,7 @@ logRoutes.post(FD_LOG_WATER_POST, requireMember, async (c) => {
                 : err instanceof Error
                   ? err.message
                   : "Could not log water.";
-        return logSheetErrorPage(userId, {
+        return logSheetErrorPage(c, {
             searchOpenOnLoad: true,
             searchError: message,
         });
@@ -919,7 +919,7 @@ logRoutes.post(FD_LOG_WEIGHT_POST, requireMember, async (c) => {
                 : err instanceof Error
                   ? err.message
                   : "Could not log weight.";
-        return logSheetErrorPage(userId, {
+        return logSheetErrorPage(c, {
             weighInOpenOnLoad: true,
             weighInError: message,
             weighIn: prefill,
