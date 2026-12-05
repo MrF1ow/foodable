@@ -15,9 +15,11 @@ and the caller falls back to estimating.
 import asyncio
 import json
 import math
+import os
 import re
 import socket
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any, Protocol, cast
 
 import httpx
@@ -559,6 +561,60 @@ def install(source: FoodSource | None) -> None:
     """Replaces the source (tests install the fixtures'); ``None`` restores HTTP."""
     global _installed
     _installed = source
+
+
+# ---------------------------------------------------------------------------
+# Canned answers: the tests' and a parity recording's (no network)
+
+OFF_HOST = "world.openfoodfacts.org"
+_CANNED_PRODUCT = re.compile(r"/api/v2/product/([0-9]+)\.json\Z")
+# A parity recording names the folder of canned JSON its api reads Open Food Facts
+# from (apps/api/tests/fixtures/off), so the api it runs reaches no network.
+PARITY_OFF_DIR_ENV = "FOODABLE_PARITY_OFF_DIR"
+
+
+class NetworkOffError(httpx.ConnectError):
+    """A request to any host but the canned Open Food Facts, or with no canned
+    answer: refused the way an unreachable host is."""
+
+
+def canned_transport(
+    off_dir: Path, seen: Callable[[httpx.Request], None] | None = None
+) -> httpx.MockTransport:
+    """Open Food Facts from ``off_dir``: ``product-<barcode>.json`` when there is
+    one, else OFF's "product not found"; ``/cgi/search.pl`` answers
+    ``search.json``. ``seen`` is told of every request."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen(request)
+        url = request.url
+        if url.host != OFF_HOST:
+            raise NetworkOffError(f"network is off ({url.host})", request=request)
+        product = _CANNED_PRODUCT.search(url.path)
+        if product:
+            path = off_dir / f"product-{product.group(1)}.json"
+            if path.is_file():
+                return httpx.Response(200, json=json.loads(path.read_text("utf-8")))
+            return httpx.Response(
+                200, json={"status": 0, "status_verbose": "product not found"}
+            )
+        if url.path == "/cgi/search.pl":
+            body = json.loads((off_dir / "search.json").read_text("utf-8"))
+            return httpx.Response(200, json=body)
+        raise NetworkOffError(f"no canned answer for {url.path}", request=request)
+
+    return httpx.MockTransport(answer)
+
+
+def install_parity_source(
+    user_agent: str | None, env: Mapping[str, str] | None = None
+) -> None:
+    """A parity run whose recording names its canned folder reads Open Food Facts
+    from it, as the recording's web does (``tests/parity/network.ts``)."""
+    folder = (os.environ if env is None else env).get(PARITY_OFF_DIR_ENV)
+    if folder:
+        install(OffFoodSource(user_agent, transport=canned_transport(Path(folder))))
 
 
 def current() -> FoodSource:

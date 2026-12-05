@@ -903,14 +903,14 @@ describe("household usual products and items routes", () => {
             barcode: "9990001112222",
         };
         await db.fridgeStore.insertLocation({
-            id: "loc1",
+            id: "00000000-0000-4000-8000-0b00000000c1",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,
         });
         const r = await post(
             "/kitchen/fridge/items",
-            "kind=food&location_id=loc1&barcode=9990001112222&qty_amount=6&qty_unit=each",
+            "kind=food&location_id=00000000-0000-4000-8000-0b00000000c1&barcode=9990001112222&qty_amount=6&qty_unit=each",
         );
         expect(r.status).toBe(303);
         expect(r.headers.get("location")).toBe("/kitchen/fridge");
@@ -935,14 +935,14 @@ describe("household usual products and items routes", () => {
             barcode: "7770001112222",
         };
         await db.fridgeStore.insertLocation({
-            id: "loc2",
+            id: "00000000-0000-4000-8000-0b00000000c2",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,
         });
         const r = await post(
             "/kitchen/fridge/items",
-            "kind=food&location_id=loc2&barcode=7770001112222&qty_amount=100&qty_unit=g",
+            "kind=food&location_id=00000000-0000-4000-8000-0b00000000c2&barcode=7770001112222&qty_amount=100&qty_unit=g",
         );
         expect(r.status).toBe(303);
         expect(r.headers.get("location")).toBe("/kitchen/fridge");
@@ -1005,14 +1005,14 @@ describe("household usual products and items routes", () => {
             barcode: "8880001112222",
         };
         await db.fridgeStore.insertLocation({
-            id: "loc1",
+            id: "00000000-0000-4000-8000-0b00000000c1",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,
         });
         const r = await post(
             "/kitchen/fridge/items",
-            "kind=food&location_id=loc1&barcode=8880001112222&qty_amount=1&qty_unit=each",
+            "kind=food&location_id=00000000-0000-4000-8000-0b00000000c1&barcode=8880001112222&qty_amount=1&qty_unit=each",
         );
         expect(r.status).toBe(303);
         expect(r.headers.get("location")).toBe("/kitchen/fridge");

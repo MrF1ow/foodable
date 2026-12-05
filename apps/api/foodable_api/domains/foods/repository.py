@@ -8,13 +8,14 @@ servers store is the same numeric.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, LiteralString
+from typing import Any, Literal, LiteralString, cast
 
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from foodable_api.core import dismissals
 from foodable_api.core.db import Tx, failing_as
+from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.js_number import js_json, math_round
 from foodable_api.core.quantity import (
     convert_quantity,
@@ -37,6 +38,36 @@ FOOD_COLS = (
     "labels_tags, off_quality_fetched_at, created_by, archived_at, created_at, "
     "updated_at"
 )
+
+FoodLock = Literal["update", "no key update", "key share"]
+_FOOD_LOCKS: dict[FoodLock, LiteralString] = {
+    "update": "select archived_at from public.foods where household_id = %s "
+    "and id = %s::uuid for update",
+    "no key update": "select archived_at from public.foods where household_id = %s "
+    "and id = %s::uuid for no key update",
+    "key share": "select archived_at from public.foods where household_id = %s "
+    "and id = %s::uuid for key share",
+}
+_LOCK_STRENGTH: dict[FoodLock, int] = {"key share": 0, "no key update": 1, "update": 2}
+
+
+def stronger_lock(held: FoodLock | None, wanted: FoodLock) -> FoodLock:
+    """The stronger of two row lock modes (a row asked for twice takes the one that
+    covers both, so it is never raised later)."""
+    if held is None or _LOCK_STRENGTH[wanted] > _LOCK_STRENGTH[held]:
+        return wanted
+    return held
+
+
+def widen_locks(
+    held: Mapping[str, FoodLock], wanted: Mapping[str, FoodLock]
+) -> dict[str, FoodLock]:
+    """``held`` with every lock of ``wanted`` it does not cover."""
+    out = dict(held)
+    for food_id, mode in wanted.items():
+        out[food_id] = stronger_lock(out.get(food_id), mode)
+    return out
+
 
 # Every table whose ``food_id`` a merge moves to the kept food (``REF_TABLES``).
 REF_TABLES = (
@@ -122,6 +153,18 @@ class FoodsStore:
                 (household_id,),
             )
 
+    async def list_food_names(self, household_id: str) -> list[dict[str, Any]]:
+        """``list_foods`` with only what a possible-duplicate search reads of a
+        food it does not compare field by field."""
+        with failing_as("list foods"):
+            return await self.tx.rows(
+                "select id, household_id, kind, name, normalized_name, brand, "
+                "generic_food_id, off_source_id, usual_product_id, archived_at, "
+                "created_at from public.foods where household_id = %s "
+                "and archived_at is null order by name asc",
+                (household_id,),
+            )
+
     async def foods_page(
         self, household_id: str, limit: int, after: tuple[str, str] | None
     ) -> list[dict[str, Any]]:
@@ -161,6 +204,29 @@ class FoodsStore:
                 "where household_id = %s and id = any(%s::uuid[])",
                 (household_id, unique),
             )
+
+    async def lock_foods(
+        self, household_id: str, modes: Mapping[str, FoodLock]
+    ) -> dict[str, bool]:
+        """Row locks on these foods, one at a time by id: step 0 of the api's one
+        lock order (``domains/kitchen/repository.py``), before any item, place,
+        store or line. ``update`` for a merge's foods, ``no key update`` for a food
+        an edit rewrites, ``key share`` for one a write files a row under (what the
+        foreign key would take, taken first so a merge holding the food is waited
+        for). Returns each found id with whether it is live, read after the lock,
+        so a food merged away meanwhile reads as archived. A text that is not a
+        uuid names no food and is skipped."""
+        found: dict[str, bool] = {}
+        with failing_as("lock foods"):
+            for food_id in sorted(modes):
+                if not is_pg_uuid(food_id):
+                    continue
+                rows = await self.tx.rows(
+                    _FOOD_LOCKS[modes[food_id]], (household_id, food_id)
+                )
+                if rows:
+                    found[food_id] = rows[0]["archived_at"] is None
+        return found
 
     async def insert_food(self, row: Mapping[str, Any]) -> dict[str, Any]:
         columns = list(row)
@@ -215,6 +281,106 @@ class FoodsStore:
                     self.tx, str(row["household_id"]), str(row["id"])
                 )
             return saved
+
+    async def linked_food_ids(self, household_id: str, food_id: str) -> list[str]:
+        """The foods ``food_id`` names or is named by as a plain food or usual
+        product: its plain food and usual product, the products filed under it and
+        a food whose usual product it is. Read without a lock, to know what to lock
+        (step 0 of the lock order) before reading them again."""
+        if not is_pg_uuid(food_id):
+            return []
+        with failing_as("read linked foods"):
+            rows = await self.tx.rows(
+                "select l.id::text as id from public.foods f "
+                "join public.foods l on l.household_id = f.household_id "
+                "and (l.id in (f.generic_food_id, f.usual_product_id) "
+                "or f.id in (l.generic_food_id, l.usual_product_id)) "
+                "where f.household_id = %s and f.id = %s::uuid and l.id <> f.id",
+                (household_id, food_id),
+            )
+        return sorted({str(r["id"]) for r in rows})
+
+    async def clear_usual_product(
+        self, household_id: str, food_id: str, product_id: str, updated_at: str
+    ) -> None:
+        """Clears ``food_id``'s usual product when it is still ``product_id``, and
+        writes nothing else of the row, so an edit of the food made meanwhile is
+        kept."""
+        with failing_as("update food"):
+            await self.tx.execute(
+                "update public.foods set usual_product_id = null, "
+                "updated_at = %s::timestamptz where household_id = %s "
+                "and id = %s::uuid and usual_product_id = %s::uuid",
+                (updated_at, household_id, food_id, product_id),
+            )
+
+    async def merge_lock_plan(
+        self, household_id: str, keep_id: str, drop_id: str
+    ) -> dict[str, FoodLock]:
+        """The foods a merge of ``drop_id`` into ``keep_id`` touches, besides those
+        two: every live food naming the dropped one (a product filed under it, a
+        food whose usual product it is), ``no key update``, as their link is
+        rewritten; and the foods either one names (its plain food and usual
+        product), ``key share``, as the kept row is written with them. Read without
+        a lock, to know what to lock (step 0 of the lock order)."""
+        with failing_as("read the foods a merge touches"):
+            rows = await self.tx.rows(
+                "select id::text as id, 'no key update' as mode from public.foods "
+                "where household_id = %s and archived_at is null "
+                "and %s::uuid in (generic_food_id, usual_product_id) "
+                "union all select l.id::text, 'key share' from public.foods f "
+                "join public.foods l on l.household_id = f.household_id "
+                "and l.id in (f.generic_food_id, f.usual_product_id) "
+                "where f.household_id = %s and f.id in (%s::uuid, %s::uuid)",
+                (household_id, drop_id, household_id, keep_id, drop_id),
+            )
+        plan: dict[str, FoodLock] = {}
+        for row in rows:
+            mode = cast(FoodLock, row["mode"])
+            plan[str(row["id"])] = stronger_lock(plan.get(str(row["id"])), mode)
+        return plan
+
+    async def refile_products(
+        self, household_id: str, from_id: str, to_id: str, updated_at: str
+    ) -> None:
+        """A merge's move of the live products filed under ``from_id`` to ``to_id``,
+        writing only that link, so an edit of a product made meanwhile is kept."""
+        with failing_as("update food"):
+            await self.tx.execute(
+                "update public.foods set generic_food_id = %s::uuid, "
+                "updated_at = %s::timestamptz where household_id = %s "
+                "and generic_food_id = %s::uuid and archived_at is null "
+                "and id <> %s::uuid",
+                (to_id, updated_at, household_id, from_id, to_id),
+            )
+
+    async def repoint_usual_products(
+        self, household_id: str, from_id: str, to_id: str, updated_at: str
+    ) -> None:
+        """A merge's move of every live food's usual product ``from_id`` to
+        ``to_id``, writing only that link."""
+        with failing_as("update food"):
+            await self.tx.execute(
+                "update public.foods set usual_product_id = %s::uuid, "
+                "updated_at = %s::timestamptz where household_id = %s "
+                "and usual_product_id = %s::uuid and archived_at is null "
+                "and id <> %s::uuid",
+                (to_id, updated_at, household_id, from_id, to_id),
+            )
+
+    async def unfile_products(
+        self, household_id: str, food_id: str, updated_at: str
+    ) -> None:
+        """Takes every live product still filed under ``food_id`` out of it (TS's
+        ``updateFood`` unfiles the listed, live ones), writing only that link, so an
+        edit, re-filing or merge of a product made meanwhile is kept."""
+        with failing_as("update food"):
+            await self.tx.execute(
+                "update public.foods set generic_food_id = null, "
+                "updated_at = %s::timestamptz where household_id = %s "
+                "and generic_food_id = %s::uuid and archived_at is null",
+                (updated_at, household_id, food_id),
+            )
 
     async def set_food_quality(
         self,
@@ -486,6 +652,25 @@ class FoodsStore:
                 (household_id, food_id),
             )
         return [str(r["barcode"]) for r in found]
+
+    async def list_barcodes_for_foods(
+        self, household_id: str, food_ids: Sequence[str]
+    ) -> dict[str, list[str]]:
+        """Each food's barcodes in one read (``listBarcodesForFoods``), in the order
+        Postgres returns them, as ``list_barcodes`` reads one food's."""
+        unique = list(dict.fromkeys(food_ids))
+        if not unique:
+            return {}
+        with failing_as("list barcodes"):
+            found = await self.tx.rows(
+                "select food_id, barcode from public.food_barcodes "
+                "where household_id = %s and food_id = any(%s::uuid[])",
+                (household_id, unique),
+            )
+        grouped: dict[str, list[str]] = {}
+        for r in found:
+            grouped.setdefault(str(r["food_id"]), []).append(str(r["barcode"]))
+        return grouped
 
     async def get_barcode_food_ids(
         self, household_id: str, barcodes: Sequence[str]

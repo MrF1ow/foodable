@@ -37,7 +37,7 @@ STACK=$(mktemp -d); echo "STACK=$STACK"
 bun run db:dev init        # needs initdb (PATH or PG_BIN=<bin dir>) and uv
 ```
 
-The web reads sign-in, consent, Settings and avatars from the Python api (`API_URL`), so start the api first. Without `API_URL` and a running api every app page is the error page. From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
+The web reads sign-in, consent, Settings, the Kitchen (fridge, groceries, stores, places, usuals, Saved and the product pages) and avatars from the Python api (`API_URL`), so start the api first. Without `API_URL` and a running api every app page is the error page. From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
 
 ```bash
 . "$STACK/env"; DB="$(bun run db:dev url | tail -1)"; cd apps/api

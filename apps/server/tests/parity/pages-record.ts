@@ -37,7 +37,7 @@ import {
     type ParamValue,
 } from "../../../../scripts/parity/page-routes.js";
 import { createParityDatabase } from "./database.js";
-import { installNetworkStub } from "./network.js";
+import { installNetworkStub, OFF_FIXTURES_DIR } from "./network.js";
 import { canonical, normalizeRows } from "./goldens.js";
 import { makeNormalizer } from "./normalize.js";
 import { addDays, localDate, seedId } from "./spec.js";
@@ -197,6 +197,9 @@ async function renderAll(flagOn: boolean): Promise<{
             OAUTH_CLIENT_SECRET: "parity-client-secret",
             SESSION_SECRET: "parity-session-secret-0123456789abcdef",
             OFF_USER_AGENT: "Foodable parity (parity@example.invalid)",
+            // The api reads Open Food Facts from the same canned JSON the web's
+            // stub serves (network.ts), so the recording reaches no network.
+            FOODABLE_PARITY_OFF_DIR: OFF_FIXTURES_DIR,
         },
     });
     process.env.API_URL = api.url;

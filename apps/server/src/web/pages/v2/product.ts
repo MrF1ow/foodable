@@ -4,15 +4,12 @@ import type {
     FridgeLocation,
     FridgeSnapshot,
 } from "../../../domain/fridge.js";
-import { listFridge } from "../../../domain/fridge.js";
 import { foodLogFactors, unitHintsForLog } from "../../../domain/log-search.js";
+import type { Context } from "hono";
 import type { AppChromeBase } from "../../attention.js";
-import { viewerChromeWithAttention } from "../../attention.js";
-import { getHouseholdMembership } from "../../../db/household.js";
-import { getProfile } from "../../../db/profiles.js";
-import { liveFoodsStore } from "../../../db/foods.js";
-import { liveFridgeStore } from "../../../db/fridge.js";
-import { liveGroceryStore } from "../../../db/grocery.js";
+import { isUuid, kitchenBase } from "../../kitchen-api.js";
+import { KITCHEN_PRODUCT_VIEW, SETTINGS_VIEW } from "../../views-api.js";
+import { foodOf, fridgeOf, groceryOf } from "../../../view/kitchen.js";
 import type { GroceryLine } from "../../../domain/grocery.js";
 import { button } from "../../components/v2/button.js";
 import { detailBar } from "../../components/v2/detail-bar.js";
@@ -37,7 +34,7 @@ import {
 } from "./product-nutrition.js";
 import type { ProductScoreSection } from "./product-score.js";
 import {
-    loadProductScoreSection,
+    productScoreSectionOf,
     renderProductScoreSection,
 } from "./product-score.js";
 
@@ -403,37 +400,41 @@ export function renderProductBarcodeInvalidPage(
     });
 }
 
+/**
+ * A food's product page from its view (one api call): null when the viewer has
+ * no household, or the food is unknown, archived or not an id (a 404).
+ */
 export async function loadProductPageData(
-    userId: string,
+    c: Context,
     foodId: string,
     backHref: string = PRODUCT_DEFAULT_BACK,
 ): Promise<ProductPageView | null> {
-    const member = await getHouseholdMembership(userId);
-    if (!member) return null;
-    const profile = await getProfile(userId);
-    const chrome = await viewerChromeWithAttention(profile, member);
-    const foods = liveFoodsStore();
-    const food = await foods.getFood(member.householdId, foodId);
-    if (!food || food.archivedAt) return null;
-    const barcodes = await foods.listBarcodes(member.householdId, foodId);
-    const fridge = await listFridge(liveFridgeStore(), member.householdId);
-    const stock = productStockForFood(fridge, foodId);
-    const [catalog, lines] = await Promise.all([
-        foods.listFoods(member.householdId),
-        liveGroceryStore().listLines(member.householdId),
-    ]);
-    const onList = productOnGroceryList(food, catalog, lines);
-    const score = await loadProductScoreSection(
-        member.householdId,
+    if (!isUuid(foodId)) return null;
+    const base = await kitchenBase(c, KITCHEN_PRODUCT_VIEW, undefined, {
+        food_id: foodId,
+    });
+    if ("html" in base) return null;
+    const { chrome, page } = base;
+    const product = page.product;
+    if (!product) return null;
+    const food = foodOf(product.food);
+    const stock = productStockForFood(fridgeOf(page.fridge), food.id);
+    const plain = product.plain ? [foodOf(product.plain)] : [];
+    const onList = productOnGroceryList(
         food,
-        userId,
-        undefined,
-        chrome.identity?.avatarVersions ?? new Map(),
+        plain,
+        groceryOf(page.grocery).lines,
     );
+    const score = product.score
+        ? productScoreSectionOf(
+              product.score,
+              chrome.identity?.avatarVersions ?? new Map(),
+          )
+        : null;
     return {
         chrome,
         food,
-        barcodes,
+        barcodes: product.barcodes,
         stock,
         ...productNutritionView(food),
         score,
@@ -442,27 +443,27 @@ export async function loadProductPageData(
     };
 }
 
+/** The shell of a barcode page: null when the viewer has no household (a 404). */
+async function barcodeChrome(c: Context): Promise<AppChromeBase | null> {
+    const base = await kitchenBase(c, SETTINGS_VIEW);
+    return "html" in base ? null : base.chrome;
+}
+
 export async function loadProductBarcodeUnknownData(
-    userId: string,
+    c: Context,
     barcode: string,
     backHref: string = PRODUCT_DEFAULT_BACK,
 ): Promise<ProductBarcodeUnknownView | null> {
-    const member = await getHouseholdMembership(userId);
-    if (!member) return null;
-    const profile = await getProfile(userId);
-    const chrome = await viewerChromeWithAttention(profile, member);
-    return { chrome, barcode, backHref };
+    const chrome = await barcodeChrome(c);
+    return chrome ? { chrome, barcode, backHref } : null;
 }
 
 export async function loadProductBarcodeInvalidData(
-    userId: string,
+    c: Context,
     barcode: string,
 ): Promise<ProductBarcodeInvalidView | null> {
-    const member = await getHouseholdMembership(userId);
-    if (!member) return null;
-    const profile = await getProfile(userId);
-    const chrome = await viewerChromeWithAttention(profile, member);
-    return { chrome, barcode, backHref: PRODUCT_DEFAULT_BACK };
+    const chrome = await barcodeChrome(c);
+    return chrome ? { chrome, barcode, backHref: PRODUCT_DEFAULT_BACK } : null;
 }
 
 /** Fixture builder for app-preview (no database). */

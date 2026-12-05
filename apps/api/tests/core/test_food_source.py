@@ -13,6 +13,7 @@ import random
 import socket
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -476,3 +477,32 @@ async def test_redirects_are_followed_as_bun_s_fetch_follows_them() -> None:
             mine[start] = [str(error), categorize_error(error), seen]
     assert mine == theirs
     assert theirs["/chain/126"][:2] == [200, "Oat"]
+
+
+_CANNED = Path(__file__).resolve().parents[1] / "fixtures" / "off"
+_CANNED_SEARCH = json.loads((_CANNED / "search.json").read_text("utf-8"))
+
+
+async def test_a_parity_run_reads_open_food_facts_from_its_recording_s_folder() -> None:
+    folder = _CANNED
+    food_source.install(None)
+    try:
+        # No folder named: the source stays what it was.
+        food_source.install_parity_source("Foodable parity", env={})
+        unchanged = food_source.current()
+        assert isinstance(unchanged, OffFoodSource)
+        assert unchanged.transport is None
+        food_source.install_parity_source(
+            "Foodable parity", env={food_source.PARITY_OFF_DIR_ENV: str(folder)}
+        )
+        source = food_source.current()
+        assert isinstance(source, OffFoodSource)
+        async with httpx.AsyncClient(transport=source.transport) as client:
+            search = await client.get(
+                f"https://{food_source.OFF_HOST}/cgi/search.pl?search_terms=cola"
+            )
+            assert search.json() == _CANNED_SEARCH
+            with pytest.raises(food_source.NetworkOffError):
+                await client.get("https://example.com/")
+    finally:
+        food_source.install(None)

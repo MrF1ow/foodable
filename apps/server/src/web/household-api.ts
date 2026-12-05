@@ -27,6 +27,7 @@ import { renderHouseholdTokenPage } from "./pages/v2/settings-household-token.js
 import { renderSettingsMemberV2Page } from "./pages/v2/settings-member.js";
 import { renderSettingsReadersV2Page } from "./pages/v2/settings-readers.js";
 import { renderSettingsTimezoneV2Page } from "./pages/v2/settings-account-timezone.js";
+import { renderSettingsRestockV2Page } from "./pages/v2/settings-restock.js";
 import { viewBase, type SettingsPage } from "./settings-api.js";
 import {
     SETTINGS_HOUSEHOLD_VIEW,
@@ -78,6 +79,7 @@ function restockOf(settings: ApiHousehold): RestockPreferences {
         weekday: settings.restock_weekday as RestockPreferences["weekday"],
         time: settings.restock_time,
         lastRunOn: settings.restock_last_run_on ?? null,
+        lastRunAdded: settings.restock_last_run_added ?? null,
     };
 }
 
@@ -144,6 +146,25 @@ export async function householdTimezonePage(
             backHref: "/settings/household",
             timezone: settings.timezone ?? "",
             query: opts.q,
+            error: opts.error,
+        }),
+    };
+}
+
+/** Settings › Household › Restock: open to every member; owners and admins change it. */
+export async function householdRestockPage(
+    c: Context,
+    opts: { error?: string } = {},
+): Promise<SettingsPage> {
+    const base = await householdBase(c);
+    if ("html" in base) return base;
+    const settings = await apiHousehold(c);
+    return {
+        status: 200,
+        html: renderSettingsRestockV2Page({
+            chrome: base.chrome,
+            restock: restockOf(settings),
+            canManage: canManageHousehold(base.member),
             error: opts.error,
         }),
     };

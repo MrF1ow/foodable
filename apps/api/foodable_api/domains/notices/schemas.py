@@ -135,6 +135,14 @@ class MarkDismissRequest(BaseModel):
     related_id: str | None = None
 
 
+class KeepSeparateRequest(BaseModel):
+    """A possible-duplicate pair kept separate (Settings > Saved > Possible
+    duplicates): the two foods, as the pair names them."""
+
+    subject_id: str
+    related_id: str
+
+
 class MarkDismissed(BaseModel):
     dismissed: bool
 
@@ -647,3 +655,10 @@ GET_HOUSEHOLD_DIGEST_SPEC = tool_spec(
     household=_GET_HOUSEHOLD_DIGEST_SCHEMAS,
     user=_GET_HOUSEHOLD_DIGEST_SCHEMAS,
 )
+
+
+class DismissalKeys(BaseModel):
+    """Every notice the household dismissed, as one key string each
+    (``dismissalKeyString``), newest first."""
+
+    keys: list[str]

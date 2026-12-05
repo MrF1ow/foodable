@@ -1,37 +1,30 @@
 /**
  * Kitchen › Usuals › Add a usual. Three ways in, one sheet: a scanned barcode
  * resolves here and asks "What is it?", a search result or a scanned plain
- * food is added as it is, and Type it takes a name and its macros. The logic
- * is `src/domain/usual-add.ts`; these routes read the form, call it and put
- * the answer back in the sheet.
+ * food is added as it is, and Type it takes a name and its macros. The api
+ * does the work (`/api/v1/foods/scans`, `/api/v1/foods/usuals`); these routes
+ * read the form, call it and put the answer back in the sheet.
  *
  * Success is a 303 to Usuals (the store chip kept) with a toast. A refusal
  * re-renders the page at 400 with the sheet open on the step it came from, the
  * values kept and the message under the input it names.
  */
-import { Hono } from "hono";
-import { liveFoodsStore } from "../../db/foods.js";
-import { liveNotifier } from "../../db/notify.js";
-import { liveSettingsStore } from "../../db/settings.js";
+import { Hono, type Context } from "hono";
+import type { ApiSchemas } from "@foodable/contract";
 import {
-    FoodsInputError,
-    findOrCreateFoodByBarcodeResult,
-    type UsualPurchasePatch,
-} from "../../domain/foods.js";
-import {
-    addUsualByHand,
-    addUsualFromProduct,
-    removeUsual,
-    UsualInputError,
-    type UsualByHandBasis,
-} from "../../domain/usual-add.js";
-import { lookupBarcode, normalizeBarcode } from "../../foods.js";
+    ApiCallError,
+    firstErrorMessage,
+    unwrap,
+    unwrapEmpty,
+    webApi,
+} from "../api.js";
 import { formText } from "../form.js";
+import { formNumber, isUuid } from "../kitchen-api.js";
 import {
     renderUsualProductsListPage,
     type UsualAddRequest,
 } from "../loaders.js";
-import { requireMember, siteMember } from "../middleware.js";
+import { requireMember } from "../middleware.js";
 import { safeReturnPath } from "../usual-products-path.js";
 
 export const usualAddRoutes = new Hono();
@@ -48,25 +41,42 @@ function storeOf(path: string): string | undefined {
     return store && store.trim() !== "" ? store : undefined;
 }
 
+/** No food goes by an id that is not a uuid: refused before the api sees it. */
+class UnknownFoodId extends Error {
+    constructor() {
+        super("Unknown food.");
+    }
+}
+
+/**
+ * The sentence and the input a refusal is about: the api's 422 (`detail`, and
+ * `field` when it names one) or 409 (a write that lost a race to another one
+ * made at once: "… Try again."), "Unknown food." for a food that is not there.
+ * Anything else is null: the caller rethrows it for the app's handler.
+ */
 function refusal(
     err: unknown,
 ): { message: string; field: string | null } | null {
-    if (err instanceof UsualInputError) {
-        return { message: err.message, field: err.field };
-    }
-    if (err instanceof FoodsInputError) {
+    if (err instanceof UnknownFoodId)
         return { message: err.message, field: null };
-    }
-    return null;
+    if (!(err instanceof ApiCallError)) return null;
+    if (err.status === 404) return { message: "Unknown food.", field: null };
+    if (err.status !== 409 && err.status !== 422) return null;
+    const field = (err.problem as { field?: unknown } | null)?.field;
+    return {
+        message:
+            err.detail ?? firstErrorMessage(err) ?? "Could not add that usual.",
+        field: typeof field === "string" ? field : null,
+    };
 }
 
 async function reply(
-    c: import("hono").Context,
+    c: Context,
     returnTo: string,
     add: UsualAddRequest,
     status: 200 | 400,
 ) {
-    const page = await renderUsualProductsListPage(c.get("userId"), {
+    const page = await renderUsualProductsListPage(c, {
         storeFilter: storeOf(returnTo),
         add,
     });
@@ -85,22 +95,26 @@ function purchaseValues(body: Body): Record<string, string> {
 /**
  * Store and amount, as the sheet posts them. Each part is sent only when it was
  * picked, so a part left blank keeps what an existing usual already has (the
- * sheet is for adding: it never clears a store or an amount). Nothing picked
- * at all is `undefined`.
+ * sheet is for adding: it never clears a store or an amount).
  */
-function purchaseFromBody(body: Body): UsualPurchasePatch | undefined {
+function purchaseFromBody(body: Body): {
+    usual_store_id?: string;
+    usual_amount?: { amount: number | null; unit: string | null };
+} {
     const store = formText(body, "usual_store_id").trim();
     const amount = formText(body, "usual_amount").trim();
     const unit = formText(body, "usual_unit").trim();
-    const patch: UsualPurchasePatch = {};
-    if (store !== "") patch.usualStoreId = store;
-    if (amount !== "" || unit !== "") {
-        patch.usualAmount = {
-            amount: amount === "" ? null : Number(amount),
-            unit: unit === "" ? null : unit,
-        };
-    }
-    return Object.keys(patch).length === 0 ? undefined : patch;
+    return {
+        ...(store !== "" ? { usual_store_id: store } : {}),
+        ...(amount !== "" || unit !== ""
+            ? {
+                  usual_amount: {
+                      amount: formNumber(amount),
+                      unit: unit === "" ? null : unit,
+                  },
+              }
+            : {}),
+    };
 }
 
 type Scan =
@@ -114,58 +128,37 @@ type Scan =
     | { kind: "found"; code: string; productId: string };
 
 /**
- * What a scanned code is: a product the household already has (checked first,
- * so a typed usual's own barcode needs no lookup), else Open Food Facts, whose
- * hit becomes a catalog row. A miss and an outage both land on Type it.
+ * What a scanned code is (the api): a product the household already has, else
+ * Open Food Facts, whose hit becomes a catalog row. A miss and an outage both
+ * land on Type it.
  */
-async function resolveScan(householdId: string, raw: string): Promise<Scan> {
-    const code = normalizeBarcode(raw);
-    if (!code) return { kind: "invalid", code: raw };
-    const foods = liveFoodsStore();
-    const knownId = await foods.getBarcodeFoodId(householdId, code);
-    const known = knownId ? await foods.getFood(householdId, knownId) : null;
-    if (known && !known.archivedAt) {
-        return { kind: "found", code, productId: known.id };
-    }
-    let hit;
-    const notice: { message: string | null } = { message: null };
-    try {
-        hit = await lookupBarcode(code, { householdId, notice });
-    } catch {
-        return { kind: "miss", code, lookupFailed: true, paused: false };
-    }
-    if (hit == null) {
-        return {
-            kind: "miss",
-            code,
-            lookupFailed: false,
-            paused: notice.message != null,
-        };
-    }
-    // A scanned product is a product row of its own: it is never folded into
-    // a food that only goes by its name; the person says what it is next.
-    const { food } = await findOrCreateFoodByBarcodeResult(
-        foods,
-        householdId,
-        code,
-        async () => hit,
-        { nameMatch: false },
+async function resolveScan(c: Context, raw: string): Promise<Scan> {
+    const scan: ApiSchemas["UsualScan"] = await unwrap(
+        webApi(c).POST("/api/v1/foods/scans", { body: { barcode: raw } }),
     );
-    return { kind: "found", code, productId: food.id };
+    if (scan.kind === "invalid") return { kind: "invalid", code: raw };
+    if (scan.kind === "found" && scan.product_id) {
+        return { kind: "found", code: scan.code, productId: scan.product_id };
+    }
+    return {
+        kind: "miss",
+        code: scan.code,
+        lookupFailed: scan.lookup_failed,
+        paused: scan.paused,
+    };
 }
 
 usualAddRoutes.get(
     "/kitchen/usuals/add/barcode/:code",
     requireMember,
     async (c) => {
-        const member = siteMember(c);
         const store = c.req.query("store");
         const returnTo = store
             ? `${LIST}?store=${encodeURIComponent(store)}`
             : LIST;
         let scan: Scan;
         try {
-            scan = await resolveScan(member.householdId, c.req.param("code"));
+            scan = await resolveScan(c, c.req.param("code"));
         } catch (err) {
             // A refusal from the catalog (a name that is taken, say) shows in
             // the sheet instead of failing the page.
@@ -198,24 +191,30 @@ usualAddRoutes.get(
 
 /** Scan → What is it? confirms here; Search adds a plain food as it is. */
 usualAddRoutes.post("/kitchen/usuals/add/product", requireMember, async (c) => {
-    const member = siteMember(c);
     const body = (await c.req.parseBody()) as Body;
     const returnTo = safeReturnPath(formText(body, "return_to"), LIST);
     const productId = formText(body, "product_id").trim();
     const choice = formText(body, "food_choice").trim();
     const newName = formText(body, "new_food_name");
     const fromSearch = formText(body, "via") === "search";
+    const foodId = choice !== "" && choice !== "new" ? choice : null;
     try {
-        await addUsualFromProduct(liveFoodsStore(), member.householdId, {
-            productId,
-            foodId: choice !== "" && choice !== "new" ? choice : null,
-            newFoodName: choice === "new" ? newName : null,
-            newFood: choice === "new",
-            purchase: purchaseFromBody(body),
-            stores: liveSettingsStore(),
-            createdBy: c.get("userId"),
-            notify: liveNotifier(member.householdId, c.get("userId")),
-        });
+        if (!isUuid(productId) || (foodId && !isUuid(foodId))) {
+            throw new UnknownFoodId();
+        }
+        await unwrap(
+            webApi(c).POST("/api/v1/foods/usuals", {
+                body: {
+                    from_product: {
+                        product_id: productId,
+                        food_id: foodId,
+                        new_food_name: choice === "new" ? newName : null,
+                        new_food: choice === "new",
+                        ...purchaseFromBody(body),
+                    },
+                },
+            }),
+        );
     } catch (err) {
         const shown = refusal(err);
         if (!shown) throw err;
@@ -266,31 +265,34 @@ const TYPE_FIELDS = [
 
 /** Type it: a name and its four macros make a food and its usual. */
 usualAddRoutes.post("/kitchen/usuals/add/manual", requireMember, async (c) => {
-    const member = siteMember(c);
     const body = (await c.req.parseBody()) as Body;
     const returnTo = safeReturnPath(formText(body, "return_to"), LIST);
-    const basis = formText(body, "basis") as UsualByHandBasis;
+    const basis = formText(body, "basis");
+    const perServing = basis === "per_serving";
     try {
-        await addUsualByHand(liveFoodsStore(), member.householdId, {
-            name: formText(body, "name"),
-            basis,
-            serving:
-                basis === "per_serving"
-                    ? {
-                          amount: formText(body, "serving_amount"),
-                          unit: formText(body, "serving_unit"),
-                      }
-                    : null,
-            calories: formText(body, "calories"),
-            proteinG: formText(body, "protein_g"),
-            carbsG: formText(body, "carbs_g"),
-            fatG: formText(body, "fat_g"),
-            barcode: formText(body, "barcode").trim() || null,
-            purchase: purchaseFromBody(body),
-            stores: liveSettingsStore(),
-            createdBy: c.get("userId"),
-            notify: liveNotifier(member.householdId, c.get("userId")),
-        });
+        await unwrap(
+            webApi(c).POST("/api/v1/foods/usuals", {
+                body: {
+                    by_hand: {
+                        name: formText(body, "name"),
+                        basis,
+                        // The serving counts only for "per serving".
+                        serving_amount: perServing
+                            ? formText(body, "serving_amount")
+                            : null,
+                        serving_unit: perServing
+                            ? formText(body, "serving_unit")
+                            : null,
+                        calories: formText(body, "calories"),
+                        protein_g: formText(body, "protein_g"),
+                        carbs_g: formText(body, "carbs_g"),
+                        fat_g: formText(body, "fat_g"),
+                        barcode: formText(body, "barcode").trim() || null,
+                        ...purchaseFromBody(body),
+                    },
+                },
+            }),
+        );
     } catch (err) {
         const shown = refusal(err);
         if (!shown) throw err;
@@ -312,19 +314,20 @@ usualAddRoutes.post(
     "/kitchen/usuals/:foodId/remove",
     requireMember,
     async (c) => {
-        const member = siteMember(c);
+        const foodId = c.req.param("foodId");
         const body = (await c.req.parseBody()) as Body;
         const returnTo = safeReturnPath(formText(body, "return_to"), LIST);
         try {
-            await removeUsual(
-                liveFoodsStore(),
-                member.householdId,
-                c.req.param("foodId"),
+            if (!isUuid(foodId)) throw new UnknownFoodId();
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/foods/usuals/{food_id}", {
+                    params: { path: { food_id: foodId } },
+                }),
             );
         } catch (err) {
             const shown = refusal(err);
             if (!shown) throw err;
-            const page = await renderUsualProductsListPage(c.get("userId"), {
+            const page = await renderUsualProductsListPage(c, {
                 error: shown.message,
                 storeFilter: storeOf(returnTo),
             });

@@ -1,57 +1,29 @@
-import { Hono } from "hono";
+// Kitchen › Fridge: the page and its sheet's forms, on the api
+// (`/api/v1/kitchen/fridge-items`). A refusal the form answers in place (the
+// api's 409 or 422, or a 404 it names) redraws the page with the sentence and
+// the sheet open, as a 400; "did you mean" is a 409 with its question; every
+// other api failure goes to the app's handler (`api-failure.ts`).
+import { Hono, type Context } from "hono";
 import { renderFridgeInventoryPage } from "../loaders.js";
 
 import { formAmount, formText } from "../form.js";
-import { requireMember, requireSiteUser, siteMember } from "../middleware.js";
+import { requireMember, requireSiteUser } from "../middleware.js";
 import { lookupBarcode } from "../../foods.js";
-import {
-    FridgeInputError,
-    freezeFridgeItem,
-    moveItem,
-    prepareAddFoodById,
-    prepareAddManualFood,
-    prepareAddSupply,
-} from "../../domain/fridge.js";
-import {
-    addFridgeItemAdjust,
-    deleteFridgeItemAdjust,
-    discardFridgeItem,
-    eatFridgeItem,
-    fridgeEatLogsMeal,
-    StockInputError,
-    updateFridgeItemQuantityAdjust,
-} from "../../domain/stock.js";
-import { findFoodById } from "../../domain/foods.js";
-import { liveFridgeStore } from "../../db/fridge.js";
-import { liveFoodsStore } from "../../db/foods.js";
-import { findOrCreateFoodByBarcodeResult } from "../../domain/foods.js";
-import { liveRecipesStore } from "../../db/recipes.js";
-import { liveStockStore } from "../../db/stock.js";
-import { insertMeal, snapshotToMealItemWrite } from "../../db/nutrition.js";
-import {
-    descriptionFromItems,
-    itemListDigest,
-    MealItemsError,
-    resolveAndBuildMeal,
-} from "../../domain/meals.js";
 import { redirectWithToast } from "../components/toast.js";
-import {
-    addFridgeItemToGrocery,
-    GroceryInputError,
-} from "../../domain/grocery.js";
-import { liveGroceryStore } from "../../db/grocery.js";
-import { liveSettingsStore } from "../../db/settings.js";
 import { safeReturnPath } from "../usual-products-path.js";
 import { buildDidYouMeanModal } from "../components/did-you-mean.js";
+import { fridgeItemRetryFields, manualOnSimilar } from "../form.js";
+import { unwrap, unwrapEmpty, webApi } from "../api.js";
 import {
-    fridgeItemRetryFields,
-    isSimilarFoodsError,
-    manualOnSimilar,
-    rememberAliasIfRequested,
-} from "../form.js";
+    formRefusal,
+    jsonAmount,
+    rowId,
+    similarFoodsErrorOf,
+} from "../kitchen-api.js";
 
 export const fridgeRoutes = new Hono();
 
+/** The barcode lookup the log's barcode form still makes in TS (P17/P18). */
 export async function fridgeBarcodeLookup(
     barcode: string,
     householdId: string,
@@ -59,51 +31,35 @@ export async function fridgeBarcodeLookup(
     return lookupBarcode(barcode, { householdId });
 }
 
+// What each form said for an item that is gone (the api's 404), as before.
+const GONE = "That item is no longer in the fridge.";
+const UNKNOWN = "Unknown fridge item.";
+
 async function fridgeFormError(
-    userId: string,
+    c: Context,
     err: unknown,
     openModalId?: string,
-    extras?: {
-        didYouMean?: import("../components/did-you-mean.js").DidYouMeanModal;
-    },
     opts?: { openItemId?: string },
+    notFound: string = GONE,
 ) {
-    const message =
-        err instanceof FridgeInputError
-            ? err.message
-            : err instanceof StockInputError
-              ? err.message
-              : err instanceof GroceryInputError
-                ? err.message
-                : err instanceof MealItemsError
-                  ? err.message
-                  : err instanceof Error
-                    ? err.message
-                    : "Could not update the fridge.";
+    const message = formRefusal(err, "Could not update the fridge.", notFound);
     const page = await renderFridgeInventoryPage(
-        userId,
+        c,
         message,
         openModalId,
-        extras,
+        undefined,
         opts,
     );
-    return { html: page.html, status: 400 as const };
+    return c.html(page.html, page.status === 200 ? 400 : page.status);
 }
 
 function fridgeReturnTo(body: Record<string, string | File>) {
     return safeReturnPath(formText(body, "return_to"), "/kitchen/fridge");
 }
 
-function formFieldSent(
-    body: Record<string, string | File | (string | File)[]>,
-    key: string,
-): boolean {
-    return Object.hasOwn(body, key);
-}
-
 fridgeRoutes.get("/kitchen/fridge", requireSiteUser, async (c) => {
     const page = await renderFridgeInventoryPage(
-        c.get("userId"),
+        c,
         undefined,
         undefined,
         undefined,
@@ -116,95 +72,64 @@ fridgeRoutes.get("/kitchen/fridge", requireSiteUser, async (c) => {
 });
 
 fridgeRoutes.post("/kitchen/fridge/items", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
-    const store = liveFridgeStore();
-    const foods = liveFoodsStore();
     const locationId = formText(body, "location_id");
-    const kind = formText(body, "kind");
-    const amount = formAmount(body, "qty_amount");
+    const kind = formText(body, "kind") === "supply" ? "supply" : "food";
+    const foodId = formText(body, "food_id");
+    const barcode = formText(body, "barcode");
+    const unit = formText(body, "qty_unit");
+    const aliasName =
+        kind !== "supply" &&
+        foodId.trim() &&
+        formText(body, "remember_alias") === "1"
+            ? formText(body, "alias_name")
+            : "";
+    // A supply by name is made without asking about similar names, as c3cb1483's
+    // add passed no onSimilar for it; a food by name asks unless the sheet said new.
+    const newFood =
+        kind === "supply" ||
+        (!foodId && !barcode && manualOnSimilar(body) === "create");
+    const openModalId =
+        kind === "supply"
+            ? `fridge-add-supply-${locationId}`
+            : `fridge-add-food-${locationId}`;
     try {
-        const prepared =
-            kind === "supply"
-                ? await prepareAddSupply(store, foods, {
-                      householdId: member.householdId,
-                      locationId,
-                      name: formText(body, "name"),
-                      amount,
-                      unit: formText(body, "qty_unit"),
-                      foodId: formText(body, "food_id") || undefined,
-                  })
-                : formText(body, "food_id")
-                  ? await prepareAddFoodById(store, foods, {
-                        householdId: member.householdId,
-                        locationId,
-                        foodId: formText(body, "food_id"),
-                        amount,
-                        unit: formText(body, "qty_unit"),
-                    })
-                  : formText(body, "barcode")
-                    ? await (async () => {
-                          const { food } =
-                              await findOrCreateFoodByBarcodeResult(
-                                  foods,
-                                  member.householdId,
-                                  formText(body, "barcode"),
-                                  (barcode) =>
-                                      fridgeBarcodeLookup(
-                                          barcode,
-                                          member.householdId,
-                                      ),
-                              );
-                          return prepareAddFoodById(store, foods, {
-                              householdId: member.householdId,
-                              locationId,
-                              foodId: food.id,
-                              amount,
-                              unit: formText(body, "qty_unit"),
-                          });
-                      })()
-                    : await prepareAddManualFood(store, foods, {
-                          householdId: member.householdId,
-                          locationId,
-                          name: formText(body, "food_name"),
-                          amount,
-                          unit: formText(body, "qty_unit"),
-                          onSimilar: manualOnSimilar(body),
-                      });
-        await addFridgeItemAdjust(store, liveStockStore(), foods, {
-            householdId: prepared.householdId,
-            foodId: prepared.food.id,
-            amount: prepared.amount,
-            unit: prepared.unit,
-            locationId: prepared.locationId,
-            actorUserId: userId,
-        });
-        const pickedFoodId =
-            kind !== "supply" ? formText(body, "food_id").trim() : "";
-        if (pickedFoodId) {
-            await rememberAliasIfRequested(
-                foods,
-                member.householdId,
-                body,
-                pickedFoodId,
-            );
-        }
+        await unwrap(
+            webApi(c).POST("/api/v1/kitchen/fridge-items", {
+                body: {
+                    location_id: rowId(locationId),
+                    kind,
+                    amount: jsonAmount(formAmount(body, "qty_amount")),
+                    new_food: newFood,
+                    ...(unit ? { unit } : {}),
+                    ...(kind === "supply"
+                        ? {
+                              name: formText(body, "name"),
+                              ...(foodId ? { food_id: rowId(foodId) } : {}),
+                          }
+                        : foodId
+                          ? { food_id: rowId(foodId) }
+                          : barcode
+                            ? { barcode }
+                            : {
+                                  name: formText(body, "food_name"),
+                              }),
+                    ...(aliasName ? { remember_alias: aliasName } : {}),
+                },
+            }),
+        );
     } catch (err) {
-        const openModalId =
-            kind === "supply"
-                ? `fridge-add-supply-${locationId}`
-                : `fridge-add-food-${locationId}`;
-        if (isSimilarFoodsError(err) && kind !== "supply") {
+        const similar = kind !== "supply" ? similarFoodsErrorOf(err) : null;
+        if (similar) {
             const didYouMean = buildDidYouMeanModal(
-                err,
+                similar,
                 fridgeItemRetryFields(body),
                 openModalId,
                 "/kitchen/fridge/items",
             );
             if (didYouMean) {
                 const page = await renderFridgeInventoryPage(
-                    userId,
+                    c,
                     undefined,
                     openModalId,
                     { didYouMean },
@@ -212,8 +137,7 @@ fridgeRoutes.post("/kitchen/fridge/items", requireMember, async (c) => {
                 return c.html(page.html, 409);
             }
         }
-        const page = await fridgeFormError(userId, err, openModalId);
-        return c.html(page.html, page.status);
+        return fridgeFormError(c, err, openModalId);
     }
     // toast: none
     return c.redirect("/kitchen/fridge", 303);
@@ -223,31 +147,15 @@ fridgeRoutes.post(
     "/kitchen/fridge/items/:id/delete",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
+        const itemId = c.req.param("id");
         try {
-            const removed = await deleteFridgeItemAdjust(
-                liveFridgeStore(),
-                liveStockStore(),
-                liveFoodsStore(),
-                {
-                    householdId: member.householdId,
-                    itemId: c.req.param("id"),
-                    actorUserId: userId,
-                },
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/kitchen/fridge-items/{item_id}", {
+                    params: { path: { item_id: rowId(itemId) } },
+                }),
             );
-            if (!removed) {
-                throw new StockInputError(
-                    "That item is no longer in the fridge.",
-                );
-            }
         } catch (err) {
-            const page = await fridgeFormError(
-                userId,
-                err,
-                `fridge-delete-${c.req.param("id")}`,
-            );
-            return c.html(page.html, page.status);
+            return fridgeFormError(c, err, `fridge-delete-${itemId}`);
         }
         // toast: none
         return c.redirect("/kitchen/fridge", 303);
@@ -255,139 +163,67 @@ fridgeRoutes.post(
 );
 
 fridgeRoutes.post("/kitchen/fridge/items/:id", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
-    const store = liveFridgeStore();
     const itemId = c.req.param("id");
     const returnTo = fridgeReturnTo(body as Record<string, string | File>);
+    const unit = formText(body, "qty_unit");
+    const locationId = formText(body, "location_id");
     try {
-        const updated = await updateFridgeItemQuantityAdjust(
-            store,
-            liveStockStore(),
-            liveFoodsStore(),
-            {
-                householdId: member.householdId,
-                itemId,
-                amount: formAmount(body, "qty_amount"),
-                unit: formText(body, "qty_unit"),
-                actorUserId: userId,
-            },
+        await unwrap(
+            webApi(c).PATCH("/api/v1/kitchen/fridge-items/{item_id}", {
+                params: { path: { item_id: rowId(itemId) } },
+                body: {
+                    amount: jsonAmount(formAmount(body, "qty_amount")),
+                    ...(unit ? { unit } : {}),
+                    ...(locationId ? { location_id: rowId(locationId) } : {}),
+                    // Left out of the form, the expiry stays as it is.
+                    ...(Object.hasOwn(body, "expires_on")
+                        ? { expires_on: formText(body, "expires_on").trim() }
+                        : {}),
+                },
+            }),
         );
-        if (!updated) {
-            throw new StockInputError("That item is no longer in the fridge.");
-        }
-        const locationId = formText(body, "location_id");
-        if (locationId) {
-            await moveItem(store, member.householdId, itemId, locationId);
-        }
-        if (formFieldSent(body, "expires_on")) {
-            const expiresOn = formText(body, "expires_on").trim();
-            const items = await store.listItems(member.householdId);
-            const current = items.find((item) => item.id === itemId);
-            if (current) {
-                await store.updateItem({
-                    ...current,
-                    expiresOn: expiresOn || null,
-                });
-            }
-        }
     } catch (err) {
-        const page = await fridgeFormError(
-            userId,
-            err,
-            `fridge-edit-${itemId}`,
-            undefined,
-            { openItemId: itemId },
-        );
-        return c.html(page.html, page.status);
+        return fridgeFormError(c, err, `fridge-edit-${itemId}`, {
+            openItemId: itemId,
+        });
     }
     // toast: none
     return c.redirect(returnTo, 303);
 });
 
 fridgeRoutes.post("/kitchen/fridge/items/:id/eat", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const itemId = c.req.param("id");
     const returnTo = fridgeReturnTo(body as Record<string, string | File>);
     const rawAmount = formText(body, "qty_amount").trim();
-    const amount =
-        rawAmount === "" ? undefined : formAmount(body, "qty_amount");
     try {
-        const eaten = await eatFridgeItem(
-            liveFridgeStore(),
-            liveStockStore(),
-            liveFoodsStore(),
-            {
-                householdId: member.householdId,
-                itemId,
-                amount,
-                actorUserId: userId,
-            },
+        const eaten = await unwrap(
+            webApi(c).POST("/api/v1/kitchen/fridge-items/{item_id}/eat", {
+                params: { path: { item_id: rowId(itemId) } },
+                body:
+                    rawAmount === ""
+                        ? {}
+                        : {
+                              amount: jsonAmount(
+                                  formAmount(body, "qty_amount"),
+                              ),
+                          },
+            }),
         );
-        const applied = Math.abs(eaten.movement.delta);
-        const foodId = eaten.itemBefore.foodId;
-        if (applied > 0 && foodId) {
-            const food = await findFoodById(
-                liveFoodsStore(),
-                member.householdId,
-                foodId,
-            );
-            if (!fridgeEatLogsMeal(food)) {
-                // toast: none
-                return c.redirect(returnTo, 303);
-            }
-            const { built, specs } = await resolveAndBuildMeal({
-                householdId: member.householdId,
-                foods: liveFoodsStore(),
-                recipes: liveRecipesStore(),
-                items: [
-                    {
-                        foodId,
-                        amount: applied,
-                        unit: eaten.itemBefore.quantity.unit,
-                        name: eaten.itemBefore.displayName,
-                    },
-                ],
-            });
-            const { meal } = await insertMeal(userId, {
-                description: descriptionFromItems(built.items),
-                meal_type: "snack",
-                calories: built.totals.calories ?? undefined,
-                protein_g: built.totals.protein_g ?? undefined,
-                carbs_g: built.totals.carbs_g ?? undefined,
-                fat_g: built.totals.fat_g ?? undefined,
-                fiber_g: built.totals.fiber_g ?? undefined,
-                sugar_g: built.totals.sugar_g ?? undefined,
-                alcohol_g: built.totals.alcohol_g ?? undefined,
-                caffeine_mg: built.totals.caffeine_mg ?? undefined,
-                items: built.items.map((item) =>
-                    snapshotToMealItemWrite(item, member.householdId),
-                ),
-                item_digest: itemListDigest(specs),
-            });
-            await liveStockStore().linkMeal(
-                member.householdId,
-                eaten.movement.id,
-                meal.id,
-            );
-            // A per-100 ml food kept in grams with no density logs a meal
-            // with no figures; say so rather than a plain success.
-            if (built.unknownItems.length > 0) {
-                return redirectWithToast(
-                    c,
-                    returnTo,
-                    "fridge.item.eaten.unknown",
-                );
-            }
+        // A per-100 ml food kept in grams with no density logs a meal
+        // with no figures; say so rather than a plain success.
+        if (eaten.unknown) {
+            return redirectWithToast(c, returnTo, "fridge.item.eaten.unknown");
         }
     } catch (err) {
-        const page = await fridgeFormError(userId, err, undefined, undefined, {
-            openItemId: itemId,
-        });
-        return c.html(page.html, page.status);
+        return fridgeFormError(
+            c,
+            err,
+            undefined,
+            { openItemId: itemId },
+            UNKNOWN,
+        );
     }
     // toast: none
     return c.redirect(returnTo, 303);
@@ -397,21 +233,18 @@ fridgeRoutes.post(
     "/kitchen/fridge/items/:id/add-to-grocery",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
-        const from = formText(body, "from");
-        const target = safeReturnPath(from, "/kitchen/fridge");
+        const itemId = c.req.param("id");
+        const target = safeReturnPath(
+            formText(body, "from"),
+            "/kitchen/fridge",
+        );
         try {
-            const result = await addFridgeItemToGrocery(
-                liveGroceryStore(),
-                liveSettingsStore(),
-                liveFoodsStore(),
-                liveFridgeStore(),
-                {
-                    householdId: member.householdId,
-                    itemId: c.req.param("id"),
-                },
+            const result = await unwrap(
+                webApi(c).POST(
+                    "/api/v1/kitchen/fridge-items/{item_id}/grocery-lines",
+                    { params: { path: { item_id: rowId(itemId) } } },
+                ),
             );
             if (!result.added) {
                 return redirectWithToast(
@@ -420,18 +253,11 @@ fridgeRoutes.post(
                     "fridge.item.already-on-grocery",
                 );
             }
-            // toast: none — the grocery list shows the new line
-            return c.redirect(target, 303);
         } catch (err) {
-            const page = await fridgeFormError(
-                userId,
-                err,
-                undefined,
-                undefined,
-                { openItemId: c.req.param("id") },
-            );
-            return c.html(page.html, page.status);
+            return fridgeFormError(c, err, undefined, { openItemId: itemId });
         }
+        // toast: none — the grocery list shows the new line
+        return c.redirect(target, 303);
     },
 );
 
@@ -439,33 +265,24 @@ fridgeRoutes.post(
     "/kitchen/fridge/items/:id/discard",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const itemId = c.req.param("id");
         const returnTo = fridgeReturnTo(body as Record<string, string | File>);
         try {
-            await discardFridgeItem(
-                liveFridgeStore(),
-                liveStockStore(),
-                liveFoodsStore(),
-                {
-                    householdId: member.householdId,
-                    itemId,
-                    actorUserId: userId,
-                },
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/kitchen/fridge-items/{item_id}/discard",
+                    { params: { path: { item_id: rowId(itemId) } }, body: {} },
+                ),
             );
         } catch (err) {
-            const page = await fridgeFormError(
-                userId,
+            return fridgeFormError(
+                c,
                 err,
                 undefined,
-                undefined,
-                {
-                    openItemId: itemId,
-                },
+                { openItemId: itemId },
+                UNKNOWN,
             );
-            return c.html(page.html, page.status);
         }
         // toast: none
         return c.redirect(returnTo, 303);
@@ -476,29 +293,27 @@ fridgeRoutes.post(
     "/kitchen/fridge/items/:id/freeze",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const itemId = c.req.param("id");
         const returnTo = fridgeReturnTo(body as Record<string, string | File>);
         try {
-            await freezeFridgeItem(
-                liveFridgeStore(),
-                member.householdId,
-                itemId,
-                formText(body, "expires_on"),
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/kitchen/fridge-items/{item_id}/freeze",
+                    {
+                        params: { path: { item_id: rowId(itemId) } },
+                        body: { expires_on: formText(body, "expires_on") },
+                    },
+                ),
             );
         } catch (err) {
-            const page = await fridgeFormError(
-                userId,
+            return fridgeFormError(
+                c,
                 err,
                 undefined,
-                undefined,
-                {
-                    openItemId: itemId,
-                },
+                { openItemId: itemId },
+                UNKNOWN,
             );
-            return c.html(page.html, page.status);
         }
         // toast: none
         return c.redirect(returnTo, 303);

@@ -5,7 +5,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const OFF_DIR = join(
+/** The canned Open Food Facts answers, shared with the api's tests and its parity runs. */
+export const OFF_FIXTURES_DIR = join(
     import.meta.dir,
     "..",
     "..",
@@ -48,7 +49,10 @@ export function installNetworkStub(): () => void {
                     return json(
                         JSON.parse(
                             readFileSync(
-                                join(OFF_DIR, `product-${product[1]}.json`),
+                                join(
+                                    OFF_FIXTURES_DIR,
+                                    `product-${product[1]}.json`,
+                                ),
                                 "utf8",
                             ),
                         ),
@@ -63,7 +67,10 @@ export function installNetworkStub(): () => void {
             if (url.pathname === "/cgi/search.pl") {
                 return json(
                     JSON.parse(
-                        readFileSync(join(OFF_DIR, "search.json"), "utf8"),
+                        readFileSync(
+                            join(OFF_FIXTURES_DIR, "search.json"),
+                            "utf8",
+                        ),
                     ),
                 );
             }

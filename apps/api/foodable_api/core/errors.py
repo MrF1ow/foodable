@@ -6,12 +6,14 @@ RFC 9457 ``application/problem+json`` body; an MCP tool turns the same error int
 hand, and a new error is one ``Code`` entry plus one ``CODES`` row.
 """
 
+import logging
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, cast
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
@@ -23,6 +25,8 @@ from pydantic import ValidationError as PydanticValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from foodable_api.core.db import DatabaseError, error_message
+
+logger = logging.getLogger("foodable.errors")
 
 PROBLEM_JSON = "application/problem+json"
 TYPE_PREFIX = "urn:foodable:error:"
@@ -263,6 +267,27 @@ def validation_text(tool: str, errors: Iterable[tuple[str, str]]) -> str:
     return f"Input validation error: Invalid arguments for tool {tool}: {issues}"
 
 
+# What a write that lost a lock race says (a deadlock Postgres broke, or a
+# serialization failure): nothing was saved, and trying again works.
+CONCURRENT_CHANGE = "Someone else changed this at the same time. Try again."
+
+
+def lost_a_lock_race(error: BaseException) -> bool:
+    """Whether ``error`` (or what it wraps: ``DatabaseError`` keeps the driver's
+    error as its cause) is a transaction Postgres rolled back for a concurrent one:
+    a deadlock it broke, or a serialization failure (SQLSTATE class 40)."""
+    current: BaseException | None = error
+    for _ in range(4):
+        if current is None:
+            return False
+        if isinstance(current, psycopg.Error) and (current.sqlstate or "").startswith(
+            "40"
+        ):
+            return True
+        current = current.__cause__
+    return False
+
+
 # The OAuth paths at the root (core/auth/routes.py), each served on one method only.
 OAUTH_FORM_PATHS = frozenset({"/register", "/authorize", "/approve", "/token"})
 
@@ -300,9 +325,23 @@ def install_error_handlers(app: FastAPI) -> None:
     async def on_unknown(_: Request, __: Exception) -> JSONResponse:
         return problem_response(ApiError(Code.internal))
 
+    # A write that lost a lock race to another one (the api takes its row locks in
+    # one order, so this is the rare case that order does not cover) rolled back
+    # whole: a 409 the web answers in place, not a server fault. Any other database
+    # failure goes on to the unhandled-error answer (500, logged).
+    async def on_database_error(request: Request, exc: Exception) -> JSONResponse:
+        if not lost_a_lock_race(exc):
+            raise exc
+        logger.warning(
+            "[db] %s %s lost a lock race: %s", request.method, request.url.path, exc
+        )
+        return problem_response(ApiError(Code.conflict, CONCURRENT_CHANGE))
+
     app.add_exception_handler(ApiError, on_api_error)
     app.add_exception_handler(RequestValidationError, on_validation)
     app.add_exception_handler(StarletteHTTPException, on_http)
+    app.add_exception_handler(DatabaseError, on_database_error)
+    app.add_exception_handler(psycopg.Error, on_database_error)
     app.add_exception_handler(Exception, on_unknown)
 
 

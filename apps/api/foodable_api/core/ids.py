@@ -11,6 +11,7 @@ made: the ids the TS recording made, in the same order, so rows read
 
 import hashlib
 import os
+import re
 import secrets
 import uuid
 
@@ -55,3 +56,16 @@ def secret_bytes(size: int) -> bytes:
     digest = hashlib.sha256(f"{_call_index}#s{_secrets}".encode()).digest()
     _secrets += 1
     return digest[:size]
+
+
+# The input forms Postgres's uuid_in takes: 32 hex digits, optionally in braces,
+# with an optional hyphen after any group of four.
+_HEX32 = r"[0-9a-fA-F]{4}(?:-?[0-9a-fA-F]{4}){7}"
+_PG_UUID = re.compile(rf"\{{{_HEX32}\}}|{_HEX32}")
+
+
+def is_pg_uuid(value: str) -> bool:
+    """Whether Postgres takes this text as a uuid. Not ``uuid.UUID``, which also
+    takes ``urn:uuid:`` forms Postgres refuses. A row id that is not one names no
+    row, so a caller treats it as a row that is gone."""
+    return _PG_UUID.fullmatch(value) is not None

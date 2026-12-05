@@ -1,9 +1,6 @@
 import { Hono, type Context } from "hono";
 
-import {
-    listAllRefusalHosts,
-    renderHouseholdRestockRoute,
-} from "../loaders.js";
+import { listAllRefusalHosts } from "../loaders.js";
 import { formText } from "../form.js";
 import type { ApiSchemas } from "@foodable/contract";
 import {
@@ -18,9 +15,11 @@ import {
     householdMemberPage,
     householdReadersPage,
     householdSettingsPage,
+    householdRestockPage,
     householdTimezonePage,
     householdTokenPage,
 } from "../household-api.js";
+import { formNumber, formRefusal, isUuid, rowId } from "../kitchen-api.js";
 import { isAllergenCode } from "../../domain/rules.js";
 import {
     USUAL_GRAMS_PER_EACH_FIELD,
@@ -38,60 +37,29 @@ import {
     siteMember,
 } from "../middleware.js";
 import {
+    KITCHEN_USUALS_VIEW,
     SETTINGS_HOUSEHOLD_VIEW,
+    SETTINGS_DUPLICATES_VIEW,
     SETTINGS_INVITES_VIEW,
     SETTINGS_VIEW,
     viewFirst,
 } from "../views-api.js";
 import {
     parseMemberInput,
-    mergeHouseholdConfig,
     parseHouseholdConfigPatch,
     parseHouseholdSettingsForm,
 } from "../../household.js";
 import { can } from "../../domain/permissions.js";
-import { createGroceryStore } from "../../domain/settings.js";
-import { updateHouseholdConfigLocked } from "../../db/household.js";
-import { liveNotifier } from "../../db/notify.js";
-import { liveSettingsStore } from "../../db/settings.js";
 import {
-    liveFoodsStore,
-    mergeLiveFoodPair,
-    mergeLiveFoods,
-} from "../../db/foods.js";
-import { liveFridgeStore } from "../../db/fridge.js";
-import { liveRecipesStore } from "../../db/recipes.js";
-import { liveNoticeDismissalsStore } from "../../db/notice-dismissals.js";
-import { liveGroceryStore } from "../../db/grocery.js";
-import { householdToday } from "../../db/restock.js";
-import {
-    buildFoodUpdate,
-    addProduct,
-    createProduct,
-    findFoodById,
-    findOrCreateFoodByBarcode,
-    FoodsInputError,
     MERGE_PAIR_PICK_FIELDS,
     type MergePairPickField,
-    linkProduct,
-    parseUsualPurchase,
-    removeProduct,
-    setUsualProduct,
-    setUsualSchedule,
-    updateFood,
 } from "../../domain/foods.js";
-import { fridgeBarcodeLookup } from "./fridge.js";
 import {
     renderUsualProductsListPage,
     renderSettingsDuplicateCompareRoute,
     renderSettingsDuplicatesRoute,
     renderSettingsSavedV2Route,
 } from "../loaders.js";
-import {
-    dismissNotice,
-    type NoticesForDeps,
-} from "../../domain/notices-for.js";
-import { NoticeDismissError } from "../../domain/notice-dismissals.js";
 import {
     safeReturnPath,
     usualProductsPickerHref,
@@ -233,47 +201,58 @@ function householdFormFields(
     return out;
 }
 
-/** Parses a household settings form and saves it over the current config. */
-async function saveHouseholdSettingsForm(
-    householdId: string,
-    body: Record<string, unknown>,
-    keys: readonly string[],
-): Promise<{ ok: true } | { ok: false; error: string }> {
-    const patch = parseHouseholdConfigPatch(
-        parseHouseholdSettingsForm(householdFormFields(body, keys)),
-    );
-    if (!patch.ok) return patch;
-    await updateHouseholdConfigLocked(householdId, (config) =>
-        mergeHouseholdConfig(config, patch.value),
-    );
-    return { ok: true };
-}
-
 householdRoutes.get(
     "/settings/household/restock",
+    viewFirst(SETTINGS_VIEW),
     requireSiteUser,
     async (c) => {
-        const page = await renderHouseholdRestockRoute(c.get("userId"));
+        const page = await householdRestockPage(c);
         return c.html(page.html, page.status);
     },
 );
 
+// Each control posts its own field; a field the form leaves out stays as it is.
 householdRoutes.post(
     "/settings/household/restock",
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
-        const saved = await saveHouseholdSettingsForm(
-            manager.householdId,
-            body,
-            ["restock_enabled", "restock_weekday", "restock_time"],
+        const patch = parseHouseholdConfigPatch(
+            parseHouseholdSettingsForm(
+                householdFormFields(body, [
+                    "restock_enabled",
+                    "restock_weekday",
+                    "restock_time",
+                ]),
+            ),
         );
-        if (!saved.ok) {
-            const page = await renderHouseholdRestockRoute(c.get("userId"), {
-                error: saved.error,
+        if (!patch.ok) {
+            const page = await householdRestockPage(c, { error: patch.error });
+            return c.html(page.html, page.status === 200 ? 400 : page.status);
+        }
+        const restock = patch.value.preferences?.restock;
+        try {
+            await unwrap(
+                webApi(c).PATCH("/api/v1/household/settings", {
+                    body: {
+                        ...(restock?.enabled !== undefined
+                            ? { restock_enabled: restock.enabled }
+                            : {}),
+                        ...(restock?.weekday !== undefined
+                            ? { restock_weekday: restock.weekday }
+                            : {}),
+                        ...(restock?.time !== undefined
+                            ? { restock_time: restock.time }
+                            : {}),
+                    },
+                }),
+            );
+        } catch (err) {
+            if (!(err instanceof ApiCallError && err.status === 422)) throw err;
+            const page = await householdRestockPage(c, {
+                error: refusalMessage(err, "Could not save that. Try again."),
             });
-            return c.html(page.html, 400);
+            return c.html(page.html, page.status === 200 ? 400 : page.status);
         }
         // toast: none
         return c.redirect(RESTOCK_PATH, 303);
@@ -381,15 +360,20 @@ householdRoutes.get("/settings/household/items", requireSiteUser, (c) => {
     return c.redirect(target, 302);
 });
 
-householdRoutes.get("/kitchen/usuals", requireSiteUser, async (c) => {
-    const page = await renderUsualProductsListPage(c.get("userId"), {
-        from: c.req.query("from"),
-        q: c.req.query("q"),
-        storeFilter: c.req.query("store"),
-        openFoodId: c.req.query("food"),
-    });
-    return c.html(page.html, page.status);
-});
+householdRoutes.get(
+    "/kitchen/usuals",
+    viewFirst(KITCHEN_USUALS_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await renderUsualProductsListPage(c, {
+            from: c.req.query("from"),
+            q: c.req.query("q"),
+            storeFilter: c.req.query("store"),
+            openFoodId: c.req.query("food"),
+        });
+        return c.html(page.html, page.status);
+    },
+);
 
 householdRoutes.get("/kitchen/usuals/:foodId", requireSiteUser, (c) => {
     const from = c.req.query("from");
@@ -398,20 +382,30 @@ householdRoutes.get("/kitchen/usuals/:foodId", requireSiteUser, (c) => {
     return c.redirect(`/kitchen/usuals?${qs.toString()}`, 302);
 });
 
+/** A refusal the web makes before asking the api: a missing pick, an id that is not a uuid. */
+class FormRefused extends Error {}
+
+/** No food goes by an id that is not a uuid: refused before the api sees it. */
+function requireFoodIds(...ids: string[]): void {
+    if (!ids.every(isUuid)) throw new FormRefused("Unknown food.");
+}
+
 async function usualPickerFormError(
-    userId: string,
+    c: Context,
     foodId: string,
     err: unknown,
     from?: string,
     returnTo?: string,
 ) {
     const message =
-        err instanceof FoodsInputError
+        err instanceof FormRefused
             ? err.message
-            : err instanceof Error
-              ? err.message
-              : "Could not update the usual product.";
-    const page = await renderUsualProductsListPage(userId, {
+            : formRefusal(
+                  err,
+                  "Could not update the usual product.",
+                  "Unknown food.",
+              );
+    const page = await renderUsualProductsListPage(c, {
         error: message,
         openFoodId: foodId,
         from: safeReturnPath(returnTo ?? from, "/kitchen/usuals"),
@@ -425,79 +419,61 @@ async function usualPickerFormError(
     return { html: page.html, status: 400 as const };
 }
 
+// The edit sheet: product, store, amount, "Add when it runs low" and the
+// weights, saved together on the api.
 householdRoutes.post("/kitchen/usuals/:foodId", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const foodId = c.req.param("foodId");
     const body = await c.req.parseBody();
     const from = formText(body, "from");
     const returnTo = formText(body, "return_to");
-    const productRaw = formText(body, "product_food_id");
-    const productId = productRaw.trim() === "" ? null : productRaw.trim();
+    const productId = formText(body, "product_food_id").trim() || null;
     const usualAmountRaw = formText(body, "usual_amount").trim();
     const usualUnitRaw = formText(body, "usual_unit").trim();
     const usualStoreRaw = formText(body, "usual_store_id").trim();
-    const purchase = {
-        usualStoreId: usualStoreRaw === "" ? null : usualStoreRaw,
-        usualAmount:
-            usualAmountRaw === "" && usualUnitRaw === ""
-                ? null
-                : {
-                      amount:
-                          usualAmountRaw === "" ? null : Number(usualAmountRaw),
-                      unit: usualUnitRaw === "" ? null : usualUnitRaw,
-                  },
-    };
     try {
-        await setUsualProduct(
-            liveFoodsStore(),
-            member.householdId,
-            foodId,
-            productId,
-            {
-                purchase,
-                stores: liveSettingsStore(),
-                notify: liveNotifier(member.householdId, userId),
-            },
-        );
-        // The new edit sheet posts "Add when it runs low" with the rest. An
-        // unchecked box posts nothing, so only the marker says it was on the
-        // form: a post without it (the old app) leaves the setting alone.
-        if (formText(body, USUAL_WHEN_LOW_MARKER) === "1") {
-            await setUsualSchedule(
-                liveFoodsStore(),
-                member.householdId,
-                foodId,
-                {
-                    restockWhenLow:
-                        formText(body, USUAL_WHEN_LOW_FIELD) === "1",
+        requireFoodIds(foodId, ...(productId ? [productId] : []));
+        await unwrap(
+            webApi(c).PUT("/api/v1/foods/foods/{food_id}/usual-product", {
+                params: { path: { food_id: foodId } },
+                body: {
+                    product_id: productId,
+                    // The sheet always posts its store and amount: blank clears.
+                    usual_store_id: usualStoreRaw === "" ? null : usualStoreRaw,
+                    usual_amount:
+                        usualAmountRaw === "" && usualUnitRaw === ""
+                            ? null
+                            : {
+                                  amount: formNumber(usualAmountRaw),
+                                  unit:
+                                      usualUnitRaw === "" ? null : usualUnitRaw,
+                              },
+                    // An unchecked box posts nothing, so only the marker says
+                    // "Add when it runs low" was on the form: a post without it
+                    // (the old app) leaves the setting alone.
+                    ...(formText(body, USUAL_WHEN_LOW_MARKER) === "1"
+                        ? {
+                              restock_when_low:
+                                  formText(body, USUAL_WHEN_LOW_FIELD) === "1",
+                          }
+                        : {}),
+                    // The weights on the plain food, which recipes read for
+                    // cups, spoons and counts. A blank field clears that
+                    // factor; only a post that carries the marker sends them.
+                    ...(formText(body, USUAL_WEIGHTS_MARKER) === "1"
+                        ? {
+                              grams_per_ml: formNumber(
+                                  formText(body, USUAL_GRAMS_PER_ML_FIELD),
+                              ),
+                              grams_per_each: formNumber(
+                                  formText(body, USUAL_GRAMS_PER_EACH_FIELD),
+                              ),
+                          }
+                        : {}),
                 },
-            );
-        }
-        // The sheet's weight fields: grams per ml and grams per item on the
-        // plain food, which recipes read for cups, spoons and counts. A blank
-        // field clears that factor; only a post that carries the marker
-        // touches them.
-        if (formText(body, USUAL_WEIGHTS_MARKER) === "1") {
-            await updateFood(liveFoodsStore(), member.householdId, foodId, {
-                gramsPerMl: formOptionalNutrient(
-                    body,
-                    USUAL_GRAMS_PER_ML_FIELD,
-                ),
-                gramsPerEach: formOptionalNutrient(
-                    body,
-                    USUAL_GRAMS_PER_EACH_FIELD,
-                ),
-            });
-        }
-    } catch (err) {
-        const page = await usualPickerFormError(
-            userId,
-            foodId,
-            err,
-            from,
-            returnTo,
+            }),
         );
+    } catch (err) {
+        const page = await usualPickerFormError(c, foodId, err, from, returnTo);
         return c.html(page.html, page.status);
     }
     // toast: none (return path after pick)
@@ -508,33 +484,25 @@ householdRoutes.post(
     "/kitchen/usuals/:foodId/pick",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const foodId = c.req.param("foodId");
         const body = await c.req.parseBody();
         const from = formText(body, "from");
-        const store = liveFoodsStore();
+        const pickedId = formText(body, "food_id");
+        const barcode = formText(body, "barcode");
         try {
-            const pickedId = formText(body, "food_id");
-            const picked = pickedId
-                ? await findFoodById(store, member.householdId, pickedId)
-                : formText(body, "barcode")
-                  ? await findOrCreateFoodByBarcode(
-                        store,
-                        member.householdId,
-                        formText(body, "barcode"),
-                        (barcode) =>
-                            fridgeBarcodeLookup(barcode, member.householdId),
-                    )
-                  : null;
-            if (!picked) {
-                throw new FoodsInputError("Pick a food or scan a barcode.");
-            }
-            await addProduct(store, member.householdId, foodId, picked.id, {
-                notify: liveNotifier(member.householdId, userId),
-            });
+            requireFoodIds(foodId, ...(pickedId ? [pickedId] : []));
+            await unwrap(
+                webApi(c).POST("/api/v1/foods/foods/{food_id}/products", {
+                    params: { path: { food_id: foodId } },
+                    body: pickedId
+                        ? { product_id: pickedId }
+                        : barcode
+                          ? { barcode }
+                          : {},
+                }),
+            );
         } catch (err) {
-            const page = await usualPickerFormError(userId, foodId, err, from);
+            const page = await usualPickerFormError(c, foodId, err, from);
             return c.html(page.html, page.status);
         }
         // toast: none. Back to the list, which now shows the product.
@@ -546,35 +514,38 @@ householdRoutes.post(
     "/kitchen/usuals/:foodId/products",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const foodId = c.req.param("foodId");
         const body = await c.req.parseBody({ all: true });
         const asText = body as Record<string, string | File>;
         const from = formText(asText, "from");
+        const number = (key: string) => formNumber(formText(asText, key));
         try {
-            const store = liveFoodsStore();
-            const plain = await findFoodById(store, member.householdId, foodId);
-            await createProduct(store, member.householdId, foodId, {
-                name: formText(asText, "name"),
-                brand: formText(asText, "brand"),
-                gramsPerEach: formOptionalNutrient(asText, "grams_per_each"),
-                gramsPerMl: formOptionalNutrient(asText, "grams_per_ml"),
-                calories: formOptionalNutrient(asText, "calories"),
-                proteinG: formOptionalNutrient(asText, "protein_g"),
-                carbsG: formOptionalNutrient(asText, "carbs_g"),
-                fatG: formOptionalNutrient(asText, "fat_g"),
-                fiberG: formOptionalNutrient(asText, "fiber_g"),
-                sugarG: formOptionalNutrient(asText, "sugar_g"),
-                alcoholG: formOptionalNutrient(asText, "alcohol_g"),
-                caffeineMg: formOptionalNutrient(asText, "caffeine_mg"),
-                allergens: formAllergens(body),
-                // Same rule as addProduct: the first product is usual.
-                makeUsual: !plain.usualProductId,
-                notify: liveNotifier(member.householdId, userId),
-            });
+            requireFoodIds(foodId);
+            // The first product filed under a food becomes its usual (the api).
+            await unwrap(
+                webApi(c).POST("/api/v1/foods/foods/{food_id}/products", {
+                    params: { path: { food_id: foodId } },
+                    body: {
+                        new_product: {
+                            name: formText(asText, "name"),
+                            brand: formText(asText, "brand"),
+                            grams_per_each: number("grams_per_each"),
+                            grams_per_ml: number("grams_per_ml"),
+                            calories: number("calories"),
+                            protein_g: number("protein_g"),
+                            carbs_g: number("carbs_g"),
+                            fat_g: number("fat_g"),
+                            fiber_g: number("fiber_g"),
+                            sugar_g: number("sugar_g"),
+                            alcohol_g: number("alcohol_g"),
+                            caffeine_mg: number("caffeine_mg"),
+                            allergens: formAllergens(body),
+                        },
+                    },
+                }),
+            );
         } catch (err) {
-            const page = await usualPickerFormError(userId, foodId, err, from);
+            const page = await usualPickerFormError(c, foodId, err, from);
             return c.html(page.html, page.status);
         }
         // toast: none. Back to the list, which now shows the product.
@@ -586,20 +557,24 @@ householdRoutes.post(
     "/kitchen/usuals/:foodId/products/:productId/remove",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const foodId = c.req.param("foodId");
+        const productId = c.req.param("productId");
         const body = await c.req.parseBody();
         const from = formText(body, "from");
         try {
-            await removeProduct(
-                liveFoodsStore(),
-                member.householdId,
-                foodId,
-                c.req.param("productId"),
+            requireFoodIds(foodId, productId);
+            await unwrapEmpty(
+                webApi(c).DELETE(
+                    "/api/v1/foods/foods/{food_id}/products/{product_id}",
+                    {
+                        params: {
+                            path: { food_id: foodId, product_id: productId },
+                        },
+                    },
+                ),
             );
         } catch (err) {
-            const page = await usualPickerFormError(userId, foodId, err, from);
+            const page = await usualPickerFormError(c, foodId, err, from);
             return c.html(page.html, page.status);
         }
         // toast: none. The list shows the product is gone.
@@ -865,13 +840,12 @@ householdRoutes.post(
     "/settings/household/stores",
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
         try {
-            await createGroceryStore(
-                liveSettingsStore(),
-                manager.householdId,
-                formText(body, "name"),
+            await unwrap(
+                webApi(c).POST("/api/v1/kitchen/stores", {
+                    body: { name: formText(body, "name") },
+                }),
             );
         } catch (err) {
             const page = await householdFormError(c, err);
@@ -1079,28 +1053,17 @@ function formAllergens(
     return [];
 }
 
-function formOptionalNutrient(
-    body: Record<string, string | File>,
-    key: string,
-): number | null {
-    const raw = formText(body, key).trim();
-    if (raw === "") return null;
-    return Number(raw);
-}
-
 async function foodsFormError(
-    userId: string,
+    c: Context,
     err: unknown,
     openModalId?: string,
     typed?: Record<string, string | string[]>,
 ) {
     const message =
-        err instanceof FoodsInputError
+        err instanceof FormRefused
             ? err.message
-            : err instanceof Error
-              ? err.message
-              : "Could not update foods.";
-    const page = await renderSettingsSavedV2Route(userId, {
+            : formRefusal(err, "Could not update foods.", "Unknown food.");
+    const page = await renderSettingsSavedV2Route(c, {
         error: message,
         openModalId,
         typed,
@@ -1112,31 +1075,26 @@ householdRoutes.post(
     "/settings/household/items/merge",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
+        const keepId = formText(body, "keep_id");
+        const dropId = formText(body, "drop_id");
         try {
             // The sheet opens with no Keep chosen, so a merge sent without one
             // is refused in place rather than merged into a food nobody picked.
-            if (formText(body, "keep_id") === "") {
-                throw new FoodsInputError("Choose the food to keep.");
+            if (keepId === "") {
+                throw new FormRefused("Choose the food to keep.");
             }
-            await mergeLiveFoods(
-                member.householdId,
-                formText(body, "keep_id"),
-                formText(body, "drop_id"),
-                liveFoodsStore(),
+            requireFoodIds(keepId, dropId);
+            await unwrap(
+                webApi(c).POST("/api/v1/foods/merges", {
+                    body: { keep_id: keepId, drop_id: dropId },
+                }),
             );
         } catch (err) {
-            const page = await foodsFormError(
-                userId,
-                err,
-                FOODS_MERGE_MODAL_ID,
-                {
-                    keep_id: formText(body, "keep_id"),
-                    drop_id: formText(body, "drop_id"),
-                },
-            );
+            const page = await foodsFormError(c, err, FOODS_MERGE_MODAL_ID, {
+                keep_id: keepId,
+                drop_id: dropId,
+            });
             return c.html(page.html, page.status);
         }
         // toast: none
@@ -1148,16 +1106,17 @@ householdRoutes.post(
     "/settings/household/items/:id/archive",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const foodId = c.req.param("id");
-        const store = liveFoodsStore();
         try {
-            await updateFood(store, member.householdId, foodId, {
-                archived: true,
-            });
+            requireFoodIds(foodId);
+            await unwrap(
+                webApi(c).PATCH("/api/v1/foods/foods/{food_id}", {
+                    params: { path: { food_id: foodId } },
+                    body: { archived: true },
+                }),
+            );
         } catch (err) {
-            const page = await foodsFormError(userId, err);
+            const page = await foodsFormError(c, err);
             return c.html(page.html, page.status);
         }
         // toast: none
@@ -1202,98 +1161,73 @@ householdRoutes.post(
     "/settings/household/items/:id",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const foodId = c.req.param("id");
         const body = await c.req.parseBody({ all: true });
         const asText = body as Record<string, string | File>;
-        const store = liveFoodsStore();
-        const patch = {
-            name: formText(asText, "name"),
-            brand: formText(asText, "brand"),
-            aliases: postedAliases(asText),
-            defaultUnit: formText(asText, "default_unit"),
-            gramsPerEach: formOptionalNutrient(asText, "grams_per_each"),
-            gramsPerMl: formOptionalNutrient(asText, "grams_per_ml"),
-            calories: formOptionalNutrient(asText, "calories"),
-            proteinG: formOptionalNutrient(asText, "protein_g"),
-            carbsG: formOptionalNutrient(asText, "carbs_g"),
-            fatG: formOptionalNutrient(asText, "fat_g"),
-            fiberG: formOptionalNutrient(asText, "fiber_g"),
-            sugarG: formOptionalNutrient(asText, "sugar_g"),
-            alcoholG: formOptionalNutrient(asText, "alcohol_g"),
-            caffeineMg: formOptionalNutrient(asText, "caffeine_mg"),
-            allergens: formAllergens(body),
-            archived: formText(asText, "archived") === "1",
+        const number = (key: string) => formNumber(formText(asText, key));
+        const aliases = postedAliases(asText);
+        // The sheet posts its whole form; the store, amount and links only
+        // when it shows them, so a form without them leaves them alone.
+        const purchase =
+            "usual_amount" in asText ||
+            "usual_unit" in asText ||
+            "usual_store_id" in asText;
+        // A linked food that is not a uuid names no food: sent as the uuid no
+        // row has, so the api answers "Unknown food." as for one that is gone.
+        const linked = (key: string) => {
+            if (!(key in asText)) return {};
+            const id = formText(asText, key).trim();
+            return { [key]: id ? rowId(id) : null };
         };
-        const settings = liveSettingsStore();
         try {
-            if (
-                "usual_amount" in asText ||
-                "usual_unit" in asText ||
-                "usual_store_id" in asText
-            ) {
-                const usualAmountRaw = formText(asText, "usual_amount").trim();
-                const usualUnitRaw = formText(asText, "usual_unit").trim();
-                const usualStoreRaw = formText(asText, "usual_store_id").trim();
-                await parseUsualPurchase(
-                    member.householdId,
-                    {
-                        usualStoreId:
-                            usualStoreRaw === "" ? null : usualStoreRaw,
-                        usualAmount: {
-                            amount:
-                                usualAmountRaw === ""
-                                    ? null
-                                    : Number(usualAmountRaw),
-                            unit: usualUnitRaw === "" ? null : usualUnitRaw,
-                        },
+            requireFoodIds(foodId);
+            await unwrap(
+                webApi(c).PATCH("/api/v1/foods/foods/{food_id}", {
+                    params: { path: { food_id: foodId } },
+                    body: {
+                        name: formText(asText, "name"),
+                        brand: formText(asText, "brand"),
+                        ...(aliases ? { aliases } : {}),
+                        default_unit: formText(asText, "default_unit"),
+                        grams_per_each: number("grams_per_each"),
+                        grams_per_ml: number("grams_per_ml"),
+                        calories: number("calories"),
+                        protein_g: number("protein_g"),
+                        carbs_g: number("carbs_g"),
+                        fat_g: number("fat_g"),
+                        fiber_g: number("fiber_g"),
+                        sugar_g: number("sugar_g"),
+                        alcohol_g: number("alcohol_g"),
+                        caffeine_mg: number("caffeine_mg"),
+                        allergens: formAllergens(body),
+                        archived: formText(asText, "archived") === "1",
+                        ...(purchase
+                            ? {
+                                  usual_store_id:
+                                      formText(
+                                          asText,
+                                          "usual_store_id",
+                                      ).trim() || null,
+                                  usual_amount: {
+                                      amount: formNumber(
+                                          formText(asText, "usual_amount"),
+                                      ),
+                                      unit:
+                                          formText(
+                                              asText,
+                                              "usual_unit",
+                                          ).trim() || null,
+                                  },
+                              }
+                            : {}),
+                        ...linked("generic_food_id"),
+                        ...linked("usual_product_id"),
                     },
-                    settings,
-                );
-                Object.assign(patch, {
-                    usualStoreId: usualStoreRaw === "" ? null : usualStoreRaw,
-                    usualAmount: {
-                        amount:
-                            usualAmountRaw === ""
-                                ? null
-                                : Number(usualAmountRaw),
-                        unit: usualUnitRaw === "" ? null : usualUnitRaw,
-                    },
-                });
-            }
-            await buildFoodUpdate(store, member.householdId, foodId, patch, {
-                stores: settings,
-            });
-            if ("generic_food_id" in asText) {
-                const raw = formText(asText, "generic_food_id");
-                await linkProduct(
-                    store,
-                    member.householdId,
-                    foodId,
-                    raw.trim() === "" ? null : raw.trim(),
-                    { notify: liveNotifier(member.householdId, userId) },
-                );
-            }
-            if ("usual_product_id" in asText) {
-                const raw = formText(asText, "usual_product_id");
-                await setUsualProduct(
-                    store,
-                    member.householdId,
-                    foodId,
-                    raw.trim() === "" ? null : raw.trim(),
-                    {
-                        stores: settings,
-                        notify: liveNotifier(member.householdId, userId),
-                    },
-                );
-            }
-            await updateFood(store, member.householdId, foodId, patch, {
-                stores: settings,
-            });
+                }),
+            );
         } catch (err) {
             const page = await foodsFormError(
-                userId,
+                c,
                 err,
                 `food-edit-${foodId}`,
                 typedFoodForm(body),
@@ -1305,31 +1239,31 @@ householdRoutes.post(
     },
 );
 
-function noticeDeps(): NoticesForDeps {
-    return {
-        foods: liveFoodsStore(),
-        fridge: liveFridgeStore(),
-        recipes: liveRecipesStore(),
-        dismissals: liveNoticeDismissalsStore(),
-        grocery: liveGroceryStore(),
-    };
-}
-
 // Settings › Saved foods & recipes › Possible duplicates and one pair's compare
 // page. Merge and keep-separate post to the routes further down.
-householdRoutes.get(DUPLICATES_PATH, requireSiteUser, async (c) => {
-    const page = await renderSettingsDuplicatesRoute(c.get("userId"));
-    return c.html(page.html, page.status);
-});
+householdRoutes.get(
+    DUPLICATES_PATH,
+    viewFirst(SETTINGS_DUPLICATES_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await renderSettingsDuplicatesRoute(c);
+        return c.html(page.html, page.status);
+    },
+);
 
-householdRoutes.get(`${DUPLICATES_PATH}/:a/:b`, requireSiteUser, async (c) => {
-    const page = await renderSettingsDuplicateCompareRoute(
-        c.get("userId"),
-        c.req.param("a"),
-        c.req.param("b"),
-    );
-    return c.html(page.html, page.status);
-});
+householdRoutes.get(
+    `${DUPLICATES_PATH}/:a/:b`,
+    viewFirst(SETTINGS_DUPLICATES_VIEW),
+    requireSiteUser,
+    async (c) => {
+        const page = await renderSettingsDuplicateCompareRoute(
+            c,
+            c.req.param("a"),
+            c.req.param("b"),
+        );
+        return c.html(page.html, page.status);
+    },
+);
 
 // The list's old address. An exact route, not a LEGACY_PATH_MOVES entry: those
 // prefix-match every method, so the merge and keep-separate posts below would
@@ -1345,7 +1279,7 @@ householdRoutes.get(
  * the pair is no longer a suggestion falls back to the list) or the list.
  */
 async function duplicatesRefusal(
-    userId: string,
+    c: Context,
     input: {
         foodA: string;
         foodB: string;
@@ -1360,7 +1294,7 @@ async function duplicatesRefusal(
         input.view === DUPLICATES_VIEW_COMPARE;
     if (fromCompare) {
         const page = await renderSettingsDuplicateCompareRoute(
-            userId,
+            c,
             input.foodA,
             input.foodB,
             { error: input.message, mergePost: input.mergePost },
@@ -1372,7 +1306,7 @@ async function duplicatesRefusal(
             };
         }
     }
-    const page = await renderSettingsDuplicatesRoute(userId, {
+    const page = await renderSettingsDuplicatesRoute(c, {
         error: input.message,
     });
     return {
@@ -1385,34 +1319,20 @@ householdRoutes.post(
     "/settings/household/possible-duplicates/keep-separate",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const subjectId = formText(body, "subject_id");
         const relatedId = formText(body, "related_id");
         const back = duplicatesBackFrom(formText(body, "back"));
         try {
-            const today = await householdToday(member.householdId);
-            await dismissNotice(
-                noticeDeps(),
-                member.householdId,
-                userId,
-                {
-                    code: "food.possible_duplicate",
-                    subjectKind: "food",
-                    subjectId,
-                    relatedId,
-                },
-                { today },
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/notices/possible-duplicates/keep-separate",
+                    { body: { subject_id: subjectId, related_id: relatedId } },
+                ),
             );
         } catch (err) {
-            const message =
-                err instanceof NoticeDismissError
-                    ? err.message
-                    : err instanceof Error
-                      ? err.message
-                      : "Could not keep foods separate.";
-            const page = await duplicatesRefusal(userId, {
+            const message = formRefusal(err, "Could not keep foods separate.");
+            const page = await duplicatesRefusal(c, {
                 foodA: subjectId,
                 foodB: relatedId,
                 back,
@@ -1445,8 +1365,6 @@ householdRoutes.post(
     "/settings/household/possible-duplicates/merge",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody({ all: true });
         const asText = body as Record<string, string | File>;
         const foodA = formText(asText, "food_a");
@@ -1459,26 +1377,33 @@ householdRoutes.post(
             keepId,
             picks: parseMergePicks(asText),
         };
-        try {
-            if (keepId !== foodA && keepId !== foodB) {
-                throw new FoodsInputError(
-                    "Keep must be one of the two foods in this pair.",
-                );
-            }
+        let message: string | null = null;
+        if (keepId !== foodA && keepId !== foodB) {
+            message = "Keep must be one of the two foods in this pair.";
+        } else {
             const dropId = keepId === foodA ? foodB : foodA;
-            await mergeLiveFoodPair(member.householdId, {
-                keepId,
-                dropId,
-                picks: mergePost.picks,
-            });
-        } catch (err) {
-            const message =
-                err instanceof FoodsInputError
-                    ? err.message
-                    : err instanceof Error
-                      ? err.message
-                      : "Could not merge foods.";
-            const page = await duplicatesRefusal(userId, {
+            if (keepId === dropId) {
+                message = "Pick two different foods to merge.";
+            } else if (!isUuid(keepId) || !isUuid(dropId)) {
+                message = "Unknown food.";
+            } else {
+                try {
+                    await unwrap(
+                        webApi(c).POST("/api/v1/foods/pair-merges", {
+                            body: {
+                                keep_id: keepId,
+                                drop_id: dropId,
+                                picks: mergePost.picks,
+                            },
+                        }),
+                    );
+                } catch (err) {
+                    message = formRefusal(err, "Could not merge foods.");
+                }
+            }
+        }
+        if (message !== null) {
+            const page = await duplicatesRefusal(c, {
                 foodA,
                 foodB,
                 back,

@@ -18,6 +18,14 @@ type Views = {
     "/api/v1/views/settings/ai-connections": ApiSchemas["SettingsAiConnectionsView"];
     "/api/v1/views/settings/household": ApiSchemas["SettingsHouseholdView"];
     "/api/v1/views/settings/household/invites": ApiSchemas["SettingsHouseholdInvitesView"];
+    "/api/v1/views/kitchen-pages/fridge": ApiSchemas["KitchenFridgeView"];
+    "/api/v1/views/kitchen-pages/groceries": ApiSchemas["KitchenGroceriesView"];
+    "/api/v1/views/kitchen-pages/usuals": ApiSchemas["KitchenUsualsView"];
+    "/api/v1/views/settings/stores": ApiSchemas["SettingsStoresView"];
+    "/api/v1/views/settings/places": ApiSchemas["SettingsPlacesView"];
+    "/api/v1/views/settings/saved": ApiSchemas["SettingsSavedView"];
+    "/api/v1/views/settings/possible-duplicates": ApiSchemas["SettingsDuplicatesView"];
+    "/api/v1/views/kitchen-pages/products/{food_id}": ApiSchemas["KitchenProductView"];
 };
 
 export type ViewPath = keyof Views;
@@ -29,10 +37,21 @@ export const SETTINGS_GOALS_VIEW = "/api/v1/views/settings/goals";
 export const SETTINGS_AI_VIEW = "/api/v1/views/settings/ai-connections";
 export const SETTINGS_HOUSEHOLD_VIEW = "/api/v1/views/settings/household";
 export const SETTINGS_INVITES_VIEW = "/api/v1/views/settings/household/invites";
+export const KITCHEN_FRIDGE_VIEW = "/api/v1/views/kitchen-pages/fridge";
+export const KITCHEN_GROCERIES_VIEW = "/api/v1/views/kitchen-pages/groceries";
+export const KITCHEN_USUALS_VIEW = "/api/v1/views/kitchen-pages/usuals";
+export const SETTINGS_STORES_VIEW = "/api/v1/views/settings/stores";
+export const SETTINGS_PLACES_VIEW = "/api/v1/views/settings/places";
+export const SETTINGS_SAVED_VIEW = "/api/v1/views/settings/saved";
+export const SETTINGS_DUPLICATES_VIEW =
+    "/api/v1/views/settings/possible-duplicates";
+/** A food's product page; read with `{ food_id }`. */
+export const KITCHEN_PRODUCT_VIEW =
+    "/api/v1/views/kitchen-pages/products/{food_id}";
 
 declare module "hono" {
     interface ContextVariableMap {
-        apiViews?: Map<ViewPath, unknown>;
+        apiViews?: Map<string, unknown>;
     }
 }
 
@@ -40,14 +59,21 @@ declare module "hono" {
 export async function apiView<P extends ViewPath>(
     c: Context,
     path: P,
+    /** The path's `{param}`s, for a view of one thing (a food's product page). */
+    params?: Record<string, string>,
 ): Promise<ViewOf<P>> {
-    const views = c.get("apiViews") ?? new Map<ViewPath, unknown>();
-    const cached = views.get(path);
+    const views = c.get("apiViews") ?? new Map<string, unknown>();
+    const key = params ? `${path} ${JSON.stringify(params)}` : path;
+    const cached = views.get(key);
     if (cached !== undefined) return cached as ViewOf<P>;
     const view = (await unwrap(
-        webApi(c).GET(path as typeof SETTINGS_VIEW),
+        params
+            ? webApi(c).GET(path as typeof KITCHEN_PRODUCT_VIEW, {
+                  params: { path: params as { food_id: string } },
+              })
+            : webApi(c).GET(path as typeof SETTINGS_VIEW),
     )) as ViewOf<P>;
-    views.set(path, view);
+    views.set(key, view);
     c.set("apiViews", views);
     if (c.get("siteViewer") === undefined) {
         c.set("siteViewer", await siteViewerFromMe(view.viewer));

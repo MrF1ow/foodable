@@ -1,31 +1,15 @@
 import { Hono, type Context } from "hono";
-import { requireMember, requireSiteUser, siteMember } from "../middleware.js";
-import { searchFoodsByName } from "../../food-search.js";
-import { liveFoodsStore } from "../../db/foods.js";
-import {
-    findOrCreateManualFood,
-    FoodsInputError,
-    searchFoodCatalog,
-    setUsualSchedule,
-    type UsualSchedulePatch,
-} from "../../domain/foods.js";
-import {
-    lookupBarcode,
-    normalizeBarcode,
-    type FoodResult,
-} from "../../foods.js";
+import type { ApiSchemas } from "@foodable/contract";
+import { requireMember, requireSiteUser } from "../middleware.js";
+import { ApiCallError, unwrap, webApi } from "../api.js";
 import { formText } from "../form.js";
-import { liveGroceryStore } from "../../db/grocery.js";
-import { liveSettingsStore } from "../../db/settings.js";
-import { addGroceryFoodById, GroceryInputError } from "../../domain/grocery.js";
+import { formRefusal, isUuid } from "../kitchen-api.js";
 import { safeReturnPath } from "../usual-products-path.js";
 import { isSafeAppBackPath } from "../settings-back.js";
 import { canonicalAppPath } from "../route-map.js";
 import { getBaseUrl } from "../../url.js";
-import { findOrCreateFoodByBarcodeResult } from "../../domain/foods.js";
 import { renderUsualProductsListPage } from "../loaders.js";
 import { USUALS_V2_RETURN_TO } from "../pages/v2/kitchen-usuals.js";
-import { fridgeBarcodeLookup } from "./fridge.js";
 import {
     loadProductBarcodeInvalidData,
     loadProductBarcodeUnknownData,
@@ -64,171 +48,131 @@ function productBackHref(c: Context): string {
     return PRODUCT_DEFAULT_BACK;
 }
 
+// The household's foods matching the words, then Open Food Facts' (the api).
 foodsRoutes.get("/api/foods/search", requireMember, async (c) => {
     const query = (c.req.query("q") ?? "").trim();
     if (!query) return c.json({ foods: [] });
-    const member = siteMember(c);
-    let offHits: FoodResult[] = [];
-    try {
-        offHits = await searchFoodsByName(query, [], {
-            householdId: member.householdId,
-        });
-    } catch {
-        offHits = [];
-    }
-    const foods = await searchFoodCatalog(
-        liveFoodsStore(),
-        member.householdId,
-        query,
-        offHits,
+    const found = await unwrap(
+        webApi(c).GET("/api/v1/foods/matches", {
+            params: { query: { q: query } },
+        }),
     );
-    return c.json({ foods });
+    return c.json({ foods: found.foods });
 });
 
 foodsRoutes.get("/foods/:id", requireSiteUser, async (c) => {
     const backHref = productBackHref(c);
-    const data = await loadProductPageData(
-        c.get("userId"),
-        c.req.param("id"),
-        backHref,
-    );
+    const data = await loadProductPageData(c, c.req.param("id"), backHref);
     if (!data) return c.text("Not Found", 404);
     return c.html(renderProductV2Page(data));
 });
 
+// The food at its usual store and amount, as the list's own Add does (the api).
 foodsRoutes.post("/foods/:id/add-to-grocery", requireMember, async (c) => {
-    const member = siteMember(c);
     const foodId = c.req.param("id");
-    const foods = liveFoodsStore();
-    const food = await foods.getFood(member.householdId, foodId);
-    if (!food || food.archivedAt) return c.text("Not Found", 404);
-    const grocery = liveGroceryStore();
-    const settings = liveSettingsStore();
+    if (!isUuid(foodId)) return c.text("Not Found", 404);
     try {
-        await addGroceryFoodById(grocery, settings, foods, {
-            householdId: member.householdId,
-            foodId: food.id,
-        });
-    } catch (err) {
-        const message =
-            err instanceof GroceryInputError
-                ? err.message
-                : err instanceof Error
-                  ? err.message
-                  : "Could not add to the grocery list.";
-        const page = await loadProductPageData(
-            c.get("userId"),
-            foodId,
-            productBackHref(c),
+        await unwrap(
+            webApi(c).POST("/api/v1/kitchen/grocery-lines", {
+                body: {
+                    kind: "food",
+                    food_id: foodId,
+                    check_allergens: false,
+                    new_food: false,
+                },
+            }),
         );
+    } catch (err) {
+        if (
+            err instanceof ApiCallError &&
+            (err.status === 404 ||
+                (err.status === 422 && err.detail === "Unknown food."))
+        ) {
+            return c.text("Not Found", 404);
+        }
+        const message = formRefusal(err, "Could not add to the grocery list.");
+        const page = await loadProductPageData(c, foodId, productBackHref(c));
         if (!page) return c.text("Not Found", 404);
         return c.html(renderProductV2Page({ ...page, error: message }), 400);
     }
     // toast: none (the product page now reads "On your list")
-    return c.redirect(productPagePath(food.id), 303);
+    return c.redirect(productPagePath(foodId), 303);
 });
 
+/** The api refused the code itself (not 8 to 14 digits): the Invalid barcode page. */
+function isBadBarcode(err: unknown): boolean {
+    return (
+        err instanceof ApiCallError &&
+        err.status === 422 &&
+        (err.problem as { field?: unknown } | null)?.field === "barcode"
+    );
+}
+
+async function invalidBarcodePage(c: Context, raw: string, backHref: string) {
+    const page = await loadProductBarcodeInvalidData(c, raw);
+    if (!page) return c.text("Not Found", 404);
+    return c.html(renderProductBarcodeInvalidPage({ ...page, backHref }), 400);
+}
+
+// A scanned code: its food (made from Open Food Facts when new), else the
+// Unknown barcode page (the api; Open Food Facts behind `off-lookups`).
 foodsRoutes.get("/foods/by-barcode/:code", requireMember, async (c) => {
     const raw = c.req.param("code");
     const backHref = productBackHref(c);
-    const normalized = normalizeBarcode(raw);
-    if (!normalized) {
-        const page = await loadProductBarcodeInvalidData(c.get("userId"), raw);
-        if (!page) return c.text("Not Found", 404);
-        return c.html(
-            renderProductBarcodeInvalidPage({ ...page, backHref }),
-            400,
-        );
-    }
-    const member = siteMember(c);
-    let hit: FoodResult | null;
+    let opened: ApiSchemas["BarcodeOpened"];
     try {
-        hit = await lookupBarcode(normalized, {
-            householdId: member.householdId,
-        });
-    } catch (err) {
-        const message =
-            err instanceof Error
-                ? err.message
-                : "Could not look up this barcode.";
-        const view = await loadProductBarcodeUnknownData(
-            c.get("userId"),
-            normalized,
-            backHref,
-        );
-        if (!view) return c.text("Not Found", 404);
-        return c.html(
-            renderProductBarcodeUnknownPage({
-                ...view,
-                lookupFailed: true,
-                error: message,
+        opened = await unwrap(
+            webApi(c).POST("/api/v1/foods/barcode-opens", {
+                body: { barcode: raw },
             }),
         );
+    } catch (err) {
+        if (isBadBarcode(err)) return invalidBarcodePage(c, raw, backHref);
+        throw err;
     }
-    if (hit == null) {
-        const view = await loadProductBarcodeUnknownData(
-            c.get("userId"),
-            normalized,
-            backHref,
-        );
-        if (!view) return c.text("Not Found", 404);
-        return c.html(renderProductBarcodeUnknownPage(view));
+    if (opened.outcome === "food" && opened.food_id) {
+        // toast: none (scanner hand-off lands on the product page)
+        return c.redirect(productPagePath(opened.food_id), 303);
     }
-    const foods = liveFoodsStore();
-    const { food } = await findOrCreateFoodByBarcodeResult(
-        foods,
-        member.householdId,
-        normalized,
-        (code) => fridgeBarcodeLookup(code, member.householdId),
+    const view = await loadProductBarcodeUnknownData(
+        c,
+        opened.barcode,
+        backHref,
     );
-    // toast: none (scanner hand-off lands on the product page)
-    return c.redirect(productPagePath(food.id), 303);
+    if (!view) return c.text("Not Found", 404);
+    return c.html(
+        renderProductBarcodeUnknownPage(
+            opened.outcome === "lookup_failed"
+                ? {
+                      ...view,
+                      lookupFailed: true,
+                      error: opened.error ?? "Could not look up this barcode.",
+                  }
+                : view,
+        ),
+    );
 });
 
+// An unknown code filed under a food named by hand (the api); the food the code
+// already names wins.
 foodsRoutes.post("/foods/by-barcode/:code", requireMember, async (c) => {
     const raw = c.req.param("code");
     const backHref = productBackHref(c);
-    const normalized = normalizeBarcode(raw);
-    if (!normalized) {
-        const page = await loadProductBarcodeInvalidData(c.get("userId"), raw);
-        if (!page) return c.text("Not Found", 404);
-        return c.html(
-            renderProductBarcodeInvalidPage({ ...page, backHref }),
-            400,
-        );
-    }
-    const member = siteMember(c);
     const body = await c.req.parseBody();
-    const name = formText(body, "name");
-    const foods = liveFoodsStore();
-    const existingId = await foods.getBarcodeFoodId(
-        member.householdId,
-        normalized,
-    );
-    if (existingId) {
-        // toast: none (barcode already linked to a food)
-        return c.redirect(productPagePath(existingId), 303);
-    }
     try {
-        const food = await findOrCreateManualFood(
-            foods,
-            member.householdId,
-            "food",
-            name,
+        const added = await unwrap(
+            webApi(c).POST("/api/v1/foods/barcode-foods", {
+                body: { barcode: raw, name: formText(body, "name") },
+            }),
         );
-        await foods.setBarcode(member.householdId, normalized, food.id);
-        // toast: none (new product page is the confirmation)
-        return c.redirect(productPagePath(food.id), 303);
+        // toast: none (the product page is the confirmation)
+        return c.redirect(productPagePath(added.food_id), 303);
     } catch (err) {
-        const message =
-            err instanceof FoodsInputError
-                ? err.message
-                : err instanceof Error
-                  ? err.message
-                  : "Could not add food.";
+        if (isBadBarcode(err)) return invalidBarcodePage(c, raw, backHref);
+        const message = formRefusal(err, "Could not add food.");
         const view = await loadProductBarcodeUnknownData(
-            c.get("userId"),
-            normalized,
+            c,
+            normalizedOrRaw(raw),
             backHref,
         );
         if (!view) return c.text("Not Found", 404);
@@ -239,24 +183,27 @@ foodsRoutes.post("/foods/by-barcode/:code", requireMember, async (c) => {
     }
 });
 
+/** The code as its digits, for the page that names it (the api took it so). */
+function normalizedOrRaw(raw: string): string {
+    return raw.replace(/[^0-9]/g, "");
+}
+
 /**
- * The patch the Restock sheet posts. It always posts the whole form, so an
+ * What the Restock sheet posts. It always posts the whole form, so an
  * unchecked box means off and a blank low level means the default. The "Add
  * when it runs low" switch is not here: it is a field of the edit sheet and
  * posts to the edit handler.
  */
-function usualSchedulePatch(
-    body: Parameters<typeof formText>[0],
-): UsualSchedulePatch {
+function restockSchedule(body: Parameters<typeof formText>[0]) {
     const schedule = formText(body, "restock_schedule").trim();
     return {
-        restockSchedule: schedule,
-        restockEveryWeeks:
+        restock_schedule: schedule,
+        restock_every_weeks:
             schedule === "every_n_weeks"
                 ? formText(body, "restock_every_weeks")
                 : null,
-        restockPaused: formText(body, "restock_paused") === "1",
-        restockLowLevel: formText(body, "restock_low_level"),
+        restock_paused: formText(body, "restock_paused") === "1",
+        restock_low_level: formText(body, "restock_low_level"),
     };
 }
 
@@ -264,24 +211,36 @@ foodsRoutes.post(
     "/kitchen/usuals/:foodId/schedule",
     requireMember,
     async (c) => {
-        const member = siteMember(c);
         const foodId = c.req.param("foodId");
         const body = await c.req.parseBody();
         const returnTo = safeReturnPath(
             formText(body, "return_to"),
             USUALS_V2_RETURN_TO,
         );
-        try {
-            await setUsualSchedule(
-                liveFoodsStore(),
-                member.householdId,
-                foodId,
-                usualSchedulePatch(body),
-            );
-        } catch (err) {
-            if (!(err instanceof FoodsInputError)) throw err;
-            const page = await renderUsualProductsListPage(c.get("userId"), {
-                error: err.message,
+        let error: string | null = null;
+        if (!isUuid(foodId)) error = "Unknown food.";
+        else {
+            try {
+                await unwrap(
+                    webApi(c).PUT(
+                        "/api/v1/foods/foods/{food_id}/restock-schedule",
+                        {
+                            params: { path: { food_id: foodId } },
+                            body: restockSchedule(body),
+                        },
+                    ),
+                );
+            } catch (err) {
+                error = formRefusal(
+                    err,
+                    "Could not save the schedule.",
+                    "Unknown food.",
+                );
+            }
+        }
+        if (error !== null) {
+            const page = await renderUsualProductsListPage(c, {
+                error,
                 openFoodId: foodId,
                 openRestock: true,
                 storeFilter:

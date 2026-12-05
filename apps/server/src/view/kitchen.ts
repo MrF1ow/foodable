@@ -1,0 +1,313 @@
+// The Kitchen's rows as the api answers them (`/api/v1/foods/food-rows`,
+// `/api/v1/kitchen/fridge-rows` and `grocery-rows`, `/api/v1/rules`,
+// `/api/v1/foods/score-settings/me`), turned into the shapes the page builders
+// read. Pure: no database, no api. A field is copied, never derived, so a page
+// built from these is the page the TS stores drew.
+import type { ApiSchemas } from "@foodable/contract";
+import {
+    effectiveFood,
+    type EffectiveFood,
+    type Food,
+    type FoodQuality,
+    type NutritionBasis,
+    type NutritionSource,
+    type RestockSchedule,
+} from "../domain/foods.js";
+import type {
+    FridgeItem,
+    FridgeLocation,
+    FridgeSnapshot,
+} from "../domain/fridge.js";
+import type {
+    GroceryAllergenMember,
+    GroceryLine,
+    GroceryLineSource,
+    GrocerySnapshot,
+} from "../domain/grocery.js";
+import type {
+    NutrientLevel,
+    ScoreChoice,
+    ScoreChoicePreset,
+    ScoreWeights,
+} from "../domain/product-score.js";
+import type { AllergenCode, StoreRule } from "../domain/rules.js";
+import type { ViewerScoreSettings } from "../domain/score-settings.js";
+import type {
+    GroceryPreferences,
+    GrocerySection,
+    GroceryStore,
+} from "../domain/settings.js";
+
+export type ApiFoodRow = ApiSchemas["FoodRow"];
+export type ApiFoodCatalog = ApiSchemas["FoodCatalog"];
+export type ApiFridgeRows = ApiSchemas["FridgeRows"];
+export type ApiGroceryRows = ApiSchemas["GroceryRows"];
+export type ApiHouseholdRules = ApiSchemas["HouseholdRules"];
+export type ApiScoreSettings = ApiSchemas["ScoreSettingsOut"];
+
+/** A catalog row as the TS catalog type has it. */
+export function foodOf(row: ApiFoodRow): Food {
+    const quality = row.off_quality;
+    return {
+        id: row.id,
+        householdId: row.household_id,
+        kind: row.kind,
+        name: row.name,
+        normalizedName: row.normalized_name,
+        brand: row.brand ?? null,
+        defaultUnit: row.default_unit,
+        gramsPerEach: row.grams_per_each ?? null,
+        gramsPerMl: row.grams_per_ml ?? null,
+        serving: row.serving
+            ? {
+                  label: row.serving.label,
+                  amount: row.serving.amount,
+                  unit: row.serving.unit,
+              }
+            : null,
+        nutritionBasis: (row.nutrition_basis ?? null) as NutritionBasis | null,
+        calories: row.calories ?? null,
+        proteinG: row.protein_g ?? null,
+        carbsG: row.carbs_g ?? null,
+        fatG: row.fat_g ?? null,
+        fiberG: row.fiber_g ?? null,
+        sugarG: row.sugar_g ?? null,
+        saturatedFatG: row.saturated_fat_g ?? null,
+        alcoholG: row.alcohol_g ?? null,
+        caffeineMg: row.caffeine_mg ?? null,
+        nutritionSource: (row.nutrition_source ??
+            null) as NutritionSource | null,
+        offNutrientLevels: (row.off_nutrient_levels ?? null) as Record<
+            string,
+            NutrientLevel
+        > | null,
+        allergens: [...row.allergens],
+        offSourceId: row.off_source_id ?? null,
+        genericFoodId: row.generic_food_id ?? null,
+        usualProductId: row.usual_product_id ?? null,
+        usualStoreId: row.usual_store_id ?? null,
+        usualAmount: row.usual_amount
+            ? { amount: row.usual_amount.amount, unit: row.usual_amount.unit }
+            : null,
+        restockSchedule: (row.restock_schedule ??
+            null) as RestockSchedule | null,
+        restockEveryWeeks: row.restock_every_weeks ?? null,
+        restockPaused: row.restock_paused,
+        restockWhenLow: row.restock_when_low,
+        restockLowLevel: row.restock_low_level ?? null,
+        lastRestockedOn: row.last_restocked_on ?? null,
+        usualAddedAt: row.usual_added_at ?? null,
+        offQuality: quality
+            ? ({
+                  nutriscoreGrade: quality.nutriscore_grade ?? null,
+                  novaGroup: quality.nova_group ?? null,
+                  ecoscoreGrade: quality.ecoscore_grade ?? null,
+                  additives:
+                      quality.additives == null
+                          ? null
+                          : quality.additives.map((a) => ({
+                                tag: a.tag,
+                                risk: a.risk ?? null,
+                            })),
+                  allergensTags: quality.allergens_tags ?? null,
+                  tracesTags: quality.traces_tags ?? null,
+                  ingredientsAnalysisTags:
+                      quality.ingredients_analysis_tags ?? null,
+                  labelsTags: quality.labels_tags ?? null,
+                  fetchedAt: quality.fetched_at,
+              } as FoodQuality)
+            : null,
+        createdBy: row.created_by ?? null,
+        archivedAt: row.archived_at ?? null,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+    };
+}
+
+/** The live catalog by name (`listFoods`), its aliases and barcoded foods. */
+export type Catalog = {
+    foods: Food[];
+    aliases: Map<string, string[]>;
+    barcodedFoodIds: Set<string>;
+    /** Archived foods a line or an item still names (asked for by id). */
+    extra: Food[];
+};
+
+export function catalogOf(rows: ApiFoodCatalog): Catalog {
+    return {
+        foods: rows.foods.map(foodOf),
+        aliases: new Map(Object.entries(rows.aliases)),
+        barcodedFoodIds: new Set(rows.barcoded_food_ids),
+        extra: rows.extra.map(foodOf),
+    };
+}
+
+/**
+ * `effectiveFoodsByIds` over the catalog the api sent: each named food (live or
+ * in `extra`) with its usual product's figures read through.
+ */
+export function effectiveFoodsOf(
+    catalog: Catalog,
+    ids: Iterable<string | null | undefined>,
+): Map<string, EffectiveFood> {
+    const byId = new Map<string, Food>();
+    for (const food of [...catalog.foods, ...catalog.extra]) {
+        byId.set(food.id, food);
+    }
+    const out = new Map<string, EffectiveFood>();
+    for (const id of ids) {
+        if (!id || out.has(id)) continue;
+        const food = byId.get(id);
+        if (food) out.set(id, effectiveFood(food, byId));
+    }
+    return out;
+}
+
+export function locationOf(
+    row: ApiSchemas["FridgeLocationRow"],
+): FridgeLocation {
+    return {
+        id: row.id,
+        householdId: row.household_id,
+        name: row.name,
+        sortOrder: row.sort_order,
+    };
+}
+
+export function fridgeItemOf(row: ApiSchemas["FridgeItemRow"]): FridgeItem {
+    return {
+        id: row.id,
+        householdId: row.household_id,
+        locationId: row.location_id,
+        kind: row.kind,
+        displayName: row.display_name,
+        quantity: { amount: row.amount, unit: row.unit },
+        foodId: row.food_id ?? null,
+        purchasedOn: row.purchased_on ?? null,
+        openedOn: row.opened_on ?? null,
+        expiresOn: row.expires_on ?? null,
+    };
+}
+
+/** The fridge as `listFridge` reads it, and the household's day. */
+export function fridgeOf(rows: ApiFridgeRows): FridgeSnapshot & {
+    today: string;
+} {
+    return {
+        today: rows.today,
+        locations: rows.locations.map(locationOf),
+        items: rows.items.map(fridgeItemOf),
+    };
+}
+
+export function groceryLineOf(row: ApiSchemas["GroceryLineRow"]): GroceryLine {
+    return {
+        id: row.id,
+        householdId: row.household_id,
+        storeId: row.store_id,
+        sectionId: row.section_id,
+        kind: row.kind,
+        displayName: row.display_name,
+        quantity: { amount: row.amount, unit: row.unit },
+        foodId: row.food_id ?? null,
+        checked: row.checked,
+        source: row.source as GroceryLineSource,
+        sourceFridgeItemId: row.source_fridge_item_id ?? null,
+        note: row.note ?? null,
+    };
+}
+
+export function storeOf(row: ApiSchemas["GroceryStoreRow"]): GroceryStore {
+    return {
+        id: row.id,
+        householdId: row.household_id,
+        name: row.name,
+        sortOrder: row.sort_order,
+    };
+}
+
+export function sectionOf(
+    row: ApiSchemas["GrocerySectionRow"],
+): GrocerySection {
+    return {
+        id: row.id,
+        householdId: row.household_id,
+        storeId: row.store_id,
+        name: row.name,
+        sortOrder: row.sort_order,
+        hidden: row.hidden,
+        isOther: row.is_other,
+    };
+}
+
+/** The list as `listGrocery` reads it, with the household's preferences. */
+export function groceryOf(rows: ApiGroceryRows): GrocerySnapshot & {
+    preferences: GroceryPreferences;
+} {
+    return {
+        stores: rows.stores.map(storeOf),
+        sections: rows.sections.map(sectionOf),
+        lines: rows.lines.map(groceryLineOf),
+        preferences: {
+            defaultStoreId: rows.preferences.default_store_id ?? null,
+            useUsualStore: rows.preferences.use_usual_store,
+        },
+    };
+}
+
+/** One store's rules in their order, as `listStoreRules` reads them. */
+export function storeRulesOf(
+    rules: ApiHouseholdRules,
+    householdId: string,
+    storeId: string,
+): StoreRule[] {
+    return rules.store_rules
+        .filter((rule) => rule.store_id === storeId)
+        .map((rule, index) => ({
+            id: rule.id,
+            householdId,
+            storeId,
+            body: rule.body,
+            sortOrder: index,
+        }));
+}
+
+/** Each member's allergens, in the household's member order. */
+export function allergenMembersOf(
+    rules: ApiHouseholdRules,
+    householdId: string,
+): GroceryAllergenMember[] {
+    return rules.person.map((person) => ({
+        displayName: person.display_name,
+        userId: person.user_id,
+        allergens: person.allergens.map((row, index) => ({
+            id: `${person.user_id}:${index}`,
+            householdId,
+            userId: person.user_id,
+            allergen: row.allergen as AllergenCode,
+            otherLabel: row.other_label ?? null,
+        })),
+    }));
+}
+
+function choiceOf(
+    choice: ApiSchemas["ScoreChoiceOut"] | null | undefined,
+): ScoreChoice | null {
+    if (!choice) return null;
+    return {
+        preset: choice.preset as ScoreChoicePreset,
+        weights: (choice.weights ?? null) as ScoreWeights | null,
+    };
+}
+
+/** The viewer's score settings as `scoreSettingsForViewer` reads them. */
+export function scoreSettingsOf(score: ApiScoreSettings): ViewerScoreSettings {
+    return {
+        member: choiceOf(score.member),
+        householdDefault: choiceOf(score.household_default),
+        weights: score.weights as ScoreWeights,
+        preset: score.preset as ScoreChoicePreset,
+        warnTraces: score.warn_traces,
+        compareGoals: score.compare_goals,
+    };
+}

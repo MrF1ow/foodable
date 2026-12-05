@@ -501,6 +501,15 @@ async def config_wire(actor: Actor, household_id: str) -> dict[str, Any]:
     return await _wire(actor, household_id, config, plurals)
 
 
+async def restock_last_run_added(actor: Actor, household_id: str) -> int | None:
+    """How many grocery lines the last restock run added (``lastRunAdded``); None
+    before a counted run."""
+    async with run(actor) as tx:
+        config = await _stored_config(tx, household_id)
+    added = config["preferences"]["restock"].get("lastRunAdded")
+    return added if isinstance(added, int) else None
+
+
 async def _save_locked(
     tx: Tx, household_id: str, change: Callable[[dict[str, Any]], dict[str, Any]]
 ) -> dict[str, Any]:

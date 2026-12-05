@@ -11,6 +11,7 @@ import base64
 import binascii
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import asdict
 from types import EllipsisType
 from typing import Any
 from uuid import UUID
@@ -18,7 +19,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from foodable_api.core.auth.viewer import Viewer, member_viewer, require_action
-from foodable_api.core.db import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, run
+from foodable_api.core.db import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, Tx, run
 from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.kitchen import service
@@ -28,19 +29,30 @@ from foodable_api.domains.kitchen.schemas import (
     FridgeItemDiscarded,
     FridgeItemEat,
     FridgeItemEaten,
+    FridgeItemFreeze,
     FridgeItemList,
     FridgeItemOut,
+    FridgeItemRow,
+    FridgeItemToGrocery,
     FridgeItemUpdate,
     FridgeItemView,
     FridgeLocationCreate,
     FridgeLocationList,
     FridgeLocationOut,
+    FridgeLocationRow,
+    FridgeRows,
     GroceryLineCreate,
     GroceryLineList,
     GroceryLineOut,
+    GroceryLineRow,
     GroceryLinesCleared,
     GroceryLineUpdate,
     GroceryLineView,
+    GroceryPreferencesRow,
+    GroceryRows,
+    GrocerySectionRow,
+    GroceryStoreRow,
+    OrderChange,
     PutAwayDone,
     PutAwayMany,
     PutAwayOne,
@@ -49,6 +61,10 @@ from foodable_api.domains.kitchen.schemas import (
     StoreCreate,
     StoreList,
     StoreOut,
+    StorePreferencesUpdate,
+    StoreRename,
+    StoreSectionCreate,
+    StoreSectionUpdate,
 )
 
 router = APIRouter(prefix="/api/v1/kitchen", tags=["kitchen"])
@@ -148,6 +164,60 @@ def _str(value: UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
+# ---- the rows the Kitchen pages read whole
+
+
+async def read_fridge_rows(found: Viewer, tx: Tx) -> FridgeRows:
+    household_id = _household(found)
+    locations = await service.list_locations(tx, household_id)
+    items = await service.list_items(tx, household_id)
+    return FridgeRows(
+        today=await service.household_today(found.actor, household_id),
+        locations=[FridgeLocationRow.model_validate(asdict(x)) for x in locations],
+        items=[FridgeItemRow.model_validate(asdict(x)) for x in items],
+    )
+
+
+async def read_grocery_rows(found: Viewer, tx: Tx) -> GroceryRows:
+    household_id = _household(found)
+    stores = await service.list_stores(tx, household_id)
+    sections = await service.all_sections(tx, stores)
+    lines = await service.list_lines(tx, household_id)
+    prefs = await service.preferences(tx, household_id)
+    return GroceryRows(
+        stores=[GroceryStoreRow.model_validate(asdict(x)) for x in stores],
+        sections=[GrocerySectionRow.model_validate(asdict(x)) for x in sections],
+        lines=[GroceryLineRow.model_validate(asdict(x)) for x in lines],
+        preferences=GroceryPreferencesRow.model_validate(asdict(prefs)),
+    )
+
+
+@router.get(
+    "/fridge-rows",
+    operation_id="kitchen_list_fridge_rows",
+    summary="The household's day, its places and every fridge item, as stored",
+    responses=problem_responses(*_ERRORS),
+)
+async def list_fridge_rows(
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> FridgeRows:
+    async with run(found.actor) as tx:
+        return await read_fridge_rows(found, tx)
+
+
+@router.get(
+    "/grocery-rows",
+    operation_id="kitchen_list_grocery_rows",
+    summary="The stores, their sections, every grocery line and the preferences",
+    responses=problem_responses(*_ERRORS),
+)
+async def list_grocery_rows(
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> GroceryRows:
+    async with run(found.actor) as tx:
+        return await read_grocery_rows(found, tx)
+
+
 # ---- the fridge
 
 
@@ -187,6 +257,26 @@ async def create_fridge_location(
 ) -> FridgeLocationOut:
     loc = await service.add_location(found.actor, _household(found), body.name)
     return FridgeLocationOut(id=loc.id, name=loc.name, sort_order=loc.sort_order)
+
+
+@router.delete(
+    "/fridge-locations/{location_id}",
+    operation_id="kitchen_delete_fridge_location",
+    summary="Remove a place and its items (each through the ledger)",
+    status_code=204,
+    responses=problem_responses(
+        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
+    ),
+)
+async def delete_fridge_location(
+    location_id: UUID,
+    found: Viewer = _PLACES_MANAGER,
+) -> Response:
+    if not await service.remove_location(
+        found.actor, _household(found), str(location_id), found.user_id
+    ):
+        raise ApiError(Code.not_found)
+    return Response(status_code=204)
 
 
 @router.get(
@@ -246,10 +336,15 @@ async def create_fridge_item(
             on_similar="create" if body.new_food else "ask",
         )
     except foods.SimilarFoodsError as err:
-        raise ApiError(Code.conflict, str(err)) from err
-    return _item(
-        await service.add_item(found.actor, household_id, prepared, found.user_id)
-    )
+        raise ApiError(
+            Code.conflict, str(err), similar=foods.similar_foods_wire(err.entries)
+        ) from err
+    added = await service.add_item(found.actor, household_id, prepared, found.user_id)
+    if body.remember_alias and body.food_id is not None and body.kind != "supply":
+        await service.remember_alias(
+            found.actor, household_id, str(body.food_id), body.remember_alias
+        )
+    return _item(added)
 
 
 async def _require_item(found: Viewer, item_id: UUID) -> service.Item:
@@ -271,17 +366,28 @@ async def update_fridge_item(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> FridgeItemOut:
     await _require_item(found, item_id)
-    if body.amount is None and body.location_id is None:
-        raise ApiError(Code.invalid_input, "Pass amount and/or location_id.")
-    await service.change_item(
-        found.actor,
-        _household(found),
-        str(item_id),
-        amount=body.amount,
-        unit=body.unit,
-        location_id=_str(body.location_id),
-        actor_user_id=found.user_id,
-    )
+    expiry_sent = "expires_on" in body.model_fields_set
+    if body.amount is None and body.location_id is None and not expiry_sent:
+        raise ApiError(
+            Code.invalid_input, "Pass amount, location_id and/or expires_on."
+        )
+    if body.amount is not None or body.location_id is not None:
+        await service.change_item(
+            found.actor,
+            _household(found),
+            str(item_id),
+            amount=body.amount,
+            unit=body.unit,
+            location_id=_str(body.location_id),
+            actor_user_id=found.user_id,
+        )
+    if expiry_sent:
+        await service.set_item_expiry(
+            found.actor,
+            _household(found),
+            str(item_id),
+            (body.expires_on or "").strip() or None,
+        )
     return _item(await _require_item(found, item_id))
 
 
@@ -332,7 +438,46 @@ async def eat_fridge_item(
         shortfall=None
         if eaten.shortfall is None
         else ShortfallOut.model_validate(eaten.shortfall),
+        unknown=eaten.unknown,
     )
+
+
+@router.post(
+    "/fridge-items/{item_id}/freeze",
+    operation_id="kitchen_freeze_fridge_item",
+    summary="Move an item to the freezer with a new expiry",
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+)
+async def freeze_fridge_item(
+    item_id: UUID,
+    body: FridgeItemFreeze,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> FridgeItemOut:
+    await _require_item(found, item_id)
+    return _item(
+        await service.freeze_item(
+            found.actor, _household(found), str(item_id), body.expires_on
+        )
+    )
+
+
+@router.post(
+    "/fridge-items/{item_id}/grocery-lines",
+    operation_id="kitchen_add_fridge_item_grocery_lines",
+    summary="Put the item's plain food on the grocery list, unless it is there",
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+)
+async def add_fridge_item_grocery_lines(
+    item_id: UUID,
+    response: Response,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> FridgeItemToGrocery:
+    await _require_item(found, item_id)
+    done = await service.add_item_to_grocery(
+        found.actor, _household(found), str(item_id)
+    )
+    response.status_code = 201 if done.added else 200
+    return FridgeItemToGrocery(added=done.added, line=_line(done.line))
 
 
 @router.post(
@@ -397,11 +542,29 @@ async def create_grocery_line(
     body: GroceryLineCreate,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> GroceryLineOut:
-    """A name like a catalog food's is 409 ``conflict``, as for a fridge item."""
+    """A name like a catalog food's is 409 ``conflict``, as for a fridge item, with
+    the foods it may be in ``similar``. With ``check_allergens``, a food that may
+    hold a member's allergen is 409 too, with ``allergen_notices``."""
+    household_id = _household(found)
+    if body.check_allergens and body.kind == "food":
+        preview = await service.allergen_preview(
+            found.actor,
+            household_id,
+            food_id=_str(body.food_id),
+            barcode=body.barcode,
+            name=body.name or "",
+        )
+        if preview.notices:
+            raise ApiError(
+                Code.conflict,
+                "That food may hold a member's allergen.",
+                allergen_notices=[service.notice_out(n) for n in preview.notices],
+                food_name=preview.food_name,
+            )
     try:
         added = await service.add_line(
             found.actor,
-            _household(found),
+            household_id,
             kind=body.kind,
             store_id=_str(body.store_id),
             section_id=_str(body.section_id),
@@ -413,14 +576,20 @@ async def create_grocery_line(
             on_similar="create" if body.new_food else "ask",
         )
     except foods.SimilarFoodsError as err:
-        raise ApiError(Code.conflict, str(err)) from err
+        raise ApiError(
+            Code.conflict, str(err), similar=foods.similar_foods_wire(err.entries)
+        ) from err
+    if body.remember_alias and body.food_id is not None and body.kind == "food":
+        await service.remember_alias(
+            found.actor, household_id, str(body.food_id), body.remember_alias
+        )
     return _line(added.line)
 
 
 @router.patch(
     "/grocery-lines/{line_id}",
     operation_id="kitchen_update_grocery_line",
-    summary="Tick a line off, or back on",
+    summary="Tick a line off or back on, or change its amount, note or place",
     responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
 )
 async def update_grocery_line(
@@ -428,9 +597,28 @@ async def update_grocery_line(
     body: GroceryLineUpdate,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> GroceryLineOut:
-    line = await service.check_line(
-        found.actor, _household(found), str(line_id), body.checked
-    )
+    household_id = _household(found)
+    sent = body.model_fields_set - {"checked"}
+    line: service.Line | None = None
+    # Nothing sent at all is the edit's own refusal ("Nothing to change: …"),
+    # after the line is found, as the web's line sheet answered.
+    if sent or body.checked is None:
+        line = await service.edit_line(
+            found.actor,
+            household_id,
+            str(line_id),
+            amount=body.amount,
+            unit=body.unit,
+            note=body.note if "note" in sent else service.UNSET,
+            store_id=_str(body.store_id),
+            section=body.section,
+        )
+        if line is None:
+            raise ApiError(Code.not_found)
+    if body.checked is not None:
+        line = await service.check_line(
+            found.actor, household_id, str(line_id), body.checked
+        )
     if line is None:
         raise ApiError(Code.not_found)
     return _line(line)
@@ -488,15 +676,20 @@ async def _put_away(
     choices: dict[str, service.LineChoice],
 ) -> PutAwayOut:
     household_id = _household(found)
-    done = await service.put_away_lines(
-        found.actor,
-        household_id,
-        line_ids,
-        location_id=_str(location_id),
-        choices=choices,
-        restocked_on=await service.household_today(found.actor, household_id),
-        actor_user_id=found.user_id,
-    )
+    try:
+        done = await service.put_away_lines(
+            found.actor,
+            household_id,
+            line_ids,
+            location_id=_str(location_id),
+            choices=choices,
+            restocked_on=await service.household_today(found.actor, household_id),
+            actor_user_id=found.user_id,
+        )
+    except service.NotedGroceryLineAmountRequiredError as err:
+        # ``amount_required``: a "to taste" line needs the amount bought (the web
+        # asks for it in its own words).
+        raise ApiError(Code.invalid_input, err.detail, amount_required=True) from err
     return _put_away_out(done)
 
 
@@ -629,3 +822,136 @@ async def create_store(
     )
     _listed, stores = await _stores(found)
     return next(s for s in stores if s.id == store.id)
+
+
+# The store pages' forms (Settings > Household > Stores), owner or admin. A refusal
+# is a 422 with the sentence the page shows.
+
+
+@router.post(
+    "/stores/reorder",
+    operation_id="kitchen_reorder_stores",
+    summary="Put the stores in a new order, or move one a step (owner or admin)",
+    status_code=204,
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def reorder_stores(body: OrderChange, found: Viewer = _STORES_MANAGER) -> None:
+    await service.reorder_stores(found.actor, _household(found), body.order, body.move)
+
+
+@router.patch(
+    "/stores/{store_id}",
+    operation_id="kitchen_update_store",
+    summary="Rename a store (owner or admin)",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def update_store(
+    store_id: UUID, body: StoreRename, found: Viewer = _STORES_MANAGER
+) -> GroceryStoreRow:
+    store = await service.rename_store(
+        found.actor, _household(found), str(store_id), body.name
+    )
+    return GroceryStoreRow.model_validate(asdict(store))
+
+
+@router.delete(
+    "/stores/{store_id}",
+    operation_id="kitchen_delete_store",
+    summary="Delete a store; its lines move to another store or go with it",
+    status_code=204,
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def delete_store(
+    store_id: UUID,
+    lines: int | None = Query(
+        default=None, description="The line count the person was shown."
+    ),
+    mode: str | None = Query(
+        default=None, description="What happens to the lines: move or delete."
+    ),
+    move_to: str | None = None,
+    found: Viewer = _STORES_MANAGER,
+) -> None:
+    await service.remove_store(
+        found.actor,
+        _household(found),
+        str(store_id),
+        shown_lines=lines,
+        mode=mode,
+        move_to=move_to,
+    )
+
+
+@router.patch(
+    "/store-preferences",
+    operation_id="kitchen_update_store_preferences",
+    summary="The default store and whether a food's usual store comes first",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def update_store_preferences(
+    body: StorePreferencesUpdate, found: Viewer = _STORES_MANAGER
+) -> GroceryPreferencesRow:
+    kwargs: dict[str, Any] = {"use_usual_store": body.use_usual_store}
+    if "default_store_id" in body.model_fields_set:
+        kwargs["default_store_id"] = body.default_store_id
+    prefs = await service.save_store_preferences(
+        found.actor, _household(found), **kwargs
+    )
+    return GroceryPreferencesRow(
+        default_store_id=prefs.default_store_id,
+        use_usual_store=prefs.use_usual_store,
+    )
+
+
+@router.post(
+    "/stores/{store_id}/sections",
+    operation_id="kitchen_create_store_section",
+    summary="Add a section to a store, just before Other (owner or admin)",
+    status_code=201,
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def create_store_section(
+    store_id: UUID, body: StoreSectionCreate, found: Viewer = _STORES_MANAGER
+) -> GrocerySectionRow:
+    section = await service.create_store_section(
+        found.actor, _household(found), str(store_id), body.name
+    )
+    return GrocerySectionRow.model_validate(asdict(section))
+
+
+@router.post(
+    "/stores/{store_id}/sections/reorder",
+    operation_id="kitchen_reorder_store_sections",
+    summary="Put a store's visible sections in a new order, or move one a step",
+    status_code=204,
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def reorder_store_sections(
+    store_id: UUID, body: OrderChange, found: Viewer = _STORES_MANAGER
+) -> None:
+    await service.reorder_store_sections(
+        found.actor, _household(found), str(store_id), body.order, body.move
+    )
+
+
+@router.patch(
+    "/stores/{store_id}/sections/{section_id}",
+    operation_id="kitchen_update_store_section",
+    summary="Rename, hide or show one of a store's sections (owner or admin)",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def update_store_section(
+    store_id: UUID,
+    section_id: UUID,
+    body: StoreSectionUpdate,
+    found: Viewer = _STORES_MANAGER,
+) -> GrocerySectionRow:
+    section = await service.edit_store_section(
+        found.actor,
+        _household(found),
+        str(store_id),
+        str(section_id),
+        name=body.name,
+        hidden=body.hidden,
+    )
+    return GrocerySectionRow.model_validate(asdict(section))

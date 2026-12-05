@@ -7,7 +7,7 @@ The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.tool_context import PersonArgs, ToolArgs
@@ -236,6 +236,95 @@ class FoodQualityOut(BaseModel):
     fetched_at: str
 
 
+class ServingRow(BaseModel):
+    label: str
+    amount: float
+    unit: Literal["g", "ml"]
+
+
+class UsualAmountRow(BaseModel):
+    amount: float
+    unit: str
+
+
+class FoodRow(BaseModel):
+    """A catalog row with every column the web's Kitchen pages read: the stored
+    food as the TypeScript catalog type has it, field for field (snake_case)."""
+
+    id: str
+    household_id: str
+    kind: Literal["food", "supply"]
+    name: str
+    normalized_name: str
+    brand: str | None
+    default_unit: str
+    grams_per_each: float | None
+    grams_per_ml: float | None
+    serving: ServingRow | None
+    nutrition_basis: Literal["100g", "100ml"] | None
+    calories: float | None
+    protein_g: float | None
+    carbs_g: float | None
+    fat_g: float | None
+    fiber_g: float | None
+    sugar_g: float | None
+    saturated_fat_g: float | None
+    alcohol_g: float | None
+    caffeine_mg: float | None
+    nutrition_source: str | None
+    off_nutrient_levels: dict[str, str] | None
+    allergens: list[str]
+    off_source_id: str | None
+    generic_food_id: str | None
+    usual_product_id: str | None
+    usual_store_id: str | None
+    usual_amount: UsualAmountRow | None
+    restock_schedule: str | None
+    restock_every_weeks: int | None
+    restock_paused: bool
+    restock_when_low: bool
+    restock_low_level: float | None
+    last_restocked_on: str | None
+    usual_added_at: str | None
+    off_quality: FoodQualityOut | None
+    created_by: str | None
+    archived_at: str | None
+    created_at: str
+    updated_at: str
+
+
+class FoodCatalog(BaseModel):
+    """The household's live catalog by name, each food's aliases and the foods that
+    carry a barcode: what the Kitchen pages match, group and score on."""
+
+    foods: list[FoodRow]
+    aliases: dict[str, list[str]]
+    barcoded_food_ids: list[str]
+    # The foods asked for by id (``also``) that are not live: an archived food a
+    # grocery line or a fridge item still names, and that food's usual product.
+    extra: list[FoodRow]
+
+
+class ScoreChoiceOut(BaseModel):
+    """A stored score choice: a preset, with its weights when it is ``custom``."""
+
+    preset: str
+    weights: dict[str, float] | None
+
+
+class ScoreSettingsOut(BaseModel):
+    """The viewer's product-score settings: their own choice (``null`` when they
+    follow the household), the household's default, the weights and preset those
+    resolve to, and their two switches."""
+
+    member: ScoreChoiceOut | None
+    household_default: ScoreChoiceOut | None
+    weights: dict[str, float]
+    preset: str
+    warn_traces: bool
+    compare_goals: bool
+
+
 class FoodDetailOut(FoodOut):
     """One catalog food as the product page reads it (``get_food``'s payload)."""
 
@@ -275,6 +364,145 @@ class UsualProductSet(BaseModel):
     usual_store_id: str | None = None
     usual_amount: UsualAmountIn | None = None
     restock_when_low: bool | None = None
+    # The sheet's weights on the plain food (recipes read them for cups, spoons
+    # and counts); ``null`` clears one.
+    grams_per_ml: float | None = None
+    grams_per_each: float | None = None
+
+
+class RestockScheduleSet(BaseModel):
+    """The Restock sheet's whole form: the schedule (blank for none), its weeks,
+    paused and the low level (blank for the default), as typed."""
+
+    restock_schedule: str | None = None
+    restock_every_weeks: str | None = None
+    restock_paused: bool = False
+    restock_low_level: str | None = None
+
+
+class FoodEdit(BaseModel):
+    """Settings > Saved's edit: a key left out keeps its value. ``aliases`` replaces
+    the food's aliases; ``generic_food_id`` files it under a food (``null`` takes it
+    out); ``usual_product_id`` sets its usual (``null`` clears it)."""
+
+    name: str | None = None
+    brand: str | None = None
+    default_unit: str | None = None
+    grams_per_each: float | None = None
+    grams_per_ml: float | None = None
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+    allergens: list[str] | None = Field(default=None, max_length=20)
+    aliases: list[str] | None = Field(default=None, max_length=50)
+    archived: bool | None = None
+    usual_store_id: str | None = None
+    usual_amount: UsualAmountIn | None = None
+    generic_food_id: str | None = None
+    usual_product_id: str | None = None
+
+
+class FoodMergeCreate(BaseModel):
+    """Merge ``drop_id`` into ``keep_id``: its barcodes, aliases, references and
+    products move over and it is archived."""
+
+    keep_id: str
+    drop_id: str
+
+
+class ProductNew(BaseModel):
+    """A product typed by hand: its name, brand, weights and nutrition per 100 g."""
+
+    name: str
+    brand: str | None = None
+    grams_per_each: float | None = None
+    grams_per_ml: float | None = None
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+    allergens: list[str] = Field(default_factory=list, max_length=20)
+
+
+class ProductAdd(BaseModel):
+    """One of: a catalog food to file as a product, a barcode (the household's
+    product, or Open Food Facts' hit made one), or a product typed by hand."""
+
+    product_id: UUID | None = None
+    barcode: str | None = None
+    new_product: ProductNew | None = None
+
+
+class ProductAdded(BaseModel):
+    product_id: str
+    made_usual: bool
+
+
+class ScanCreate(BaseModel):
+    barcode: str
+
+
+class UsualScan(BaseModel):
+    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open
+    Food Facts was unreachable, ``paused`` when lookups are off); or ``found``, the
+    product row the household has for it now."""
+
+    kind: Literal["invalid", "miss", "found"]
+    code: str
+    product_id: str | None
+    lookup_failed: bool
+    paused: bool
+
+
+class UsualFromProduct(BaseModel):
+    """A product made a usual: under ``food_id``, or a food named
+    ``new_food_name`` (found or made; ``new_food`` says the sheet asked for a new
+    one), or the food it is filed under. The store and amount are optional; a key
+    left out keeps what the usual has."""
+
+    product_id: UUID
+    food_id: UUID | None = None
+    new_food_name: str | None = None
+    new_food: bool = False
+    usual_store_id: str | None = None
+    usual_amount: UsualAmountIn | None = None
+
+
+class UsualByHand(BaseModel):
+    """A usual typed by hand: the macros as the sheet posts them (text), per 100 g,
+    per 100 ml or per a serving in g or ml."""
+
+    name: str
+    basis: str
+    serving_amount: str | None = None
+    serving_unit: str | None = None
+    calories: str | None = None
+    protein_g: str | None = None
+    carbs_g: str | None = None
+    fat_g: str | None = None
+    barcode: str | None = None
+    usual_store_id: str | None = None
+    usual_amount: UsualAmountIn | None = None
+
+
+class UsualAdd(BaseModel):
+    """One of the two ways in."""
+
+    from_product: UsualFromProduct | None = None
+    by_hand: UsualByHand | None = None
+
+
+class UsualAdded(BaseModel):
+    food_id: str
 
 
 class UsualList(BaseModel):
@@ -333,6 +561,91 @@ class ProductScoreOut(BaseModel):
     missing: list[Literal["nutrition", "processing", "additives", "environment"]]
     info_rows: list[ProductInfoRow]
     checks: list[MemberCheck]
+
+
+# ---- the web's product page, barcode pages, Possible duplicates, Saved bulk (P16)
+
+
+class ProductPageCheck(MemberCheck):
+    """A member's check in the product page's words (``short_reason``: empty when
+    there is nothing to say)."""
+
+    short_reason: str
+
+
+class ProductPageScore(ProductScoreOut):
+    checks: list[ProductPageCheck]  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
+class ProductPageOut(BaseModel):
+    """One live food as its product page reads it: the row, the plain food it is
+    filed under (for "on your list"), its barcodes, and the score section (null when
+    there is too little to score)."""
+
+    food: FoodRow
+    plain: FoodRow | None
+    barcodes: list[str]
+    score: ProductPageScore | None
+
+
+class BarcodeOpen(BaseModel):
+    barcode: str
+
+
+class BarcodeOpened(BaseModel):
+    """``food``: open ``food_id``. ``unknown``: Open Food Facts has no such product.
+    ``lookup_failed``: the lookup failed, in ``error``'s words. ``barcode`` is the
+    code as its digits."""
+
+    outcome: Literal["food", "unknown", "lookup_failed"]
+    barcode: str
+    food_id: str | None
+    error: str | None
+
+
+class BarcodeFoodAdd(BaseModel):
+    """A barcode Open Food Facts does not know, filed under a food named by hand."""
+
+    barcode: str
+    name: str
+
+
+class BarcodeFoodAdded(BaseModel):
+    food_id: str
+    barcode: str
+
+
+class DuplicatePairOut(BaseModel):
+    subject: FoodRow
+    related: FoodRow
+    rule: Literal["same_words", "contains_words"]
+
+
+class PossibleDuplicates(BaseModel):
+    """The pairs nobody kept separate, and how many rows use each food."""
+
+    pairs: list[DuplicatePairOut]
+    ref_counts: dict[str, int]
+
+
+class FoodPairMergeCreate(BaseModel):
+    """Merge one pair from Possible duplicates: ``picks`` names, for each field the
+    two disagree on, the food whose value stays (the kept one's when absent)."""
+
+    keep_id: UUID
+    drop_id: UUID
+    picks: dict[str, str] = Field(default_factory=dict[str, str])
+
+
+class SavedBulkArchive(BaseModel):
+    food_ids: list[str]
+
+
+class BulkDone(BaseModel):
+    """``already``: nothing was left to do, so nothing was written."""
+
+    status: Literal["applied", "already"]
+    count: int
 
 
 # ---- the recorded tool specs

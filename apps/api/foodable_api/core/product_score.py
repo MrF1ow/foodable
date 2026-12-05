@@ -843,6 +843,20 @@ def _goal_line(params: Mapping[str, Any]) -> str:
     return f"Fits today · {serving_text} {unit} {word} toward your {goal} {unit}"
 
 
+def member_reason_short(notices: Sequence[ProductNotice]) -> str:
+    """``productMemberReasonShort``, as the web's product page words a member's line
+    ("Contains milk \u00b7 allergy", "May contain tree nut"); nothing when there is
+    nothing to say (the verdict "Good" says it)."""
+    if not notices:
+        return ""
+    notice = notices[0]
+    if notice.code == "food.product_allergen":
+        return f"Contains {_allergen_phrase(notice.params['allergens']).lower()} \u00b7 allergy"
+    if notice.code == "food.product_trace":
+        return f"May contain {_allergen_phrase(notice.params['allergens']).lower()}"
+    return member_reason_line(notices)
+
+
 def member_reason_line(notices: Sequence[ProductNotice]) -> str:
     """``productMemberReasonLine``: the one line under a member's verdict."""
     if not notices:

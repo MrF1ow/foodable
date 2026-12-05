@@ -327,7 +327,7 @@ P10_OPERATIONS = [
     "/api/v1/nutrition/meals/{meal_id}",
 ]
 
-# What P11's kitchen domain adds: 12 paths, 18 operations (P11_METHODS).
+# What P11's kitchen domain adds: 12 paths, 18 operations.
 P11_OPERATIONS = [
     "/api/v1/kitchen/fridge-items",
     "/api/v1/kitchen/fridge-items/{item_id}",
@@ -401,6 +401,46 @@ P15_OPERATIONS = [
     "/api/v1/views/settings/household/invites",
 ]
 
+# What P16 adds for the Kitchen pages: the stores, sections, places and Usuals
+# writes, the raw rows the web composes, the product page, barcodes, Possible
+# duplicates and Saved's bulk delete, and the Kitchen's composite reads.
+P16_OPERATIONS = [
+    "/api/v1/foods/barcode-foods",
+    "/api/v1/foods/barcode-opens",
+    "/api/v1/foods/food-rows",
+    "/api/v1/foods/foods/{food_id}/product-page",
+    "/api/v1/foods/foods/{food_id}/products",
+    "/api/v1/foods/foods/{food_id}/products/{product_id}",
+    "/api/v1/foods/foods/{food_id}/restock-schedule",
+    "/api/v1/foods/merges",
+    "/api/v1/foods/pair-merges",
+    "/api/v1/foods/possible-duplicates",
+    "/api/v1/foods/saved-archives",
+    "/api/v1/foods/scans",
+    "/api/v1/foods/score-settings/me",
+    "/api/v1/foods/usuals/{food_id}",
+    "/api/v1/kitchen/fridge-items/{item_id}/freeze",
+    "/api/v1/kitchen/fridge-items/{item_id}/grocery-lines",
+    "/api/v1/kitchen/fridge-locations/{location_id}",
+    "/api/v1/kitchen/fridge-rows",
+    "/api/v1/kitchen/grocery-rows",
+    "/api/v1/kitchen/store-preferences",
+    "/api/v1/kitchen/stores/reorder",
+    "/api/v1/kitchen/stores/{store_id}/sections",
+    "/api/v1/kitchen/stores/{store_id}/sections/reorder",
+    "/api/v1/kitchen/stores/{store_id}/sections/{section_id}",
+    "/api/v1/notices/dismissals",
+    "/api/v1/notices/possible-duplicates/keep-separate",
+    "/api/v1/views/kitchen-pages/fridge",
+    "/api/v1/views/kitchen-pages/groceries",
+    "/api/v1/views/kitchen-pages/products/{food_id}",
+    "/api/v1/views/kitchen-pages/usuals",
+    "/api/v1/views/settings/places",
+    "/api/v1/views/settings/possible-duplicates",
+    "/api/v1/views/settings/saved",
+    "/api/v1/views/settings/stores",
+]
+
 # The export download a signed link names: at the root, out of the contract.
 P13_ROOT_ROUTES = [("GET", "/exports/{token}")]
 
@@ -420,15 +460,18 @@ P5_ROOT_ROUTES = [
 ]
 
 
-# The kitchen's 18 operations on those 12 paths.
-P11_METHODS = 18
+# The kitchen's 30 operations on its 22 paths: P11's 18 on 12, and P16's
+# (freeze, add to the list, a place's and a store's delete, the store and section
+# writes, the raw rows).
+KITCHEN_METHODS = 30
 
 
-def test_the_kitchen_serves_12_paths_and_18_operations() -> None:
+def test_the_kitchen_serves_22_paths_and_30_operations() -> None:
     paths = create_app(make_settings(APP_ENV="production")).openapi()["paths"]
     kitchen = {p: ops for p, ops in paths.items() if p.startswith("/api/v1/kitchen/")}
-    assert len(kitchen) == len(P11_OPERATIONS) == 12
-    assert sum(len(ops) for ops in kitchen.values()) == P11_METHODS
+    p16 = [p for p in P16_OPERATIONS if p.startswith("/api/v1/kitchen/")]
+    assert len(kitchen) == len(P11_OPERATIONS) + len(p16) == 22
+    assert sum(len(ops) for ops in kitchen.values()) == KITCHEN_METHODS
 
 
 def test_the_recipes_domain_serves_25_paths_and_32_operations() -> None:
@@ -450,6 +493,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P12_OPERATIONS
         + P13_OPERATIONS
         + P15_OPERATIONS
+        + P16_OPERATIONS
     )
 
 

@@ -24,10 +24,14 @@ from tests.core.conftest import (
 from tests.domains.kitchen.conftest import (
     DAIRY,
     EGGS,
+    FLOUR,
     FRIDGE,
     MILK,
     OTHER_FRIDGE,
+    OTHER_SECTION,
     PANTRY,
+    PRODUCE,
+    SECOND_OTHER,
     SECOND_STORE,
     STORE,
     Twins,
@@ -845,3 +849,436 @@ async def test_another_household_cannot_reach_this_one_s_kitchen(
     )
     assert foreign.status_code == 422
     assert await ledger_holds() == []
+
+
+# The writes the household web app's forms send (P16).
+
+
+def _item(real: RealDb, item_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select location_id::text, expires_on::text, amount::float8"
+        " from public.fridge_items where id = %s",
+        (item_id,),
+    )[0]
+
+
+async def test_freezing_needs_a_freezer_then_moves_the_item_with_its_new_date(
+    kitchen: RealDb,
+) -> None:
+    item = await add_eggs(kitchen)
+    path = f"/fridge-items/{item['id']}/freeze"
+    refused = await call(kitchen, OWNER_ID, "POST", path, {"expires_on": "2027-03-01"})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == "Add a Freezer location first."
+    made = await call(
+        kitchen, OWNER_ID, "POST", "/fridge-locations", {"name": "Chest freezer"}
+    )
+    assert made.status_code == 201, made.text
+    bad = await call(kitchen, OWNER_ID, "POST", path, {"expires_on": "2027-02-30"})
+    assert bad.json()["detail"] == "Enter a valid expiry date."
+    frozen = await call(kitchen, OWNER_ID, "POST", path, {"expires_on": "2027-03-01"})
+    assert frozen.status_code == 200, frozen.text
+    assert _item(kitchen, item["id"]) == (made.json()["id"], "2027-03-01", 6.0)
+    # Not a stock change: the ledger has only the item's arrival.
+    assert kitchen.scalar("select count(*) from public.stock_movements") == 1
+    gone = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/fridge-items/00000000-0000-4000-8000-0b00000000ff/freeze",
+        {"expires_on": "2027-03-01"},
+    )
+    assert gone.status_code == 404
+
+
+async def test_an_item_goes_on_the_list_once(kitchen: RealDb) -> None:
+    item = await add_eggs(kitchen)
+    path = f"/fridge-items/{item['id']}/grocery-lines"
+    first = await call(kitchen, OWNER_ID, "POST", path)
+    assert first.status_code == 201, first.text
+    assert first.json()["added"] is True
+    line = first.json()["line"]
+    assert (line["food_id"], line["source"]) == (EGGS, "notice")
+    again = await call(kitchen, OWNER_ID, "POST", path)
+    assert again.status_code == 200, again.text
+    assert again.json() == {"added": False, "line": line}
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 1
+
+
+async def test_the_expiry_is_set_kept_when_left_out_and_cleared(
+    kitchen: RealDb,
+) -> None:
+    item = await add_eggs(kitchen)
+    path = f"/fridge-items/{item['id']}"
+    dated = await call(kitchen, OWNER_ID, "PATCH", path, {"expires_on": "2027-01-05"})
+    assert dated.status_code == 200, dated.text
+    assert dated.json()["expires_on"] == "2027-01-05"
+    amount = await call(kitchen, OWNER_ID, "PATCH", path, {"amount": 4})
+    assert amount.json()["expires_on"] == "2027-01-05"
+    cleared = await call(kitchen, OWNER_ID, "PATCH", path, {"expires_on": ""})
+    assert cleared.json()["expires_on"] is None
+    junk = await call(kitchen, OWNER_ID, "PATCH", path, {"expires_on": "soon"})
+    assert junk.status_code == 422
+    assert junk.json()["detail"] == "Enter a valid expiry date."
+    assert await ledger_holds() == []
+
+
+async def test_a_food_picked_from_did_you_mean_keeps_the_typed_name(
+    kitchen: RealDb,
+) -> None:
+    body = {"location_id": FRIDGE, "kind": "food", "name": "egg", "amount": 2}
+    asked = await call(kitchen, OWNER_ID, "POST", "/fridge-items", body)
+    assert asked.status_code == 409, asked.text
+    similar = asked.json()["similar"]
+    assert similar[0]["name"] == "egg"
+    assert similar[0]["candidates"][0]["food_id"] == EGGS
+    picked = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/fridge-items",
+        {
+            "location_id": FRIDGE,
+            "kind": "food",
+            "food_id": EGGS,
+            "amount": 2,
+            "remember_alias": "Hen fruit",
+        },
+    )
+    assert picked.status_code == 201, picked.text
+    assert kitchen.rows("select alias, food_id::text from public.food_aliases") == [
+        ("hen fruit", EGGS)
+    ]
+
+
+# ---- the grocery list's sheets
+
+
+async def _milk_allergy(real: RealDb) -> None:
+    real.execute(
+        "insert into public.member_allergens (household_id, user_id, allergen) "
+        "values (%s, %s, 'milk')",
+        (HOUSEHOLD_ID, MEMBER_ID),
+    )
+
+
+async def test_the_add_sheet_asks_first_when_a_food_may_hold_an_allergen(
+    kitchen: RealDb,
+) -> None:
+    await _milk_allergy(kitchen)
+    body = {"kind": "food", "name": "Milk chocolate", "check_allergens": True}
+    asked = await call(kitchen, OWNER_ID, "POST", "/grocery-lines", body)
+    assert asked.status_code == 409, asked.text
+    problem = asked.json()
+    assert problem["food_name"] == "Milk chocolate"
+    assert [n["code"] for n in problem["allergen_notices"]] == ["grocery.allergen"]
+    assert problem["allergen_notices"][0]["related"][0]["id"] == MEMBER_ID
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
+    anyway = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {**body, "check_allergens": False, "new_food": True},
+    )
+    assert anyway.status_code == 201, anyway.text
+    # A catalog food is judged by its own allergens, under its own name.
+    eggs = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": EGGS, "check_allergens": True},
+    )
+    assert eggs.status_code == 201, eggs.text
+
+
+async def test_a_grocery_name_like_a_catalog_food_carries_the_similar_foods(
+    kitchen: RealDb,
+) -> None:
+    asked = await call(
+        kitchen, OWNER_ID, "POST", "/grocery-lines", {"kind": "food", "name": "egg"}
+    )
+    assert asked.status_code == 409, asked.text
+    assert asked.json()["similar"][0]["candidates"][0]["food_id"] == EGGS
+    picked = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": EGGS, "remember_alias": "Hen fruit"},
+    )
+    assert picked.status_code == 201, picked.text
+    assert kitchen.rows("select alias from public.food_aliases") == [("hen fruit",)]
+
+
+async def test_the_line_sheet_changes_only_what_it_sends(kitchen: RealDb) -> None:
+    added = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": EGGS, "amount": 6, "unit": "each"},
+    )
+    path = f"/grocery-lines/{added.json()['id']}"
+    noted = await call(kitchen, OWNER_ID, "PATCH", path, {"note": "free range"})
+    assert noted.status_code == 200, noted.text
+    assert (noted.json()["amount"], noted.json()["note"]) == (6, "free range")
+    moved = await call(
+        kitchen,
+        OWNER_ID,
+        "PATCH",
+        path,
+        {"amount": 12, "store_id": SECOND_STORE},
+    )
+    assert moved.status_code == 200, moved.text
+    line = moved.json()
+    assert (line["amount"], line["note"], line["store_id"]) == (
+        12,
+        "free range",
+        SECOND_STORE,
+    )
+    cleared = await call(kitchen, OWNER_ID, "PATCH", path, {"note": ""})
+    assert cleared.json()["note"] is None
+    nothing = await call(kitchen, OWNER_ID, "PATCH", path, {})
+    assert nothing.status_code == 422
+    assert nothing.json()["detail"] == (
+        "Nothing to change: pass an amount, unit, note, store or section."
+    )
+    long_unit = await call(kitchen, OWNER_ID, "PATCH", path, {"unit": "x" * 41})
+    assert long_unit.json()["detail"] == ("Use 40 characters or fewer for the unit.")
+    zero = await call(kitchen, OWNER_ID, "PATCH", path, {"amount": 0})
+    assert zero.json()["detail"] == "Enter an amount greater than zero."
+    gone = await call(
+        kitchen,
+        OWNER_ID,
+        "PATCH",
+        "/grocery-lines/00000000-0000-4000-8000-0b00000000ff",
+        {"note": "x"},
+    )
+    assert gone.status_code == 404
+
+
+async def test_a_to_taste_line_put_away_says_it_needs_the_amount(
+    kitchen: RealDb,
+) -> None:
+    added = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": FLOUR},
+    )
+    line_id = added.json()["id"]
+    kitchen.execute(
+        "update public.grocery_lines set note = 'to taste' where id = %s",
+        (line_id,),
+    )
+    res = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines/put-away",
+        {"line_ids": [line_id], "location_id": FRIDGE},
+    )
+    assert res.status_code == 422, res.text
+    assert res.json()["amount_required"] is True
+
+
+# ---- Settings > Fridge places
+
+
+@pytest.mark.parametrize(
+    ("person", "status"),
+    [(OWNER_ID, 204), (ADMIN_ID, 204), (MEMBER_ID, 403)],
+    ids=["owner", "admin", "member"],
+)
+async def test_a_manager_removes_a_place_and_its_items_through_the_ledger(
+    kitchen: RealDb, person: str, status: int
+) -> None:
+    await add_eggs(kitchen)
+    res = await call(kitchen, person, "DELETE", f"/fridge-locations/{FRIDGE}")
+    assert res.status_code == status, res.text
+    left = kitchen.scalar("select count(*) from public.fridge_items")
+    if status == 204:
+        assert left == 0
+        assert kitchen.rows(
+            "select reason, delta::float8 from public.stock_movements "
+            "order by created_at"
+        ) == [("adjust", 6.0), ("adjust", -6.0)]
+        again = await call(kitchen, person, "DELETE", f"/fridge-locations/{FRIDGE}")
+        assert again.status_code == 404
+    else:
+        assert left == 1
+    assert await ledger_holds() == []
+
+
+# ---- Settings > Stores
+
+
+def _stores(real: RealDb) -> list[tuple[str, int]]:
+    return real.rows(
+        "select name, sort_order from public.grocery_stores"
+        " where household_id = %s order by sort_order, name",
+        (HOUSEHOLD_ID,),
+    )
+
+
+def _sections(real: RealDb, store_id: str = STORE) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select name, sort_order, hidden from public.grocery_sections"
+        " where store_id = %s order by sort_order",
+        (store_id,),
+    )
+
+
+async def test_a_store_is_renamed_once_and_never_onto_another(
+    kitchen: RealDb,
+) -> None:
+    path = f"/stores/{STORE}"
+    blank = await call(kitchen, OWNER_ID, "PATCH", path, {"name": "  "})
+    assert blank.json()["detail"] == "Enter a store name."
+    taken = await call(kitchen, OWNER_ID, "PATCH", path, {"name": "market"})
+    assert taken.status_code == 422, taken.text
+    assert taken.json()["detail"] == "That store already exists."
+    done = await call(kitchen, ADMIN_ID, "PATCH", path, {"name": " Corner deli "})
+    assert done.status_code == 200, done.text
+    assert done.json()["name"] == "Corner deli"
+    member = await call(kitchen, MEMBER_ID, "PATCH", path, {"name": "Mine"})
+    assert member.status_code == 403
+    gone = await call(
+        kitchen,
+        OWNER_ID,
+        "PATCH",
+        "/stores/00000000-0000-4000-8000-0300000000ff",
+        {"name": "X"},
+    )
+    assert gone.json()["detail"] == "Unknown store."
+    assert _stores(kitchen) == [("Corner deli", 0), ("Market", 1)]
+
+
+async def test_the_store_preferences_change_only_what_is_sent(
+    kitchen: RealDb,
+) -> None:
+    path = "/store-preferences"
+    usual = await call(kitchen, OWNER_ID, "PATCH", path, {"use_usual_store": False})
+    assert usual.status_code == 200, usual.text
+    assert usual.json() == {"default_store_id": None, "use_usual_store": False}
+    made = await call(kitchen, OWNER_ID, "PATCH", path, {"default_store_id": STORE})
+    assert made.json() == {"default_store_id": STORE, "use_usual_store": False}
+    same = await call(kitchen, OWNER_ID, "PATCH", path, {})
+    assert same.json() == {"default_store_id": STORE, "use_usual_store": False}
+    foreign = await call(
+        kitchen,
+        OWNER_ID,
+        "PATCH",
+        path,
+        {"default_store_id": "00000000-0000-4000-8000-030000000009"},
+    )
+    assert foreign.json()["detail"] == "Unknown store."
+    cleared = await call(kitchen, OWNER_ID, "PATCH", path, {"default_store_id": None})
+    assert cleared.json() == {"default_store_id": None, "use_usual_store": False}
+    assert (await call(kitchen, MEMBER_ID, "PATCH", path, {})).status_code == 403
+
+
+async def test_the_stores_take_a_new_order_or_one_step(kitchen: RealDb) -> None:
+    path = "/stores/reorder"
+    moved = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        path,
+        {"order": [STORE, SECOND_STORE], "move": f"{SECOND_STORE}:up"},
+    )
+    assert moved.status_code == 204, moved.text
+    assert _stores(kitchen) == [("Market", 0), ("Corner shop", 1)]
+    dragged = await call(
+        kitchen, OWNER_ID, "POST", path, {"order": [STORE, SECOND_STORE]}
+    )
+    assert dragged.status_code == 204
+    assert _stores(kitchen) == [("Corner shop", 0), ("Market", 1)]
+    stale = await call(kitchen, OWNER_ID, "POST", path, {"order": [STORE]})
+    assert stale.json()["detail"] == "List every store once."
+    twice = await call(kitchen, OWNER_ID, "POST", path, {"order": [STORE, STORE]})
+    assert twice.json()["detail"] == "A store is listed twice."
+
+
+async def test_deleting_a_store_asks_what_happens_to_its_lines(
+    kitchen: RealDb,
+) -> None:
+    added = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": EGGS, "store_id": STORE},
+    )
+    assert added.status_code == 201, added.text
+    path = f"/stores/{STORE}"
+    ask = await call(kitchen, OWNER_ID, "DELETE", path)
+    assert ask.status_code == 422
+    assert ask.json()["detail"] == (
+        "This store has 1 line on the list. Choose what to do with it."
+    )
+    stale = await call(kitchen, OWNER_ID, "DELETE", f"{path}?lines=0&mode=delete")
+    assert stale.json()["detail"] == (
+        "The store changed: it now has 1 line on the list, not 0. "
+        "Check the choices and try again."
+    )
+    pick = await call(kitchen, OWNER_ID, "DELETE", f"{path}?lines=1&mode=move")
+    assert pick.json()["detail"] == "Pick a store to move the lines to."
+    done = await call(
+        kitchen, OWNER_ID, "DELETE", f"{path}?lines=1&mode=move&move_to={SECOND_STORE}"
+    )
+    assert done.status_code == 204, done.text
+    assert kitchen.rows(
+        "select store_id::text, section_id::text from public.grocery_lines"
+    ) == [(SECOND_STORE, SECOND_OTHER)]
+    assert _stores(kitchen) == [("Market", 1)]
+    again = await call(kitchen, OWNER_ID, "DELETE", f"{path}?mode=delete")
+    assert again.json()["detail"] == "Unknown store."
+
+
+async def test_a_store_gets_sections_renamed_hidden_and_in_order(
+    kitchen: RealDb,
+) -> None:
+    base = f"/stores/{STORE}/sections"
+    made = await call(kitchen, OWNER_ID, "POST", base, {"name": "Bakery"})
+    assert made.status_code == 201, made.text
+    bakery = made.json()["id"]
+    dup = await call(kitchen, OWNER_ID, "POST", base, {"name": "dairy"})
+    assert dup.json()["detail"] == "That section already exists."
+    renamed = await call(
+        kitchen, OWNER_ID, "PATCH", f"{base}/{bakery}", {"name": "Bread"}
+    )
+    assert renamed.status_code == 200, renamed.text
+    hidden = await call(kitchen, OWNER_ID, "PATCH", f"{base}/{DAIRY}", {"hidden": True})
+    assert hidden.json()["hidden"] is True
+    other = await call(
+        kitchen, OWNER_ID, "PATCH", f"{base}/{OTHER_SECTION}", {"hidden": True}
+    )
+    assert other.json()["detail"] == "The Other section cannot be hidden."
+    elsewhere = await call(
+        kitchen,
+        OWNER_ID,
+        "PATCH",
+        f"/stores/{SECOND_STORE}/sections/{PRODUCE}",
+        {"name": "Fruit"},
+    )
+    assert elsewhere.json()["detail"] == "Unknown section."
+    # A bare step moves within the stored visible order.
+    step = await call(
+        kitchen, OWNER_ID, "POST", f"{base}/reorder", {"move": f"{bakery}:up"}
+    )
+    assert step.status_code == 204, step.text
+    assert _sections(kitchen) == [
+        ("Bread", 0, False),
+        ("Dairy", 1, True),
+        ("Produce", 2, False),
+        ("Other", 3, False),
+    ]
+    stale = await call(kitchen, OWNER_ID, "POST", f"{base}/reorder", {"order": []})
+    assert stale.json()["detail"] == "List every section once."
+    assert (
+        await call(kitchen, MEMBER_ID, "POST", base, {"name": "Deli"})
+    ).status_code == 403

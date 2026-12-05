@@ -161,6 +161,50 @@ def failing_as(context: str) -> Generator[None]:
         raise db_failed(context, err) from err
 
 
+# ---- row locks whose set is read before it is locked
+
+RELOCK_TRIES = 8
+
+
+def widen_set[T](held: frozenset[T], wanted: frozenset[T]) -> frozenset[T]:
+    """``lock_until_stable``'s ``widen`` for a plain set of rows: both."""
+    return held | wanted
+
+
+async def lock_until_stable[Plan](
+    tx: Tx,
+    plan: Callable[[], Awaitable[Plan]],
+    lock: Callable[[Plan], Awaitable[object]],
+    widen: Callable[[Plan, Plan], Plan],
+) -> Plan:
+    """Takes the row locks a write needs when which rows those are is read without a
+    lock: ``plan`` reads them, ``lock`` takes them (in the api's lock order, each
+    step by id), then ``plan`` is read again. When it named rows (or modes) the
+    locks did not cover, ``widen(held, now)`` is the bigger plan, and the locks are
+    given back, as a savepoint rolled back releases the row locks taken after it,
+    and taken again, in order, with the new rows. A row that joined the set is
+    never locked late, after rows that sort above it: a write holding it and
+    waiting for one of those would close a deadlock. Returns the plan held.
+
+    Each pass but the last runs in a savepoint; after ``RELOCK_TRIES`` passes the
+    last one keeps its locks and locks what joined since, late, as a write did
+    before this existed."""
+    held = await plan()
+    for _ in range(RELOCK_TRIES):
+        async with tx.connection.transaction() as savepoint:
+            await lock(held)
+            wider = widen(held, await plan())
+            if wider == held:
+                return held
+            raise psycopg.Rollback(savepoint)
+        held = wider
+    await lock(held)
+    wider = widen(held, await plan())
+    if wider != held:
+        await lock(wider)
+    return wider
+
+
 # ---- keyset pages (I8: a list endpoint takes ``limit`` and ``cursor``)
 
 DEFAULT_PAGE_LIMIT = 100

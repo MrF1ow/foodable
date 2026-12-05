@@ -12,8 +12,10 @@ from fastapi.security import HTTPBearer
 from psycopg import errors as pg_errors
 from pydantic import BaseModel
 
+from foodable_api.core.db import db_failed
 from foodable_api.core.errors import (
     CODES,
+    CONCURRENT_CHANGE,
     ApiError,
     Code,
     install_error_handlers,
@@ -120,6 +122,18 @@ def _app() -> FastAPI:
     async def boom() -> None:  # pyright: ignore[reportUnusedFunction]
         raise RuntimeError("password=hunter2 at /srv/secret/path.py")
 
+    @app.post("/deadlock")
+    async def deadlock() -> None:  # pyright: ignore[reportUnusedFunction]
+        raise db_failed("record stock movement", pg_errors.DeadlockDetected("deadlock"))
+
+    @app.post("/serialization")
+    async def serialization() -> None:  # pyright: ignore[reportUnusedFunction]
+        raise pg_errors.SerializationFailure("could not serialize access")
+
+    @app.post("/other-db-failure")
+    async def other() -> None:  # pyright: ignore[reportUnusedFunction]
+        raise db_failed("add food", pg_errors.UniqueViolation("duplicate key"))
+
     return app
 
 
@@ -182,6 +196,26 @@ async def test_a_wrong_method_is_method_not_allowed_problem_json(
     res = await client.delete("/refused")
     assert res.status_code == 405
     assert res.json()["code"] == "method_not_allowed"
+
+
+@pytest.mark.parametrize("path", ["/deadlock", "/serialization"])
+async def test_a_write_that_lost_a_lock_race_is_a_conflict_to_try_again(
+    client: httpx.AsyncClient, path: str
+) -> None:
+    """Postgres rolled the whole write back (a deadlock it broke, a serialization
+    failure): a 409 the web answers in place, not a 500 and its error page."""
+    res = await client.post(path)
+    assert res.status_code == 409
+    assert res.json()["code"] == "conflict"
+    assert res.json()["detail"] == CONCURRENT_CHANGE
+
+
+async def test_any_other_database_failure_is_still_internal(
+    client: httpx.AsyncClient,
+) -> None:
+    res = await client.post("/other-db-failure")
+    assert res.status_code == 500
+    assert res.json()["code"] == "internal"
 
 
 async def test_an_unknown_exception_is_internal_and_leaks_nothing(

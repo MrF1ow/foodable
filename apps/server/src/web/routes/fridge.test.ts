@@ -60,13 +60,13 @@ async function seedFridge() {
     fridgeStore = createMemoryFridgeStore();
     settingsStore = createMemorySettingsStore();
     const fridge: FridgeLocation = {
-        id: "loc-fridge",
+        id: "00000000-0000-4000-8000-0f0000000001",
         householdId: HH,
         name: "Fridge",
         sortOrder: 0,
     };
     const freezer: FridgeLocation = {
-        id: "loc-freezer",
+        id: "00000000-0000-4000-8000-0f0000000002",
         householdId: HH,
         name: "Freezer",
         sortOrder: 1,
@@ -74,13 +74,13 @@ async function seedFridge() {
     await fridgeStore.insertLocation(fridge);
     await fridgeStore.insertLocation(freezer);
     const item: FridgeItem = {
-        id: "it-berries",
+        id: "00000000-0000-4000-8000-0f0000000003",
         householdId: HH,
         locationId: fridge.id,
         kind: "food",
         displayName: "Berries",
         quantity: { amount: 2, unit: "cup" },
-        foodId: "f-berries",
+        foodId: "00000000-0000-4000-8000-0f0000000004",
         expiresOn: "2026-11-12",
         purchasedOn: "2026-10-01",
         openedOn: null,
@@ -242,7 +242,7 @@ describe("fridge routes", () => {
                 carbsG: 0.7,
                 fatG: 9.5,
             }),
-            id: "f-berries",
+            id: "00000000-0000-4000-8000-0f0000000004",
             usualAddedAt: "2026-11-01T00:00:00.000Z",
             usualAmount: { amount: 12, unit: "each" },
         };
@@ -256,7 +256,9 @@ describe("fridge routes", () => {
             /<li [^>]*data-fd-fridge-usual="eggs"[\s\S]*?<\/li>/,
         )?.[0];
         expect(row).toContain('<span class="fd-item-row__subtitle">12</span>');
-        expect(row).toContain('name="food_id" value="f-berries"');
+        expect(row).toContain(
+            'name="food_id" value="00000000-0000-4000-8000-0f0000000004"',
+        );
         expect(row).toContain('name="qty_amount" value="12"');
         expect(row).toContain('name="qty_unit" value="each"');
     });
@@ -271,7 +273,7 @@ describe("fridge routes", () => {
                 kind: "supply",
                 name: "Paper towels",
             }),
-            id: "f-towels",
+            id: "00000000-0000-4000-8000-0f0000000005",
             usualAddedAt: "2026-11-01T00:00:00.000Z",
         });
         const page = await app.request("http://x/kitchen/fridge", {
@@ -299,7 +301,9 @@ describe("fridge routes", () => {
         });
         expect(res.status).toBe(303);
         const items = await fridgeStore.listItems(HH);
-        const added = items.find((i) => i.foodId === "f-towels");
+        const added = items.find(
+            (i) => i.foodId === "00000000-0000-4000-8000-0f0000000005",
+        );
         expect(added?.kind).toBe("supply");
         expect(added?.quantity).toEqual({ amount: 1, unit: "each" });
     });
@@ -308,7 +312,7 @@ describe("fridge routes", () => {
         await seedFridge();
         const expiry = defaultFreezeExpiry(today);
         const res = await app.request(
-            "http://x/kitchen/fridge/items/it-berries/freeze",
+            "http://x/kitchen/fridge/items/00000000-0000-4000-8000-0f0000000003/freeze",
             {
                 method: "POST",
                 headers: {
@@ -323,8 +327,10 @@ describe("fridge routes", () => {
         );
         expect(res.status).toBe(303);
         const items = await fridgeStore.listItems(HH);
-        const row = items.find((i) => i.id === "it-berries")!;
-        expect(row.locationId).toBe("loc-freezer");
+        const row = items.find(
+            (i) => i.id === "00000000-0000-4000-8000-0f0000000003",
+        )!;
+        expect(row.locationId).toBe("00000000-0000-4000-8000-0f0000000002");
         expect(row.expiresOn).toBe(expiry);
         expect(row.purchasedOn).toBe("2026-10-01");
     });
@@ -332,14 +338,14 @@ describe("fridge routes", () => {
     test("POST freeze without a freezer location surfaces an error in the sheet", async () => {
         fridgeStore = createMemoryFridgeStore();
         const fridge: FridgeLocation = {
-            id: "loc-only",
+            id: "00000000-0000-4000-8000-0f0000000006",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,
         };
         await fridgeStore.insertLocation(fridge);
         await fridgeStore.insertItem({
-            id: "it-x",
+            id: "00000000-0000-4000-8000-0f0000000007",
             householdId: HH,
             locationId: fridge.id,
             kind: "food",
@@ -349,7 +355,7 @@ describe("fridge routes", () => {
             expiresOn: null,
         });
         const res = await app.request(
-            "http://x/kitchen/fridge/items/it-x/freeze",
+            "http://x/kitchen/fridge/items/00000000-0000-4000-8000-0f0000000007/freeze",
             {
                 method: "POST",
                 headers: {
@@ -358,26 +364,29 @@ describe("fridge routes", () => {
                 },
                 body: new URLSearchParams({
                     expires_on: defaultFreezeExpiry(today),
-                    return_to: "/kitchen/fridge?item=it-x",
+                    return_to:
+                        "/kitchen/fridge?item=00000000-0000-4000-8000-0f0000000007",
                 }).toString(),
             },
         );
         expect(res.status).toBe(400);
         const html = await res.text();
-        expect(html).toContain('id="fd-fridge-item-it-x"');
+        expect(html).toContain(
+            'id="fd-fridge-item-00000000-0000-4000-8000-0f0000000007"',
+        );
         expect(html).toContain("Freezer");
     });
 
     test("add to list error reopens that item's sheet", async () => {
         fridgeStore = createMemoryFridgeStore();
         const loc = await fridgeStore.insertLocation({
-            id: "loc-p",
+            id: "00000000-0000-4000-8000-0f0000000008",
             householdId: HH,
             name: "Pantry",
             sortOrder: 0,
         });
         await fridgeStore.insertItem({
-            id: "supply-1",
+            id: "00000000-0000-4000-8000-0f0000000009",
             householdId: HH,
             locationId: loc.id,
             kind: "supply",
@@ -387,7 +396,7 @@ describe("fridge routes", () => {
             expiresOn: null,
         });
         const res = await app.request(
-            "http://x/kitchen/fridge/items/supply-1/add-to-grocery",
+            "http://x/kitchen/fridge/items/00000000-0000-4000-8000-0f0000000009/add-to-grocery",
             {
                 method: "POST",
                 headers: {
@@ -403,7 +412,7 @@ describe("fridge routes", () => {
         const html = await res.text();
         const tag =
             html.match(
-                /<dialog[^>]* id="fd-fridge-item-supply-1"[^>]*>/,
+                /<dialog[^>]* id="fd-fridge-item-00000000-0000-4000-8000-0f0000000009"[^>]*>/,
             )?.[0] ?? "";
         expect(tag).toContain("data-sheet-open-on-load");
     });
@@ -413,7 +422,7 @@ describe("fridge routes", () => {
         foodsStore = createMemoryFoodsStore();
         stockStore = createMemoryStockStore();
         const fridge = await fridgeStore.insertLocation({
-            id: "loc-fridge",
+            id: "00000000-0000-4000-8000-0f0000000001",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,
@@ -479,7 +488,7 @@ describe("fridge routes", () => {
             },
             body: new URLSearchParams({
                 kind: "food",
-                location_id: "loc-fridge",
+                location_id: "00000000-0000-4000-8000-0f0000000001",
                 food_name: "  ",
                 qty_amount: "1",
                 qty_unit: "each",
@@ -496,7 +505,7 @@ describe("fridge routes", () => {
         foodsStore = createMemoryFoodsStore();
         stockStore = createMemoryStockStore();
         const loc = await fridgeStore.insertLocation({
-            id: "loc-fridge",
+            id: "00000000-0000-4000-8000-0f0000000001",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,
@@ -547,7 +556,7 @@ describe("fridge routes", () => {
         foodsStore = createMemoryFoodsStore();
         stockStore = createMemoryStockStore();
         const loc = await fridgeStore.insertLocation({
-            id: "loc-fridge",
+            id: "00000000-0000-4000-8000-0f0000000001",
             householdId: HH,
             name: "Fridge",
             sortOrder: 0,

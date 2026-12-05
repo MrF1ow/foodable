@@ -312,6 +312,29 @@ async def test_settings_change_and_read_back_with_the_location(seeded: RealDb) -
     assert bad.json()["detail"] == "Enter a time as HH:MM, 24-hour."
 
 
+async def test_the_settings_say_how_many_lines_the_last_restock_added(
+    seeded: RealDb,
+) -> None:
+    # The Restock page's "Last ran ..., added N": unknown before any counted run.
+    before = await call(seeded, "member", "GET", f"{BASE}/settings")
+    assert before.json()["restock_last_run_added"] is None
+    seeded.execute(
+        "update public.households set household_preferences = jsonb_set("
+        "coalesce(household_preferences, '{}'::jsonb), '{restock}', "
+        '\'{"enabled": true, "weekday": 2, "time": "08:00", '
+        '"lastRunOn": "2026-11-30", "lastRunAdded": 3}\'::jsonb)'
+    )
+    after = await call(seeded, "member", "GET", f"{BASE}/settings")
+    assert after.status_code == 200, after.text
+    assert (
+        after.json()["restock_last_run_on"],
+        after.json()["restock_last_run_added"],
+    ) == (
+        "2026-11-30",
+        3,
+    )
+
+
 async def test_turning_a_reader_on_needs_the_terms_confirmed(seeded: RealDb) -> None:
     res = await call(
         seeded, "owner", "PUT", f"{BASE}/social-readers/tiktok", {"enabled": True}

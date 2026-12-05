@@ -7,7 +7,6 @@ sections (``grocery_stores``, ``grocery_sections``), as ``db/fridge.ts``,
 Reads keep the TypeScript ordering, so rows come back in one order on either server.
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, LiteralString
 
@@ -19,6 +18,7 @@ from foodable_api.core.dismissals import (
     cleanup_for_fridge_location,
     cleanup_for_subject,
 )
+from foodable_api.core.ids import is_pg_uuid
 from foodable_api.domains.profile.service import js_iso
 
 type Row = dict[str, Any]
@@ -84,20 +84,59 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
         )
 
 
-# The one lock order every kitchen write takes its row locks in, TS's own where TS
+# The one lock order every api write takes its row locks in, TS's own where TS
 # takes one (``removeFridgeLocation`` takes a place's items out before it deletes
 # the place):
 #
+#   0. foods (``FoodsStore.lock_foods``), by id: ``update`` for both foods of a
+#      merge and for a food being archived; ``no key update`` for a food an edit
+#      rewrites, including a food whose link it rewrites (a merge repoints the
+#      products and usual products of the dropped food; archiving a food unlinks
+#      its plain food, products and usual product; re-filing a product clears its
+#      old plain food's usual) and a food whose usual store a store delete clears;
+#      ``key share`` for a food a write files a row under (a fridge add, eat or
+#      put-away, a grocery add, filing a product, a usual product, the plain food
+#      and usual product a merge writes the kept food with) or whose item it takes
+#      out (an item or place delete);
 #   1. fridge items (``lock_items``), by id;
 #   2. place or store rows (``lock_places``, ``lock_stores``, ``write_store_order``),
 #      by id;
 #   3. grocery lines (``lock_lines``), by id.
 #
-# Filing an item into a place, or a line into a store, takes the foreign key's
-# key-share lock on that row at the write, after the item's or line's own lock, as
-# in TS; no write takes it any earlier. Deleting a place locks the items filed
-# there, then the place, then reads again. A store write locks its stores before
-# its lines (``applyStoreDeletion``'s order). Deleting an item clears
+# A food comes first because a merge moves every row of the dropped food: it holds
+# both foods (``for update``, which a key-share lock waits for), then locks the
+# items and lines it repoints. A write that files a row under a food takes the
+# food's key-share lock before any item or line (where the foreign key would take
+# it later, against a merge holding the items it waits for that is a deadlock),
+# then reads the food again: one merged away meanwhile is archived and refused as
+# "Unknown food.", as a write made after the merge is. A write that reached an item
+# first (an eat names the item) locks the item's food before the item when it can
+# read it first, and the food the merge moved it to after.
+#
+# Filing an item into a place, or a line into a store, takes the key-share lock on
+# that row just before the write, where the foreign key would take it, after the
+# item's or line's own lock; no write takes it any earlier. Taken explicitly, it
+# finds a place or store deleted since it was read, which is refused as gone. That
+# holds for every write naming a place or store: a fridge add, put-away, item move
+# or freeze; a grocery add, a line moved to another store, a section added to a
+# store; a food's usual store (``hold_usual_store``) and the default store.
+# Deleting an item or a place locks the items' foods, then the items, then the
+# place, then reads again; deleting a store locks the foods naming it as their usual
+# store first (its delete clears them, as a merge rewrites them). A store write
+# locks its stores before its lines (``applyStoreDeletion``'s order).
+#
+# Which rows a write locks is often read before it locks them (the foods a merge
+# rewrites, a product's plain food, the foods naming a store, the items in a
+# place). A row that joins that set while the write waits is never locked late,
+# after rows that sort above it or after a later step: a write holding it and
+# waiting for one of those would close a deadlock. ``core.db.lock_until_stable``
+# reads the set again once its locks are held and, when it grew, rolls back to a
+# savepoint (which gives back the row locks taken after it) and takes the bigger
+# set again in this order. Once the row everything in the set names is held (the
+# dropped food, the store, the place, the product), nothing can join the set, so
+# a second pass is the last one unless a write slipped in between the two.
+#
+# Deleting an item clears
 # ``grocery_lines.source_fridge_item_id``, a line lock after the item lock, so a
 # put-away locks its items before its lines. A write that needs several rows of one
 # kind locks them all up front, then reads again what it plans from, so it never
@@ -138,16 +177,9 @@ async def _lock_rows(
 
 
 def _is_uuid(value: str) -> bool:
-    """Whether Postgres takes this text as a uuid. Not ``uuid.UUID``, which also
-    takes ``urn:uuid:`` forms Postgres refuses. A row id that is not one names no
-    row, so a lock skips it and the caller's own check refuses it as TS does."""
-    return _PG_UUID.fullmatch(value) is not None
-
-
-# The input forms Postgres's uuid_in takes: 32 hex digits, optionally in braces,
-# with an optional hyphen after any group of four.
-_HEX32 = r"[0-9a-fA-F]{4}(?:-?[0-9a-fA-F]{4}){7}"
-_PG_UUID = re.compile(rf"\{{{_HEX32}\}}|{_HEX32}")
+    """A row id that is not a uuid Postgres takes names no row, so a lock skips it
+    and the caller's own check refuses it as TS does."""
+    return is_pg_uuid(value)
 
 
 async def lock_places(
@@ -169,6 +201,22 @@ async def lock_stores(
     one a line may be filed into."""
     with failing_as("lock grocery stores"):
         return await _lock_rows(tx, household_id, modes, _STORE_LOCKS)
+
+
+async def food_ids_with_usual_store(
+    tx: Tx, household_id: str, store_id: str
+) -> list[str]:
+    """The foods whose usual store this is, read without a lock: what a store
+    delete locks at step 0 before the store."""
+    if not _is_uuid(store_id):
+        return []
+    with failing_as("read foods of a usual store"):
+        rows = await tx.rows(
+            "select id::text as id from public.foods "
+            "where household_id = %s and usual_store_id = %s::uuid",
+            (household_id, store_id),
+        )
+    return [str(r["id"]) for r in rows]
 
 
 async def lock_items(tx: Tx, household_id: str, ids: Sequence[str]) -> None:

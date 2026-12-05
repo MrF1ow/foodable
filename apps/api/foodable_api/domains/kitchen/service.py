@@ -29,7 +29,7 @@ import hashlib
 import logging
 import math
 import re
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import cmp_to_key
@@ -39,7 +39,7 @@ from typing import Any, Literal, cast
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor
 from foodable_api.core.collation import locale_compare, sort_key
-from foodable_api.core.db import Tx, run
+from foodable_api.core.db import Tx, lock_until_stable, run, widen_set
 from foodable_api.core.dismissals import (
     DismissalKey,
     capture_dismissals,
@@ -49,6 +49,7 @@ from foodable_api.core.dismissals import (
     list_for_household,
 )
 from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.food_source import lookup_barcode, normalize_barcode
 from foodable_api.core.guard import (
     DestructiveWrite,
     Refused,
@@ -876,6 +877,18 @@ async def _find_food(tx: Tx, household_id: str, food_id: str) -> Food:
         raise StockInputError(str(err.detail)) from err
 
 
+async def lock_food_refs_of(
+    tx: Tx, household_id: str, food_ids: Iterable[str | None]
+) -> dict[str, bool]:
+    """Key-share locks on the foods a write files rows under, by id: step 0 of the
+    lock order (``repo.lock_places``), before any item, place, store or line. A
+    merge holding one is waited for; each found id comes back with whether it is
+    live, read after the lock, so a food merged away meanwhile reads as archived."""
+    return await FoodsStore(tx).lock_foods(
+        household_id, dict.fromkeys((f for f in food_ids if f), "key share")
+    )
+
+
 async def _last_used_location(
     tx: Tx, items: Sequence[Item], household_id: str, food_id: str
 ) -> str | None:
@@ -971,6 +984,13 @@ async def _increment_into(
         if updated is None:
             raise StockInputError("Unknown fridge item.")
         return updated, amount, inp.unit
+    # The place's key-share lock, where the insert's foreign key would take it (the
+    # lock order in ``repo.lock_places``): a place deleted since it was read above
+    # is refused as one already gone, not with the foreign key's error.
+    if location_id not in await repo.lock_places(
+        tx, inp.household_id, {location_id: "key share"}
+    ):
+        raise KitchenInputError("Unknown location.")
     row = await repo.insert_item(
         tx,
         item_to_row(
@@ -1067,6 +1087,9 @@ async def apply_movement_in(tx: Tx, inp: MovementInput) -> Applied:
     unit = canonical_unit_text(inp.unit)
     if not unit:
         raise StockInputError("Enter a unit.")
+    # The food first (the lock order in ``repo.lock_places``): a merge of it waits,
+    # or is waited for, and a food merged away meanwhile is refused as unknown.
+    await lock_food_refs_of(tx, inp.household_id, [inp.food_id])
     food = await _find_food(tx, inp.household_id, inp.food_id)
     now = clock.now()
     mint = inp.new_movement_id or new_id
@@ -1457,8 +1480,9 @@ async def _require_location(tx: Tx, household_id: str, location_id: str) -> Loca
 async def _delete_item_adjust(
     tx: Tx, household_id: str, item_id: str, actor_user_id: str | None = None
 ) -> bool:
-    """``deleteFridgeItemAdjust``: take the whole item out through the ledger."""
-    await repo.lock_items(tx, household_id, [item_id])
+    """``deleteFridgeItemAdjust``: take the whole item out through the ledger. Its
+    food is locked before the item (held already when the caller took both)."""
+    await _lock_item_and_its_food(tx, household_id, item_id)
     current = next(
         (i for i in await list_items(tx, household_id) if i.id == item_id), None
     )
@@ -1486,20 +1510,11 @@ async def delete_location_as_agent(caller: ToolCaller, location_id: str) -> obje
         rec: SnapshotRecorder, household_id: str, _notify: Notify
     ) -> DestructiveWrite[bool]:
         tx = rec.tx
-        # The lock order (``repo.lock_places``): the items filed there, then the
-        # place, as TS's ``removeFridgeLocation`` takes them. An item moved or filed
-        # into the place holds its key-share lock until it commits, so the place
-        # lock waits for it and nothing is filed there once this holds it; the
-        # items are read again then. One filed meanwhile is locked late, but its
-        # writer has committed, so nobody holds it. One moved out meanwhile stays
-        # where it is now, with its ledger and out of the undo.
-        filed_ids = [
-            i.id
-            for i in await list_items(tx, household_id)
-            if i.location_id == location_id
-        ]
-        await repo.lock_items(tx, household_id, filed_ids)
-        await repo.lock_places(tx, household_id, {location_id: "update"})
+        # The items filed there and their foods, then the place (``repo.lock_places``),
+        # as TS's ``removeFridgeLocation`` takes them; one filed meanwhile is taken
+        # with them again in order (``lock_place_for_delete``). One moved out
+        # meanwhile stays where it is now, with its ledger and out of the undo.
+        await lock_place_for_delete(tx, household_id, location_id)
         location = next(
             (
                 loc
@@ -1513,10 +1528,6 @@ async def delete_location_as_agent(caller: ToolCaller, location_id: str) -> obje
             for i in await list_items(tx, household_id)
             if i.location_id == location_id
         ]
-        first = set(filed_ids)
-        await repo.lock_items(
-            tx, household_id, [i.id for i in filed if i.id not in first]
-        )
         count = len(filed) if location else 0
         report = await rec.capture_cascade("fridge_locations", [{"id": location_id}])
         await capture_dismissals(
@@ -1670,7 +1681,7 @@ async def update_quantity(
     """``updateFridgeItemQuantityAdjust``: set an item's amount, recording the
     difference as an adjustment."""
     async with run(actor) as tx:
-        await repo.lock_items(tx, household_id, [item_id])
+        await _lock_item_and_its_food(tx, household_id, item_id)
         current = next(
             (i for i in await list_items(tx, household_id) if i.id == item_id), None
         )
@@ -1741,6 +1752,13 @@ async def _move_item(
     )
     if current is None:
         return None
+    # The place's key-share lock, where the update's foreign key would take it (the
+    # lock order in ``repo.lock_places``): a place deleted since it was checked
+    # above is refused as gone, not with the foreign key's error.
+    if location_id != current.location_id and location_id not in (
+        await repo.lock_places(tx, household_id, {location_id: "key share"})
+    ):
+        raise KitchenInputError("Unknown location.")
     return await update_item(tx, replace(current, location_id=location_id))
 
 
@@ -1789,6 +1807,87 @@ def _shortfall_rows(applied: Applied) -> list[tuple[str, float, str]]:
     return [(s.display_name, s.amount, s.unit)] if s else []
 
 
+async def _lock_item_and_its_food(tx: Tx, household_id: str, item_id: str) -> None:
+    """The item's food, then the item (the lock order in ``repo.lock_places``). The
+    food is read from the item without a lock: a merge that moved the item meanwhile
+    has committed by the time the item is locked, and the write then locks the food
+    it moved it to (``apply_movement_in``), which no merge holds any more."""
+    before = next(
+        (i for i in await list_items(tx, household_id) if i.id == item_id), None
+    )
+    if before is not None:
+        await lock_food_refs_of(tx, household_id, [before.food_id])
+    await repo.lock_items(tx, household_id, [item_id])
+
+
+async def _lock_items_and_their_foods(
+    tx: Tx, household_id: str, item_ids: Sequence[str]
+) -> None:
+    """``_lock_item_and_its_food`` for several items: their foods (key share, step
+    0), then the items (step 1), each set by id. A merge moving one of these items
+    meanwhile is waited for before any item is held, so it never waits on one."""
+    wanted = set(item_ids)
+    foods_of = [i.food_id for i in await list_items(tx, household_id) if i.id in wanted]
+    await lock_food_refs_of(tx, household_id, foods_of)
+    await repo.lock_items(tx, household_id, list(item_ids))
+
+
+async def lock_place_for_delete(tx: Tx, household_id: str, location_id: str) -> None:
+    """A place delete's locks, as TS's ``removeFridgeLocation`` takes them: the
+    foods of the items filed there (key share, step 0), the items (step 1), then
+    the place ``for update``. An item filed or moved into the place holds its
+    key-share lock until it commits, so once the place is held nothing more is
+    filed there and the items read again then are the whole set; an item that came
+    meanwhile, or one whose food a merge changed, is taken with the rest again in
+    order (``lock_until_stable``), never locked late against a write holding its
+    food and waiting for an item this delete holds."""
+
+    async def plan() -> frozenset[tuple[str, str | None]]:
+        return frozenset(
+            (i.id, i.food_id)
+            for i in await list_items(tx, household_id)
+            if i.location_id == location_id
+        )
+
+    async def lock(filed: frozenset[tuple[str, str | None]]) -> None:
+        await lock_food_refs_of(tx, household_id, sorted({f for _, f in filed if f}))
+        await repo.lock_items(tx, household_id, sorted({i for i, _ in filed}))
+        await repo.lock_places(tx, household_id, {location_id: "update"})
+
+    await lock_until_stable(tx, plan, lock, widen_set)
+
+
+async def hold_store(tx: Tx, household_id: str, store_id: str) -> bool:
+    """A store's key-share lock, taken just before a write that names it (step 2 of
+    the lock order); False when the store is gone, deleted meanwhile included."""
+    return store_id in await repo.lock_stores(tx, household_id, {store_id: "key share"})
+
+
+async def lock_store_for_delete(
+    tx: Tx, household_id: str, store_id: str, stores: Mapping[str, repo.RowLock]
+) -> None:
+    """A store delete's locks: the foods whose usual store it is, ``no key update``
+    (step 0), as the delete clears their ``usual_store_id``, then ``stores`` (step
+    2: the store, and the one its lines move to). A food naming the store has to
+    key-share lock it first, so once the store is held none can come to name it and
+    the ones that did have committed: the foods read again then are the whole set.
+    One that joined while the delete waited (a merge gave it the store) is not
+    locked late, against a write holding it and waiting for the store: the locks
+    are given back and taken again in order with it (``lock_until_stable``)."""
+    foods = FoodsStore(tx)
+
+    async def plan() -> frozenset[str]:
+        return frozenset(
+            await repo.food_ids_with_usual_store(tx, household_id, store_id)
+        )
+
+    async def lock(food_ids: frozenset[str]) -> None:
+        await foods.lock_foods(household_id, dict.fromkeys(food_ids, "no key update"))
+        await repo.lock_stores(tx, household_id, stores)
+
+    await lock_until_stable(tx, plan, lock, widen_set)
+
+
 async def _take(
     tx: Tx,
     household_id: str,
@@ -1799,7 +1898,7 @@ async def _take(
 ) -> tuple[Applied, Item]:
     """``eatFridgeItem`` / ``discardFridgeItem``: take an amount (the whole item by
     default) out of one item."""
-    await repo.lock_items(tx, household_id, [item_id])
+    await _lock_item_and_its_food(tx, household_id, item_id)
     current = next(
         (i for i in await list_items(tx, household_id) if i.id == item_id), None
     )
@@ -1830,6 +1929,9 @@ class Eaten:
     text: str
     shortfall: Json | None
     meal_id: str | None
+    # The meal has an item with no figures (a per-100 ml food kept in grams with
+    # no density): the web says so instead of a plain success.
+    unknown: bool = False
 
 
 async def eat(
@@ -1906,7 +2008,7 @@ async def eat(
         f"{shortfall_text(_shortfall_rows(eaten))}{unknown_note}"
         f"{f' Meal logged:{id_tag(meal_id)}' if meal_id else ''}"
     )
-    return Eaten(text, shortfall, meal_id)
+    return Eaten(text, shortfall, meal_id, bool(unknown_note))
 
 
 async def discard_as_agent(
@@ -1988,7 +2090,7 @@ async def move_items_as_agent(
         missing = [i for i in unique if i not in by_id]
         if missing:
             raise _missing_error(missing)
-        await repo.lock_items(tx, household_id, unique)
+        await _lock_items_and_their_foods(tx, household_id, unique)
         by_id = {i.id: i for i in await list_items(tx, household_id)}
         missing = [i for i in unique if i not in by_id]
         if missing:
@@ -2913,6 +3015,18 @@ async def _insert_from_food(
     source_fridge_item_id: str | None,
     reuse_listed: bool,
 ) -> tuple[Line, bool]:
+    # The food's key-share lock first, then the store's (the lock order in
+    # ``repo.lock_places``): a food merged away since it was read is refused as
+    # unknown, as an add made after the merge is.
+    if not (await lock_food_refs_of(tx, household_id, [food.id])).get(food.id):
+        raise KitchenInputError("Unknown food.")
+    # The store's key-share lock, where the insert's foreign key would take it (the
+    # lock order in ``repo.lock_places``): a store deleted since it was read is
+    # refused as one already gone, not with the foreign key's error.
+    if store_id not in await repo.lock_stores(
+        tx, household_id, {store_id: "key share"}
+    ):
+        raise KitchenInputError("Unknown store.")
     placed = await place_line(
         tx,
         household_id,
@@ -4126,13 +4240,14 @@ async def put_away_lines(
     chosen_ids: list[str] = []
     async with run(actor) as tx:
         unique = list(dict.fromkeys(line_ids))
-        # The lock order (``repo.lock_places``): every item of the foods the lines
-        # may file (read from the lines unlocked), then the lines; then everything
+        # The lock order (``repo.lock_places``): the foods the lines may file and
+        # every item of them (read from the lines unlocked), then the lines; then everything
         # is read again and planned from that. Deleting an item locks the lines that
         # name it after the item, so locking the lines first could deadlock with an
         # eat. The place a new item goes into takes its key-share lock at the
         # insert, as TS's does.
         locked = await _put_away_foods(tx, household_id, unique, picks)
+        await lock_food_refs_of(tx, household_id, locked)
         await repo.lock_items(
             tx,
             household_id,
@@ -4550,9 +4665,16 @@ async def create_store(
 
 
 async def _save_prefs(tx: Tx, household_id: str, prefs: Prefs) -> Prefs:
-    """``saveGroceryPreferences``: the default store must be one of the household's."""
+    """``saveGroceryPreferences``: the default store must be one of the household's.
+    It is key-share locked before the write, so a store delete (which clears the
+    default when it names that store) runs before or after, and a default store
+    deleted meanwhile is refused as unknown, never left pointing at nothing."""
     if prefs.default_store_id is not None and not any(
         s.id == prefs.default_store_id for s in await list_stores(tx, household_id)
+    ):
+        raise KitchenInputError("Unknown store.")
+    if prefs.default_store_id is not None and prefs.default_store_id not in (
+        await repo.lock_stores(tx, household_id, {prefs.default_store_id: "key share"})
     ):
         raise KitchenInputError("Unknown store.")
     saved = await repo.set_grocery_preferences(
@@ -4689,9 +4811,10 @@ async def delete_store_as_agent(
         guess = _guess_move_target(
             layout, store.id, lines, move_to, await preferences(tx, household_id)
         )
-        await repo.lock_stores(
+        await lock_store_for_delete(
             tx,
             household_id,
+            store.id,
             {store.id: "update", **({guess.id: "share"} if guess else {})},
         )
         layout = await read_layout(tx, household_id)
@@ -5137,6 +5260,12 @@ async def add_section(tx: Tx, household_id: str, store_id: str, name: str) -> Se
     existing = await _store_sections(tx, household_id, store_id)
     if any(same_name(s.name, trimmed) for s in existing):
         raise KitchenInputError("That section already exists.")
+    # The store's key-share lock, where the insert's foreign key would take it: a
+    # store deleted meanwhile is refused as gone, not with the foreign key's error.
+    if store_id not in await repo.lock_stores(
+        tx, household_id, {store_id: "key share"}
+    ):
+        raise KitchenInputError("Unknown store.")
     created = await _insert_section(tx, household_id, store_id, trimmed, len(existing))
     at = next((i for i, s in enumerate(existing) if s.is_other), -1)
     ordered = (
@@ -5850,3 +5979,486 @@ def restock_plan(plan: RestockPlanInput) -> RestockPlan:
             )
         )
     return RestockPlan(lines, RestockCounts(on_list, fresh, dismissed))
+
+
+# ---- the web's fridge sheet (P16): freeze, put on the list, set the expiry
+
+
+def find_freezer(locations: Sequence[Location]) -> Location | None:
+    """``findFreezerLocation``: a place named "Freezer", else one whose name has it."""
+
+    def name(loc: Location) -> str:
+        return js_trim(loc.name).lower()
+
+    return next((loc for loc in locations if name(loc) == "freezer"), None) or next(
+        (loc for loc in locations if "freezer" in name(loc)), None
+    )
+
+
+def default_freeze_expiry(today: str) -> str:
+    """``defaultFreezeExpiry``: three months on, the day clamped to the month's end."""
+    if not is_calendar_date(today):
+        raise KitchenInputError("Invalid date.")
+    y, m0, d = int(today[:4]), int(today[5:7]) - 1, int(today[8:])
+    month = m0 + 3
+    year = y + month // 12
+    month %= 12
+    first_of_next = date(year + (month + 1) // 12, (month + 1) % 12 + 1, 1)
+    last_day = (first_of_next - timedelta(days=1)).day
+    return f"{year:04d}-{month + 1:02d}-{min(d, last_day):02d}"
+
+
+async def freeze_item(
+    actor: Actor, household_id: str, item_id: str, expires_on: str
+) -> Item:
+    """``freezeFridgeItem``: move the item to the freezer with a new expiry. Not a
+    stock change, so no ledger row (as the web form does today)."""
+    if not is_calendar_date(expires_on):
+        raise KitchenInputError("Enter a valid expiry date.")
+    async with run(actor) as tx:
+        freezer = find_freezer(await list_locations(tx, household_id))
+        if freezer is None:
+            raise KitchenInputError("Add a Freezer location first.")
+        await repo.lock_items(tx, household_id, [item_id])
+        current = next(
+            (i for i in await list_items(tx, household_id) if i.id == item_id), None
+        )
+        if current is None:
+            raise KitchenInputError("Unknown fridge item.")
+        # The freezer's key-share lock, where the update's foreign key would take it:
+        # a freezer deleted since it was found is refused as gone.
+        if current.location_id != freezer.id and freezer.id not in (
+            await repo.lock_places(tx, household_id, {freezer.id: "key share"})
+        ):
+            raise KitchenInputError("Add a Freezer location first.")
+        saved = await update_item(
+            tx, replace(current, location_id=freezer.id, expires_on=expires_on)
+        )
+        if saved is None:
+            raise KitchenInputError("Unknown fridge item.")
+        return saved
+
+
+async def set_item_expiry(
+    actor: Actor, household_id: str, item_id: str, expires_on: str | None
+) -> Item | None:
+    """The edit sheet's expiry: a date, or ``None`` to clear it. Not a stock change."""
+    if expires_on is not None and not is_calendar_date(expires_on):
+        raise KitchenInputError("Enter a valid expiry date.")
+    async with run(actor) as tx:
+        await repo.lock_items(tx, household_id, [item_id])
+        current = next(
+            (i for i in await list_items(tx, household_id) if i.id == item_id), None
+        )
+        if current is None:
+            return None
+        return await update_item(tx, replace(current, expires_on=expires_on))
+
+
+@dataclass(frozen=True, slots=True)
+class ToGrocery:
+    added: bool
+    line: Line
+
+
+async def add_item_to_grocery(
+    actor: Actor, household_id: str, item_id: str
+) -> ToGrocery:
+    """``addFridgeItemToGrocery``: the item's plain food on the list (its usual
+    amount, else the item's own when it is a quantity unit), unless an unticked
+    line of its family is already there."""
+    async with run(actor) as tx:
+        item = next(
+            (i for i in await list_items(tx, household_id) if i.id == item_id), None
+        )
+        if item is None:
+            raise KitchenInputError("That item is no longer in the fridge.")
+        if item.kind != "food" or item.food_id is None:
+            raise KitchenInputError(
+                "Only food can be added to the grocery list from here."
+            )
+        store = FoodsStore(tx)
+        try:
+            food = await foods.find_food_by_id(store, household_id, item.food_id)
+        except foods.FoodsInputError as err:
+            raise KitchenInputError(str(err.detail)) from err
+        plain_id = foods.family_of(food)
+        listed = await foods.list_foods(store, household_id)
+        refs = {f.id: FoodRef(f.id, f.generic_food_id) for f in listed}
+        for line in await list_lines(tx, household_id):
+            if line.checked or line.food_id is None:
+                continue
+            if _family(line.food_id, refs) == plain_id:
+                return ToGrocery(False, line)
+        plain = (await foods.effective_foods_by_ids(store, household_id, [plain_id]))[
+            plain_id
+        ]
+    use_own = plain.food.usual_amount is None and is_quantity_unit(item.unit)
+    added = await add_line(
+        actor,
+        household_id,
+        kind="food",
+        food_id=plain_id,
+        amount=item.amount if use_own else None,
+        unit=item.unit if use_own else None,
+        source="notice",
+        source_fridge_item_id=item.id,
+    )
+    return ToGrocery(True, added.line)
+
+
+async def remember_alias(
+    actor: Actor, household_id: str, food_id: str, alias_name: str
+) -> None:
+    """``rememberAliasForChoice``: the name the person typed, kept as an alias of
+    the food they picked, unless it is the food's own name or a live food's alias."""
+    trimmed = js_trim(alias_name)
+    alias = foods.normalize_food_name(trimmed) if trimmed else ""
+    if not alias:
+        return
+    async with run(actor) as tx:
+        store = FoodsStore(tx)
+        food = await foods.get_food(store, household_id, food_id)
+        if food is None or alias == food.normalized_name:
+            return
+        taken = await store.get_alias_food_id(household_id, alias)
+        if taken == food_id:
+            return
+        if taken:
+            owner = await foods.get_food(store, household_id, taken)
+            if owner is not None and not owner.archived_at:
+                return
+        await store.set_alias(household_id, alias, food_id)
+
+
+# ---- the web's grocery sheets (P16): the allergen question, the line sheet's edit
+
+
+@dataclass(frozen=True, slots=True)
+class AllergenPreview:
+    food_name: str
+    notices: list[Notice]
+
+
+async def allergen_preview(
+    actor: Actor,
+    household_id: str,
+    *,
+    food_id: str | None,
+    barcode: str | None,
+    name: str,
+) -> AllergenPreview:
+    """What the add sheet asks before adding a food: who it may not be safe for,
+    by the catalog's allergens when the food is known, else by its name (a
+    scanned product's name from Open Food Facts when it answers)."""
+    preview = name
+    allergens: Sequence[str] | None = None
+    async with run(actor) as tx:
+        members = await allergen_members(tx, household_id)
+        if food_id:
+            store = FoodsStore(tx)
+            try:
+                food = await foods.find_food_by_id(store, household_id, food_id)
+            except foods.FoodsInputError as err:
+                raise KitchenInputError(str(err.detail)) from err
+            preview = food.name
+            eff = (
+                await foods.effective_foods_by_ids(store, household_id, [food_id])
+            ).get(food_id)
+            allergens = eff.food.allergens if eff else None
+    if not food_id and barcode:
+        try:
+            hit = await lookup_barcode(
+                normalize_barcode(barcode) or barcode, household_id
+            )
+            if hit is not None and hit.get("name") is not None:
+                preview = str(hit["name"])
+        except Exception:
+            # Open Food Facts unreachable: the question keeps the typed name.
+            log.warning("barcode name lookup failed", exc_info=True)
+    return AllergenPreview(preview, allergen_notices("", preview, members, allergens))
+
+
+def notice_out(notice: Notice) -> Json:
+    """A notice as the TS ``Notice`` type has it (what the web's sheet draws)."""
+    return {
+        "code": notice.code,
+        "severity": notice.severity,
+        "subject": {"kind": notice.subject_kind, "id": notice.subject_id},
+        "related": [
+            {"kind": r.kind, "id": r.id, "name": r.name} for r in notice.related
+        ],
+        "params": notice.params,
+    }
+
+
+LINE_UNIT_MAX = 40
+LINE_NOTE_MAX = 500
+
+
+async def edit_line(
+    actor: Actor,
+    household_id: str,
+    line_id: str,
+    *,
+    amount: float | None,
+    unit: str | None,
+    note: Any,
+    store_id: str | None,
+    section: str | None,
+) -> Line | None:
+    """The line sheet's Save (``planGroceryLineEdit`` then ``applyLineEdit``): only
+    what was sent changes, and nothing is written when nothing would change.
+    ``None`` when the line is gone."""
+    if unit is not None and len(unit) > LINE_UNIT_MAX:
+        raise KitchenInputError(
+            f"Use {LINE_UNIT_MAX} characters or fewer for the unit."
+        )
+    if note is not UNSET and note is not None and len(str(note)) > LINE_NOTE_MAX:
+        raise KitchenInputError(
+            f"Use {LINE_NOTE_MAX} characters or fewer for the note."
+        )
+    async with run(actor) as tx:
+        await repo.lock_lines(tx, household_id, [line_id])
+        line = next(
+            (x for x in await list_lines(tx, household_id) if x.id == line_id), None
+        )
+        if line is None:
+            return None
+        layout = await read_layout(tx, household_id)
+        after = plan_edit(
+            line,
+            layout,
+            amount=amount,
+            unit=unit,
+            note=note,
+            store_id=store_id,
+            section=section,
+        )
+        if not _edit_changes(line, after):
+            return line
+        # A line moved to another store takes that store's key-share lock, where the
+        # update's foreign key would take it (after the line's own lock): a store
+        # deleted since the layout was read is refused as gone.
+        if after.store_id != line.store_id and after.store_id not in (
+            await repo.lock_stores(tx, household_id, {after.store_id: "key share"})
+        ):
+            raise KitchenInputError("Unknown store.")
+        saved = await update_line(tx, after)
+        if saved is None:
+            raise KitchenInputError("The list changed. Try again.")
+        return saved
+
+
+async def remove_location(
+    actor: Actor, household_id: str, location_id: str, actor_user_id: str
+) -> bool:
+    """``removeFridgeLocation`` as the person (Settings > Fridge places): the
+    place's items go with it, each through the ledger, in one transaction.
+    ``False`` when the place is already gone. Locks as ``delete_location_as_agent``
+    does: the items filed there, then the place."""
+    async with run(actor) as tx:
+        await lock_place_for_delete(tx, household_id, location_id)
+        if not any(
+            loc.id == location_id for loc in await list_locations(tx, household_id)
+        ):
+            return False
+        filed = [
+            i
+            for i in await list_items(tx, household_id)
+            if i.location_id == location_id
+        ]
+        for item in filed:
+            await _delete_item_adjust(tx, household_id, item.id, actor_user_id)
+        return await repo.delete_location(tx, household_id, location_id)
+
+
+# ---- Settings > Stores, as the person (owner or admin)
+
+
+def apply_order_move(ids: Sequence[str], move: str) -> list[str]:
+    """``applyOrderMove``: ``<id>:up`` or ``<id>:down`` swaps that id with its
+    neighbour; a move off either end leaves the order. As the TS did, an id the order
+    does not hold moved down stands for an unknown one (``""``), so the write that
+    follows refuses it."""
+    out = list(ids)
+    cut = move.rfind(":")
+    if cut < 0:
+        return out
+    key, direction = move[:cut], move[cut + 1 :]
+    at = out.index(key) if key in out else -1
+    to = at - 1 if direction == "up" else at + 1 if direction == "down" else -1
+    if to < 0 or to >= len(out):
+        return out
+    if at < 0:
+        out[to] = ""
+        return out
+    out[at], out[to] = out[to], out[at]
+    return out
+
+
+async def rename_store(
+    actor: Actor, household_id: str, store_id: str, name: str
+) -> Store:
+    """``renameStore``."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise KitchenInputError("Enter a store name.")
+    async with run(actor) as tx:
+        stores = await list_stores(tx, household_id)
+        if not any(s.id == store_id for s in stores):
+            raise KitchenInputError("Unknown store.")
+        if store_name_taken(stores, trimmed, store_id):
+            raise KitchenInputError("That store already exists.")
+        renamed = await repo.rename_store(tx, household_id, store_id, trimmed)
+        if renamed is None:
+            raise KitchenInputError("Unknown store.")
+        return _store(renamed)
+
+
+_UNSET: Any = object()
+
+
+async def save_store_preferences(
+    actor: Actor,
+    household_id: str,
+    *,
+    default_store_id: str | None = _UNSET,
+    use_usual_store: bool | None = None,
+) -> Prefs:
+    """``saveGroceryPreferences``: what is not passed stays as it is."""
+    async with run(actor) as tx:
+        current = await preferences(tx, household_id)
+        return await _save_prefs(
+            tx,
+            household_id,
+            Prefs(
+                default_store_id=current.default_store_id
+                if default_store_id is _UNSET
+                else default_store_id,
+                use_usual_store=current.use_usual_store
+                if use_usual_store is None
+                else use_usual_store,
+            ),
+        )
+
+
+async def reorder_stores(
+    actor: Actor, household_id: str, order: Sequence[str] | None, move: str | None
+) -> None:
+    """``reorderStores``: the whole order, after one step when ``move`` is given
+    (applied to ``order``, or to the stored order when there is none)."""
+    async with run(actor) as tx:
+        stores = await list_stores(tx, household_id)
+        current = [s.id for s in stores] if order is None else list(order)
+        ordered = apply_order_move(current, move) if move else current
+        known = {s.id for s in stores}
+        seen: set[str] = set()
+        for i in ordered:
+            if i not in known:
+                raise KitchenInputError("Unknown store.")
+            if i in seen:
+                raise KitchenInputError("A store is listed twice.")
+            seen.add(i)
+        if len(seen) != len(known):
+            raise KitchenInputError("List every store once.")
+        if not await repo.write_store_order(tx, household_id, ordered):
+            raise KitchenInputError("The stores changed. Try again.")
+
+
+def _lines_word(n: int) -> str:
+    return f"{n} {'line' if n == 1 else 'lines'}"
+
+
+async def remove_store(
+    actor: Actor,
+    household_id: str,
+    store_id: str,
+    *,
+    shown_lines: int | None,
+    mode: str | None,
+    move_to: str | None,
+) -> None:
+    """``deleteStore`` from the store page's dialog: refused when the lines it
+    quoted (``shown_lines``) are not the ones there now, when there are lines and no
+    choice (``mode`` ``move`` or ``delete``), or when ``move`` names no store. Locks
+    the store (and the one the lines move to) first, so no line is filed into it
+    meanwhile, then its lines."""
+    async with run(actor) as tx:
+        target_id = move_to if mode == "move" and move_to else None
+        locks: dict[str, repo.RowLock] = {store_id: "update"}
+        if target_id is not None and target_id != store_id:
+            locks[target_id] = "share"
+        await lock_store_for_delete(tx, household_id, store_id, locks)
+        stores = await list_stores(tx, household_id)
+        if not any(s.id == store_id for s in stores):
+            raise KitchenInputError("Unknown store.")
+        own = [x for x in await list_lines(tx, household_id) if x.store_id == store_id]
+        await repo.lock_lines(tx, household_id, [x.id for x in own])
+        lines = len(own)
+        if shown_lines is not None and shown_lines != lines:
+            raise KitchenInputError(
+                f"The store changed: it now has {_lines_word(lines)} on the list, "
+                f"not {shown_lines}. Check the choices and try again."
+            )
+        if lines > 0 and mode not in ("move", "delete"):
+            raise KitchenInputError(
+                f"This store has {_lines_word(lines)} on the list. Choose what to do "
+                f"with {'it' if lines == 1 else 'them'}."
+            )
+        if mode == "move" and not move_to:
+            raise KitchenInputError("Pick a store to move the lines to.")
+        target = next((s for s in stores if s.id == target_id), None)
+        if target_id is not None and target is None:
+            raise KitchenInputError("Unknown store.")
+        await _delete_store(tx, household_id, store_id, target)
+
+
+async def create_store_section(
+    actor: Actor, household_id: str, store_id: str, name: str
+) -> Section:
+    """``addSection``: just before Other."""
+    async with run(actor) as tx:
+        return await add_section(tx, household_id, store_id, name)
+
+
+async def edit_store_section(
+    actor: Actor,
+    household_id: str,
+    store_id: str,
+    section_id: str,
+    *,
+    name: str | None,
+    hidden: bool | None,
+) -> Section:
+    """``renameSection`` and ``setSectionHidden`` on one of this store's sections (a
+    stale or foreign id is "Unknown section.")."""
+    async with run(actor) as tx:
+        current = await _get_section(tx, household_id, section_id)
+        if current is None or current.store_id != store_id:
+            raise KitchenInputError("Unknown section.")
+        if name is not None:
+            await _rename_section(tx, household_id, section_id, name)
+        if hidden is not None:
+            await _set_hidden(tx, household_id, section_id, hidden)
+        return await _get_section(tx, household_id, section_id) or current
+
+
+async def reorder_store_sections(
+    actor: Actor,
+    household_id: str,
+    store_id: str,
+    order: Sequence[str] | None,
+    move: str | None,
+) -> None:
+    """``reorderSections`` over the visible sections (hidden ones and Other keep
+    their place), after one step when ``move`` is given: applied to ``order``, or to
+    the stored walking order when there is none (a section's ⋯)."""
+    async with run(actor) as tx:
+        if order is None:
+            every = await _store_sections(tx, household_id, store_id)
+            current = [s.id for s in every if not s.hidden and not s.is_other]
+        else:
+            current = list(order)
+        ordered = apply_order_move(current, move) if move else current
+        await _reorder_sections(tx, household_id, store_id, ordered)

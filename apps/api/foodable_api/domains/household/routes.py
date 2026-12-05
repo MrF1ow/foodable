@@ -93,8 +93,14 @@ async def _settings(found: Viewer) -> HouseholdSettings:
     defaulted = await service.timezone_defaulted(
         found.actor, household_id, config["timezone"]
     )
+    added = await service.restock_last_run_added(found.actor, household_id)
     return HouseholdSettings.model_validate(
-        {**config, "location": place, "timezone_defaulted": defaulted}
+        {
+            **config,
+            "location": place,
+            "timezone_defaulted": defaulted,
+            "restock_last_run_added": added,
+        }
     )
 
 

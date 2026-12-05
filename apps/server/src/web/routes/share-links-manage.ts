@@ -144,7 +144,7 @@ shareLinkManageRoutes.post(
         const body = await c.req.parseBody();
         const expiry = parseShareExpiry(formText(body, "expires"));
         if (!expiry.ok) {
-            const page = await renderGroceryListPage(userId, {
+            const page = await renderGroceryListPage(c, {
                 error: BAD_EXPIRY,
                 openModalId: GROCERY_SHARE_SHEET_ID,
             });
@@ -166,7 +166,7 @@ shareLinkManageRoutes.post(
             );
         } catch (err) {
             if (err instanceof ShareLinkInputError) {
-                const page = await renderGroceryListPage(userId, {
+                const page = await renderGroceryListPage(c, {
                     error: err.message,
                     openModalId: GROCERY_SHARE_SHEET_ID,
                 });

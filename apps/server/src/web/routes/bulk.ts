@@ -21,6 +21,7 @@ import { FoodsInputError } from "../../domain/foods.js";
 import { can } from "../../domain/permissions.js";
 import { RecipeForbiddenError } from "../../domain/recipes.js";
 import { bulkDeleteSavedItems } from "../../db/bulk.js";
+import { ApiCallError, unwrap, webApi } from "../api.js";
 import { formText } from "../form.js";
 import { renderSettingsSavedV2Route } from "../loaders.js";
 import { requireMember, siteMember } from "../middleware.js";
@@ -32,8 +33,17 @@ type FormBody = Record<string, string | File | (string | File)[]>;
 
 const GENERIC_ERROR = "Could not complete that. Try again.";
 
-/** The reason to show: a domain refusal says why; anything else is not shown. */
+/** The reason to show: a refusal says why; anything else is not shown. */
 function refusal(err: unknown): string {
+    // The api's refusal (422, or 409 for a write that lost a race to another one
+    // made at once) in its own words; any other failure is not shown.
+    if (
+        err instanceof ApiCallError &&
+        (err.status === 409 || err.status === 422) &&
+        err.detail
+    ) {
+        return err.detail;
+    }
     if (
         err instanceof BulkSelectionError ||
         err instanceof FoodsInputError ||
@@ -107,6 +117,14 @@ async function act(
     try {
         await opts.run(body);
     } catch (err) {
+        // Signed out, a gate or the api failing: the app's handler answers.
+        if (
+            err instanceof ApiCallError &&
+            err.status !== 409 &&
+            err.status !== 422
+        ) {
+            throw err;
+        }
         const page = await opts.render(refusal(err), returnTo);
         return c.html(page.html, 400);
     }
@@ -119,17 +137,27 @@ bulkRoutes.post("/settings/saved/bulk/delete", requireMember, (c) => {
     return act(c, {
         fallback: SAVED_PATH,
         resolve: savedReturnPath,
-        run: (body) => {
+        run: async (body) => {
             const foodIds = body["food_ids[]"] ?? body["food_ids"];
             const recipeIds = body["recipe_ids[]"] ?? body["recipe_ids"];
             if (foodIds == null && recipeIds == null) {
                 // Same refusal as an empty list, in one place.
                 parseBulkIds(undefined);
             }
+            if (recipeIds == null) {
+                // Foods only: the api archives them, all or nothing.
+                return unwrap(
+                    webApi(c).POST("/api/v1/foods/saved-archives", {
+                        body: { food_ids: formValues(foodIds) },
+                    }),
+                );
+            }
+            // A batch with recipes stays on the TS stores until the recipes
+            // move to the api, so it commits whole in one transaction.
             return bulkDeleteSavedItems({
                 householdId: member.householdId,
                 foodIds: foodIds == null ? [] : parseBulkIds(foodIds),
-                recipeIds: recipeIds == null ? [] : parseBulkIds(recipeIds),
+                recipeIds: parseBulkIds(recipeIds),
                 actor: {
                     userId: c.get("userId"),
                     isOwner: can(member, "recipe.delete_any").ok,
@@ -137,9 +165,15 @@ bulkRoutes.post("/settings/saved/bulk/delete", requireMember, (c) => {
             });
         },
         render: (error, returnTo) =>
-            renderSettingsSavedV2Route(c.get("userId"), {
+            renderSettingsSavedV2Route(c, {
                 error,
                 q: filterOf(returnTo, "q"),
             }),
     });
 });
+
+/** A form field's values as text, once or many; a file is no id (the api refuses ""). */
+function formValues(raw: string | File | (string | File)[] | undefined) {
+    const values = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
+    return values.map((value) => (typeof value === "string" ? value : ""));
+}

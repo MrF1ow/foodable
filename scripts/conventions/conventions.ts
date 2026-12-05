@@ -147,6 +147,7 @@ const HIGH_EXACT = new Set([
     "apps/server/src/web/api-handoff.ts",
     "apps/server/src/test-support/fake-api.ts",
     "apps/server/src/test-support/ts-backed-api.ts",
+    "apps/server/src/test-support/ts-backed-kitchen.ts",
     "apps/server/src/mcp/server.ts",
     "apps/server/src/mcp/shared.ts",
     MCP_SNAPSHOT,
@@ -369,6 +370,10 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/server/src/web/settings-api.ts": "settings",
     "apps/server/src/web/views-api.ts": "settings",
     "apps/server/src/view/profile.ts": "settings",
+    // The Kitchen pages' api helpers and row mappers (P16): fridge, groceries,
+    // stores, places, usuals and Saved all read through them.
+    "apps/server/src/web/kitchen-api.ts": "web",
+    "apps/server/src/view/kitchen.ts": "web",
     "apps/server/src/web/pages/v2/settings-flags.ts": "settings",
     "apps/server/src/web/loaders-today.ts": "web",
     "apps/server/src/web/loaders-plan.ts": "web",

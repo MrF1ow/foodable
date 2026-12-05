@@ -4562,14 +4562,19 @@ class FridgeItemCreate(BaseModel):
     food_id: UUID | None = None
     barcode: Str | None = None
     new_food: bool = False
+    # The name the person typed before picking ``food_id`` from "did you mean",
+    # kept as another name for that food (the web's "Remember … as" box).
+    remember_alias: Str | None = None
 
 
 class FridgeItemUpdate(BaseModel):
-    """A new amount (in ``unit``, else the item's own) and/or a new place."""
+    """A new amount (in ``unit``, else the item's own), a new place and/or a new
+    expiry (``null`` or blank clears it; left out, it stays)."""
 
     amount: float | None = None
     unit: Str | None = None
     location_id: UUID | None = None
+    expires_on: Str | None = None
 
 
 class ShortfallOut(BaseModel):
@@ -4590,6 +4595,14 @@ class FridgeItemEaten(BaseModel):
     item: FridgeItemOut | None
     meal_id: str | None
     shortfall: ShortfallOut | None
+    # The meal has an item whose nutrition is unknown.
+    unknown: bool = False
+
+
+class FridgeItemFreeze(BaseModel):
+    """Move the item to the freezer (a place named Freezer) with this expiry."""
+
+    expires_on: Str
 
 
 class FridgeItemDiscard(BaseModel):
@@ -4659,10 +4672,25 @@ class GroceryLineCreate(BaseModel):
     store_id: UUID | None = None
     section_id: UUID | None = None
     new_food: bool = False
+    # Ask first when the food may hold a member's allergen: 409 ``conflict`` with
+    # ``allergen_notices`` and ``food_name``, nothing written (the web's add sheet;
+    # it sends false once the person chose "Add anyway").
+    check_allergens: bool = False
+    # The name typed before picking ``food_id`` from "did you mean", kept as an alias.
+    remember_alias: Str | None = None
 
 
 class GroceryLineUpdate(BaseModel):
-    checked: bool
+    """Tick a line (``checked``), or change what the line sheet shows: its amount,
+    unit, note (blank removes it; left out, it stays), store and section (an id or
+    a name). A field left out is left as it is."""
+
+    checked: bool | None = None
+    amount: float | None = None
+    unit: Str | None = None
+    note: Str | None = None
+    store_id: UUID | None = None
+    section: Str | None = None
 
 
 class GroceryLinesCleared(BaseModel):
@@ -4753,3 +4781,123 @@ class StoreCreate(BaseModel):
 
     name: Str
     sections: list[Str] | None = None
+
+
+# ---- the rows the web's Kitchen pages read whole (I8's views compose them)
+
+
+class FridgeLocationRow(BaseModel):
+    id: str
+    household_id: str
+    name: str
+    sort_order: int
+
+
+class FridgeItemRow(BaseModel):
+    """A fridge item as stored: every column the Kitchen pages read."""
+
+    id: str
+    household_id: str
+    location_id: str
+    kind: ItemKind
+    display_name: str
+    amount: float
+    unit: str
+    food_id: str | None
+    purchased_on: str | None
+    opened_on: str | None
+    expires_on: str | None
+
+
+class FridgeRows(BaseModel):
+    """The household's day, its places in order and every item, in the fridge's
+    stored order (place, then oldest expiry first)."""
+
+    today: str
+    locations: list[FridgeLocationRow]
+    items: list[FridgeItemRow]
+
+
+class GroceryLineRow(BaseModel):
+    id: str
+    household_id: str
+    store_id: str
+    section_id: str
+    kind: ItemKind
+    display_name: str
+    amount: float
+    unit: str
+    food_id: str | None
+    checked: bool
+    source: str
+    source_fridge_item_id: str | None
+    note: str | None
+
+
+class GroceryStoreRow(BaseModel):
+    id: str
+    household_id: str
+    name: str
+    sort_order: int
+
+
+class GrocerySectionRow(BaseModel):
+    id: str
+    household_id: str
+    store_id: str
+    name: str
+    sort_order: int
+    hidden: bool
+    is_other: bool
+
+
+class GroceryPreferencesRow(BaseModel):
+    default_store_id: str | None
+    use_usual_store: bool
+
+
+class GroceryRows(BaseModel):
+    """The stores in order, every store's sections in order, every line and the
+    household's grocery preferences: the list as stored."""
+
+    stores: list[GroceryStoreRow]
+    sections: list[GrocerySectionRow]
+    lines: list[GroceryLineRow]
+    preferences: GroceryPreferencesRow
+
+
+class FridgeItemToGrocery(BaseModel):
+    """``added`` is false when an unticked line of the food's family was there."""
+
+    added: bool
+    line: GroceryLineOut
+
+
+class StoreRename(BaseModel):
+    name: str
+
+
+class StorePreferencesUpdate(BaseModel):
+    """Only the fields sent change; ``default_store_id: null`` clears the default."""
+
+    default_store_id: str | None = None
+    use_usual_store: bool | None = None
+
+
+class OrderChange(BaseModel):
+    """The whole order, or one step (``<id>:up`` / ``<id>:down``) applied to it, or
+    to the stored order when ``order`` is left out."""
+
+    order: list[str] | None = Field(default=None, max_length=200)
+    move: str | None = None
+
+
+class StoreSectionCreate(BaseModel):
+    name: str
+
+
+class StoreSectionUpdate(BaseModel):
+    """Only the fields sent change."""
+
+    name: str | None = None
+    hidden: bool | None = None

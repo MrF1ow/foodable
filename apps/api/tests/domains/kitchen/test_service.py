@@ -12,7 +12,7 @@ import contextvars
 import random
 import uuid
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, LiteralString, cast
 
 import psycopg
 import pytest
@@ -1255,6 +1255,77 @@ async def test_a_typescript_eat_racing_an_api_eat_loses_no_movement(
     assert await asyncio.wait_for(by_ts, 120) == ["ok"]
     assert _milk_after_two_takes_of_50(kitchen) == (900, 2)
     assert await ledger_holds() == []
+
+
+# ---- an add into a place or store deleted meanwhile
+
+
+async def _add_while_deleted(
+    kitchen: RealDb,
+    deletes: list[tuple[LiteralString, str]],
+    tool: str,
+    args: dict[str, Any],
+) -> tuple[str, str]:
+    """``tool``'s answer while another session's uncommitted ``deletes`` hold the
+    place or store it files into (committed once the add waits on them), then its
+    answer to the same add made afterwards."""
+    with psycopg.connect(kitchen.owner_url) as blocker:
+        for query, row_id in deletes:
+            blocker.execute(query, (row_id,))
+        racing = asyncio.create_task(call_tool(OWNER, tool, args))
+        await _waiting_on_a_lock(kitchen, 1)
+        blocker.commit()
+    during = await asyncio.wait_for(racing, 30)
+    after = await call_tool(OWNER, tool, args)
+    return text(during), text(after)
+
+
+async def test_an_item_added_to_a_place_deleted_meanwhile_answers_as_after(
+    kitchen: RealDb,
+) -> None:
+    """The add read the place before the delete committed; it waits for the place's
+    row and is refused as an add to a place already gone is, not with the foreign
+    key's error (a 500 on the web)."""
+    during, after = await _add_while_deleted(
+        kitchen,
+        [("delete from public.fridge_locations where id = %s", PANTRY)],
+        "add_fridge_item",
+        {
+            "location_id": PANTRY,
+            "kind": "food",
+            "food_id": MILK,
+            "amount": 250,
+            "unit": "ml",
+        },
+    )
+    assert after == "Error: Unknown location."
+    assert during == after
+    assert kitchen.scalar("select count(*) from public.fridge_items") == 0
+    assert kitchen.scalar("select count(*) from public.stock_movements") == 0
+    assert await ledger_holds() == []
+
+
+async def test_a_line_added_to_a_store_deleted_meanwhile_answers_as_after(
+    kitchen: RealDb,
+) -> None:
+    during, after = await _add_while_deleted(
+        kitchen,
+        [
+            ("delete from public.grocery_sections where store_id = %s", SECOND_STORE),
+            ("delete from public.grocery_stores where id = %s", SECOND_STORE),
+        ],
+        "add_grocery_line",
+        {
+            "kind": "food",
+            "food_id": MILK,
+            "store_id": SECOND_STORE,
+            "amount": 1,
+            "unit": "l",
+        },
+    )
+    assert after == "Error: Unknown store."
+    assert during == after
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
 
 
 # ---- an undo and a food merge take the same lock order (2026-12-03 amendment)

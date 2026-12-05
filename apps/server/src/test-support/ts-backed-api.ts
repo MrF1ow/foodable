@@ -10,10 +10,17 @@
 // Every import is dynamic, so a test's `mock.module` applies.
 import { problem, type FakeApi, type FakeRequest } from "./fake-api.js";
 import type { HouseholdMember } from "../household.js";
+import {
+    installTsBackedGrocery,
+    installTsBackedKitchen,
+    installTsBackedStores,
+    installTsBackedUsuals,
+    installTsBackedFoodPages,
+} from "./ts-backed-kitchen.js";
 
 type Json = Record<string, unknown>;
 
-async function caller(req: FakeRequest) {
+export async function caller(req: FakeRequest) {
     const { getHouseholdMembership } = await import("../db/household.js");
     const { runAsSystem } = await import("../db/actor.js");
     if (!req.userId) return null;
@@ -116,6 +123,7 @@ async function settingsOut(householdId: string): Promise<Json> {
         restock_weekday: restock.weekday,
         restock_time: restock.time,
         restock_last_run_on: restock.lastRunOn,
+        restock_last_run_added: restock.lastRunAdded ?? null,
         plurals_same_food: plurals,
         location,
     };
@@ -214,12 +222,77 @@ const VIEWS: Record<string, Record<string, string>> = {
         settings: "/api/v1/household/settings",
         invites: "/api/v1/household/invites",
     },
+    "/api/v1/views/kitchen-pages/fridge": {
+        profile: "/api/v1/profile/profiles/me",
+        fridge: "/api/v1/kitchen/fridge-rows",
+        foods: "/api/v1/foods/food-rows",
+        grocery: "/api/v1/kitchen/grocery-rows",
+        score: "/api/v1/foods/score-settings/me",
+    },
+    // `{also}`: the foods the list and the fridge name, read after them.
+    "/api/v1/views/kitchen-pages/groceries": {
+        profile: "/api/v1/profile/profiles/me",
+        grocery: "/api/v1/kitchen/grocery-rows",
+        fridge: "/api/v1/kitchen/fridge-rows",
+        rules: "/api/v1/rules",
+        score: "/api/v1/foods/score-settings/me",
+        dismissals: "/api/v1/notices/dismissals",
+        foods: "/api/v1/foods/food-rows?{also}",
+    },
+    "/api/v1/views/kitchen-pages/usuals": {
+        profile: "/api/v1/profile/profiles/me",
+        foods: "/api/v1/foods/food-rows",
+        grocery: "/api/v1/kitchen/grocery-rows",
+        settings: "/api/v1/household/settings",
+    },
+    "/api/v1/views/settings/stores": {
+        profile: "/api/v1/profile/profiles/me",
+        grocery: "/api/v1/kitchen/grocery-rows",
+        rules: "/api/v1/rules",
+    },
+    "/api/v1/views/settings/places": {
+        profile: "/api/v1/profile/profiles/me",
+        fridge: "/api/v1/kitchen/fridge-rows",
+    },
+    "/api/v1/views/settings/saved": {
+        profile: "/api/v1/profile/profiles/me",
+        foods: "/api/v1/foods/food-rows",
+    },
+    "/api/v1/views/settings/possible-duplicates": {
+        profile: "/api/v1/profile/profiles/me",
+        duplicates: "/api/v1/foods/possible-duplicates",
+    },
+    // `product` is null when the food is not found (the part's 404).
+    "/api/v1/views/kitchen-pages/products/{food_id}": {
+        profile: "/api/v1/profile/profiles/me",
+        product: "/api/v1/foods/foods/{food_id}/product-page",
+        fridge: "/api/v1/kitchen/fridge-rows",
+        grocery: "/api/v1/kitchen/grocery-rows",
+    },
 };
+
+/** Parts a view answers as null when they are not found. */
+const NULL_WHEN_NOT_FOUND = new Set(["product"]);
+
+/** `also=<id>` for each food the page's list lines and fridge items name. */
+function alsoQuery(page: Json): string {
+    const rows = [
+        ...((page.grocery as { lines?: Json[] } | undefined)?.lines ?? []),
+        ...((page.fridge as { items?: Json[] } | undefined)?.items ?? []),
+    ];
+    return rows
+        .flatMap((row) =>
+            typeof row.food_id === "string" ? [row.food_id] : [],
+        )
+        .map((id) => `also=${encodeURIComponent(id)}`)
+        .join("&");
+}
 
 async function composedView(
     fake: FakeApi,
     req: FakeRequest,
     parts: Record<string, string>,
+    params: Record<string, string> = {},
 ): Promise<Response> {
     const read = (path: string) =>
         fake.fetch(`http://api.test${path}`, {
@@ -243,7 +316,7 @@ async function composedView(
             { kind: "user", userId: req.userId! },
             viewer.household.id,
         ),
-        () => composedPage(read, viewer, parts),
+        () => composedPage(read, viewer, parts, params),
     );
 }
 
@@ -251,6 +324,7 @@ async function composedPage(
     read: (path: string) => Promise<Response>,
     viewer: { allowed_actions: string[] },
     parts: Record<string, string>,
+    params: Record<string, string>,
 ): Promise<Response> {
     const page: Json = {};
     for (const [key, path] of Object.entries(parts)) {
@@ -261,7 +335,18 @@ async function composedPage(
             page[key] = null;
             continue;
         }
-        const res = await read(path);
+        const filled = path.replace(/\{(\w+)\}/g, (whole, name: string) =>
+            name === "also"
+                ? alsoQuery(page)
+                : name in params
+                  ? encodeURIComponent(params[name]!)
+                  : whole,
+        );
+        const res = await read(filled);
+        if (res.status === 404 && NULL_WHEN_NOT_FOUND.has(key)) {
+            page[key] = null;
+            continue;
+        }
         // A part refused: the view answers as that part did.
         if (!res.ok) return res;
         page[key] = await res.json();
@@ -279,8 +364,15 @@ async function composedPage(
 
 export function installTsBackedApi(fake: FakeApi): void {
     for (const [path, parts] of Object.entries(VIEWS)) {
-        fake.fallback("GET", path, (req) => composedView(fake, req, parts));
+        fake.fallback("GET", path, (req, params) =>
+            composedView(fake, req, parts, params),
+        );
     }
+    installTsBackedKitchen(fake);
+    installTsBackedGrocery(fake);
+    installTsBackedStores(fake);
+    installTsBackedUsuals(fake);
+    installTsBackedFoodPages(fake);
 
     // ---- the public share view (no sign-in)
     fake.fallback("GET", "/api/v1/recipes/share-views/{token}", (req, p) =>
@@ -476,6 +568,35 @@ export function installTsBackedApi(fake: FakeApi): void {
                         preferences: {
                             ...config.preferences,
                             timezone: (b.timezone as string | null) ?? null,
+                        },
+                    }),
+                );
+            }
+            const restock = {
+                ...("restock_enabled" in b
+                    ? { enabled: b.restock_enabled as boolean }
+                    : {}),
+                ...("restock_weekday" in b
+                    ? {
+                          weekday: b.restock_weekday as
+                              0 | 1 | 2 | 3 | 4 | 5 | 6,
+                      }
+                    : {}),
+                ...("restock_time" in b
+                    ? { time: b.restock_time as string }
+                    : {}),
+            };
+            if (Object.keys(restock).length > 0) {
+                await household.updateHouseholdConfigLocked(
+                    member.householdId,
+                    (config) => ({
+                        ...config,
+                        preferences: {
+                            ...config.preferences,
+                            restock: {
+                                ...config.preferences.restock,
+                                ...restock,
+                            },
                         },
                     }),
                 );

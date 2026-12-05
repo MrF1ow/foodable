@@ -1,51 +1,27 @@
-import { Hono } from "hono";
-import { groceryAllergenMembers, renderGroceryListPage } from "../loaders.js";
+// Kitchen › Groceries: the list and its sheets' forms, on the api
+// (`/api/v1/kitchen/grocery-lines`). A refusal the form answers in place (the
+// api's 409 or 422) redraws the list with the sentence and the sheet open, as a
+// 400; "did you mean" is a 409 with its question, and the allergen question a
+// 400 with "Add anyway"; every other api failure goes to the app's handler.
+import { Hono, type Context } from "hono";
+import { renderGroceryListPage } from "../loaders.js";
 
 import { formOptionalNumber, formText } from "../form.js";
 import { safeReturnPath } from "../usual-products-path.js";
 import type { PutAwayDraft } from "../pages/v2/kitchen-groceries.js";
-import { requireMember, requireSiteUser, siteMember } from "../middleware.js";
-import { fridgeBarcodeLookup } from "./fridge.js";
-import { normalizeBarcode } from "../../foods.js";
-import {
-    applyLineEdit,
-    lineEditChanges,
-    planGroceryLineEdit,
-    type LineEdit,
-} from "../../domain/grocery-lines.js";
-import {
-    addGroceryFoodById,
-    addGroceryManualFood,
-    addGrocerySupply,
-    checkGroceryLine,
-    clearCheckedLines,
-    allergenNotices,
-    GroceryInputError,
-} from "../../domain/grocery.js";
-import {
-    NotedGroceryLineAmountRequiredError,
-    putAwayGroceryLines,
-    StockInputError,
-} from "../../domain/stock.js";
-import { liveGroceryStore } from "../../db/grocery.js";
-import { liveFoodsStore } from "../../db/foods.js";
-import { householdToday } from "../../db/restock.js";
-import { liveFridgeStore } from "../../db/fridge.js";
-import { liveSettingsStore } from "../../db/settings.js";
-import { liveStockStore } from "../../db/stock.js";
-import {
-    effectiveFoodsByIds,
-    findFoodById,
-    findOrCreateFoodByBarcodeResult,
-} from "../../domain/foods.js";
+import { requireMember, requireSiteUser } from "../middleware.js";
+import type { Notice } from "../../domain/notices.js";
 import { bulkRoutes } from "./bulk.js";
 import { buildDidYouMeanModal } from "../components/did-you-mean.js";
+import { groceryLineRetryFields, manualOnSimilar } from "../form.js";
+import { ApiCallError, unwrap, unwrapEmpty, webApi } from "../api.js";
 import {
-    groceryLineRetryFields,
-    isSimilarFoodsError,
-    manualOnSimilar,
-    rememberAliasIfRequested,
-} from "../form.js";
+    formRefusal,
+    isUuid,
+    jsonAmount,
+    rowId,
+    similarFoodsErrorOf,
+} from "../kitchen-api.js";
 
 export const groceryRoutes = new Hono();
 
@@ -62,8 +38,15 @@ function storeFilterFromReturnTo(returnTo: string): string[] {
     }
 }
 
+/** What the person reads for a "to taste" line put away with no amount. */
+const AMOUNT_REQUIRED = "Enter the amount you bought.";
+
+function isApiStatus(err: unknown, status: number): boolean {
+    return err instanceof ApiCallError && err.status === status;
+}
+
 async function groceryFormError(
-    userId: string,
+    c: Context,
     err: unknown,
     openModalId?: string,
     extras?: {
@@ -71,19 +54,21 @@ async function groceryFormError(
         putAwayDraft?: PutAwayDraft;
         openLineId?: string;
         returnTo?: string;
+        notFound?: string;
     },
 ) {
-    const message =
-        err instanceof GroceryInputError
-            ? err.message
-            : err instanceof NotedGroceryLineAmountRequiredError
-              ? err.webMessage
-              : err instanceof StockInputError
-                ? err.message
-                : err instanceof Error
-                  ? err.message
-                  : "Could not update the grocery list.";
-    const page = await renderGroceryListPage(userId, {
+    const amountRequired =
+        err instanceof ApiCallError &&
+        (err.problem as { amount_required?: boolean } | null)
+            ?.amount_required === true;
+    const message = amountRequired
+        ? AMOUNT_REQUIRED
+        : formRefusal(
+              err,
+              "Could not update the grocery list.",
+              extras?.notFound,
+          );
+    const page = await renderGroceryListPage(c, {
         error: message,
         openModalId,
         openPutAway: extras?.openPutAway,
@@ -93,7 +78,7 @@ async function groceryFormError(
             ? storeFilterFromReturnTo(extras.returnTo)
             : undefined,
     });
-    return { html: page.html, status: 400 as const };
+    return c.html(page.html, page.status === 200 ? 400 : page.status);
 }
 
 function groceryReturnTo(body: Record<string, string | File>) {
@@ -128,7 +113,7 @@ function putAwayDraftFromBody(
 }
 
 groceryRoutes.get("/kitchen/groceries", requireSiteUser, async (c) => {
-    const page = await renderGroceryListPage(c.get("userId"), {
+    const page = await renderGroceryListPage(c, {
         storeFilter: c.req.queries("store") ?? [],
         openLineId: c.req.query("line"),
         openPutAway: c.req.query("put-away") === "1",
@@ -137,153 +122,101 @@ groceryRoutes.get("/kitchen/groceries", requireSiteUser, async (c) => {
 });
 
 groceryRoutes.post("/kitchen/groceries/lines", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
-    // No store posted: the domain picks one, as `add_grocery_line` does (a
+    // No store posted: the api picks one, as `add_grocery_line` does (a
     // usual's own store first), so a section that belongs to none goes too.
     const storeId = formText(body, "store_id").trim();
-    const sectionId = storeId
-        ? formText(body, "section_id") || undefined
-        : undefined;
+    const sectionId = storeId ? formText(body, "section_id") : "";
     const amount = formOptionalNumber(body, "qty_amount");
     // The by-hand form always posts a unit (a hidden "each"). With no amount
     // the unit says nothing the person chose, and a unit that differs from the
     // usual's would make the usual's amount lose: post none, so it applies.
     const unit = amount === undefined ? undefined : formText(body, "qty_unit");
-    const grocery = liveGroceryStore();
-    const settings = liveSettingsStore();
-    const foods = liveFoodsStore();
     const confirmed = formText(body, "confirm_allergen") === "1";
+    const kind = formText(body, "kind") === "supply" ? "supply" : "food";
+    const foodId = formText(body, "food_id");
+    const barcode = formText(body, "barcode");
+    const aliasName =
+        kind === "food" && foodId && formText(body, "remember_alias") === "1"
+            ? formText(body, "alias_name")
+            : "";
+    // A supply by name is made without asking about similar names, as c3cb1483's
+    // add passed no onSimilar for it; a food by name asks unless the sheet said new.
+    const newFood =
+        kind === "supply" ||
+        (!foodId && !barcode && manualOnSimilar(body) === "create");
+    const modalId = `grocery-add-food-${storeId}`;
+    const storeFilter = storeFilterFromReturnTo(groceryReturnTo(body));
     try {
-        const kind = formText(body, "kind");
-        if (kind === "supply") {
-            await addGrocerySupply(grocery, settings, foods, {
-                householdId: member.householdId,
-                storeId: storeId || undefined,
-                sectionId,
-                name: formText(body, "name"),
-                amount,
-                unit,
-                foodId: formText(body, "food_id") || undefined,
-            });
-        } else {
-            const members = await groceryAllergenMembers(member.householdId);
-            const foodId = formText(body, "food_id");
-            let previewName = formText(body, "food_name");
-            let catalogAllergens: string[] | null = null;
-            if (foodId) {
-                const food = await findFoodById(
-                    foods,
-                    member.householdId,
-                    foodId,
-                );
-                previewName = food.name;
-                const catalog = await effectiveFoodsByIds(
-                    foods,
-                    member.householdId,
-                    [foodId],
-                );
-                catalogAllergens = catalog.get(foodId)?.allergens ?? null;
-            } else if (formText(body, "barcode")) {
-                try {
-                    const hit = await fridgeBarcodeLookup(
-                        normalizeBarcode(formText(body, "barcode")) ??
-                            formText(body, "barcode"),
-                        member.householdId,
-                    );
-                    previewName = hit?.name ?? previewName;
-                } catch {
-                    // OFF unreachable; keep the typed name for allergen preview.
-                }
-            }
-            const notices = allergenNotices(
-                { kind: "grocery_line", id: "" },
-                previewName,
-                members,
-                catalogAllergens,
-            );
-            if (notices.length > 0 && !confirmed) {
-                const page = await renderGroceryListPage(userId, {
-                    allergenNotices: notices,
-                    openModalId: `grocery-add-food-${storeId}`,
-                    allergenRetry: {
-                        storeId,
-                        fields: addRetryFields(body, storeId),
-                        foodName: previewName,
-                    },
-                    storeFilter: storeFilterFromReturnTo(groceryReturnTo(body)),
-                });
-                return c.html(page.html, 400);
-            }
-            if (foodId) {
-                await addGroceryFoodById(grocery, settings, foods, {
-                    householdId: member.householdId,
-                    storeId: storeId || undefined,
-                    sectionId,
-                    foodId,
-                    amount,
-                    unit,
-                });
-                await rememberAliasIfRequested(
-                    foods,
-                    member.householdId,
-                    body,
-                    foodId,
-                );
-            } else if (formText(body, "barcode")) {
-                const { food } = await findOrCreateFoodByBarcodeResult(
-                    foods,
-                    member.householdId,
-                    formText(body, "barcode"),
-                    (barcode) =>
-                        fridgeBarcodeLookup(barcode, member.householdId),
-                );
-                await addGroceryFoodById(grocery, settings, foods, {
-                    householdId: member.householdId,
-                    storeId: storeId || undefined,
-                    sectionId,
-                    foodId: food.id,
-                    amount,
-                    unit,
-                });
-            } else {
-                await addGroceryManualFood(grocery, settings, foods, {
-                    householdId: member.householdId,
-                    storeId: storeId || undefined,
-                    sectionId,
-                    name: formText(body, "food_name"),
-                    amount,
-                    unit,
-                    onSimilar: manualOnSimilar(body),
-                });
-            }
-        }
+        await unwrap(
+            webApi(c).POST("/api/v1/kitchen/grocery-lines", {
+                body: {
+                    kind,
+                    new_food: newFood,
+                    check_allergens: kind === "food" && !confirmed,
+                    ...(storeId ? { store_id: rowId(storeId) } : {}),
+                    ...(sectionId ? { section_id: rowId(sectionId) } : {}),
+                    ...(amount !== undefined
+                        ? { amount: jsonAmount(amount) }
+                        : {}),
+                    ...(unit !== undefined ? { unit } : {}),
+                    ...(kind === "supply"
+                        ? {
+                              name: formText(body, "name"),
+                              ...(foodId ? { food_id: rowId(foodId) } : {}),
+                          }
+                        : foodId
+                          ? { food_id: rowId(foodId) }
+                          : barcode
+                            ? { barcode }
+                            : {
+                                  name: formText(body, "food_name"),
+                              }),
+                    ...(aliasName ? { remember_alias: aliasName } : {}),
+                },
+            }),
+        );
     } catch (err) {
-        if (isSimilarFoodsError(err)) {
-            const modalId = `grocery-add-food-${storeId}`;
+        const asked =
+            err instanceof ApiCallError && err.status === 409
+                ? (err.problem as {
+                      allergen_notices?: Notice[];
+                      food_name?: string;
+                  } | null)
+                : null;
+        if (asked?.allergen_notices?.length) {
+            const page = await renderGroceryListPage(c, {
+                allergenNotices: asked.allergen_notices,
+                openModalId: modalId,
+                allergenRetry: {
+                    storeId,
+                    fields: addRetryFields(body, storeId),
+                    foodName: asked.food_name ?? "",
+                },
+                storeFilter,
+            });
+            return c.html(page.html, page.status === 200 ? 400 : page.status);
+        }
+        const similar = similarFoodsErrorOf(err);
+        if (similar) {
             const didYouMean = buildDidYouMeanModal(
-                err,
+                similar,
                 addRetryFields(body, storeId),
                 modalId,
                 "/kitchen/groceries/lines",
             );
             if (didYouMean) {
-                const page = await renderGroceryListPage(userId, {
+                const page = await renderGroceryListPage(c, {
                     openModalId: modalId,
                     didYouMean,
-                    storeFilter: storeFilterFromReturnTo(groceryReturnTo(body)),
+                    storeFilter,
                 });
                 return c.html(page.html, 409);
             }
         }
-        const page = await groceryFormError(
-            userId,
-            err,
-            `grocery-add-food-${storeId}`,
-            { returnTo: groceryReturnTo(body) },
-        );
-        return c.html(page.html, page.status);
+        return groceryFormError(c, err, modalId, {
+            returnTo: groceryReturnTo(body),
+        });
     }
     // toast: none
     return c.redirect(groceryReturnTo(body), 303);
@@ -293,32 +226,24 @@ groceryRoutes.post(
     "/kitchen/groceries/lines/:id/check",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const checked = formText(body, "checked") !== "0";
         try {
-            const line = await checkGroceryLine(
-                liveGroceryStore(),
-                member.householdId,
-                c.req.param("id"),
-                checked,
-                checked
-                    ? {
-                          foods: liveFoodsStore(),
-                          today: await householdToday(member.householdId),
-                      }
-                    : undefined,
+            await unwrap(
+                webApi(c).PATCH("/api/v1/kitchen/grocery-lines/{line_id}", {
+                    params: { path: { line_id: rowId(c.req.param("id")) } },
+                    body: { checked },
+                }),
             );
-            if (!line) {
-                // toast: none (no-op)
+        } catch (err) {
+            // A line already gone: nothing to tick.
+            if (isApiStatus(err, 404)) {
+                // toast: none
                 return c.redirect(groceryReturnTo(body), 303);
             }
-        } catch (err) {
-            const page = await groceryFormError(userId, err, undefined, {
+            return groceryFormError(c, err, undefined, {
                 returnTo: groceryReturnTo(body),
             });
-            return c.html(page.html, page.status);
         }
         // toast: none
         return c.redirect(groceryReturnTo(body), 303);
@@ -329,18 +254,13 @@ groceryRoutes.post(
     "/kitchen/groceries/clear-checked",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         try {
-            await clearCheckedLines(liveGroceryStore(), member.householdId);
-        } catch (err) {
-            const page = await groceryFormError(
-                userId,
-                err,
-                "grocery-clear-checked",
+            await unwrap(
+                webApi(c).POST("/api/v1/kitchen/grocery-lines/clear-checked"),
             );
-            return c.html(page.html, page.status);
+        } catch (err) {
+            return groceryFormError(c, err, "grocery-clear-checked");
         }
         // toast: none
         return c.redirect(groceryReturnTo(body), 303);
@@ -348,72 +268,54 @@ groceryRoutes.post(
 );
 
 groceryRoutes.post("/kitchen/groceries/put-away", requireMember, async (c) => {
-    const userId = c.get("userId");
-    const member = siteMember(c);
     const body = await c.req.parseBody();
     const lineIds = formText(body, "line_ids")
         .split(",")
         .map((id) => id.trim())
         .filter(Boolean);
+    // Nothing picked: nothing to put away.
+    if (lineIds.length === 0) {
+        // toast: none
+        return c.redirect(groceryReturnTo(body), 303);
+    }
     const draft = putAwayDraftFromBody(body, lineIds);
     try {
-        const productFoodIds: Record<string, string> = {};
-        const perLine: Record<
-            string,
-            { locationId?: string; expiresOn?: string }
-        > = {};
-        const amountOverrides: Record<
-            string,
-            { amount: number; unit?: string | null }
-        > = {};
-        for (const lineId of lineIds) {
+        const lines = lineIds.flatMap((lineId) => {
             const row = draft[lineId];
-            if (!row) continue;
-            perLine[lineId] = {
-                locationId: row.locationId,
-                expiresOn: row.expiresOn || undefined,
-            };
-            if (row.productFoodId) {
-                productFoodIds[lineId] = row.productFoodId;
-            }
-            const amt = row.putAwayAmount
+            if (!row) return [];
+            const amount = row.putAwayAmount
                 ? formOptionalNumber(
                       { [`put_away_amount_${lineId}`]: row.putAwayAmount },
                       `put_away_amount_${lineId}`,
                   )
-                : null;
-            if (amt != null) {
-                amountOverrides[lineId] = { amount: amt };
-            }
-        }
-        await putAwayGroceryLines(
-            liveGroceryStore(),
-            liveFridgeStore(),
-            liveStockStore(),
-            liveFoodsStore(),
-            {
-                householdId: member.householdId,
-                lineIds,
-                actorUserId: userId,
-                restockedOn: await householdToday(member.householdId),
-                perLine,
-                productFoodIds:
-                    Object.keys(productFoodIds).length > 0
-                        ? productFoodIds
-                        : undefined,
-                amountOverrides:
-                    Object.keys(amountOverrides).length > 0
-                        ? amountOverrides
-                        : undefined,
-            },
+                : undefined;
+            return [
+                {
+                    line_id: rowId(lineId),
+                    ...(row.locationId
+                        ? { location_id: rowId(row.locationId) }
+                        : {}),
+                    ...(row.expiresOn ? { expires_on: row.expiresOn } : {}),
+                    ...(row.productFoodId
+                        ? { product_food_id: rowId(row.productFoodId) }
+                        : {}),
+                    ...(amount !== undefined
+                        ? { amount: jsonAmount(amount) }
+                        : {}),
+                },
+            ];
+        });
+        await unwrap(
+            webApi(c).POST("/api/v1/kitchen/grocery-lines/put-away", {
+                body: { line_ids: lineIds.map(rowId), lines },
+            }),
         );
     } catch (err) {
-        const page = await groceryFormError(userId, err, undefined, {
+        return groceryFormError(c, err, undefined, {
             openPutAway: true,
             putAwayDraft: draft,
             returnTo: groceryReturnTo(body),
         });
-        return c.html(page.html, page.status);
     }
     // toast: none
     return c.redirect(groceryReturnTo(body), 303);
@@ -423,106 +325,81 @@ groceryRoutes.post(
     "/kitchen/groceries/lines/:id/put-away",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
+        const lineId = c.req.param("id");
+        const product = formText(body, "product_food_id").trim();
+        const locationId = formText(body, "location_id");
+        const amount = formOptionalNumber(body, "put_away_amount");
         try {
-            const productRaw = formText(body, "product_food_id");
-            const productFoodIds =
-                productRaw.trim() === ""
-                    ? undefined
-                    : { [c.req.param("id")]: productRaw.trim() };
-            const lineId = c.req.param("id");
-            const putAwayAmount = formOptionalNumber(body, "put_away_amount");
-            await putAwayGroceryLines(
-                liveGroceryStore(),
-                liveFridgeStore(),
-                liveStockStore(),
-                liveFoodsStore(),
-                {
-                    householdId: member.householdId,
-                    lineIds: [lineId],
-                    locationId: formText(body, "location_id") || undefined,
-                    actorUserId: userId,
-                    restockedOn: await householdToday(member.householdId),
-                    productFoodIds,
-                    amountOverrides:
-                        putAwayAmount != null
-                            ? { [lineId]: { amount: putAwayAmount } }
-                            : undefined,
-                },
+            await unwrap(
+                webApi(c).POST(
+                    "/api/v1/kitchen/grocery-lines/{line_id}/put-away",
+                    {
+                        params: { path: { line_id: rowId(lineId) } },
+                        body: {
+                            ...(locationId
+                                ? { location_id: rowId(locationId) }
+                                : {}),
+                            ...(product
+                                ? { product_food_id: rowId(product) }
+                                : {}),
+                            ...(amount !== undefined
+                                ? { amount: jsonAmount(amount) }
+                                : {}),
+                        },
+                    },
+                ),
             );
         } catch (err) {
-            const page = await groceryFormError(userId, err);
-            return c.html(page.html, page.status);
+            return groceryFormError(c, err, undefined, {
+                notFound: "Unknown grocery line.",
+            });
         }
         // toast: none
         return c.redirect("/kitchen/groceries", 303);
     },
 );
 
-/** The caps `update_grocery_line` puts on a unit and a note. */
-const LINE_UNIT_MAX = 40;
-const LINE_NOTE_MAX = 500;
-
-/** What the line sheet posts: only the fields it sent are changed. */
-function lineEditFromBody(
-    body: Record<string, string | File | (string | File)[]>,
-): LineEdit {
-    const edit: LineEdit = {};
-    const amount = formOptionalNumber(body, "qty_amount");
-    if (amount !== undefined) edit.amount = amount;
-    const unit = formText(body, "qty_unit").trim();
-    if (unit.length > LINE_UNIT_MAX) {
-        throw new GroceryInputError(
-            `Use ${LINE_UNIT_MAX} characters or fewer for the unit.`,
-        );
-    }
-    if (unit) edit.unit = unit;
-    // A note that is posted blank is removed; one that is not posted stays.
-    if ("note" in body) {
-        const note = formText(body, "note");
-        if (note.length > LINE_NOTE_MAX) {
-            throw new GroceryInputError(
-                `Use ${LINE_NOTE_MAX} characters or fewer for the note.`,
-            );
-        }
-        edit.note = note;
-    }
-    const storeId = formText(body, "store_id").trim();
-    if (storeId) edit.storeId = storeId;
-    const section = formText(body, "section").trim();
-    if (section) edit.section = section;
-    return edit;
-}
-
 // The line sheet's Save and its Store and Section pull-downs: the app twin of
-// `update_grocery_line`, through the same plan and apply steps.
+// `update_grocery_line`. Only the fields the sheet posted change.
 groceryRoutes.post(
     "/kitchen/groceries/lines/:id/edit",
     requireMember,
     async (c) => {
-        const userId = c.get("userId");
-        const member = siteMember(c);
         const body = await c.req.parseBody();
         const lineId = c.req.param("id");
+        const amount = formOptionalNumber(body, "qty_amount");
+        const unit = formText(body, "qty_unit").trim();
+        const storeId = formText(body, "store_id").trim();
+        const section = formText(body, "section").trim();
         try {
-            const grocery = liveGroceryStore();
-            const plan = await planGroceryLineEdit(
-                { grocery, settings: liveSettingsStore() },
-                member.householdId,
-                lineId,
-                lineEditFromBody(body),
+            await unwrap(
+                webApi(c).PATCH("/api/v1/kitchen/grocery-lines/{line_id}", {
+                    params: { path: { line_id: rowId(lineId) } },
+                    body: {
+                        ...(amount !== undefined
+                            ? { amount: jsonAmount(amount) }
+                            : {}),
+                        ...(unit ? { unit } : {}),
+                        // A note posted blank is removed; one not posted stays.
+                        ...("note" in body
+                            ? { note: formText(body, "note") }
+                            : {}),
+                        ...(storeId ? { store_id: rowId(storeId) } : {}),
+                        ...(section ? { section } : {}),
+                    },
+                }),
             );
-            if (plan && lineEditChanges(plan)) {
-                await applyLineEdit(grocery, plan);
-            }
         } catch (err) {
-            const page = await groceryFormError(userId, err, undefined, {
+            // A line already gone: nothing to change.
+            if (isApiStatus(err, 404)) {
+                // toast: none
+                return c.redirect(groceryReturnTo(body), 303);
+            }
+            return groceryFormError(c, err, undefined, {
                 openLineId: lineId,
                 returnTo: groceryReturnTo(body),
             });
-            return c.html(page.html, page.status);
         }
         // toast: none
         return c.redirect(groceryReturnTo(body), 303);
@@ -534,13 +411,25 @@ groceryRoutes.post(
     "/kitchen/groceries/lines/:id/delete",
     requireMember,
     async (c) => {
-        const member = siteMember(c);
         const body = await c.req.parseBody();
-        await liveGroceryStore().deleteLine(
-            member.householdId,
-            c.req.param("id"),
-        );
-        // toast: none (a line that is already gone is the same answer)
+        // No line goes by an id that is not a uuid (c3cb1483 answered 500).
+        if (!isUuid(c.req.param("id"))) return c.text("Not Found", 404);
+        try {
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/kitchen/grocery-lines/{line_id}", {
+                    params: { path: { line_id: c.req.param("id") } },
+                }),
+            );
+        } catch (err) {
+            // A line that is already gone is the same answer; a refusal (409, a
+            // race lost to another write) shows in place.
+            if (!isApiStatus(err, 404)) {
+                return groceryFormError(c, err, undefined, {
+                    returnTo: groceryReturnTo(body),
+                });
+            }
+        }
+        // toast: none
         return c.redirect(groceryReturnTo(body), 303);
     },
 );

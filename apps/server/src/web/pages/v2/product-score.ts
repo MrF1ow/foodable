@@ -1,11 +1,7 @@
+import type { ApiSchemas } from "@foodable/contract";
 import type { Food } from "../../../domain/foods.js";
 import type { Notice } from "../../../domain/notices.js";
 import { productMemberReasonShort } from "../../../copy/product-member-reason.js";
-import { getGoalsForRange, getMealsByDate } from "../../../db/nutrition.js";
-import { getProfile } from "../../../db/profiles.js";
-import { productCheckRemainingForDay } from "../../../domain/product-check-today.js";
-import { todayDayTotals } from "../../../domain/today.js";
-import { todayInTz, validateTz } from "../../../domain/tz.js";
 import {
     DEFAULT_SCORE_PRESET,
     SCORE_PRESET_LABELS,
@@ -14,11 +10,6 @@ import {
     type ScoreChoicePreset,
     type ScoreWeights,
 } from "../../../domain/product-score.js";
-import { liveScoreSettingsStore } from "../../../db/score-settings.js";
-import {
-    scoreSettingsForViewer,
-    type ScoreSettingsStore,
-} from "../../../domain/score-settings.js";
 import type { ProductCheckMember } from "../../../domain/product-checks.js";
 import {
     breakdownValue,
@@ -36,9 +27,6 @@ import { listGroup } from "../../components/v2/list-group.js";
 import { scoreCard } from "../../components/v2/score-card.js";
 import { sectionHeader } from "../../components/v2/section-header.js";
 import { initialsOf } from "../../shell-v2.js";
-import { listHouseholdMembers } from "../../../db/household.js";
-import { liveRulesStore } from "../../../db/rules.js";
-import type { AllergenCode } from "../../../domain/rules.js";
 import {
     memberChecksForProduct,
     productCheckFromFood,
@@ -204,74 +192,42 @@ export function renderProductScoreSection(
     return `<section class="fd-product-score" aria-label="Product score">${scoreCard({ score: scored.score, note })}${why}${household}</section>`;
 }
 
-export async function loadProductScoreSection(
-    householdId: string,
-    food: Food,
-    viewerUserId: string,
-    scoreSettings: ScoreSettingsStore = liveScoreSettingsStore(),
+/** The api's score section of a product page (`ProductPageScore`) as the page draws it. */
+export function productScoreSectionOf(
+    out: ApiSchemas["ProductPageScore"],
     /** Picture versions by user id; given only when pictures are on. */
     avatarVersions?: ReadonlyMap<string, Date>,
-): Promise<ProductScoreSection | null> {
-    const viewerSettings = await scoreSettingsForViewer(
-        scoreSettings,
-        householdId,
-        viewerUserId,
-    );
-    if (scoredFoodProduct(food, viewerSettings.weights) == null) return null;
-    const viewerProfile = await getProfile(viewerUserId);
-    const rawTz = viewerProfile?.timezone;
-    const tz = rawTz && validateTz(rawTz) ? rawTz : "UTC";
-    const today = todayInTz(tz);
-    const [dayMeals, goalsRange] = await Promise.all([
-        getMealsByDate(viewerUserId, today, tz),
-        getGoalsForRange(viewerUserId, today, today),
-    ]);
-    const viewerRemaining = productCheckRemainingForDay(
-        goalsRange.forDate(today),
-        todayDayTotals(dayMeals, 0),
-        viewerProfile?.alcohol_tracking_enabled ?? false,
-    );
-    const memberRows = await listHouseholdMembers(householdId);
-    const rules = liveRulesStore();
-    // Each member's own switches decide what their card reports.
-    const members: ProductCheckMember[] = await Promise.all(
-        memberRows.map(async (member) => {
-            const [allergens, dislikes, switches] = await Promise.all([
-                rules.listAllergens(householdId, member.userId),
-                rules.listDislikes(householdId, member.userId),
-                scoreSettings.getMember(householdId, member.userId),
-            ]);
-            return {
-                warnTraces: switches?.warnTraces ?? true,
-                compareGoals: switches?.compareGoals ?? true,
-                id: member.userId,
-                name: member.displayName,
-                allergens: allergens.map(
-                    (row) => row.allergen,
-                ) as AllergenCode[],
-                dislikes: dislikes.map((row) => row.displayName),
-            };
-        }),
-    );
-    const product = productCheckFromFood(food);
-    const noticesByMember = memberChecksForProduct(
-        product,
-        members,
-        (member) =>
-            member.id === viewerUserId
-                ? { remaining: viewerRemaining }
-                : { remaining: {} },
-    );
-    const memberCards = buildProductMemberCards(
-        food,
-        members,
-        noticesByMember,
-        avatarVersions,
-    );
-    return buildProductScoreSection(food, memberCards, {
-        weights: viewerSettings.weights,
-        preset: viewerSettings.preset,
-    });
+): ProductScoreSection {
+    const score: ProductScore = {
+        score: out.score ?? null,
+        label: out.label,
+        breakdown: out.breakdown.map((row) => ({
+            part: row.part,
+            value: row.value ?? null,
+            weight: row.weight,
+            known: row.known,
+            source: row.source ?? null,
+        })),
+        partsUsed: out.parts_used,
+        partsTotal: out.parts_total,
+        missing: [...out.missing],
+    };
+    const memberCards = out.checks.map((check): ProductMemberCard => ({
+        id: check.user_id,
+        name: check.name,
+        initials: initialsOf(check.name),
+        verdict: check.verdict,
+        reason: check.short_reason,
+        ...(avatarVersions
+            ? {
+                  avatar: {
+                      userId: check.user_id,
+                      version: avatarVersions.get(check.user_id) ?? null,
+                  },
+              }
+            : {}),
+    }));
+    return { score, presetLabel: out.preset_label, memberCards };
 }
 
 /** Fixture helper: build member cards without a database. */

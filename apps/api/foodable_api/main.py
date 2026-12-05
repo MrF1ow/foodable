@@ -83,6 +83,8 @@ def create_app(
             if parity_run()
             else [*CORE_JOBS, *(job for domain in domains for job in domain.jobs)]
         )
+        if parity_run():
+            food_source.install_parity_source(settings.off_user_agent)
         scheduler = Scheduler(jobs, settings.database_url)
         app.state.scheduler = scheduler
         scheduler.start()

@@ -15,22 +15,43 @@ The flows take a ``FoodsStore`` (``repository.py``) bound to one transaction.
 import copy
 import re
 from calendar import monthrange
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Generator,
+    Iterable,
+    Mapping,
+    Sequence,
+)
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date
-from functools import cmp_to_key
-from typing import Any, Literal, cast
+from functools import cmp_to_key, lru_cache
+from typing import Any, Literal, NoReturn, cast
+
+from psycopg import errors as pg_errors
 
 from foodable_api.core import clock, food_source
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import Actor
 from foodable_api.core.collation import locale_compare, sort_key
-from foodable_api.core.db import Tx, run
+from foodable_api.core.db import (
+    DatabaseError,
+    Tx,
+    advisory_xact_lock,
+    lock_until_stable,
+    run,
+)
 from foodable_api.core.dismissals import DismissalKey, key_string, lookup_dismissal_key
 from foodable_api.core.errors import ApiError, Code
-from foodable_api.core.ids import new_id
+from foodable_api.core.ids import is_pg_uuid, new_id
 from foodable_api.core.js_date import parse as parse_date
-from foodable_api.core.js_number import math_round, number_to_string
+from foodable_api.core.js_number import (
+    math_round,
+    number_to_string,
+    string_to_number,
+    to_number,
+)
 from foodable_api.core.js_text import (
     JS_SPACE_RUN,
     JS_WS,
@@ -56,7 +77,7 @@ from foodable_api.core.quantity import (
     to_grams,
 )
 from foodable_api.domains.foods import repository as repo
-from foodable_api.domains.foods.repository import FoodsStore
+from foodable_api.domains.foods.repository import FoodLock, FoodsStore
 from foodable_api.domains.goals import service as goals_service
 from foodable_api.domains.household import repository as household_repo
 from foodable_api.domains.nutrition import service as nutrition
@@ -250,7 +271,9 @@ def normalize_brand(brand: str | None) -> str | None:
     return trimmed or None
 
 
+@lru_cache(maxsize=16384)
 def _prepare_for_tokens(text: str) -> str:
+    """Pure and called a few times per food on every duplicates read, so cached."""
     return normalize_food_name(text).replace("'", "").replace("&", " and ")
 
 
@@ -1111,6 +1134,42 @@ async def insert_food(store: FoodsStore, food: Food) -> Food:
     return food_from_row(await store.insert_food(food_to_row(food)))
 
 
+def is_name_taken(err: BaseException) -> bool:
+    """Whether a failed write lost ``foods_household_name_uniq`` (one live food per
+    kind, name and brand) to another write made at once, which has committed (or
+    this write would still be waiting on it)."""
+    cause = err.__cause__
+    return (
+        isinstance(err, DatabaseError)
+        and isinstance(cause, pg_errors.UniqueViolation)
+        and cause.diag.constraint_name == "foods_household_name_uniq"
+    )
+
+
+@contextmanager
+def name_race_refused(text: str | None = None) -> Generator[None]:
+    """A write that lost the name key to another one made at once is refused in
+    place: in ``text``, else in the words TS gave that failure (``pgError``'s
+    "Failed to add food: duplicate key …"), never as a server fault."""
+    try:
+        yield
+    except DatabaseError as err:
+        if is_name_taken(err):
+            raise FoodsInputError(text or str(err)) from err
+        raise
+
+
+async def file_barcode(
+    store: FoodsStore, household_id: str, barcode: str, food_id: str
+) -> None:
+    """Files a barcode under a food, holding the food (key share, step 0 of the
+    lock order) so a merge of it waits or is waited for; a food merged away
+    meanwhile is refused as unknown, as filing it afterwards is."""
+    if not (await store.lock_foods(household_id, {food_id: "key share"})).get(food_id):
+        raise FoodsInputError("Unknown food.")
+    await store.set_barcode(household_id, barcode, food_id)
+
+
 # ---------------------------------------------------------------------------
 # Input rules
 
@@ -1191,6 +1250,23 @@ async def parse_usual_purchase(
                     raise FoodsInputError("The usual amount must be greater than zero.")
                 out.usual_amount = UsualAmount(amount, unit_text)
     return out
+
+
+async def hold_usual_store(store: FoodsStore, household_id: str, raw: Any) -> None:
+    """The usual store's key-share lock, taken just before the write that names it
+    (step 2 of the lock order, after the foods): a store deleted since
+    ``parse_usual_purchase`` checked it is refused as "Unknown store.", never the
+    foreign key's error. Blank or absent names no store."""
+    if raw is _ABSENT or raw is None:
+        return
+    store_id = js_trim(str(raw))
+    if not store_id:
+        return
+    # Kitchen owns the stores; imported here, as kitchen imports foods.
+    from foodable_api.domains.kitchen import service as kitchen
+
+    if not await kitchen.hold_store(store.tx, household_id, store_id):
+        raise FoodsInputError("Unknown store.")
 
 
 @dataclass(slots=True)
@@ -1462,7 +1538,19 @@ async def find_or_create_manual_food(
         entries = await similar_foods_for_names(store, household_id, kind, [trimmed])
         if entries:
             raise SimilarFoodsError(entries)
-    return await insert_food(store, new_food(household_id, kind, trimmed))
+    try:
+        # A savepoint: losing the name to another write made at once leaves the
+        # transaction usable, and the food that write made is this one's answer, as
+        # it is for a submit made a moment later.
+        async with store.tx.connection.transaction():
+            return await insert_food(store, new_food(household_id, kind, trimmed))
+    except DatabaseError as err:
+        if not is_name_taken(err):
+            raise
+        raced = await find_manual_food(store, household_id, kind, trimmed)
+        if raced is None:
+            raise
+        return raced
 
 
 # ---- recipe import's name lookup (``ingredientLookupVariants``)
@@ -1722,6 +1810,51 @@ def _assert_same_kind(a: Food, b: Food, a_id: str, b_id: str) -> None:
         raise FoodsInputError("A product must be the same kind as its food.")
 
 
+async def lock_foods_until_stable(
+    store: FoodsStore,
+    household_id: str,
+    plan: Callable[[], Awaitable[Mapping[str, FoodLock]]],
+) -> dict[str, FoodLock]:
+    """Step 0 for a write that reads which foods to lock before it locks them
+    (``plan``, read without a lock): they are locked by id, ``plan`` is read again,
+    and a food that joined meanwhile is taken with all of them again in id order,
+    never late (``lock_until_stable``)."""
+
+    async def planned() -> dict[str, FoodLock]:
+        return dict(await plan())
+
+    async def lock(modes: dict[str, FoodLock]) -> None:
+        await store.lock_foods(household_id, modes)
+
+    return await lock_until_stable(store.tx, planned, lock, repo.widen_locks)
+
+
+async def filing_locks(
+    store: FoodsStore,
+    household_id: str,
+    product_id: str,
+    food_id: str | None,
+    food_lock: FoodLock = "key share",
+) -> dict[str, FoodLock]:
+    """Step 0 of the lock order for filing a product under a plain food (or taking
+    it out with ``food_id=None``): the product, rewritten; the plain food it leaves,
+    whose usual link is cleared; and the food it goes under, ``food_lock`` (key
+    share to file under it, ``no key update`` when the write then makes it the
+    usual, so the lock is never raised later). The product's plain food is read
+    without a lock, to know what to lock."""
+    locks: dict[str, FoodLock] = {product_id: "no key update"}
+    before = (
+        await get_food(store, household_id, product_id)
+        if is_pg_uuid(product_id)
+        else None
+    )
+    if before is not None and before.generic_food_id not in (None, food_id):
+        locks[before.generic_food_id] = "no key update"
+    if food_id is not None:
+        locks.setdefault(food_id, food_lock)
+    return locks
+
+
 async def link_product(
     store: FoodsStore,
     household_id: str,
@@ -1729,14 +1862,23 @@ async def link_product(
     food_id: str | None,
     notify: Notify | None = None,
 ) -> Food:
-    """Files a product under a plain food, or takes it out with ``food_id=None``."""
+    """Files a product under a plain food, or takes it out with ``food_id=None``.
+    The product is locked to be rewritten and the food it goes under key-share
+    (step 0 of the lock order), so a merge of either waits or is waited for, and a
+    food merged away meanwhile is refused as unknown. The plain food the product
+    leaves is locked with them, as its usual link is cleared (only that column)."""
+    await lock_foods_until_stable(
+        store,
+        household_id,
+        lambda: filing_locks(store, household_id, product_id, food_id),
+    )
     product = await require_live_food(store, household_id, product_id)
     if food_id is None:
         if not product.generic_food_id:
             return product
-        plain = await get_food(store, household_id, product.generic_food_id)
-        if plain is not None and plain.usual_product_id == product_id:
-            await save_food(store, replace(plain, usual_product_id=None))
+        await store.clear_usual_product(
+            household_id, product.generic_food_id, product_id, iso_now()
+        )
         return await save_food(store, replace(product, generic_food_id=None))
     if product_id == food_id:
         raise FoodsInputError("Pick two different foods.")
@@ -1762,9 +1904,11 @@ async def link_product(
     if product.generic_food_id == food_id:
         return product if filed is product else await save_food(store, filed)
     if product.generic_food_id and product.generic_food_id != food_id:
-        old = await get_food(store, household_id, product.generic_food_id)
-        if old is not None and old.usual_product_id == product_id:
-            await save_food(store, replace(old, usual_product_id=None))
+        # Only the old plain food's usual link, so an edit of it made meanwhile is
+        # kept (the Saved edit locks it at step 0, as a food linked to the product).
+        await store.clear_usual_product(
+            household_id, product.generic_food_id, product_id, iso_now()
+        )
     was_usual = is_usual_in(food, listed)
     saved = await save_food(store, replace(filed, generic_food_id=food_id))
     if not was_usual:
@@ -1775,7 +1919,9 @@ async def link_product(
 async def set_usual_purchase(
     store: FoodsStore, household_id: str, food_id: str, patch: UsualPurchase
 ) -> Food:
+    await store.lock_foods(household_id, {food_id: "no key update"})
     parsed = await parse_usual_purchase(store, household_id, patch)
+    await hold_usual_store(store, household_id, parsed.usual_store_id)
     current = await find_food_by_id(store, household_id, food_id)
     if parsed.usual_store_id is not _ABSENT:
         current.usual_store_id = parsed.usual_store_id
@@ -1789,12 +1935,87 @@ async def set_restock_when_low(
 ) -> Food:
     """``setUsualSchedule``'s add-when-low switch: it lives on the plain food, so a
     product is refused; an unchanged value writes nothing."""
+    await store.lock_foods(household_id, {food_id: "no key update"})
     food = await require_live_food(store, household_id, food_id)
     if food.generic_food_id:
         raise FoodsInputError("That food is a product of another food.")
     if food.restock_when_low == when_low:
         return food
     return await save_food(store, replace(food, restock_when_low=when_low))
+
+
+def _blank(raw: str | None) -> bool:
+    return raw is None or js_trim(raw) == ""
+
+
+def _restock_schedule_of(raw: str | None) -> str | None:
+    if _blank(raw):
+        return None
+    value = js_trim(cast(str, raw))
+    if value in RESTOCK_SCHEDULES:
+        return value
+    raise FoodsInputError("Pick weekly, every N weeks, monthly, or no schedule.")
+
+
+def _restock_every_weeks_of(raw: str | None) -> int | None:
+    if _blank(raw):
+        return None
+    n = string_to_number(js_trim(cast(str, raw)))
+    whole = n == n and abs(n) != float("inf") and n == int(n)
+    if not whole or not 1 <= n <= RESTOCK_MAX_EVERY_WEEKS:
+        raise FoodsInputError(
+            f"Enter a whole number of weeks from 1 to {RESTOCK_MAX_EVERY_WEEKS}."
+        )
+    return int(n)
+
+
+def _restock_low_level_of(raw: str | None) -> float | None:
+    if _blank(raw):
+        return None
+    n = string_to_number(js_trim(cast(str, raw)))
+    if n != n or abs(n) == float("inf") or n < 0:
+        raise FoodsInputError("The low level must be zero or more.")
+    return n
+
+
+async def set_restock_schedule(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    *,
+    schedule: str | None,
+    every_weeks: str | None,
+    paused: bool,
+    low_level: str | None,
+) -> Food:
+    """``setUsualSchedule`` with the Restock sheet's whole form (the schedule, its
+    weeks, paused and the low level; "Add when it runs low" is the edit sheet's).
+    It lives on the plain food, so a product is refused; an unchanged schedule
+    writes nothing. The food is locked before it is read (step 0 of the lock
+    order), so the whole row written back is the one read."""
+    await store.lock_foods(household_id, {food_id: "no key update"})
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    parsed = _restock_schedule_of(schedule)
+    weeks = _restock_every_weeks_of(every_weeks)
+    if parsed == "every_n_weeks":
+        if weeks is None:
+            raise FoodsInputError("Enter how many weeks between restocks.")
+    elif weeks is not None:
+        raise FoodsInputError("Only an every N weeks schedule takes a number of weeks.")
+    nxt = replace(
+        food,
+        restock_schedule=parsed,
+        restock_every_weeks=weeks,
+        restock_paused=paused,
+        restock_low_level=_restock_low_level_of(low_level),
+    )
+    keys = ("restock_schedule", "restock_every_weeks", "restock_paused",
+            "restock_low_level")  # fmt: skip
+    if all(getattr(food, k) == getattr(nxt, k) for k in keys):
+        return food
+    return await save_food(store, nxt)
 
 
 async def set_usual_product(
@@ -1806,9 +2027,17 @@ async def set_usual_product(
     notify: Notify | None = None,
 ) -> Food:
     """Makes a product the food's usual, or clears it with ``None``; ``purchase``
-    goes on the product (on the food when clearing)."""
+    goes on the product (on the food when clearing). Both are locked first, to be
+    rewritten (step 0 of the lock order)."""
+    await store.lock_foods(
+        household_id,
+        dict.fromkeys(
+            [food_id, *([product_id] if product_id else [])], "no key update"
+        ),
+    )
     if purchase is not None:
         await parse_usual_purchase(store, household_id, purchase)
+        await hold_usual_store(store, household_id, purchase.usual_store_id)
     food = await require_live_food(store, household_id, food_id)
     if food.generic_food_id:
         raise FoodsInputError("That food is a product of another food.")
@@ -1860,8 +2089,14 @@ async def create_product(
     name: str,
     fields: Mapping[str, Any],
     notify: Notify | None = None,
+    *,
+    make_usual: bool = False,
 ) -> Food:
-    """A new product under a plain food, with hand-entered nutrition."""
+    """A new product under a plain food, with hand-entered nutrition; with
+    ``make_usual`` it becomes the food's usual (which tells the household). The
+    plain food is locked first (step 0 of the lock order): a merge of it waits or is
+    waited for, and two products typed under it at once are made one at a time."""
+    await store.lock_foods(household_id, {food_id: "no key update"})
     plain = await require_live_food(store, household_id, food_id)
     if plain.generic_food_id:
         raise FoodsInputError("That food is a product of another food.")
@@ -1871,35 +2106,79 @@ async def create_product(
     nutrients = {k: parse_optional_nutrient(fields.get(k)) for k in _PATCH_NUTRIENTS}
     has_nutrient = any(v is not None for v in nutrients.values())
     allergens = _allergen_codes(fields.get("allergens") or [])
+    # Only a product that is not made the usual needs this: ``set_usual_product``
+    # tells it, and says it once.
     was_usual = (
-        await is_usual_food(store, household_id, plain) if notify is not None else True
+        await is_usual_food(store, household_id, plain)
+        if notify is not None and not make_usual
+        else True
     )
     default_unit = fields.get("default_unit")
     source = fields.get("nutrition_source")
-    created = await insert_food(
-        store,
-        new_food(
-            household_id,
-            plain.kind,
-            trimmed,
-            brand=fields.get("brand"),
-            default_unit=default_unit
-            if default_unit is not None
-            else plain.default_unit,
-            grams_per_each=parse_positive_factor(fields.get("grams_per_each")),
-            grams_per_ml=parse_positive_factor(fields.get("grams_per_ml")),
-            **nutrients,
-            saturated_fat_g=None,
-            nutrition_source=source
-            if source is not None
-            else ("manual" if has_nutrient else None),
-            allergens=allergens,
-            generic_food_id=food_id,
-        ),
-    )
-    if not was_usual:
+    with name_race_refused():
+        created = await insert_food(
+            store,
+            new_food(
+                household_id,
+                plain.kind,
+                trimmed,
+                brand=fields.get("brand"),
+                default_unit=default_unit
+                if default_unit is not None
+                else plain.default_unit,
+                grams_per_each=parse_positive_factor(fields.get("grams_per_each")),
+                grams_per_ml=parse_positive_factor(fields.get("grams_per_ml")),
+                **nutrients,
+                saturated_fat_g=None,
+                nutrition_source=source
+                if source is not None
+                else ("manual" if has_nutrient else None),
+                allergens=allergens,
+                generic_food_id=food_id,
+            ),
+        )
+    if make_usual:
+        await set_usual_product(store, household_id, food_id, created.id, None, notify)
+    elif not was_usual:
         await announce_new_usual(notify, plain, created.name)
     return created
+
+
+async def add_product(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    product_id: str,
+    notify: Notify | None = None,
+) -> tuple[Food, bool]:
+    """``addProduct``: files the product under the plain food; the first one
+    becomes its usual. Returns the product and whether it was made the usual. The
+    plain food is locked to be rewritten from the start, as it may become the
+    usual's food."""
+    await lock_foods_until_stable(
+        store,
+        household_id,
+        lambda: filing_locks(store, household_id, product_id, food_id, "no key update"),
+    )
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    product = await link_product(store, household_id, product_id, food_id)
+    refreshed = await require_live_food(store, household_id, food_id)
+    if refreshed.usual_product_id:
+        return product, False
+    await set_usual_product(store, household_id, food_id, product_id, None, notify)
+    return product, True
+
+
+async def remove_product(
+    store: FoodsStore, household_id: str, food_id: str, product_id: str
+) -> Food:
+    """``removeProduct``: off the plain food's list; it stays as its own food."""
+    product = await require_live_food(store, household_id, product_id)
+    if product.generic_food_id != food_id:
+        raise FoodsInputError("That product is not on this food's list.")
+    return await link_product(store, household_id, product_id, None)
 
 
 # ---------------------------------------------------------------------------
@@ -1928,7 +2207,7 @@ async def build_food_update(
     )
     allergens = (
         _allergen_codes(patch.allergens)
-        if patch.given("allergens") and patch.allergens
+        if patch.given("allergens") and patch.allergens is not None
         else current.allergens
     )
     archived = patch.archived if patch.given("archived") else _ABSENT
@@ -2007,23 +2286,59 @@ async def build_food_update(
     return nxt
 
 
+async def archive_locks(
+    store: FoodsStore, household_id: str, food_ids: Iterable[str]
+) -> dict[str, FoodLock]:
+    """Step 0 of the lock order for archiving these foods: each of them ``for
+    update`` (a write filing a row under one waits, then finds it archived, as after
+    a merge) and every food linked to them (their plain food, products and usual
+    product) ``no key update``, since archiving rewrites those links. The links are
+    read without a lock, to know what to lock; the caller reads again once it holds
+    them all."""
+    ids = list(dict.fromkeys(food_ids))
+    modes: dict[str, FoodLock] = {}
+    for food_id in ids:
+        for linked in await store.linked_food_ids(household_id, food_id):
+            modes[linked] = "no key update"
+    for food_id in ids:
+        modes[food_id] = "update"
+    return modes
+
+
 async def update_food(
     store: FoodsStore, household_id: str, food_id: str, patch: FoodPatch
 ) -> Food:
-    current = await find_food_by_id(store, household_id, food_id)
     archiving = patch.given("archived") and patch.archived is True
+
+    # Held already when the caller took them at step 0 (the PATCH route, a bulk
+    # delete); otherwise taken here before the read the edit is built from, and a
+    # food linked since is taken with them again in order (an archived food is held
+    # ``for update``, so none can be linked to it after that).
+    async def plan() -> dict[str, FoodLock]:
+        if archiving:
+            return await archive_locks(store, household_id, [food_id])
+        return {food_id: "no key update"}
+
+    await lock_foods_until_stable(store, household_id, plan)
+    current = await find_food_by_id(store, household_id, food_id)
     archiving = archiving and current.archived_at is None
     nxt = await build_food_update(store, household_id, food_id, patch)
+    if patch.given("usual_store_id"):
+        await hold_usual_store(store, household_id, nxt.usual_store_id)
     if archiving:
+        # Only the link is written, and only while it still names this food, so an
+        # edit, re-filing or merge of the linked food made meanwhile is kept.
+        stamp = iso_now()
         if current.generic_food_id:
-            plain = await get_food(store, household_id, current.generic_food_id)
-            if plain is not None and plain.usual_product_id == current.id:
-                await save_food(store, replace(plain, usual_product_id=None))
+            await store.clear_usual_product(
+                household_id, current.generic_food_id, current.id, stamp
+            )
         else:
-            for product in await list_foods(store, household_id):
-                if product.generic_food_id == current.id:
-                    await save_food(store, replace(product, generic_food_id=None))
-    saved = await write_food(store, nxt)
+            await store.unfile_products(household_id, current.id, stamp)
+    # A rename (or unarchive) racing another write to the same name loses the name
+    # key once that write commits: refused in the words the check above gives.
+    with name_race_refused("That food already exists."):
+        saved = await write_food(store, nxt)
     if saved is None:
         raise FoodsInputError("Unknown food.")
     if patch.given("aliases") and patch.aliases is not None:
@@ -2062,12 +2377,41 @@ def assert_mergeable(keep: Food, drop: Food, listed: Sequence[Food]) -> None:
         raise FoodsInputError("Merging those would nest products two deep.")
 
 
+async def lock_merge(
+    store: FoodsStore, household_id: str, keep_id: str, drop_id: str
+) -> None:
+    """Step 0 of the lock order for a merge, before any read the merge plans from:
+    the kept and the dropped food ``for update``; every food the merge rewrites a
+    link of (the dropped food's products, a food whose usual product it is) ``no
+    key update``; and the foods the two name (plain food, usual product) ``key
+    share``, as the kept row is written with them. All by id. Two merges sharing a
+    food, crossed or not, then run one after the other, and so does an edit of any
+    of those foods. A text that is not a uuid names no food: "Unknown food.", as a
+    food that is gone."""
+    if not is_pg_uuid(keep_id) or not is_pg_uuid(drop_id):
+        raise FoodsInputError("Unknown food.")
+
+    async def plan() -> dict[str, FoodLock]:
+        modes = await store.merge_lock_plan(household_id, keep_id, drop_id)
+        modes[keep_id] = modes[drop_id] = "update"
+        return modes
+
+    # Once the dropped food is held ``for update`` nothing can come to name it (the
+    # foreign key key-shares it), and what named it meanwhile has committed; the
+    # kept and dropped rows' own links cannot change either. So the plan read again
+    # under the locks is the whole set, and one that grew is taken again in order.
+    await lock_foods_until_stable(store, household_id, plan)
+
+
 async def merge_foods(
     store: FoodsStore, household_id: str, keep_id: str, drop_id: str
 ) -> Food:
     """Moves the dropped food's barcodes, aliases (its name too), references and
     products onto the kept one, fills the kept one's unknowns, and archives the
-    dropped one. Deletes nothing."""
+    dropped one. Deletes nothing. Both foods are locked first (``lock_merge``), so
+    a second merge of either waits and then finds its food merged away, and a write
+    filing a row under the dropped food waits and then finds it archived."""
+    await lock_merge(store, household_id, keep_id, drop_id)
     keep = await find_food_by_id(store, household_id, keep_id)
     drop = await get_food(store, household_id, drop_id)
     if drop is None:
@@ -2097,15 +2441,11 @@ async def merge_foods(
             await store.set_alias(household_id, alias, keep_id)
     await store.repoint_food_refs(household_id, drop_id, keep_id)
     await write_food(store, keep_next)
-    for product in (r for r in listed if r.generic_food_id == drop_id):
-        await write_food(
-            store, replace(product, generic_food_id=keep_id, updated_at=iso_now())
-        )
-    for row in listed:
-        if row.usual_product_id == drop_id:
-            await write_food(
-                store, replace(row, usual_product_id=keep_id, updated_at=iso_now())
-            )
+    # Only the link of each food naming the dropped one, so an edit of it made
+    # meanwhile is kept.
+    stamp = iso_now()
+    await store.refile_products(household_id, drop_id, keep_id, stamp)
+    await store.repoint_usual_products(household_id, drop_id, keep_id, stamp)
     await write_food(
         store,
         replace(
@@ -2169,9 +2509,9 @@ async def search_food_catalog(
     household = match_foods_by_words(query, listed, aliases)
     names = {row.id: row.name for row in listed}
     by_id = {row.id: row for row in listed}
-    barcodes_by_food: dict[str, list[str]] = {}
-    for food in household:
-        barcodes_by_food[food.id] = await store.list_barcodes(household_id, food.id)
+    barcodes_by_food = await store.list_barcodes_for_foods(
+        household_id, [food.id for food in household]
+    )
     held: set[str] = set()
     hits: list[dict[str, Any]] = []
     for food in household:
@@ -2537,7 +2877,7 @@ async def find_or_create_food_by_barcode_from_hit(
     by_off_row = await store.get_by_off_source_id(household_id, normalized)
     if by_off_row is not None:
         by_off = food_from_row(by_off_row)
-        await store.set_barcode(household_id, normalized, by_off.id)
+        await file_barcode(store, household_id, normalized, by_off.id)
         return await apply_hit_quality(store, by_off, hit), False
     name = str(hit.get("name") or "")
     brand = hit.get("brand")
@@ -2550,7 +2890,7 @@ async def find_or_create_food_by_barcode_from_hit(
         )
     )
     if by_name is not None:
-        await store.set_barcode(household_id, normalized, by_name.id)
+        await file_barcode(store, household_id, normalized, by_name.id)
         return await apply_hit_quality(store, by_name, hit), False
     allergens = hit.get("allergens")
     created = await insert_food(
@@ -2680,11 +3020,11 @@ async def mark_usual_restocked(
     food = await get_food(store, household_id, food_id)
     if food is None or food.archived_at:
         return None
-    plain = (
-        await get_food(store, household_id, food.generic_food_id)
-        if food.generic_food_id
-        else food
-    )
+    plain_id = food.generic_food_id or food.id
+    # The plain food, locked before it is read again (step 0 of the lock order):
+    # the whole row written back is never one a merge or an edit changed meanwhile.
+    await store.lock_foods(household_id, {plain_id: "no key update"})
+    plain = await get_food(store, household_id, plain_id)
     if plain is None or plain.archived_at:
         return None
     if plain.last_restocked_on is not None and plain.last_restocked_on >= day:
@@ -2945,11 +3285,12 @@ def possible_duplicates(
     ref_counts: Mapping[str, int] | None = None,
 ) -> list[PossibleDuplicate]:
     job_merged = _job_merged_pair_keys(foods, ref_counts or {}, aliases)
-    tokens = {
-        row.id: set(food_name_tokens(row.name))
+    ordered_tokens = {
+        row.id: dict.fromkeys(food_name_tokens(row.name))
         for row in foods
         if row.archived_at is None
     }
+    tokens = {food_id: set(words) for food_id, words in ordered_tokens.items()}
     candidates = [
         row
         for row in foods
@@ -2970,7 +3311,7 @@ def possible_duplicates(
         rarest: str | None = None
         rarest_size = float("inf")
         # A Set iterates in insertion order: the name's token order.
-        for token in dict.fromkeys(food_name_tokens(b.name)):
+        for token in ordered_tokens[b.id]:
             size = len(buckets.get((b.household_id, b.kind, token), []))
             if size < rarest_size:
                 rarest_size, rarest = size, token
@@ -3540,7 +3881,18 @@ async def remove_usual(
 ) -> Food:
     """Every product comes off the food's list (which clears the usual product),
     the added-by-hand stamp goes, and the schedule resets. Safe to repeat.
-    ``expected_products`` refuses the call when the products listed now differ."""
+    ``expected_products`` refuses the call when the products listed now differ.
+    The food and every food linked to it are locked first (step 0 of the lock
+    order), as its products' and usual links are rewritten."""
+
+    async def plan() -> dict[str, FoodLock]:
+        locks: dict[str, FoodLock] = dict.fromkeys(
+            await store.linked_food_ids(household_id, food_id), "no key update"
+        )
+        locks[food_id] = "no key update"
+        return locks
+
+    await lock_foods_until_stable(store, household_id, plan)
     food = await require_live_food(store, household_id, food_id)
     listed = await list_foods(store, household_id)
     products = live_product_ids(listed, food.id)
@@ -4396,3 +4748,796 @@ async def rate_product(
             check=product_check_from_hit(hit, f"off:{normalized}"),
         )
     )
+
+
+# Kitchen > Usuals > Add a usual (``domain/usual-add.ts``): a scanned barcode
+# resolved to a product, a product made a usual under the plain food it is, and a
+# usual typed by hand with its four macros.
+#
+# Each write runs inside the caller's transaction, so a refusal leaves nothing
+# behind (TS archived the food it had made; here it is never committed).
+
+
+# ``add_usual_from_product`` takes a ``new_food`` flag.
+_new_food_row = new_food
+
+
+class UsualInputError(FoodsInputError):
+    """A refusal the Add a usual sheet shows under one input (``field``: ``name``,
+    ``calories``, ``protein_g``, ``carbs_g``, ``fat_g``, ``basis``,
+    ``serving_amount``, ``serving_unit``, ``barcode``, ``food``), or under the whole
+    entry (``None``)."""
+
+    def __init__(self, message: str, field: str | None = None) -> None:
+        super().__init__(message)
+        self.ext = {"field": field}
+        self.field = field
+
+
+def _under_food_field(err: Exception) -> Exception:
+    """A refusal from the shared food rules, shown under the food input."""
+    if isinstance(err, FoodsInputError) and not isinstance(err, UsualInputError):
+        return UsualInputError(str(err.detail), "food")
+    return err
+
+
+def _reraise_under_food(err: FoodsInputError) -> NoReturn:
+    mapped = _under_food_field(err)
+    if mapped is err:
+        raise err
+    raise mapped from err
+
+
+def collapse_spaces(text: str) -> str:
+    return js_trim(JS_SPACE_RUN.sub(" ", text))
+
+
+def is_plain_food_row(food: Food) -> bool:
+    """Not filed under another food, not branded, not scanned from Open Food Facts:
+    only such a row can be a usual as it is."""
+    return not food.generic_food_id and food.brand is None and not food.off_source_id
+
+
+async def _found_food(store: FoodsStore, household_id: str, food_id: str) -> Food:
+    return await find_food_by_id(store, household_id, food_id)
+
+
+async def find_plain_food_by_name(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    catalog: list[Food] | None = None,
+) -> Food | None:
+    """The live plain food that goes by this name (or alias), or ``None``."""
+    by_name = await find_food_by_name_and_brand(
+        store, household_id, kind, name, None, catalog
+    )
+    if by_name is not None and not by_name.archived_at:
+        return by_name
+    alias_id = await store.get_alias_food_id(household_id, normalize_food_name(name))
+    if not alias_id:
+        return None
+    aliased = await get_food(store, household_id, alias_id)
+    if aliased is None or aliased.archived_at or aliased.kind != kind:
+        return None
+    return aliased
+
+
+# ---- a scanned barcode
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open
+    Food Facts was unreachable, ``paused`` when lookups are off); or ``found``, the
+    product row the household now has for it."""
+
+    kind: Literal["invalid", "miss", "found"]
+    code: str
+    product_id: str | None = None
+    lookup_failed: bool = False
+    paused: bool = False
+
+
+async def resolve_scan(store: FoodsStore, household_id: str, raw: str) -> Scan:
+    """A product the household already has (checked first), else Open Food Facts,
+    whose hit becomes a product row of its own (never folded into a food that only
+    goes by its name)."""
+    code = food_source.normalize_barcode(raw)
+    if not code:
+        return Scan("invalid", raw)
+    known_id = await store.get_barcode_food_id(household_id, code)
+    known = await get_food(store, household_id, known_id) if known_id else None
+    if known is not None and not known.archived_at:
+        return Scan("found", code, product_id=known.id)
+    notice = food_source.Notice()
+    try:
+        hit = await food_source.lookup_barcode(code, household_id, notice)
+    except Exception:
+        return Scan("miss", code, lookup_failed=True)
+    if hit is None:
+        return Scan("miss", code, paused=notice.message is not None)
+    food, _created = await find_or_create_food_by_barcode_from_hit(
+        store, household_id, code, hit, name_match=False
+    )
+    return Scan("found", code, product_id=food.id)
+
+
+# ---- a product made a usual
+
+
+async def add_usual_from_product(
+    store: FoodsStore,
+    household_id: str,
+    *,
+    product_id: str,
+    food_id: str | None,
+    new_food_name: str | None,
+    new_food: bool,
+    purchase: UsualPurchase | None,
+    created_by: str | None,
+    notify: Notify | None,
+) -> Food:
+    """``addUsualFromProduct``: the product is filed under the plain food it is and
+    becomes its usual product; a plain product with no food named is the usual as
+    it is (stamped). Returns the plain food."""
+    product = await _found_food(store, household_id, product_id)
+    if purchase is not None:
+        await parse_usual_purchase(store, household_id, purchase)
+    wanted = js_trim(food_id or "") or None
+    new_name = collapse_spaces(new_food_name or "") or None
+    try:
+        if wanted:
+            target = await _found_food(store, household_id, wanted)
+        elif new_food and not new_name:
+            raise UsualInputError("Name the new food.", "food")
+        elif new_name:
+            existing = await find_plain_food_by_name(
+                store, household_id, product.kind, new_name
+            )
+            target = existing or await insert_food(
+                store,
+                _new_food_row(
+                    household_id, product.kind, new_name, created_by=created_by
+                ),
+            )
+        elif product.generic_food_id:
+            target = await _found_food(store, household_id, product.generic_food_id)
+        elif is_plain_food_row(product):
+            target = product
+        else:
+            raise UsualInputError(
+                "Pick the food this product is, or type a name for it.", "food"
+            )
+    except FoodsInputError as err:
+        _reraise_under_food(err)
+    is_self = target.id == product.id
+    if is_self:
+        # The food this stamps (and gives its usual store), before it is read again.
+        await store.lock_foods(household_id, {target.id: "no key update"})
+    try:
+        if is_self:
+            if target.generic_food_id:
+                raise FoodsInputError("That food is a product of another food.")
+            # A scanned branded product is never a usual by itself.
+            if target.off_source_id and target.brand is not None:
+                raise UsualInputError(
+                    "Pick the food this product is, or type a name for it.", "food"
+                )
+            if purchase is not None:
+                await set_usual_purchase(store, household_id, target.id, purchase)
+        else:
+            # Every food this rewrites, at step 0, before filing (which would take
+            # the target key share only) and making it the usual.
+            await lock_foods_until_stable(
+                store,
+                household_id,
+                lambda: filing_locks(
+                    store, household_id, product.id, target.id, "no key update"
+                ),
+            )
+            await link_product(store, household_id, product.id, target.id)
+            await set_usual_product(
+                store, household_id, target.id, product.id, purchase, notify
+            )
+    except FoodsInputError as err:
+        _reraise_under_food(err)
+    refreshed = await _found_food(store, household_id, target.id)
+    # A product made the usual told the household (``set_usual_product``); only
+    # the added-by-hand stamp is left to tell: one Add a usual never sends two.
+    if not is_self:
+        return refreshed
+    try:
+        is_new = notify is not None and not await is_usual_food(
+            store, household_id, refreshed
+        )
+    except Exception:
+        is_new = False
+    saved = await write_food(
+        store,
+        replace(
+            refreshed,
+            usual_added_at=iso_now(),
+            updated_at=iso_now(),
+        ),
+    )
+    if saved is None:
+        raise FoodsInputError("Unknown food.")
+    if is_new:
+        await announce_new_usual(notify, saved, None)
+    return saved
+
+
+# ---- a usual typed by hand
+
+type Basis = Literal["per_100g", "per_100ml", "per_serving"]
+
+_MACROS: tuple[tuple[str, str, str], ...] = (
+    ("calories", "calories", "calories"),
+    ("protein_g", "protein_g", "protein"),
+    ("carbs_g", "carbs_g", "carbs"),
+    ("fat_g", "fat_g", "fat"),
+)
+
+
+def _macro_blank(raw: str | float | None) -> bool:
+    return raw is None or (isinstance(raw, str) and js_trim(raw) == "")
+
+
+def _macro_number(raw: str | float) -> float:
+    return to_number(js_trim(raw)) if isinstance(raw, str) else float(raw)
+
+
+def _finite(n: float) -> bool:
+    return n == n and abs(n) != float("inf")
+
+
+def parse_macro(raw: str | float | None, field: str, label: str) -> float:
+    if raw is None or _macro_blank(raw):
+        raise UsualInputError(f"Enter the {label}.", field)
+    n = _macro_number(raw)
+    if not _finite(n) or n < 0:
+        raise UsualInputError(f"The {label} must be a number, zero or more.", field)
+    return n
+
+
+def parse_serving(
+    amount: str | float | None, unit: str | None, required: bool
+) -> ServingLine | None:
+    unit_raw = js_trim(unit or "").lower()
+    if _macro_blank(amount) and unit_raw == "" and not required:
+        return None
+    if amount is None or _macro_blank(amount):
+        raise UsualInputError(
+            "Enter the serving size, more than zero.", "serving_amount"
+        )
+    n = _macro_number(amount)
+    if not _finite(n) or n <= 0:
+        raise UsualInputError(
+            "The serving size must be more than zero.", "serving_amount"
+        )
+    if unit_raw == "":
+        raise UsualInputError("Pick the serving unit.", "serving_unit")
+    if unit_raw not in ("g", "ml"):
+        raise UsualInputError(
+            "Enter the serving in g or ml. Anything else (each, cup) needs a weight "
+            "or volume Foodable would have to guess, so use per 100 g or per 100 ml "
+            "instead.",
+            "serving_unit",
+        )
+    return ServingLine(f"{number_to_string(n)} {unit_raw}", n, unit_raw)  # type: ignore[arg-type]
+
+
+def _round4(n: float) -> float:
+    return math_round(n * 10_000) / 10_000
+
+
+def _same_macro(a: float, b: float) -> bool:
+    return abs(a - b) <= max(0.01, 0.005 * max(abs(a), abs(b)))
+
+
+@dataclass(frozen=True, slots=True)
+class ByHand:
+    name: str
+    basis: str
+    serving_amount: str | float | None
+    serving_unit: str | None
+    calories: str | float | None
+    protein_g: str | float | None
+    carbs_g: str | float | None
+    fat_g: str | float | None
+    barcode: str | None
+    purchase: UsualPurchase | None
+    created_by: str | None
+    kind: FoodKind = "food"
+
+
+async def add_usual_by_hand(
+    store: FoodsStore, household_id: str, entry: ByHand, notify: Notify | None
+) -> Food:
+    """``addUsualByHand``: a name, its four macros and the basis they are per. A
+    plain food of that name is reused (missing macros filled, equal ones kept,
+    different ones refuse); an optional barcode is attached. Returns the food."""
+    name = collapse_spaces(entry.name or "")
+    if not name:
+        raise UsualInputError("Enter a food name.", "name")
+    if entry.basis not in ("per_100g", "per_100ml", "per_serving"):
+        raise UsualInputError(
+            "Pick what the macros are per: 100 g, 100 ml or a serving.", "basis"
+        )
+    entered = {
+        key: parse_macro(getattr(entry, key), field, label)
+        for key, field, label in _MACROS
+    }
+    serving = parse_serving(
+        entry.serving_amount, entry.serving_unit, entry.basis == "per_serving"
+    )
+    scale = 1.0
+    if entry.basis == "per_serving" and serving is not None:
+        # parse_serving requires a serving for this basis.
+        basis = "100ml" if serving.unit == "ml" else "100g"
+        scale = 100 / serving.amount
+    else:
+        basis = "100ml" if entry.basis == "per_100ml" else "100g"
+        if serving is not None and serving.unit != ("ml" if basis == "100ml" else "g"):
+            raise UsualInputError(
+                f"The serving must be in {'ml' if basis == '100ml' else 'g'} to match "
+                "the macros.",
+                "serving_unit",
+            )
+    per100 = {key: _round4(value * scale) for key, value in entered.items()}
+    purchase = (
+        await parse_usual_purchase(store, household_id, entry.purchase)
+        if entry.purchase is not None
+        else UsualPurchase()
+    )
+    barcode: str | None = None
+    if entry.barcode is not None and js_trim(entry.barcode) != "":
+        barcode = food_source.normalize_barcode(entry.barcode)
+        if not barcode:
+            raise UsualInputError(
+                "That is not a barcode. Barcodes are 8 to 14 digits.", "barcode"
+            )
+    catalog = await list_foods(store, household_id)
+    existing = await find_plain_food_by_name(
+        store, household_id, entry.kind, name, catalog
+    )
+    if existing is not None:
+        # The food this rewrites, at step 0 before the store below, then read again:
+        # a store delete clearing its usual store meanwhile is not written back.
+        await store.lock_foods(household_id, {existing.id: "no key update"})
+        existing = await get_food(store, household_id, existing.id)
+        if existing is None or existing.archived_at:
+            raise FoodsInputError("Unknown food.")
+    if existing is not None and existing.generic_food_id:
+        raise UsualInputError(
+            f"{existing.name} is a product of another food. Pick a different name.",
+            "name",
+        )
+    if barcode:
+        try:
+            await assert_barcode_free(
+                store, household_id, barcode, existing.id if existing else None
+            )
+        except UsualInputError:
+            raise
+        except FoodsInputError as err:
+            raise UsualInputError(str(err.detail), "barcode") from err
+    stamp = iso_now()
+    is_new = notify is not None and (
+        existing is None or not await is_usual_food(store, household_id, existing)
+    )
+    store_given = purchase.usual_store_id is not ABSENT
+    amount_given = purchase.usual_amount is not ABSENT
+    if store_given:
+        await hold_usual_store(store, household_id, purchase.usual_store_id)
+    if existing is None:
+        food = await insert_food(
+            store,
+            new_food(
+                household_id,
+                entry.kind,
+                name,
+                nutrition_basis=basis,
+                **per100,
+                serving=serving,
+                nutrition_source="manual",
+                usual_store_id=purchase.usual_store_id if store_given else None,
+                usual_amount=purchase.usual_amount if amount_given else None,
+                usual_added_at=stamp,
+                created_by=entry.created_by,
+            ),
+        )
+    else:
+        stored = [key for key, _f, _l in _MACROS if getattr(existing, key) is not None]
+        if stored:
+            stored_basis = existing.nutrition_basis or "100g"
+            same = stored_basis == basis and all(
+                _same_macro(float(getattr(existing, key)), per100[key])
+                for key in stored
+            )
+            if not same:
+                raise UsualInputError(
+                    f"{existing.name} is already in your foods with different "
+                    "nutrition. Use that food, or change its nutrition in Items "
+                    "first.",
+                    None,
+                )
+        changes: dict[str, Any] = {"usual_added_at": stamp, "updated_at": stamp}
+        if len(stored) < len(_MACROS):
+            for key, _f, _l in _MACROS:
+                if getattr(existing, key) is None:
+                    changes[key] = per100[key]
+            changes["nutrition_basis"] = basis
+            if existing.nutrition_source is None:
+                changes["nutrition_source"] = "manual"
+        if serving is not None and existing.serving is None:
+            changes["serving"] = serving
+        if store_given:
+            changes["usual_store_id"] = purchase.usual_store_id
+        if amount_given:
+            changes["usual_amount"] = purchase.usual_amount
+        saved = await write_food(store, replace(existing, **changes))
+        if saved is None:
+            raise FoodsInputError("Unknown food.")
+        food = saved
+    if barcode:
+        await file_barcode(store, household_id, barcode, food.id)
+    if is_new:
+        await announce_new_usual(notify, food, None)
+    return food
+
+
+def scan_out(scan: Scan) -> Mapping[str, Any]:
+    return {
+        "kind": scan.kind,
+        "code": scan.code,
+        "product_id": scan.product_id,
+        "lookup_failed": scan.lookup_failed,
+        "paused": scan.paused,
+    }
+
+
+# ---------------------------------------------------------------------------
+# The web's product page, barcode pages, Possible duplicates and Saved bulk
+# delete (P16): ``loadProductScoreSection``, the ``/foods/by-barcode/:code``
+# routes, ``mergeFoodPair`` and the foods half of ``deleteSavedItems``.
+
+
+async def product_page_score(
+    actor: Actor,
+    household_id: str,
+    food: Food,
+    viewer_id: str,
+    shows_alcohol: bool,
+) -> dict[str, Any] | None:
+    """``loadProductScoreSection``: the viewer's weights, and each member's check from
+    the catalog row alone (no Open Food Facts read), with only the viewer's day held
+    against their goals. ``None`` when the food has too little to score."""
+    async with run(actor) as tx:
+        row = await repo.member_score_settings(tx, household_id, viewer_id)
+        default = ps.parse_score_choice(
+            await repo.household_score_default(tx, household_id)
+        )
+        settings = ps.viewer_score_settings(
+            ps.member_score_settings_from_row(row) if row else None, default
+        )
+        quality = score_quality_of(food.off_quality)
+        if quality is None:
+            return None
+        if ps.score_product(quality, settings.weights).label == "not_enough_data":
+            return None
+        members = await _rate_members(tx, household_id, None)
+    remaining = await _member_remaining(actor, viewer_id, shows_alcohol)
+    rated = RatedProduct(
+        product={
+            "food_id": food.id,
+            "barcode": None,
+            "name": food.name,
+            "brand": food.brand,
+        },
+        quality=quality,
+        sugar_g=food.sugar_g,
+        saturated_fat_g=food.saturated_fat_g,
+        off_levels=food.off_nutrient_levels,
+        check=product_check_from_food(food),
+    )
+    checked = [(m, remaining if m.id == viewer_id else {}) for m in members]
+    out = rate_product_output(rated, checked, settings.preset, settings.weights)
+    for row, (member, left) in zip(out["checks"], checked, strict=True):
+        notices = ps.check_product_for_member(rated.check, member, left)
+        row["short_reason"] = ps.member_reason_short(notices)
+    return out
+
+
+class BarcodeInputError(FoodsInputError):
+    """A barcode that is not 8 to 14 digits (``field``: ``barcode``): the web draws
+    its Invalid barcode page."""
+
+    def __init__(self) -> None:
+        super().__init__("Enter 8\u201314 digits.")
+        self.ext = {"field": "barcode"}
+
+
+def _barcode_or_refuse(raw: str) -> str:
+    normalized = food_source.normalize_barcode(raw)
+    if not normalized:
+        raise BarcodeInputError
+    return normalized
+
+
+def barcode_lock_key(household_id: str, barcode: str) -> str:
+    """One household's opens and adds of one barcode wait for each other, so two
+    tabs (or a double tap) make one food, not two."""
+    return f"barcode:{household_id}:{barcode}"
+
+
+@dataclass(frozen=True, slots=True)
+class BarcodeOpened:
+    """What a scanned barcode opens: a food (found or made from Open Food Facts),
+    ``unknown``, or ``lookup_failed`` with the failure's words."""
+
+    outcome: Literal["food", "unknown", "lookup_failed"]
+    barcode: str
+    food_id: str | None = None
+    error: str | None = None
+
+
+async def open_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeOpened:
+    """``GET /foods/by-barcode/:code``: Open Food Facts first (cache first, behind
+    ``off-lookups``); a hit opens the household's food for the barcode, made from
+    the hit when there is none."""
+    normalized = _barcode_or_refuse(raw)
+    try:
+        hit = await food_source.lookup_barcode(normalized, household_id)
+    except Exception as err:
+        return BarcodeOpened(
+            "lookup_failed",
+            normalized,
+            error=str(err) or "Could not look up this barcode.",
+        )
+    if hit is None:
+        return BarcodeOpened("unknown", normalized)
+    async with run(actor) as tx:
+        await advisory_xact_lock(tx, barcode_lock_key(household_id, normalized))
+        food = await find_or_create_food_by_barcode(
+            FoodsStore(tx), household_id, normalized
+        )
+    return BarcodeOpened("food", normalized, food_id=food.id)
+
+
+async def add_barcode_food(
+    store: FoodsStore, household_id: str, raw: str, name: str
+) -> tuple[str, str]:
+    """``POST /foods/by-barcode/:code``: the food the barcode already names, else the
+    food by that name (made when new) with the barcode filed under it. Returns the
+    food's id and the barcode."""
+    normalized = _barcode_or_refuse(raw)
+    await advisory_xact_lock(store.tx, barcode_lock_key(household_id, normalized))
+    existing = await store.get_barcode_food_id(household_id, normalized)
+    if existing:
+        return existing, normalized
+    food = await find_or_create_manual_food(store, household_id, "food", name)
+    await file_barcode(store, household_id, normalized, food.id)
+    return food.id, normalized
+
+
+async def duplicate_pairs(
+    store: FoodsStore, household_id: str, dismissed: set[str]
+) -> tuple[list[PossibleDuplicate], dict[str, int]]:
+    """The Possible duplicates pages: the pairs nobody has kept separate, and how
+    many rows use each food (``loadDuplicatesData``)."""
+    named = [food_from_row(row) for row in await store.list_food_names(household_id)]
+    full = await foods_by_ids(store, household_id, _duplicate_group_ids(named))
+    listed = [full.get(food.id, food) for food in named]
+    aliases = await store.list_all_aliases(household_id)
+    barcoded = await store.list_barcoded_food_ids(household_id)
+    refs = await store.count_food_refs(household_id)
+    pairs = possible_duplicates(listed, aliases, barcoded, dismissed, refs)
+    paired = {food.id for p in pairs for food in (p.subject, p.related)}
+    full |= await foods_by_ids(store, household_id, paired - full.keys())
+    return [
+        PossibleDuplicate(
+            full.get(p.subject.id, p.subject), full.get(p.related.id, p.related), p.rule
+        )
+        for p in pairs
+    ], refs
+
+
+def _duplicate_group_ids(foods: Sequence[Food]) -> list[str]:
+    """The foods ``duplicate_merges`` compares field by field: the live plain
+    foods sharing a loose name (and brand) with another. Every other food needs
+    only what ``list_food_names`` reads."""
+    groups: dict[tuple[str, str, str, str | None], list[str]] = {}
+    for row in foods:
+        if row.archived_at is not None or row.generic_food_id is not None:
+            continue
+        loose = loose_food_key(row.name)
+        if loose:
+            key = (row.household_id, row.kind, loose, _duplicate_brand_key(row.brand))
+            groups.setdefault(key, []).append(row.id)
+    return [i for ids in groups.values() if len(ids) >= 2 for i in ids]
+
+
+MERGE_PAIR_PICK_FIELDS = (
+    "calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g",
+    "alcohol_g", "caffeine_mg", "grams_per_each", "grams_per_ml", "default_unit",
+)  # fmt: skip
+_MERGE_PICK_NUTRITION = frozenset(_PATCH_NUTRIENTS)
+
+
+def _merge_pick_value(food: Food, wire: str) -> Any:
+    if wire == "default_unit":
+        return ledger_default_unit(food)
+    return getattr(food, wire)
+
+
+def merge_pick_conflicts(a: Food, b: Food) -> list[str]:
+    """``mergePickFieldsConflict``: the fields the two foods disagree on, which the
+    compare page asks about. Nutrition counts only when both have some."""
+    both = has_any_nutrient(a) and has_any_nutrient(b)
+    out: list[str] = []
+    for wire in MERGE_PAIR_PICK_FIELDS:
+        if wire == "default_unit":
+            if ledger_default_unit(a) != ledger_default_unit(b):
+                out.append(wire)
+            continue
+        va, vb = getattr(a, wire), getattr(b, wire)
+        if wire in _MERGE_PICK_NUTRITION:
+            if both and va != vb:
+                out.append(wire)
+            continue
+        if va is not None and vb is not None and va != vb:
+            out.append(wire)
+    return out
+
+
+def _merge_pair_patch(keep: Food, drop: Food, picks: Mapping[str, str]) -> FoodPatch:
+    """``buildMergePairPatch``: each disagreeing field from the food picked for it
+    (the kept one when none is); a pick naming neither food is refused."""
+    patch = FoodPatch()
+    conflicts = merge_pick_conflicts(keep, drop)
+    both = has_any_nutrient(keep) and has_any_nutrient(drop)
+    nutrition = [w for w in conflicts if w in _MERGE_PICK_NUTRITION]
+    for wire in conflicts:
+        pick = picks.get(wire)
+        if pick is not None and pick not in (keep.id, drop.id):
+            raise FoodsInputError("Invalid field pick.")
+        source = drop if pick == drop.id else keep
+        value = _merge_pick_value(source, wire)
+        setattr(patch, wire, str(value) if wire == "default_unit" else value)
+    if both and nutrition and all(picks.get(w) == drop.id for w in nutrition):
+        patch.nutrition_source = drop.nutrition_source
+    return patch
+
+
+def _basis_after_picks(
+    keep: Food, drop: Food, picks: Mapping[str, str]
+) -> NutritionBasis | None:
+    """``basisAfterPicks``: values picked from two foods per different amounts would
+    be per neither, so they are refused."""
+    if basis_of(keep) == basis_of(drop):
+        return keep.nutrition_basis
+    conflicts = [
+        w for w in merge_pick_conflicts(keep, drop) if w in _MERGE_PICK_NUTRITION
+    ]
+    if not conflicts:
+        return keep.nutrition_basis
+    from_drop = [w for w in conflicts if picks.get(w) == drop.id]
+    if not from_drop:
+        return keep.nutrition_basis
+    if len(from_drop) == len(conflicts):
+        return drop.nutrition_basis
+    raise FoodsInputError(
+        "Pick the nutrition from one food: the two are per different amounts."
+    )
+
+
+async def merge_food_pair(
+    store: FoodsStore,
+    household_id: str,
+    keep_id: str,
+    drop_id: str,
+    picks: Mapping[str, str],
+) -> Food:
+    """``mergeFoodPair``: the kept food takes the picked values, then ``merge_foods``
+    moves everything of the dropped one onto it. Both rows are locked first, so a
+    second submit of the same merge waits and then finds the dropped food gone."""
+    if keep_id == drop_id:
+        raise FoodsInputError("Pick two different foods to merge.")
+    await lock_merge(store, household_id, keep_id, drop_id)
+    keep = await find_food_by_id(store, household_id, keep_id)
+    drop = await get_food(store, household_id, drop_id)
+    if drop is None or drop.archived_at:
+        raise FoodsInputError("Unknown food.")
+    assert_mergeable(keep, drop, await list_foods(store, household_id))
+    patch = _merge_pair_patch(keep, drop, picks)
+    nxt = await build_food_update(store, household_id, keep.id, patch)
+    nxt.nutrition_basis = _basis_after_picks(keep, drop, picks)
+    nxt.nutrition_source = (
+        patch.nutrition_source
+        if patch.given("nutrition_source")
+        else keep.nutrition_source
+    )
+    if basis_of(nxt) != basis_of(keep):
+        nxt.saturated_fat_g = drop.saturated_fat_g
+    await write_food(store, nxt)
+    return await merge_foods(store, household_id, keep.id, drop.id)
+
+
+BULK_MAX_IDS = 200
+_BULK_STALE = "Some of those are no longer there. Reload the page and select again."
+
+
+def bulk_lock_key(household_id: str, action: str) -> str:
+    """``bulkLockKey``: the web's TS batches take the same lock, so a mixed batch
+    still on TS and a foods batch here wait for each other."""
+    return f"bulk:{household_id}:{action}"
+
+
+_UUID_SHAPE = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+
+
+def parse_bulk_ids(raw: Sequence[str]) -> list[str]:
+    """``parseBulkIds``: each id once, in order; anything that is not a uuid fails
+    the whole batch."""
+    ids: list[str] = []
+    for value in raw:
+        trimmed = js_trim(value)
+        if not _UUID_SHAPE.fullmatch(trimmed):
+            raise FoodsInputError("That selection is not valid.")
+        if trimmed not in ids:
+            ids.append(trimmed)
+    if not ids:
+        raise FoodsInputError("Select at least one item.")
+    if len(ids) > BULK_MAX_IDS:
+        raise FoodsInputError(f"Select {BULK_MAX_IDS} items or fewer at a time.")
+    return ids
+
+
+async def archive_saved_foods(
+    store: FoodsStore, household_id: str, raw_ids: Sequence[str]
+) -> tuple[Literal["applied", "already"], int]:
+    """The foods half of ``deleteSavedItems``: each food archived as its row's Delete
+    does. A food already archived counts as done, so a repeat answers ``already``;
+    a batch that mixes work with foods that are gone is refused whole."""
+    food_ids = parse_bulk_ids(raw_ids)
+    await advisory_xact_lock(store.tx, bulk_lock_key(household_id, "saved-delete"))
+    # The batch and the foods linked to it, all at step 0 before the read the plan
+    # comes from: a food merged away meanwhile then reads as archived (done).
+    await lock_foods_until_stable(
+        store, household_id, lambda: archive_locks(store, household_id, food_ids)
+    )
+    rows = await foods_by_ids(store, household_id, list(food_ids))
+    todo: list[str] = []
+    unknown = 0
+    for food_id in food_ids:
+        food = rows.get(food_id)
+        if food is None:
+            unknown += 1
+        elif food.archived_at is None:
+            todo.append(food_id)
+    if not todo:
+        return "already", 0
+    if unknown:
+        raise FoodsInputError(_BULK_STALE)
+    for food_id in todo:
+        await update_food(store, household_id, food_id, FoodPatch(archived=True))
+    return "applied", len(todo)
+
+
+__all__ = [
+    "ByHand",
+    "Scan",
+    "UsualInputError",
+    "add_usual_by_hand",
+    "add_usual_from_product",
+    "collapse_spaces",
+    "find_plain_food_by_name",
+    "is_plain_food_row",
+    "resolve_scan",
+    "scan_out",
+]

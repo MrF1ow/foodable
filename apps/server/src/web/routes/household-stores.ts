@@ -1,35 +1,19 @@
 import { Hono, type Context } from "hono";
 
-import { liveGroceryStore } from "../../db/grocery.js";
-import { liveStoreManagement } from "../../db/grocery-stores.js";
-import { liveRulesStore } from "../../db/rules.js";
-import { liveSettingsStore } from "../../db/settings.js";
 import {
-    addSection,
-    applyOrderMove,
-    renameStore,
-    reorderSections,
-    setSectionHidden,
-} from "../../domain/grocery-sections.js";
-import {
-    deleteStore,
-    reorderStores,
-    saveGroceryPreferences,
-    storeLineCount,
-} from "../../domain/grocery-stores.js";
-import { addStoreRule, RulesInputError } from "../../domain/rules.js";
-import {
-    createGroceryStore,
-    renameSection,
-    SettingsInputError,
-    type GroceryPreferences,
-} from "../../domain/settings.js";
+    ApiCallError,
+    firstErrorMessage,
+    unwrap,
+    unwrapEmpty,
+    webApi,
+} from "../api.js";
 import { formText } from "../form.js";
+import { rowId } from "../kitchen-api.js";
 import {
     renderSettingsStoreV2Route,
     renderSettingsStoresV2Route,
 } from "../loaders.js";
-import { requireManager, requireMember, siteMember } from "../middleware.js";
+import { requireManager, requireMember } from "../middleware.js";
 import {
     STORES_ADD_ID,
     STORES_PATH,
@@ -40,19 +24,31 @@ import {
     STORE_ADD_SECTION_ID,
     STORE_DELETE_SHEET_ID,
 } from "../pages/v2/settings-stores-detail.js";
+import { SETTINGS_STORES_VIEW, viewFirst } from "../views-api.js";
 
 /**
- * Settings › Household › Stores. Reading is open to every member; every write
- * is for owners and admins.
+ * Settings › Household › Stores, on the api (`/api/v1/kitchen/stores`,
+ * `store-preferences`, `/api/v1/rules/stores/{id}/rules`). Reading is open to
+ * every member; every write is for owners and admins.
  */
 export const householdStoresRoutes = new Hono();
 
 const GENERIC_ERROR = "Could not save that. Try again.";
 
+/**
+ * The sentence the page shows: the api's for a refusal (409, 422, or a 404 it
+ * names, such as "Unknown store."), and the generic one for a write that
+ * failed on the api's side, as before. Signing out (401) and Not allowed (403)
+ * are the app's.
+ */
 function errorMessage(err: unknown): string {
-    return err instanceof SettingsInputError || err instanceof RulesInputError
-        ? err.message
-        : GENERIC_ERROR;
+    if (err instanceof ApiCallError) {
+        if (err.status === 404 || err.status === 409 || err.status === 422) {
+            return err.detail ?? firstErrorMessage(err) ?? GENERIC_ERROR;
+        }
+        if (err.status >= 500) return GENERIC_ERROR;
+    }
+    throw err;
 }
 
 /** Everything the list page posts: re-render it with the message, 400. */
@@ -61,7 +57,7 @@ async function listError(
     err: unknown,
     opts: { open?: string; reorder?: boolean } = {},
 ): Promise<Response> {
-    const page = await renderSettingsStoresV2Route(c.get("userId"), {
+    const page = await renderSettingsStoresV2Route(c, {
         error: errorMessage(err),
         ...opts,
     });
@@ -78,7 +74,7 @@ async function storeError(
     err: unknown,
     opts: { open?: string; rename?: boolean; renameSectionId?: string } = {},
 ): Promise<Response> {
-    const page = await renderSettingsStoreV2Route(c.get("userId"), storeId, {
+    const page = await renderSettingsStoreV2Route(c, storeId, {
         error: errorMessage(err),
         ...opts,
     });
@@ -107,60 +103,42 @@ function orderIds(
     return list.filter((item): item is string => typeof item === "string");
 }
 
-async function storeInHousehold(
-    householdId: string,
-    storeId: string,
-): Promise<boolean> {
-    const stores = await liveSettingsStore().listStores(householdId);
-    return stores.some((row) => row.id === storeId);
-}
+householdStoresRoutes.get(
+    STORES_PATH,
+    viewFirst(SETTINGS_STORES_VIEW),
+    requireMember,
+    async (c) => {
+        const page = await renderSettingsStoresV2Route(c, {
+            reorder: c.req.query("reorder") === "1",
+        });
+        return c.html(page.html, page.status);
+    },
+);
 
-/** The section must be one of this store's, or the id is stale or foreign. */
-async function sectionOfStore(
-    householdId: string,
-    storeId: string,
-    sectionId: string,
-): Promise<void> {
-    const section = await liveSettingsStore().getSection(
-        householdId,
-        sectionId,
-    );
-    if (!section || section.storeId !== storeId) {
-        throw new SettingsInputError("Unknown section.");
-    }
-}
-
-householdStoresRoutes.get(STORES_PATH, requireMember, async (c) => {
-    const page = await renderSettingsStoresV2Route(c.get("userId"), {
-        reorder: c.req.query("reorder") === "1",
-    });
-    return c.html(page.html, page.status);
-});
-
-householdStoresRoutes.get(`${STORES_PATH}/:id`, requireMember, async (c) => {
-    const page = await renderSettingsStoreV2Route(
-        c.get("userId"),
-        c.req.param("id"),
-        {
+householdStoresRoutes.get(
+    `${STORES_PATH}/:id`,
+    viewFirst(SETTINGS_STORES_VIEW),
+    requireMember,
+    async (c) => {
+        const page = await renderSettingsStoreV2Route(c, c.req.param("id"), {
             rename: c.req.query("rename") === "1",
             renameSectionId: c.req.query("rename_section") || undefined,
-        },
-    );
-    return c.html(page.html, page.status);
-});
+        });
+        return c.html(page.html, page.status);
+    },
+);
 
 householdStoresRoutes.post(
     `${STORES_PATH}/add`,
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
         try {
-            await createGroceryStore(
-                liveSettingsStore(),
-                manager.householdId,
-                formText(body, "name"),
+            await unwrap(
+                webApi(c).POST("/api/v1/kitchen/stores", {
+                    body: { name: formText(body, "name") },
+                }),
             );
         } catch (err) {
             return listError(c, err, { open: STORES_ADD_ID });
@@ -178,20 +156,13 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody({ all: true });
         const move = formText(body, "move");
-        const ordered = move
-            ? applyOrderMove(orderIds(body), move)
-            : orderIds(body);
         try {
-            await reorderStores(
-                {
-                    management: liveStoreManagement(),
-                    settings: liveSettingsStore(),
-                },
-                manager.householdId,
-                ordered,
+            await unwrapEmpty(
+                webApi(c).POST("/api/v1/kitchen/stores/reorder", {
+                    body: { order: orderIds(body), ...(move ? { move } : {}) },
+                }),
             );
         } catch (err) {
             return listError(c, err, { reorder: true });
@@ -210,21 +181,24 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const body = await c.req.parseBody();
-        const patch: Partial<GroceryPreferences> = {};
+        // A field the form leaves out stays as it is.
+        const patch: {
+            default_store_id?: string | null;
+            use_usual_store?: boolean;
+        } = {};
         if ("default_store_id" in body) {
             const id = formText(body, "default_store_id").trim();
-            patch.defaultStoreId = id === "" ? null : id;
+            patch.default_store_id = id === "" ? null : id;
         }
         if ("use_usual_store" in body) {
-            patch.useUsualStore = formText(body, "use_usual_store") === "1";
+            patch.use_usual_store = formText(body, "use_usual_store") === "1";
         }
         try {
-            await saveGroceryPreferences(
-                liveSettingsStore(),
-                manager.householdId,
-                patch,
+            await unwrap(
+                webApi(c).PATCH("/api/v1/kitchen/store-preferences", {
+                    body: patch,
+                }),
             );
         } catch (err) {
             return listError(c, err);
@@ -239,15 +213,14 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
         const body = await c.req.parseBody();
         try {
-            await renameStore(
-                liveSettingsStore(),
-                manager.householdId,
-                storeId,
-                formText(body, "name"),
+            await unwrap(
+                webApi(c).PATCH("/api/v1/kitchen/stores/{store_id}", {
+                    params: { path: { store_id: rowId(storeId) } },
+                    body: { name: formText(body, "name") },
+                }),
             );
         } catch (err) {
             return storeError(c, storeId, err, { rename: true });
@@ -257,54 +230,36 @@ householdStoresRoutes.post(
     },
 );
 
+// The dialog quotes the store's line count (`lines`); if lines came or went
+// since, the api refuses and the page shows the new count.
 householdStoresRoutes.post(
     `${STORES_PATH}/:id/delete`,
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
         const body = await c.req.parseBody();
         const mode = formText(body, "mode");
         const moveTo = formText(body, "move_to").trim();
+        const shown = Number.parseInt(formText(body, "lines"), 10);
         try {
-            const stores = await liveSettingsStore().listStores(
-                manager.householdId,
-            );
-            const store = stores.find((row) => row.id === storeId);
-            if (!store) throw new SettingsInputError("Unknown store.");
-            const lines = await storeLineCount(
-                liveStoreManagement(),
-                manager.householdId,
-                storeId,
-            );
-            // The dialog quoted a count; if lines came or went since, the
-            // choice was made on stale numbers. Refuse and show the new count.
-            const shown = Number.parseInt(formText(body, "lines"), 10);
-            if (Number.isInteger(shown) && shown !== lines) {
-                throw new SettingsInputError(
-                    `The store changed: it now has ${lines} ${lines === 1 ? "line" : "lines"} on the list, not ${shown}. Check the choices and try again.`,
-                );
-            }
-            if (lines > 0 && mode !== "move" && mode !== "delete") {
-                throw new SettingsInputError(
-                    `This store has ${lines} ${lines === 1 ? "line" : "lines"} on the list. Choose what to do with ${lines === 1 ? "it" : "them"}.`,
-                );
-            }
-            if (mode === "move" && moveTo === "") {
-                throw new SettingsInputError(
-                    "Pick a store to move the lines to.",
-                );
-            }
-            await deleteStore(
-                {
-                    management: liveStoreManagement(),
-                    settings: liveSettingsStore(),
-                    grocery: liveGroceryStore(),
-                },
-                manager.householdId,
-                storeId,
-                { moveTo: mode === "move" ? moveTo : null },
+            await unwrapEmpty(
+                webApi(c).DELETE("/api/v1/kitchen/stores/{store_id}", {
+                    params: {
+                        path: { store_id: rowId(storeId) },
+                        query: {
+                            ...(Number.isInteger(shown)
+                                ? { lines: shown }
+                                : {}),
+                            ...(mode === "move" || mode === "delete"
+                                ? { mode }
+                                : {}),
+                            ...(mode === "move" && moveTo
+                                ? { move_to: moveTo }
+                                : {}),
+                        },
+                    },
+                }),
             );
         } catch (err) {
             return storeError(c, storeId, err, { open: STORE_DELETE_SHEET_ID });
@@ -319,15 +274,14 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
         const body = await c.req.parseBody();
         try {
-            await addSection(
-                liveSettingsStore(),
-                manager.householdId,
-                storeId,
-                formText(body, "name"),
+            await unwrap(
+                webApi(c).POST("/api/v1/kitchen/stores/{store_id}/sections", {
+                    params: { path: { store_id: rowId(storeId) } },
+                    body: { name: formText(body, "name") },
+                }),
             );
         } catch (err) {
             return storeError(c, storeId, err, { open: STORE_ADD_SECTION_ID });
@@ -342,32 +296,25 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
         const body = await c.req.parseBody({ all: true });
         const move = formText(body, "move");
-        // A section's ⋯ posts only the move; the order it applies to is the
-        // one stored now, in walking order.
+        // A section's ⋯ posts only the move; the api applies it to the order
+        // stored now, in walking order.
         const posted = orderIds(body);
         const bare = move !== "" && posted.length === 0;
         try {
-            if (
-                bare &&
-                !(await storeInHousehold(manager.householdId, storeId))
-            ) {
-                throw new SettingsInputError("Unknown store.");
-            }
-            const current = bare
-                ? (await liveSettingsStore().listSections(storeId))
-                      .filter((row) => !row.hidden && !row.isOther)
-                      .map((row) => row.id)
-                : posted;
-            const ordered = move ? applyOrderMove(current, move) : current;
-            await reorderSections(
-                liveSettingsStore(),
-                manager.householdId,
-                storeId,
-                ordered,
+            await unwrapEmpty(
+                webApi(c).POST(
+                    "/api/v1/kitchen/stores/{store_id}/sections/reorder",
+                    {
+                        params: { path: { store_id: rowId(storeId) } },
+                        body: {
+                            ...(bare ? {} : { order: posted }),
+                            ...(move ? { move } : {}),
+                        },
+                    },
+                ),
             );
         } catch (err) {
             return storeError(c, storeId, err);
@@ -383,26 +330,38 @@ householdStoresRoutes.post(
     },
 );
 
+async function editSection(
+    c: Context,
+    change: { name?: string; hidden?: boolean },
+): Promise<void> {
+    await unwrap(
+        webApi(c).PATCH(
+            "/api/v1/kitchen/stores/{store_id}/sections/{section_id}",
+            {
+                params: {
+                    path: {
+                        store_id: rowId(c.req.param("id")!),
+                        section_id: rowId(c.req.param("sectionId")!),
+                    },
+                },
+                body: change,
+            },
+        ),
+    );
+}
+
 householdStoresRoutes.post(
     `${STORES_PATH}/:id/sections/:sectionId/rename`,
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
-        const sectionId = c.req.param("sectionId");
         const body = await c.req.parseBody();
         try {
-            await sectionOfStore(manager.householdId, storeId, sectionId);
-            await renameSection(
-                liveSettingsStore(),
-                manager.householdId,
-                sectionId,
-                formText(body, "name"),
-            );
+            await editSection(c, { name: formText(body, "name") });
         } catch (err) {
             return storeError(c, storeId, err, {
-                renameSectionId: sectionId,
+                renameSectionId: c.req.param("sectionId"),
             });
         }
         // toast: none
@@ -415,19 +374,12 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
-        const sectionId = c.req.param("sectionId");
         const body = await c.req.parseBody();
-        const hide = formText(body, "hidden") === "1";
         try {
-            await sectionOfStore(manager.householdId, storeId, sectionId);
-            await setSectionHidden(
-                liveSettingsStore(),
-                manager.householdId,
-                sectionId,
-                hide,
-            );
+            await editSection(c, {
+                hidden: formText(body, "hidden") === "1",
+            });
         } catch (err) {
             return storeError(c, storeId, err);
         }
@@ -441,18 +393,15 @@ householdStoresRoutes.post(
     requireMember,
     requireManager,
     async (c) => {
-        const manager = siteMember(c);
         const storeId = c.req.param("id");
         const body = await c.req.parseBody();
         try {
-            if (!(await storeInHousehold(manager.householdId, storeId))) {
-                throw new SettingsInputError("Unknown store.");
-            }
-            await addStoreRule(liveRulesStore(), {
-                householdId: manager.householdId,
-                storeId,
-                body: formText(body, "body"),
-            });
+            await unwrap(
+                webApi(c).POST("/api/v1/rules/stores/{store_id}/rules", {
+                    params: { path: { store_id: rowId(storeId) } },
+                    body: { body: formText(body, "body") },
+                }),
+            );
         } catch (err) {
             return storeError(c, storeId, err, { open: STORE_ADD_RULE_ID });
         }

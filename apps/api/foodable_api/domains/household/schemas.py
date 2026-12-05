@@ -138,6 +138,8 @@ class HouseholdSettings(HouseholdConfig):
 
     location: str | None
     timezone_defaulted: bool
+    # Grocery lines the last restock run added; null when no counted run yet.
+    restock_last_run_added: int | None = None
 
 
 def _storable(value: object, json_text: bool) -> None:

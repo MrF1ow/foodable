@@ -1,3 +1,23 @@
+import type { Context } from "hono";
+import { kitchenBase } from "./kitchen-api.js";
+import {
+    KITCHEN_FRIDGE_VIEW,
+    KITCHEN_GROCERIES_VIEW,
+    KITCHEN_USUALS_VIEW,
+    SETTINGS_DUPLICATES_VIEW,
+    SETTINGS_SAVED_VIEW,
+    SETTINGS_STORES_VIEW,
+} from "./views-api.js";
+import {
+    allergenMembersOf,
+    catalogOf,
+    effectiveFoodsOf,
+    foodOf,
+    fridgeOf,
+    groceryOf,
+    scoreSettingsOf,
+    storeRulesOf,
+} from "../view/kitchen.js";
 import { now as clockNow } from "../domain/clock.js";
 import { newId } from "../domain/ids.js";
 import { peekSiteMembership } from "../db/actor.js";
@@ -9,7 +29,6 @@ import {
 import { can } from "../domain/permissions.js";
 import { getProfile, preferredWeightUnitFromProfile } from "../db/profiles.js";
 import {
-    getHouseholdConfig,
     getHouseholdMembership,
     listHouseholdMembers,
 } from "../db/household.js";
@@ -38,14 +57,13 @@ import { liveGroceryStore } from "../db/grocery.js";
 import { liveRecipesStore, liveRecipeVariantsStore } from "../db/recipes.js";
 import { compareVersions, previewReset } from "../domain/recipe-variants.js";
 import { liveRulesStore } from "../db/rules.js";
-import { liveSettingsStore } from "../db/settings.js";
 import {
     effectiveFoodsByIds,
     isUsualGroceryLine,
     matchFoodsByWords,
     usualProductRows,
     type Food,
-    type MergePairPickField,
+    type PossibleDuplicatePair,
 } from "../domain/foods.js";
 import {
     findDuplicatePair,
@@ -62,7 +80,6 @@ import { defaultFreezeExpiry, listFridge } from "../domain/fridge.js";
 import {
     groceryAllergenWarning,
     groceryFamilyOf,
-    listGrocery,
     matchGroceryAllergens,
 } from "../domain/grocery.js";
 import { alreadyHaveTag } from "../domain/linking.js";
@@ -120,7 +137,6 @@ import {
     usualScheduleLabel,
     type KitchenUsualsRowMeta,
 } from "./pages/v2/kitchen-usuals.js";
-import { renderSettingsRestockV2Page } from "./pages/v2/settings-restock.js";
 import type { FetchMemoryStore } from "../domain/fetch-memory.js";
 import { renderSettingsStoresV2Page } from "./pages/v2/settings-stores.js";
 import { renderSettingsStoreV2Page } from "./pages/v2/settings-stores-detail.js";
@@ -175,11 +191,7 @@ import {
     type CookPreview,
 } from "../domain/stock.js";
 import { parseTodayDateParam, renderTodayV2Page } from "./pages/v2/today.js";
-import {
-    loadHouseholdNotices,
-    loadViewerNotices,
-    viewerChromeWithAttention,
-} from "./attention.js";
+import { loadViewerNotices, viewerChromeWithAttention } from "./attention.js";
 import { householdClock, householdToday } from "../db/restock.js";
 import { loadWeekPlanView } from "./loaders-plan.js";
 import { isPlanDate, type PlanSlot } from "../domain/plan.js";
@@ -190,8 +202,7 @@ import {
     type PlanEditDraft,
     type PlanSheetView,
 } from "./pages/v2/recipes-plan.js";
-import { liveNoticeDismissalsStore } from "../db/notice-dismissals.js";
-import { dismissedKeySet, isDismissedIn } from "../domain/notice-dismissals.js";
+import { isDismissedIn } from "../domain/notice-dismissals.js";
 import { groceryRestockNotices } from "../domain/restock.js";
 import { renderSettingsSavedV2Page } from "./pages/v2/settings-saved.js";
 
@@ -397,7 +408,7 @@ function openFridgeAddSheet(
 }
 
 export async function renderFridgeInventoryPage(
-    viewerUserId: string,
+    c: Context,
     error?: string,
     openModalId?: string,
     extras?: {
@@ -405,23 +416,16 @@ export async function renderFridgeInventoryPage(
     },
     opts: { openItemId?: string; openAdd?: boolean } = {},
 ): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const householdId = gate.viewer.householdId;
-    const [snapshot, allFoods, grocerySnapshot, today, { weights }] =
-        await Promise.all([
-            listFridge(liveFridgeStore(), householdId),
-            liveFoodsStore().listFoods(householdId),
-            listGrocery(liveGroceryStore(), liveSettingsStore(), householdId),
-            householdToday(householdId),
-            scoreSettingsForViewer(
-                liveScoreSettingsStore(),
-                householdId,
-                viewerUserId,
-            ),
-        ]);
-    const groceryLines = grocerySnapshot.lines;
+    const base = await kitchenBase(c, KITCHEN_FRIDGE_VIEW, (page) => ({
+        today: page.fridge.today,
+    }));
+    if ("html" in base) return base;
+    const { page, notices: noticeResult } = base;
+    const snapshot = fridgeOf(page.fridge);
+    const today = snapshot.today;
+    const allFoods = catalogOf(page.foods).foods;
+    const { weights } = scoreSettingsOf(page.score);
+    const groceryLines = groceryOf(page.grocery).lines;
     const foodsById = new Map<string, KitchenFridgeFoodMeta>(
         allFoods.map((row) => [
             row.id,
@@ -439,22 +443,17 @@ export async function renderFridgeInventoryPage(
         const score = foodDisplayScore(row, weights);
         if (score != null) scores.set(row.id, score);
     }
-    const noticeResult = await loadViewerNotices(gate.viewer, { today });
-    const chrome = await viewerChromeWithAttention(
-        profile,
-        gate.viewer,
-        noticeResult,
-    );
     const knownIds = new Set(snapshot.items.map((row) => row.id));
     const itemId = openFridgeItemId(openModalId, opts.openItemId, knownIds);
     const chromeWithCount = chromeWithKitchenGroceriesCount(
-        chrome,
+        base.chrome,
         groceryLines,
     );
     return {
         status: 200,
         html: renderKitchenFridgeV2Page({
-            ...snapshot,
+            locations: snapshot.locations,
+            items: snapshot.items,
             today,
             chrome: chromeWithCount,
             error,
@@ -572,7 +571,7 @@ function kitchenGroceryLineMeta(
     ctx: {
         allFoods: Food[];
         catalog: Awaited<ReturnType<typeof effectiveFoodsByIds>>;
-        memberAllergens: Awaited<ReturnType<typeof groceryAllergenMembers>>;
+        memberAllergens: import("../domain/grocery.js").GroceryAllergenMember[];
         storeName: string;
         sectionName: string;
         /** The viewer's score weights: the badge on the line uses them. */
@@ -622,7 +621,7 @@ function kitchenGroceryLineMeta(
 }
 
 export async function renderGroceryListPage(
-    viewerUserId: string,
+    c: Context,
     opts: {
         error?: string;
         allergenNotices?: Notice[];
@@ -636,34 +635,23 @@ export async function renderGroceryListPage(
         storeFilter?: string | readonly string[];
     } = {},
 ): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const householdId = gate.viewer.householdId;
-    const profile = await getProfile(viewerUserId);
-    const [snapshot, fridge, members] = await Promise.all([
-        listGrocery(liveGroceryStore(), liveSettingsStore(), householdId),
-        listFridge(liveFridgeStore(), householdId),
-        listHouseholdMembers(householdId),
-    ]);
-    const rules = liveRulesStore();
-    const memberAllergens = await Promise.all(
-        members.map(async (member) => ({
-            displayName: member.displayName,
-            userId: member.userId,
-            allergens: await rules.listAllergens(householdId, member.userId),
-        })),
-    );
-    const storeRules = await Promise.all(
-        snapshot.stores.map(async (store) => ({
-            storeId: store.id,
-            rules: await rules.listStoreRules(store.id),
-        })),
-    );
+    const base = await kitchenBase(c, KITCHEN_GROCERIES_VIEW, (page) => ({
+        today: page.fridge.today,
+    }));
+    if ("html" in base) return base;
+    const { page, notices: noticeResult, chrome } = base;
+    const householdId = base.member.householdId;
+    const snapshot = groceryOf(page.grocery);
+    const fridge = fridgeOf(page.fridge);
+    const memberAllergens = allergenMembersOf(page.rules, householdId);
     const rulesByStore = new Map(
-        storeRules.map((row) => [row.storeId, row.rules]),
+        snapshot.stores.map((store) => [
+            store.id,
+            storeRulesOf(page.rules, householdId, store.id),
+        ]),
     );
-    const foodsStore = liveFoodsStore();
-    const allFoods = await foodsStore.listFoods(householdId);
+    const foodCatalog = catalogOf(page.foods);
+    const allFoods = foodCatalog.foods;
     const productsByPlain = new Map<string, Food[]>();
     for (const row of allFoods) {
         if (!row.genericFoodId || row.archivedAt) continue;
@@ -671,14 +659,12 @@ export async function renderGroceryListPage(
         list.push(row);
         productsByPlain.set(row.genericFoodId, list);
     }
-    const catalog = await effectiveFoodsByIds(foodsStore, householdId, [
+    const catalog = effectiveFoodsOf(foodCatalog, [
         ...snapshot.lines.map((line) => line.foodId),
         ...fridge.items.map((item) => item.foodId),
     ]);
-    const today = await householdToday(householdId);
-    const dismissals =
-        await liveNoticeDismissalsStore().listForHousehold(householdId);
-    const dismissed = dismissedKeySet(dismissals);
+    const today = fridge.today;
+    const dismissed = new Set(page.dismissals.keys);
     const restockByLine = new Map<string, Notice[]>();
     for (const notice of groceryRestockNotices(
         snapshot.lines,
@@ -782,12 +768,6 @@ export async function renderGroceryListPage(
             ) === "unknown"
         );
     });
-    const noticeResult = await loadViewerNotices(gate.viewer, { today });
-    const chrome = await viewerChromeWithAttention(
-        profile,
-        gate.viewer,
-        noticeResult,
-    );
     const locations = fridge.locations.map((loc) => ({
         id: loc.id,
         name: loc.name,
@@ -801,11 +781,7 @@ export async function renderGroceryListPage(
     const storeNameById = new Map(
         stores.map((store) => [store.id, store.name]),
     );
-    const { weights: scoreWeights } = await scoreSettingsForViewer(
-        liveScoreSettingsStore(),
-        householdId,
-        viewerUserId,
-    );
+    const { weights: scoreWeights } = scoreSettingsOf(page.score);
     const metaCtx = {
         allFoods,
         catalog,
@@ -943,20 +919,8 @@ export async function renderGroceryListPage(
     };
 }
 
-export async function groceryAllergenMembers(householdId: string) {
-    const members = await listHouseholdMembers(householdId);
-    const rules = liveRulesStore();
-    return Promise.all(
-        members.map(async (member) => ({
-            displayName: member.displayName,
-            userId: member.userId,
-            allergens: await rules.listAllergens(householdId, member.userId),
-        })),
-    );
-}
-
 export async function renderSettingsSavedV2Route(
-    viewerUserId: string,
+    c: Context,
     opts: {
         error?: string;
         openModalId?: string;
@@ -964,19 +928,18 @@ export async function renderSettingsSavedV2Route(
         q?: string;
     } = {},
 ): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const householdId = gate.viewer.householdId;
-    const store = liveFoodsStore();
-    const foods = await store.listFoods(householdId);
-    const aliasMap = await store.listAllAliases(householdId);
-    const withAliases = foods.map((food) => ({
+    const base = await kitchenBase(c, SETTINGS_SAVED_VIEW);
+    if ("html" in base) return base;
+    const householdId = base.member.householdId;
+    const catalog = catalogOf(base.page.foods);
+    const aliasMap = catalog.aliases;
+    const withAliases = catalog.foods.map((food) => ({
         ...food,
         aliases: aliasMap.get(food.id) ?? [],
     }));
     const q = opts.q?.trim() ?? "";
     let filteredFoods = withAliases;
+    // The recipes half reads the TS store until the Recipes pages move (P17).
     let recipes = await listRecipes(liveRecipesStore(), householdId);
     if (q) {
         const searchable = withAliases.filter((f) => !f.archivedAt);
@@ -995,18 +958,13 @@ export async function renderSettingsSavedV2Route(
         const lower = q.toLowerCase();
         recipes = recipes.filter((r) => r.name.toLowerCase().includes(lower));
     }
-    const noticeResult = await loadViewerNotices(gate.viewer);
     return {
         status: 200,
         html: renderSettingsSavedV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
+            chrome: base.chrome,
             foods: filteredFoods,
             recipes,
-            duplicateCount: noticeResult.possibleDuplicatePairs.length,
+            duplicateCount: base.notices.possibleDuplicatePairs.length,
             searchQuery: q,
             error: opts.error,
             openModalId: opts.openModalId,
@@ -1110,7 +1068,7 @@ export type UsualAddRequest = {
 };
 
 export async function renderUsualProductsListPage(
-    viewerUserId: string,
+    c: Context,
     opts: {
         error?: string;
         from?: string;
@@ -1121,19 +1079,20 @@ export async function renderUsualProductsListPage(
         add?: UsualAddRequest;
     } = {},
 ): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const householdId = gate.viewer.householdId;
-    const store = liveFoodsStore();
-    const foods = await store.listFoods(householdId);
-    const barcodedFoodIds = await store.listBarcodedFoodIds(householdId);
-    const { rows, addable } = usualProductRows({ foods, barcodedFoodIds });
+    const base = await kitchenBase(c, KITCHEN_USUALS_VIEW);
+    if ("html" in base) return base;
+    const { page, notices: noticeResult } = base;
+    const catalog = catalogOf(page.foods);
+    const foods = catalog.foods;
+    const { rows, addable } = usualProductRows({
+        foods,
+        barcodedFoodIds: catalog.barcodedFoodIds,
+    });
     const q = (opts.add?.search ?? opts.q)?.trim() ?? "";
     const request = opts.add;
     let add: UsualAddView | undefined;
     if (request || q) {
-        const aliases = await store.listAllAliases(householdId);
+        const aliases = catalog.aliases;
         add = {
             tab: request?.tab ?? "scan",
             type: request?.type,
@@ -1155,23 +1114,13 @@ export async function renderUsualProductsListPage(
             add.scan = request.scan;
         }
     }
-    const [noticeResult, groceryLines] = await Promise.all([
-        loadViewerNotices(gate.viewer),
-        liveGroceryStore().listLines(householdId),
-    ]);
-    const chrome = await viewerChromeWithAttention(
-        profile,
-        gate.viewer,
-        noticeResult,
-    );
+    const grocery = groceryOf(page.grocery);
+    const groceryLines = grocery.lines;
     const chromeWithCount = chromeWithKitchenGroceriesCount(
-        chrome,
+        base.chrome,
         groceryLines,
     );
-    const [stores, config] = await Promise.all([
-        liveSettingsStore().listStores(householdId),
-        getHouseholdConfig(householdId),
-    ]);
+    const stores = grocery.stores;
     const storesById = new Map(stores.map((row) => [row.id, row]));
     const foodsById = new Map(
         foods.map((row) => [
@@ -1217,8 +1166,8 @@ export async function renderUsualProductsListPage(
             error,
             openFoodId: knownOpen,
             openRestock: opts.openRestock,
-            restockDay: config.preferences.restock.enabled
-                ? restockWeekdayLabel(config.preferences.restock.weekday)
+            restockDay: page.settings.restock_enabled
+                ? restockWeekdayLabel(page.settings.restock_weekday)
                 : null,
             add,
             openGroceriesCount: groceryOpenLineCount(groceryLines),
@@ -1312,67 +1261,30 @@ export async function listAllRefusalHosts(
     }
 }
 
-export async function renderHouseholdRestockRoute(
-    viewerUserId: string,
-    opts: { error?: string } = {},
-): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const config = await getHouseholdConfig(gate.viewer.householdId);
-    const noticeResult = await loadViewerNotices(gate.viewer);
-    return {
-        status: 200,
-        html: renderSettingsRestockV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
-            restock: config.preferences.restock,
-            canManage: canManageHousehold(gate.viewer),
-            error: opts.error,
-        }),
-    };
-}
-
+/** Settings › Household › Stores, from the stores view. */
 export async function renderSettingsStoresV2Route(
-    viewerUserId: string,
+    c: Context,
     opts: { error?: string; open?: string; reorder?: boolean } = {},
 ): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const householdId = gate.viewer.householdId;
-    const settings = liveSettingsStore();
-    const [stores, prefs, lines] = await Promise.all([
-        settings.listStores(householdId),
-        settings.getGroceryPreferences(householdId),
-        liveGroceryStore().listLines(householdId),
-    ]);
-    const sectionLists = await Promise.all(
-        stores.map((row) => settings.listSections(row.id)),
-    );
-    const counts = groceryLineCounts(lines);
-    const noticeResult = await loadViewerNotices(gate.viewer);
+    const base = await kitchenBase(c, SETTINGS_STORES_VIEW);
+    if ("html" in base) return base;
+    const grocery = groceryOf(base.page.grocery);
+    const counts = groceryLineCounts(grocery.lines);
     return {
         status: 200,
         html: renderSettingsStoresV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
-            stores: stores.map((row, index) => ({
+            chrome: base.chrome,
+            stores: grocery.stores.map((row) => ({
                 id: row.id,
                 name: row.name,
-                sectionCount: sectionLists[index]!.filter((s) => !s.hidden)
-                    .length,
+                sectionCount: grocery.sections.filter(
+                    (s) => s.storeId === row.id && !s.hidden,
+                ).length,
                 lineCount: counts.byStore.get(row.id) ?? 0,
             })),
-            defaultStoreId: prefs.defaultStoreId,
-            useUsualStore: prefs.useUsualStore,
-            canManage: canManageHousehold(gate.viewer),
+            defaultStoreId: grocery.preferences.defaultStoreId,
+            useUsualStore: grocery.preferences.useUsualStore,
+            canManage: viewerMay(base.viewer, "stores.manage"),
             reorder: opts.reorder,
             error: opts.error,
             open: opts.open,
@@ -1380,8 +1292,9 @@ export async function renderSettingsStoresV2Route(
     };
 }
 
+/** One store's page, from the stores view; 404 when the store is not the household's. */
 export async function renderSettingsStoreV2Route(
-    viewerUserId: string,
+    c: Context,
     storeId: string,
     opts: {
         error?: string;
@@ -1390,46 +1303,36 @@ export async function renderSettingsStoreV2Route(
         renameSectionId?: string;
     } = {},
 ): Promise<{ status: 200 | 403 | 404; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const householdId = gate.viewer.householdId;
-    const settings = liveSettingsStore();
-    const stores = await settings.listStores(householdId);
-    const store = stores.find((row) => row.id === storeId);
+    const base = await kitchenBase(c, SETTINGS_STORES_VIEW);
+    if ("html" in base) return base;
+    const grocery = groceryOf(base.page.grocery);
+    const store = grocery.stores.find((row) => row.id === storeId);
     if (!store) {
         return {
             status: 404,
             html: notFoundHtml("Store"),
         };
     }
-    const profile = await getProfile(viewerUserId);
-    const [sections, rules, prefs, lines] = await Promise.all([
-        settings.listSections(store.id),
-        liveRulesStore().listStoreRules(store.id),
-        settings.getGroceryPreferences(householdId),
-        liveGroceryStore().listLines(householdId),
-    ]);
-    const counts = groceryLineCounts(lines);
-    const noticeResult = await loadViewerNotices(gate.viewer);
+    const counts = groceryLineCounts(grocery.lines);
     return {
         status: 200,
         html: renderSettingsStoreV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
+            chrome: base.chrome,
             store,
-            sections,
+            sections: grocery.sections.filter((s) => s.storeId === store.id),
             sectionLineCounts: counts.bySection,
             lineCount: counts.byStore.get(store.id) ?? 0,
-            rules,
-            moveTarget: deleteMoveTarget(
-                stores,
+            rules: storeRulesOf(
+                base.page.rules,
+                base.member.householdId,
                 store.id,
-                prefs.defaultStoreId,
             ),
-            canManage: canManageHousehold(gate.viewer),
+            moveTarget: deleteMoveTarget(
+                grocery.stores,
+                store.id,
+                grocery.preferences.defaultStoreId,
+            ),
+            canManage: viewerMay(base.viewer, "stores.manage"),
             rename: opts.rename,
             renameSectionId: opts.renameSectionId,
             error: opts.error,
@@ -2224,37 +2127,34 @@ async function draftProblems(
     }));
 }
 
-/** What the two Possible duplicates pages read: the current pairs and each food's use count. */
-async function loadDuplicatesData(viewer: HouseholdMember) {
-    const refCounts = await liveFoodsStore().countFoodRefs(viewer.householdId);
-    const noticeResult = await loadViewerNotices(viewer, { refCounts });
+/** What the two Possible duplicates pages read (one view): the pairs nobody kept separate and each food's use count. */
+async function loadDuplicatesData(c: Context) {
+    const base = await kitchenBase(c, SETTINGS_DUPLICATES_VIEW);
+    if ("html" in base) return base;
+    const { duplicates } = base.page;
     return {
-        refCounts,
-        noticeResult,
-        pairs: noticeResult.possibleDuplicatePairs,
+        chrome: base.chrome,
+        refCounts: new Map(Object.entries(duplicates.ref_counts)),
+        pairs: duplicates.pairs.map((pair): PossibleDuplicatePair => ({
+            subject: foodOf(pair.subject),
+            related: foodOf(pair.related),
+            rule: pair.rule,
+        })),
     };
 }
 
 export async function renderSettingsDuplicatesRoute(
-    viewerUserId: string,
+    c: Context,
     opts: { error?: string } = {},
 ): Promise<{ status: 200 | 403; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const { refCounts, noticeResult, pairs } = await loadDuplicatesData(
-        gate.viewer,
-    );
+    const data = await loadDuplicatesData(c);
+    if ("html" in data) return data;
     return {
         status: 200,
         html: renderSettingsDuplicatesV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
-            pairs,
-            refCounts,
+            chrome: data.chrome,
+            pairs: data.pairs,
+            refCounts: data.refCounts,
             error: opts.error,
         }),
     };
@@ -2262,18 +2162,14 @@ export async function renderSettingsDuplicatesRoute(
 
 /** The compare page of one pair; 404 when the two foods are not a current suggestion. */
 export async function renderSettingsDuplicateCompareRoute(
-    viewerUserId: string,
+    c: Context,
     foodA: string,
     foodB: string,
     opts: { error?: string; mergePost?: DuplicateMergePost } = {},
 ): Promise<{ status: 200 | 403 | 404; html: string }> {
-    const gate = await memberGate(viewerUserId);
-    if ("html" in gate) return { status: gate.status, html: gate.html };
-    const profile = await getProfile(viewerUserId);
-    const { refCounts, noticeResult, pairs } = await loadDuplicatesData(
-        gate.viewer,
-    );
-    const pair = findDuplicatePair(pairs, foodA, foodB);
+    const data = await loadDuplicatesData(c);
+    if ("html" in data) return data;
+    const pair = findDuplicatePair(data.pairs, foodA, foodB);
     if (!pair) {
         return {
             status: 404,
@@ -2283,13 +2179,9 @@ export async function renderSettingsDuplicateCompareRoute(
     return {
         status: 200,
         html: renderSettingsDuplicateCompareV2Page({
-            chrome: await viewerChromeWithAttention(
-                profile,
-                gate.viewer,
-                noticeResult,
-            ),
+            chrome: data.chrome,
             pair,
-            refCounts,
+            refCounts: data.refCounts,
             error: opts.error,
             mergePost: opts.mergePost,
         }),

@@ -12,14 +12,17 @@ from fastapi import APIRouter, Depends
 from foodable_api.core import clock
 from foodable_api.core.auth.viewer import Viewer, member_viewer
 from foodable_api.core.db import run
+from foodable_api.core.dismissals import key_string, list_for_household
 from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.core.permissions import Denied, can
 from foodable_api.domains.notices import service
 from foodable_api.domains.notices.schemas import (
     Changed,
+    DismissalKeys,
     DismissRequest,
     Inbox,
     InboxQuery,
+    KeepSeparateRequest,
     MarkDismissed,
     MarkDismissRequest,
     MarkReadRequest,
@@ -206,4 +209,42 @@ async def act_notice(
         name=done.name,
         count=done.count,
         check_names=list(done.check_names),
+    )
+
+
+@router.get(
+    "/dismissals",
+    operation_id="notices_list_dismissals",
+    summary="The household's dismissed notices, one key each, newest first",
+    responses=problem_responses(*_ERRORS),
+)
+async def list_dismissals(
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> DismissalKeys:
+    async with run(found.actor) as tx:
+        rows = await list_for_household(tx, _household(found))
+    return DismissalKeys(keys=[key_string(d.key) for d in rows])
+
+
+@router.post(
+    "/possible-duplicates/keep-separate",
+    operation_id="notices_keep_separate_possible_duplicates",
+    summary="Keep a possible-duplicate pair separate: it stops being suggested",
+    status_code=204,
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def keep_separate(
+    body: KeepSeparateRequest,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> None:
+    """Any member may, as on the web today. A pair that is not suggested now (gone,
+    or never a pair) is a 422 with the reason."""
+    await service.dismiss_mark(
+        found.actor,
+        _household(found),
+        found.user_id,
+        code="food.possible_duplicate",
+        subject_kind="food",
+        subject_id=body.subject_id,
+        related_id=body.related_id or None,
     )
