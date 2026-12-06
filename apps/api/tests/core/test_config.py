@@ -101,9 +101,34 @@ def test_port_takes_ascii_digits_only() -> None:
 
 def test_app_env_is_one_of_three_values() -> None:
     for value in ("production", "local", "test"):
-        assert Settings.from_env(env(APP_ENV=value)).app_env == value
+        settings = Settings.from_env(env(APP_ENV=value, CLIENT_IP_SOURCE="socket"))
+        assert settings.app_env == value
     with pytest.raises(ConfigError, match="APP_ENV"):
         Settings.from_env(env(APP_ENV="staging"))
+
+
+def test_production_refuses_to_boot_without_an_explicit_client_ip_source() -> None:
+    # Unset, every visitor behind Caddy would share Caddy's address, and one person's
+    # failed sign-ins would lock the whole household out. Production must say.
+    with pytest.raises(ConfigError, match="CLIENT_IP_SOURCE") as refused:
+        Settings.from_env(env(APP_ENV="production"))
+    assert "APP_ENV=production" in str(refused.value)
+    with pytest.raises(ConfigError, match="CLIENT_IP_SOURCE"):
+        Settings.from_env(env(APP_ENV="production", CLIENT_IP_SOURCE="  "))
+    for source in ("x-real-ip", "socket", "x-forwarded-for"):
+        s = Settings.from_env(env(APP_ENV="production", CLIENT_IP_SOURCE=source))
+        assert s.client_ip_source == source
+    # Off production the socket default stands, as before.
+    assert Settings.from_env(env()).client_ip_source is None
+    assert Settings.from_env(env(APP_ENV="test")).client_ip_source is None
+
+
+def test_the_background_jobs_run_unless_foodable_jobs_is_off() -> None:
+    assert Settings.from_env(env()).jobs_enabled is True
+    assert Settings.from_env(env(FOODABLE_JOBS="on")).jobs_enabled is True
+    assert Settings.from_env(env(FOODABLE_JOBS=" off ")).jobs_enabled is False
+    with pytest.raises(ConfigError, match="FOODABLE_JOBS"):
+        Settings.from_env(env(FOODABLE_JOBS="no"))
 
 
 def test_allowed_origins_is_a_trimmed_comma_list() -> None:

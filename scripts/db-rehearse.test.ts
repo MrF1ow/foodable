@@ -1,21 +1,31 @@
 import { describe, expect, test } from "bun:test";
 import {
+    APPLIED,
     APPLIED_COMMAND,
+    APPLIED_SQL,
     DEFAULTS,
+    DUMP,
     DUMP_COMMAND,
     expandHome,
     isInside,
+    libpqEnv,
     localVersions,
     looksLikeDump,
     parseAppliedVersions,
     parseArgs,
     planRehearsal,
+    sourceName,
+    sourceSpawn,
     sshArgs,
 } from "./db-rehearse.ts";
 
 describe("parseArgs", () => {
     test("defaults to production's Postgres service", () => {
-        expect(parseArgs([])).toEqual({ ...DEFAULTS, list: false });
+        expect(parseArgs([])).toEqual({
+            ...DEFAULTS,
+            list: false,
+            fromUrl: null,
+        });
     });
 
     test("reads every flag", () => {
@@ -37,6 +47,7 @@ describe("parseArgs", () => {
             environment: "e",
             key: "/k",
             list: true,
+            fromUrl: null,
         });
     });
 
@@ -50,10 +61,143 @@ describe("parseArgs", () => {
     });
 });
 
+describe("--from-url", () => {
+    const URL = "postgres://reader:pw@db.example:5432/foodable";
+
+    test("reads the source from a URL instead of railway ssh", () => {
+        expect(parseArgs(["--from-url", URL, "--list"])).toEqual({
+            ...DEFAULTS,
+            list: true,
+            fromUrl: URL,
+        });
+        expect(parseArgs([`--from-url=${URL}`]).fromUrl).toBe(URL);
+        // `-`: the URL comes on stdin, out of the argument list and the echo.
+        expect(parseArgs(["--from-url", "-"]).fromUrl).toBe("-");
+    });
+
+    test("is not combined with the railway ssh flags, and never echoes the URL", () => {
+        for (const flag of [
+            "--key",
+            "--project",
+            "--service",
+            "--environment",
+        ]) {
+            expect(() => parseArgs(["--from-url", URL, flag, "x"])).toThrow(
+                "--from-url",
+            );
+            expect(() => parseArgs([flag, "x", "--from-url", URL])).toThrow(
+                "--from-url",
+            );
+        }
+        expect(() => parseArgs(["--from-url"])).toThrow("needs a value");
+        let message = "";
+        try {
+            parseArgs(["--from-url", URL, "--key", "x"]);
+        } catch (err) {
+            message = (err as Error).message;
+        }
+        expect(message).not.toContain("pw");
+    });
+
+    test("runs the same read-only commands locally, with nothing else from the environment", () => {
+        const base = {
+            PATH: "/usr/bin",
+            HOME: "/home/me",
+            DATABASE_URL: "postgres://elsewhere/db",
+            OAUTH_CLIENT_SECRET: "s3cret",
+            PGPASSWORD: "other",
+            PGHOST: "elsewhere",
+        };
+        const opts = parseArgs(["--from-url", URL]);
+        expect(sourceSpawn(opts, APPLIED, "/h", base, "/pg/bin")).toEqual({
+            argv: [
+                "/pg/bin/psql",
+                "-XAtq",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-c",
+                APPLIED_SQL,
+            ],
+            env: {
+                PATH: "/pg/bin:/usr/bin",
+                HOME: "/home/me",
+                PGHOST: "db.example",
+                PGPORT: "5432",
+                PGUSER: "reader",
+                PGPASSWORD: "pw",
+                PGDATABASE: "foodable",
+            },
+        });
+        expect(sourceSpawn(opts, DUMP, "/h", base, "/pg/bin").argv).toEqual([
+            "/pg/bin/pg_dump",
+            "--data-only",
+            "--schema=public",
+            "--no-owner",
+            "--no-privileges",
+        ]);
+    });
+
+    test("hands the connection over as libpq variables, so the password is in no argument list", () => {
+        const secret = "pa:ss/w@rd";
+        const url = `postgresql://reader:${encodeURIComponent(secret)}@db.example/food%20able?sslmode=require&sslrootcert=/etc/ca.pem`;
+        const opts = parseArgs(["--from-url", url]);
+        for (const command of [APPLIED, DUMP]) {
+            const spawn = sourceSpawn(opts, command, "/h", {}, "/pg/bin");
+            const argv = spawn.argv.join(" ");
+            expect(argv).not.toContain(secret);
+            expect(argv).not.toContain(encodeURIComponent(secret));
+            expect(argv).not.toContain("db.example");
+            expect(spawn.env).toMatchObject({
+                PGHOST: "db.example",
+                PGUSER: "reader",
+                PGPASSWORD: secret,
+                PGDATABASE: "food able",
+                PGSSLMODE: "require",
+                PGSSLROOTCERT: "/etc/ca.pem",
+            });
+            expect(spawn.env.PGPORT).toBeUndefined();
+            expect(spawn.env.DATABASE_URL).toBeUndefined();
+        }
+    });
+
+    test("libpqEnv reads an IPv6 host, and refuses what it cannot hand over", () => {
+        expect(libpqEnv("postgres://u@[::1]:6543/db")).toEqual({
+            PGHOST: "::1",
+            PGPORT: "6543",
+            PGUSER: "u",
+            PGDATABASE: "db",
+        });
+        expect(() => libpqEnv("mysql://u:pw@h/db")).toThrow("postgres");
+        // A query parameter it has no variable for is refused, never dropped
+        // (and the message names the parameter, not the URL).
+        let message = "";
+        try {
+            libpqEnv("postgres://u:pw@h/db?weird=1");
+        } catch (err) {
+            message = (err as Error).message;
+        }
+        expect(message).toContain("weird");
+        expect(message).not.toContain("pw");
+    });
+
+    test("without it, the commands go through railway ssh as before", () => {
+        const opts = parseArgs([]);
+        const base = { PATH: "/usr/bin", HOME: "/home/me" };
+        expect(sourceSpawn(opts, DUMP, "/h", base, "/pg/bin")).toEqual({
+            argv: sshArgs(opts, DUMP_COMMAND, "/h"),
+            env: base,
+        });
+    });
+});
+
 describe("sshArgs", () => {
     test("names project, service and environment, and expands ~", () => {
         expect(
-            sshArgs({ ...DEFAULTS, list: false }, DUMP_COMMAND, "/h"),
+            sshArgs(
+                { ...DEFAULTS, list: false, fromUrl: null },
+                DUMP_COMMAND,
+                "/h",
+            ),
         ).toEqual([
             "railway",
             "ssh",
@@ -137,6 +281,26 @@ describe("planRehearsal", () => {
         expect(() =>
             planRehearsal(local, ["20260101000000", "20260103000000"]),
         ).toThrow("renumber");
+    });
+
+    test("names the database it read: production, or with --from-url the source", () => {
+        expect(sourceName(parseArgs([]))).toBe("production");
+        const fromUrl = parseArgs(["--from-url", "postgres://h/db"]);
+        expect(sourceName(fromUrl)).toBe("the source");
+        const ahead = [...local, "20260104000000"];
+        expect(() => planRehearsal(local, ahead, "the source")).toThrow(
+            "the source has applied 20260104000000",
+        );
+        expect(() => planRehearsal(local, ahead, "the source")).not.toThrow(
+            "production",
+        );
+        expect(() =>
+            planRehearsal(
+                local,
+                ["20260101000000", "20260103000000"],
+                "the source",
+            ),
+        ).toThrow("which the source already has");
     });
 });
 

@@ -6,8 +6,8 @@ watches:
     - package.json#scripts
     - apps/web/package.json#scripts
     - packages/tokens/package.json#scripts
-    - docker-compose.yml
-    - Dockerfile
+    - deploy/compose.yml
+    - deploy/Dockerfile.{api,web,caddy}
     - .env.example
     - apps/web/scripts/{dev-db,e2e-agent,app-preview,widget-harness}.ts
     - apps/web/scripts/nav-check*.ts
@@ -93,7 +93,7 @@ bun run db:dev status   # "stopped", exit 1
 - **No visual change:** `flock ~/.cache/foodable/shots.lock nice -n 10 bun apps/web/scripts/preview-diff.ts` (`--base`, `--reuse-base`, `--no-cache`); exit 1 on diff. Caches in `~/.cache/foodable/{preview-diff,magick-tmp}`.
 - **WebKit:** WPE `MiniBrowser` needs a wrapper exporting `WEBKIT_EXEC_PATH`, `WEBKIT_INJECTED_BUNDLE_PATH`, `WEBKIT_INSPECTOR_RESOURCES_PATH`, `WEBKIT_FORCE_COMPLEX_TEXT=1` and `LD_LIBRARY_PATH` (its `lib`, `sys/lib`, ICU 74).
 - **Barcode scans** hit live Open Food Facts (tests stub it); `barcode-camera` off: check:nav fixture pages take `?camera=off`, a real stack `FOODABLE_FLAGS=barcode-camera:off` on the api; `*-camera-off` previews.
-- **A flag for one run:** an isolated stack has each flag's fallback (kill switches on, `mcp-share-links` off). The api evaluates every flag, so put `FOODABLE_FLAGS=<flag>:all` (on) or `<flag>:off` (off) on the **api's** command line (`internal`, lists); the web reads flags from the api. It beats the owner's Settings › Flags value for the flags it lists (the page shows such a flag held, "Set by the environment", and keeps the owner's row), and both servers ignore it while `RAILWAY_TOKEN` is set. Or switch the flag as the owner in Settings › Flags (`/settings/flags`), which needs no restart.
+- **A flag for one run:** an isolated stack has each flag's fallback (kill switches on, `mcp-share-links` off). The api evaluates every flag, so put `FOODABLE_FLAGS=<flag>:all` (on) or `<flag>:off` (off) on the **api's** command line (`internal`, lists); the web reads flags from the api. It beats the owner's Settings › Flags value for the flags it lists (the page shows such a flag held, "Set by the environment", and keeps the owner's row). Or switch the flag as the owner in Settings › Flags (`/settings/flags`), which needs no restart.
 - **Chat widgets:** background `bun run harness` (:8787, or `HARNESS_PORT`); `/host?widget=<key>&theme=dark`, plus `&state=` for product-score `full|partial|none`, restock-nudge `costco|stores|onlist|empty`, week-plan `design|busy|future|empty`; `attention` paints a populated inbox. CDP eval inside the widget iframe needs Chromium `--disable-site-isolation-trials`.
 - **Web forms against the real api:** `real-api-*.db.test.ts` (`describeDb`) start the api with `startRealApi`, which runs `uv run --frozen --project <copy>/apps/api`: that re-syncs the venv the copy's `apps/api` points at. A copy (QA worktree, archive) that links the checkout's `.venv` rewrites the checkout's editable install; give the copy its own venv, or a `uv` shim on `PATH` that runs a venv's python.
 - **App-wide middleware (body limit, CORS):** import `app` from `apps/web/src/index.ts`.
@@ -101,7 +101,7 @@ bun run db:dev status   # "stopped", exit 1
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.
 - **Parity goldens:** `parity:record` and `parity:fixtures` refuse (the TS server they asked is gone); `parity:pages` (`--out "$(mktemp -d)"`, `diff -r` the tree; bare rewrites it). A fresh worktree needs `bun run gen:all` first (`ENOENT … ./public/login.html`). `parity:pages` starts the real api itself (uv); `goldens-fresh.test.ts` re-records the pages in the tests.
 - **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`, `uv`) applies the files with the Python runner (`apps/api`); `db:dev migrate` runs it on the dev DB. Not `bun run db:migrate`: it reads `.env`'s `DATABASE_URL`.
-- **Flag rollout:** `bun run flags:apply --dry-run` only (apply mutates Railway).
+- **Data unchanged:** `printf '%s' "$URL" | bun run db:check-data --url -` (the isolated URL on stdin: `bun run` echoes its arguments, password included) prints each household table's row count and md5 as JSON; two runs on the same data `diff` empty.
 - **Types, lint, format:** `bun run typecheck`, `lint`, `format[:check]`. `bun fmt` needs Bun ≥ 1.4.4 (CI: 1.4.5); local: `$(mise where bun@1.4.4)/bin` first on PATH.
 
 `e2e:agent` drives the Grok CLI against a live stack and snapshots, then **restores over**, the database. It needs `E2E_DB_URL` (no `.env` fallback): **set `E2E_DB_URL=<isolated URL>` and `E2E_SERVER=http://127.0.0.1:$APP_PORT`** (the web, which it checks at `/health`; default: the user's `:8080`). Grok must be signed into an MCP server named `foodable` (`E2E_MCP_NAME`) at the **api's** `/mcp`: `http://127.0.0.1:$API_PORT/mcp`, or `<origin>/mcp` on the compose stack (the web has no `/mcp`; there it is a 404). If that is the user's server, stop and ask. The scenarios need two members: sign up the owner, create the household, add a member in Settings › Household, sign Grok in. Snapshots need `pg_dump`, `psql` (`PG_BIN`).
@@ -109,7 +109,7 @@ bun run db:dev status   # "stopped", exit 1
 ## Never touch
 
 - Production data: Railway Postgres is internal-only; `bun run db:rehearse` only when asked, no `railway ssh` of your own.
-- `.env` and its values (never print, copy or commit; use throwaway secrets). Not `docker-compose.yml` (loads `.env`).
+- `.env` and its values (never print, copy or commit; use throwaway secrets). `deploy/compose.yml` only with a throwaway project name (`-p`), throwaway variables and free ports, then `down -v`.
 - `Foodable Design.figcraft`: read-only, never edit or save.
 - The user's dev server and database (:8080, :54330) and `foodable*.service` units: never use, kill, restart.
 - `main` and the rulesets.

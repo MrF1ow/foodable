@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
@@ -22,7 +22,14 @@ import {
 } from "./widgets.js";
 import { BRAND_SVGS } from "@foodable/tokens/brand";
 import { APP_FONTS } from "@foodable/tokens";
-import { relayApiCookies, unwrapEmpty, visitorIp, webApi } from "./web/api.js";
+import {
+    apiBaseUrl,
+    boundedFetch,
+    relayApiCookies,
+    unwrapEmpty,
+    visitorIp,
+    webApi,
+} from "./web/api.js";
 import { loginRoute } from "./web/login.js";
 import { apiFailureResponse } from "./web/api-failure.js";
 import { HANDED_OFF_ROUTES, handOffToApi } from "./web/api-handoff.js";
@@ -48,14 +55,18 @@ import { legacyRedirects } from "./web/legacy-redirects.js";
 
 const app = new Hono();
 
+/** Liveness and readiness: no access log line, no compression. */
+const HEALTH_PATHS = new Set(["/health", "/healthz", "/readyz"]);
+
 // Access log — records every non-health HTTP request (method, path, status,
 // duration, masked client subnet). Registered first so it runs outermost and
-// observes the final response status. /health is skipped to keep the
-// platform's frequent health checks from evicting real traffic from the buffer.
+// observes the final response status. /health, /healthz and /readyz are skipped to keep
+// the platform's frequent health checks from evicting real traffic from the
+// buffer.
 // Paths that carry a secret (an export link, a share token) are redacted.
 app.use("*", async (c, next) => {
     const pathRaw = new URL(c.req.url).pathname;
-    if (pathRaw === "/health") return next();
+    if (HEALTH_PATHS.has(pathRaw)) return next();
     const start = performance.now();
     await next();
     if (c.get("suppressAccessLog")) return;
@@ -104,7 +115,7 @@ const gzipResponses = compress({
 
 app.use("*", async (c, next) => {
     const path = new URL(c.req.url).pathname;
-    if (path === "/health") {
+    if (HEALTH_PATHS.has(path)) {
         return next();
     }
     return gzipResponses(c, next);
@@ -395,8 +406,27 @@ app.get("/fonts/:file", async (c) => {
     });
 });
 
-// Health check
-app.get("/health", (c) => c.text("ok"));
+// Liveness: the web process serves (I17). /health is the older name, kept for
+// the deploy checks that still ask it.
+const live = (c: Context) => c.text("ok");
+app.get("/healthz", live);
+app.get("/health", live);
+
+// Readiness: the web can serve pages only while the api answers its own
+// /readyz (both pools up, every migration applied). The platform's deploy
+// check, and caddy's through it, wait on this, so a wrong API_URL or an api
+// that cannot start never goes live serving 502s. Only the verdict is sent:
+// the api's detail stays on the private network.
+app.get("/readyz", async (c) => {
+    try {
+        const res = await boundedFetch(`${apiBaseUrl()}/readyz`);
+        await res.arrayBuffer();
+        if (res.ok) return c.text("ok");
+    } catch {
+        // Unreachable or too slow: not ready either.
+    }
+    return c.text("api not ready", 503);
+});
 
 // Error handler. An api failure no route answered is a page (web/api-failure.ts):
 // the sign-in page, a gate or the error page, never a JSON body.
@@ -425,7 +455,7 @@ if (import.meta.main) {
         process.exit(1);
     }
 
-    console.log(`Foodable server listening on 0.0.0.0:${port}`);
+    console.log(`Foodable server listening on [::]:${port}`);
 
     // Assemble the app's stylesheets and bundles (and the widgets the dev
     // gallery shows) up front, so a broken partial fails fast at boot.
@@ -452,7 +482,9 @@ export { app };
 
 export default {
     port,
-    hostname: "0.0.0.0",
+    // Dual-stack: IPv6 and IPv4 clients both connect (a platform's private
+    // network may be IPv6 only), as the api binds :: too.
+    hostname: "::",
     // A page that waits on several api reads can pass Bun's 10s default.
     idleTimeout: 120,
     fetch: app.fetch,

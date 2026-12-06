@@ -22,7 +22,6 @@
         "@hotwired/turbo": "8.0.23",
         "hono": "^4.13.19",
         "parse-ingredient": "3.2.1",
-        "railway": "3.17.0",
         "zod": "^4.6.7",
         "zxing-wasm": "3.1.7",
       },

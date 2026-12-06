@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { SQL } from "bun";
-// The Bun runner: what Railway's pre-deploy runs (`bun run db:migrate` from
-// apps/web, apps/web/scripts/migrate.ts) until P19 retires the root image.
+// The Bun runner: what the test databases are migrated with (./migrated.ts,
+// apps/web/tests/parity/database.ts). Production's pre-deploy runs the Python
+// runner from the api image (P19).
 import {
     findTransactionControlStatement,
     listMigrationFiles,

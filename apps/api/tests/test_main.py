@@ -234,6 +234,16 @@ async def test_the_lifespan_runs_the_core_jobs_and_every_domain_s_jobs() -> None
     assert scheduler._tasks == []  # pyright: ignore[reportPrivateUsage]
 
 
+async def test_with_foodable_jobs_off_the_lifespan_starts_no_job() -> None:
+    # The cutover's prepare stage runs the new api beside the old server, which still
+    # runs its own sweeps and restock: two runners must never share the database.
+    app = create_app(make_settings(FOODABLE_JOBS="off"))
+    async with serving(app):
+        scheduler = app.state.scheduler
+        assert isinstance(scheduler, Scheduler)
+        assert scheduler._tasks == []  # pyright: ignore[reportPrivateUsage]
+
+
 async def test_a_domain_without_jobs_adds_none() -> None:
     assert Domain(name="things").jobs == ()
     app = create_app(make_settings(), domains=[])

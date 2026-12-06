@@ -341,6 +341,21 @@ describe("changedChecks", () => {
         );
     });
 
+    test("an env read in the api's config or the web's source runs the railway variable-list test", () => {
+        for (const path of [
+            "apps/api/foodable_api/core/config.py",
+            "apps/web/src/web/api.ts",
+        ]) {
+            const checks = changedChecks([path], {
+                files: [...FILES, "scripts/conventions/railway-iac.test.ts"],
+                imports: IMPORTS,
+            });
+            expect(byId(checks, "test").cmd).toContain(
+                "scripts/conventions/railway-iac.test.ts",
+            );
+        }
+    });
+
     test("the app's stylesheet, client and token sources run the asset assembly test, which reads them from disk", () => {
         for (const path of [
             "apps/web/public/app/app.css",

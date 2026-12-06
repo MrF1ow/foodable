@@ -5,9 +5,8 @@
 //
 // Every migration goes through the Python runner (`python -m
 // foodable_api.migrate` in apps/api), so a dry run proves that runner and the
-// files together. Until P19, Railway's pre-deploy runs the TS runner from the
-// root image (no advisory lock); from P19 it runs the Python one from the api
-// image. The runner loads db/bootstrap.sql (the roles, auth.users, auth.uid()
+// files together: the runner the api image runs as Railway's pre-deploy. The
+// runner loads db/bootstrap.sql (the roles, auth.users, auth.uid()
 // and storage stubs the early migrations were written against) and applies
 // every migration older than --pending-from as the baseline production already
 // has. Then this loads data, and the runner applies the pending ones one

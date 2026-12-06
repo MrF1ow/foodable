@@ -13,13 +13,13 @@ const { app } = await import("../../src/index.js");
 const galleryUrl = "http://x/dev/gallery-v2";
 
 const savedNodeEnv = process.env.NODE_ENV;
-const savedRailwayEnv = process.env.RAILWAY_ENVIRONMENT_NAME;
+const savedAppEnv = process.env.APP_ENV;
 
 afterEach(() => {
-    if (savedRailwayEnv === undefined) {
-        delete process.env.RAILWAY_ENVIRONMENT_NAME;
+    if (savedAppEnv === undefined) {
+        delete process.env.APP_ENV;
     } else {
-        process.env.RAILWAY_ENVIRONMENT_NAME = savedRailwayEnv;
+        process.env.APP_ENV = savedAppEnv;
     }
     if (savedNodeEnv === undefined) {
         delete process.env.NODE_ENV;
@@ -39,17 +39,17 @@ describeDb(realApiAvailable, "GET /dev/gallery-v2", (getCtx) => {
         ({ userId: ALICE } = await seedHousehold(sql));
     });
 
-    test("returns 404 when env is not local", async () => {
-        process.env.RAILWAY_ENVIRONMENT_NAME = "production";
+    test("returns 404 when APP_ENV is production", async () => {
+        process.env.APP_ENV = "production";
         const res = await app.request(galleryUrl, {
             headers: { cookie: await sessionCookie(ALICE) },
         });
         expect(res.status).toBe(404);
     });
 
-    test("returns 404 when NODE_ENV is production without Railway env", async () => {
+    test("returns 404 when NODE_ENV is production without APP_ENV", async () => {
         process.env.NODE_ENV = "production";
-        delete process.env.RAILWAY_ENVIRONMENT_NAME;
+        delete process.env.APP_ENV;
         const res = await app.request(galleryUrl, {
             headers: { cookie: await sessionCookie(ALICE) },
         });
@@ -57,7 +57,7 @@ describeDb(realApiAvailable, "GET /dev/gallery-v2", (getCtx) => {
     });
 
     test("returns 200 with the components when local", async () => {
-        delete process.env.RAILWAY_ENVIRONMENT_NAME;
+        delete process.env.APP_ENV;
         delete process.env.NODE_ENV;
         const res = await app.request(galleryUrl, {
             headers: { cookie: await sessionCookie(ALICE) },

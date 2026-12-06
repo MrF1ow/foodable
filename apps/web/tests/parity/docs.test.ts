@@ -177,7 +177,7 @@ describe("the recording commands refuse a deploy-like shell (C25)", () => {
             readme.indexOf("## Files"),
         );
         expect(where).toContain("NODE_ENV");
-        expect(where).toContain("RAILWAY_ENVIRONMENT");
+        expect(where).toContain("APP_ENV");
         expect(where).toContain("refuses to start");
     });
 

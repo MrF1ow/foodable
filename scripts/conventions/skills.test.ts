@@ -264,8 +264,9 @@ describe("skill watches", () => {
     });
 
     // Since P15 the api evaluates every flag (council C400): an overlay given
-    // to the web alone changes nothing the api decides.
-    test("foodable-test puts a one-run flag on the api, and says RAILWAY_TOKEN wins", async () => {
+    // to the web alone changes nothing the api decides. Since P19 no platform
+    // token turns the overlay off.
+    test("foodable-test puts a one-run flag on the api, with no platform exception", async () => {
         const text = await Bun.file(
             join(skillsRoot, "foodable-test", "SKILL.md"),
         ).text();
@@ -274,8 +275,31 @@ describe("skill watches", () => {
             .find((l) => l.startsWith("- **A flag for one run:**"));
         expect(line).toBeDefined();
         expect(line).toContain("**api's** command line");
-        expect(line).toContain("RAILWAY_TOKEN");
+        expect(line).not.toContain("_TOKEN");
         expect(line).toContain("Settings › Flags");
         expect(line).not.toContain("every flag off");
+    });
+
+    // `bun run` echoes its arguments, URL and password included: a URL goes to
+    // the data scripts on stdin.
+    test("foodable-test hands db:check-data and db:rehearse a URL on stdin, never as an argument", async () => {
+        const text = await Bun.file(
+            join(skillsRoot, "foodable-test", "SKILL.md"),
+        ).text();
+        const uses = text
+            .split("\n")
+            .flatMap((l) => [
+                ...l.matchAll(
+                    /db:(?:check-data|rehearse)[^`]*--(?:url|from-url)\b[^`]*/g,
+                ),
+            ])
+            .map((m) => m[0]);
+        expect(uses.length).toBeGreaterThan(0);
+        for (const use of uses) {
+            expect(use).toMatch(/--(?:url|from-url) -(?:\s|$)/);
+        }
+        expect(text).toContain(
+            "printf '%s' \"$URL\" | bun run db:check-data --url -",
+        );
     });
 });

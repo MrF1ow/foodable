@@ -1,7 +1,7 @@
 """``python -m foodable_api.serve``: the api's process entry (Q60).
 
 Binds ``::`` and ``PORT`` (default 8080), so the same image answers on a host's IPv6
-private network (Railway) and on IPv4. Where the host has no dual-stack sockets it binds
+private network and on IPv4. Where the host has no dual-stack sockets it binds
 ``0.0.0.0`` instead. A bare ``uvicorn`` command binds 127.0.0.1:8000 and ignores
 ``PORT``, which is why the image does not run it.
 """
@@ -75,6 +75,8 @@ def main() -> int:
         print(f"[config] {error}", file=sys.stderr)
         return 1
     host, port = bind_address(settings)
+    if not settings.jobs_enabled:
+        logger.info("[serve] FOODABLE_JOBS=off: no background job runs here")
     app = create_app(settings)
     config = uvicorn.Config(
         app,

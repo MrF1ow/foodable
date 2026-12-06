@@ -11,8 +11,8 @@
  *   - the process is a test (`bun test` sets NODE_ENV=test, or BUN_ENV=test),
  *     or the parity scripts say so with FOODABLE_PARITY_RUN=1; and
  *   - it is not a production-like process: the image runs with
- *     NODE_ENV=production and Railway sets RAILWAY_ENVIRONMENT, and either
- *     one turns every seam off, whatever else is set.
+ *     NODE_ENV=production and APP_ENV=production, and either one turns every
+ *     seam off, whatever else is set.
  *
  * The entrypoint calls `assertParitySeamsAllowed()` and refuses to start when
  * a parity variable is set where it may not be, so a stray variable is loud
@@ -31,7 +31,7 @@ function parityEnv(): Env {
     return {
         NODE_ENV: process.env.NODE_ENV,
         BUN_ENV: process.env.BUN_ENV,
-        RAILWAY_ENVIRONMENT: process.env.RAILWAY_ENVIRONMENT,
+        APP_ENV: process.env.APP_ENV,
         FOODABLE_PARITY_NOW: process.env.FOODABLE_PARITY_NOW,
         FOODABLE_PARITY_IDS: process.env.FOODABLE_PARITY_IDS,
         FOODABLE_PARITY_RUN: process.env.FOODABLE_PARITY_RUN,
@@ -40,7 +40,8 @@ function parityEnv(): Env {
 
 /** True in a test or a parity run, false in the deploy. */
 export function parityAllowed(env: Env = parityEnv()): boolean {
-    if (env.RAILWAY_ENVIRONMENT || env.NODE_ENV === "production") return false;
+    if (env.APP_ENV?.trim() === "production" || env.NODE_ENV === "production")
+        return false;
     return (
         env.NODE_ENV === "test" ||
         env.BUN_ENV === "test" ||

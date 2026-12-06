@@ -13,8 +13,8 @@ name: CI
 #
 # The api (apps/api, Python) is checked in the same two jobs, so the required
 # check names stay `check` and `docker`: its lint, types and tests run in `check`
-# (through check-changed on a pull request), and `docker` builds the api and the
-# web images beside the root one.
+# (through check-changed on a pull request), and `docker` builds the deploy's
+# three images: the api, the web and caddy (deploy/railway/railway.ts runs them).
 #
 # The repo's own rules (PR conventions, migration safety, skill drift, the
 # agent context budget) are judged by main's scripts, so a PR cannot loosen
@@ -133,14 +133,14 @@ jobs:
               with:
                   persist-credentials: false
 
-            - name: Build image
-              run: docker build .
-
             - name: Build the api image
               run: docker build -f deploy/Dockerfile.api .
 
             - name: Build the web image
               run: docker build -f deploy/Dockerfile.web .
+
+            - name: Build the caddy image
+              run: docker build -f deploy/Dockerfile.caddy .
 
     migrations:
         runs-on: ubuntu-latest
@@ -157,9 +157,7 @@ jobs:
                   bun-version: 1.4.5
 
             # The dry run applies the migrations with the Python runner
-            # (apps/api). Until P19, Railway's pre-deploy runs the TS runner
-            # from the root image (no advisory lock); from P19 it runs this one
-            # from the api image.
+            # (apps/api), the one the api image runs as Railway's pre-deploy.
             - name: Set up uv and Python
               uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
               with:

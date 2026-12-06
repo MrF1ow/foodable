@@ -166,13 +166,13 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             incidental: true,
         },
         // monorepo.test.ts reads the configs a move of the app can leave
-        // pointing at nothing: the linter's overrides, .gitignore, the flags
-        // workflow, the testing skill's watches, each workspace's manifest,
+        // pointing at nothing: the linter's overrides, .gitignore, the testing
+        // skill's watches, each workspace's manifest,
         // tsconfig and bunfig. It also compares the uv version in ci.yml with the one in
         // deploy/Dockerfile.api (a Dependabot bump touches only one of them) and
         // scans every deploy/ file for wording.
         {
-            when: /^(\.oxlintrc\.json|\.gitignore|\.github\/workflows\/(flags|ci)\.yml|deploy\/.+|\.claude\/skills\/foodable-test\/SKILL\.md|(apps|packages)\/[^/]+\/(package\.json|tsconfig\.json|bunfig\.toml))$/,
+            when: /^(\.oxlintrc\.json|\.gitignore|\.github\/workflows\/ci\.yml|deploy\/.+|\.claude\/skills\/foodable-test\/SKILL\.md|(apps|packages)\/[^/]+\/(package\.json|tsconfig\.json|bunfig\.toml))$/,
             tests: /^scripts\/conventions\/monorepo\.test\.ts$/,
         },
         // docs-drift.test.ts reads docs/agents/app-styling.md, the shipped app CSS, .env.example
@@ -181,9 +181,20 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^(docs\/agents\/app-styling\.md|\.env\.example|apps\/web\/public\/app\/.+\.css|apps\/web\/src\/flags\.ts)$/,
             tests: /^apps\/web\/src\/docs-drift\.test\.ts$/,
         },
+        // railway-iac.test.ts evaluates deploy/railway/railway.ts with the pinned
+        // railway package and compares it with the Dockerfiles and compose.yml,
+        // and its variable lists with what the api's config.py and the web's
+        // source read.
         {
-            when: /^flags\/rollout\.yml$/,
-            tests: /^scripts\/lib\/flags-rollout\.test\.ts$/,
+            when: /^(deploy\/.+|package\.json|apps\/api\/foodable_api\/core\/config\.py|apps\/web\/src\/.+\.ts)$/,
+            tests: /^scripts\/conventions\/railway-iac\.test\.ts$/,
+        },
+        // no-railway.test.ts scans every file under apps/ and packages/, and
+        // deploy/compose.yml, for a Railway reference (Q77).
+        {
+            when: /^((apps|packages)\/.+|deploy\/compose\.yml)$/,
+            tests: /^scripts\/conventions\/no-railway\.test\.ts$/,
+            incidental: true,
         },
         // preview-diff.test.ts runs real git in a temporary repository and
         // builds shot folders in temporary directories.

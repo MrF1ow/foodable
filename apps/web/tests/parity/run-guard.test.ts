@@ -1,8 +1,8 @@
 // A recording made where the parity seams are off is worse than no recording:
 // it would run on the real clock and random ids, say "wrote 107 tool goldens",
 // exit 0 and, with no --out, replace the committed goldens with unstable ones.
-// NODE_ENV=production (the image) and RAILWAY_ENVIRONMENT (a `railway run` or
-// `railway ssh` shell) turn the seams off, so every command that records
+// NODE_ENV=production and APP_ENV=production (the images, or a shell given the
+// deploy's variables) turn the seams off, so every command that records
 // refuses to start there (C25).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -29,22 +29,23 @@ describe("parityRunRefusal", () => {
         });
         expect(text).toContain("parity:record");
         expect(text).toContain("NODE_ENV=production");
-        expect(text).toContain("RAILWAY_ENVIRONMENT");
+        expect(text).toContain("APP_ENV");
     });
 
-    test("refuses under RAILWAY_ENVIRONMENT, even with NODE_ENV=test, and names both variables", () => {
+    test("refuses under APP_ENV=production, even with NODE_ENV=test, and names both variables", () => {
         const text = parityRunRefusal("parity:pages", {
             NODE_ENV: "test",
-            RAILWAY_ENVIRONMENT: "production",
+            APP_ENV: "production",
         });
         expect(text).toContain("parity:pages");
-        expect(text).toContain("RAILWAY_ENVIRONMENT=production");
+        expect(text).toContain("APP_ENV=production");
         expect(text).toContain("NODE_ENV");
     });
 
-    test("an empty RAILWAY_ENVIRONMENT is unset, as the seams treat it", () => {
+    test("an empty or local APP_ENV is not the deploy, as the seams treat it", () => {
+        expect(parityRunRefusal("parity:record", { APP_ENV: "" })).toBeNull();
         expect(
-            parityRunRefusal("parity:record", { RAILWAY_ENVIRONMENT: "" }),
+            parityRunRefusal("parity:record", { APP_ENV: "local" }),
         ).toBeNull();
     });
 });
@@ -82,7 +83,7 @@ async function runIn(
 describe("the recording commands in a deploy-like shell (C25)", () => {
     const DEPLOY: Record<string, Record<string, string>> = {
         NODE_ENV: { NODE_ENV: "production" },
-        RAILWAY_ENVIRONMENT: { RAILWAY_ENVIRONMENT: "production" },
+        APP_ENV: { APP_ENV: "production" },
     };
     const FIXTURE = join(
         REPO,
@@ -163,7 +164,7 @@ describe("the recording commands in a deploy-like shell (C25)", () => {
                 } else {
                     expect(r.code).toBe(1);
                     expect(r.stderr).toContain("NODE_ENV");
-                    expect(r.stderr).toContain("RAILWAY_ENVIRONMENT");
+                    expect(r.stderr).toContain("APP_ENV");
                 }
                 const wrote = readdirSync(scratch).filter((f) =>
                     f.startsWith(`${variable}-${c.script.replace(/\W/g, "-")}`),

@@ -40,9 +40,9 @@ updates:
       cooldown:
           default-days: 7
 
-    # The root Dockerfile and the deploy images (deploy/Dockerfile.api, .web).
+    # The deploy images (deploy/Dockerfile.api, .web, .caddy).
     - package-ecosystem: docker
-      directories: [/, /deploy]
+      directories: [/deploy]
       schedule:
           interval: weekly
       groups:

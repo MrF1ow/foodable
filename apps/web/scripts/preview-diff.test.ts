@@ -13,7 +13,6 @@ import { join } from "node:path";
 import {
     baseStampProblem,
     CACHE_FORMAT,
-    cacheDisabledReason,
     cacheKey,
     cacheRoot,
     classifyShots,
@@ -475,23 +474,6 @@ describe("headCacheable", () => {
     });
 });
 
-describe("cacheDisabledReason", () => {
-    test("a plain environment may use the cache", () => {
-        expect(cacheDisabledReason({})).toBeNull();
-        expect(cacheDisabledReason({ FOODABLE_FLAGS: "a:all" })).toBeNull();
-        expect(cacheDisabledReason({ RAILWAY_TOKEN: "" })).toBeNull();
-    });
-
-    test.each(["RAILWAY_TOKEN", "RAILWAY_API_TOKEN"])(
-        "%s set means the render reads live flags, so no cache",
-        (name) => {
-            const reason = cacheDisabledReason({ [name]: "s3cret" });
-            expect(reason).toContain(name);
-            expect(reason).not.toContain("s3cret");
-        },
-    );
-});
-
 describe("cacheRoot", () => {
     test("defaults to the user's cache folder", () => {
         expect(cacheRoot({}, "/home/me")).toBe(
@@ -521,19 +503,16 @@ describe("renderEnvFingerprint", () => {
         expect(renderEnvFingerprint({ FOODABLE_FLAGS: "" })).toBe("");
     });
 
-    test.each([
-        "FOODABLE_FLAGS",
-        "NODE_ENV",
-        "RAILWAY_ENVIRONMENT_NAME",
-        "RAILWAY_TOKEN",
-        "PUBLIC_ORIGIN",
-    ])("%s moves the fingerprint", (name) => {
-        const plain = renderEnvFingerprint({});
-        const set = renderEnvFingerprint({ [name]: "x" });
-        expect(set).not.toBe(plain);
-        expect(set).toMatch(/^[0-9a-f]{12}$/);
-        expect(renderEnvFingerprint({ [name]: "y" })).not.toBe(set);
-    });
+    test.each(["FOODABLE_FLAGS", "NODE_ENV", "APP_ENV", "PUBLIC_ORIGIN"])(
+        "%s moves the fingerprint",
+        (name) => {
+            const plain = renderEnvFingerprint({});
+            const set = renderEnvFingerprint({ [name]: "x" });
+            expect(set).not.toBe(plain);
+            expect(set).toMatch(/^[0-9a-f]{12}$/);
+            expect(renderEnvFingerprint({ [name]: "y" })).not.toBe(set);
+        },
+    );
 
     test("flags on and flags off do not share a fingerprint", () => {
         expect(
@@ -547,9 +526,9 @@ describe("renderEnvFingerprint", () => {
         ).toBe(renderEnvFingerprint({ PATH: "/b", NODE_ENV: "production" }));
     });
 
-    test("a secret never appears in the fingerprint", () => {
+    test("a value never appears in the fingerprint", () => {
         expect(
-            renderEnvFingerprint({ RAILWAY_TOKEN: "s3cret-token" }),
+            renderEnvFingerprint({ PUBLIC_ORIGIN: "https://s3cret.example" }),
         ).not.toContain("s3cret");
     });
 });

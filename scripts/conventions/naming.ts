@@ -95,7 +95,6 @@ export const WELL_KNOWN_FILES: ReadonlySet<string> = new Set([
     "SKILL.md",
     "LICENSE",
     "OFL.txt",
-    "Dockerfile",
     "Caddyfile",
     "CODEOWNERS",
     "pull_request_template.md",

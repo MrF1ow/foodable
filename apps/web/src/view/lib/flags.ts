@@ -1,7 +1,7 @@
 // The flags the web renders with (Q16, Q17). The api evaluates every flag for the
 // viewer (`GET /api/v1/me`, and the viewer embedded in each page view); the web
 // keeps only the names and each flag's fallback, for a context no api answer
-// reached (a route a test mounts alone). Pure: no database, no Railway.
+// reached (a route a test mounts alone). Pure: no database, no platform.
 
 type FlagKind = "temporary" | "kill-switch";
 
@@ -59,14 +59,18 @@ export function defaultViewerFlags(): ViewerFlags {
     return out as ViewerFlags;
 }
 
-/** Dev-only routes: not Railway production and not NODE_ENV=production (Docker self-host). */
+/**
+ * Dev-only routes: on for a local or test run (APP_ENV local, test or unset),
+ * off in the deploy (APP_ENV=production, which the web image sets, or
+ * NODE_ENV=production) and for an APP_ENV it does not know (I18).
+ */
 export function isLocalDev(
     env: Record<string, string | undefined> = {
         NODE_ENV: process.env.NODE_ENV,
-        RAILWAY_ENVIRONMENT_NAME: process.env.RAILWAY_ENVIRONMENT_NAME,
+        APP_ENV: process.env.APP_ENV,
     },
 ): boolean {
     if (env.NODE_ENV === "production") return false;
-    const name = env.RAILWAY_ENVIRONMENT_NAME?.trim();
-    return (name ? name : "local") === "local";
+    const appEnv = env.APP_ENV?.trim() || "local";
+    return appEnv === "local" || appEnv === "test";
 }

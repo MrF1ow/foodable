@@ -294,3 +294,78 @@ describe("sign out", () => {
         fakeApi.reset();
     });
 });
+
+describe("readiness", () => {
+    test("GET /healthz is liveness: 200 ok without asking the api, as /health is", async () => {
+        const { fakeApi } = await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        for (const path of ["/healthz", "/health"]) {
+            const r = await app.request(`http://x${path}`);
+            expect(r.status).toBe(200);
+            expect(await r.text()).toBe("ok");
+        }
+        expect(fakeApi.calls).toHaveLength(0);
+        fakeApi.reset();
+    });
+
+    test("GET /readyz is 200 once the api says it is ready", async () => {
+        const { fakeApi } = await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        fakeApi.on("GET", "/readyz", () => ({
+            json: { status: "ok", migration: "20261201100100" },
+        }));
+        const r = await app.request("http://x/readyz");
+        expect(r.status).toBe(200);
+        // Only the verdict: the api's own detail stays inside.
+        expect(await r.text()).toBe("ok");
+        expect(fakeApi.calls.filter((c) => c.path === "/readyz")).toHaveLength(
+            1,
+        );
+        fakeApi.reset();
+    });
+
+    test("GET /readyz is 503 while the api is not ready or cannot be reached", async () => {
+        const { fakeApi } = await import("./test-support/fake-api.js");
+        const { setApiFetchForTests } = await import("./web/api.js");
+        fakeApi.reset();
+        fakeApi.on("GET", "/readyz", () => ({
+            status: 503,
+            json: { title: "not ready" },
+        }));
+        const notReady = await app.request("http://x/readyz");
+        expect(notReady.status).toBe(503);
+        expect(await notReady.text()).toBe("api not ready");
+
+        setApiFetchForTests((() => {
+            throw new TypeError("connection refused");
+        }) as unknown as typeof globalThis.fetch);
+        try {
+            const down = await app.request("http://x/readyz");
+            expect(down.status).toBe(503);
+            // /health stays liveness: the web itself is up.
+            expect((await app.request("http://x/health")).status).toBe(200);
+        } finally {
+            setApiFetchForTests(fakeApi.fetch as typeof globalThis.fetch);
+            fakeApi.reset();
+        }
+    });
+});
+
+describe("the listening socket", () => {
+    test("answers on IPv4 and IPv6 both, as the platform's private network may be either", async () => {
+        const { default: serveConfig } = await import("./index.js");
+        expect(serveConfig.hostname).toBe("::");
+        const server = Bun.serve({ ...serveConfig, port: 0 });
+        try {
+            for (const host of ["127.0.0.1", "[::1]"]) {
+                const r = await fetch(`http://${host}:${server.port}/health`);
+                expect({ host, status: r.status }).toEqual({
+                    host,
+                    status: 200,
+                });
+            }
+        } finally {
+            await server.stop(true);
+        }
+    });
+});

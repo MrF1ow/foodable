@@ -152,7 +152,7 @@ test("duplicate xff header values join as one list", () => {
     );
 });
 
-test("Railway-shaped request with origin secret", () => {
+test("a request through an edge and Cloudflare, with the origin secret", () => {
     const headers = {
         "x-real-ip": "104.22.1.5",
         "x-forwarded-for": "104.22.1.5, 89.222.103.193",
@@ -251,9 +251,10 @@ test("parseClientIpConfig defaults", () => {
         trustedHops: 1,
         cloudflareOriginSecret: null,
     });
-    expect(parseClientIpConfig({ RAILWAY_ENVIRONMENT_ID: "abc" })).toEqual({
+    // Behind a proxy the source is set, never inferred from the platform (I18).
+    expect(parseClientIpConfig({ CLIENT_IP_SOURCE: "x-real-ip" })).toEqual({
         source: "x-real-ip",
-        sourceIsDefault: true,
+        sourceIsDefault: false,
         trustedHops: 1,
         cloudflareOriginSecret: null,
     });
@@ -269,6 +270,53 @@ test("parseClientIpConfig defaults", () => {
         trustedHops: 2,
         cloudflareOriginSecret: TEST_ORIGIN_SECRET,
     });
+});
+
+test("with APP_ENV=production the source must be set, or the boot stops", () => {
+    expect(() => parseClientIpConfig({ APP_ENV: "production" })).toThrow(
+        "CLIENT_IP_SOURCE must be set when APP_ENV=production",
+    );
+    expect(() =>
+        parseClientIpConfig({ APP_ENV: "production", CLIENT_IP_SOURCE: " " }),
+    ).toThrow("CLIENT_IP_SOURCE");
+    for (const source of ["x-real-ip", "socket", "x-forwarded-for"] as const) {
+        expect(
+            parseClientIpConfig({
+                APP_ENV: "production",
+                CLIENT_IP_SOURCE: source,
+            }).source,
+        ).toBe(source);
+    }
+    // Local and test keep the socket default.
+    for (const appEnv of [undefined, "local", "test"]) {
+        expect(parseClientIpConfig({ APP_ENV: appEnv }).source).toBe("socket");
+    }
+});
+
+test("the web refuses to boot in production without CLIENT_IP_SOURCE", async () => {
+    const env: Record<string, string> = {
+        PATH: process.env.PATH ?? "",
+        HOME: process.env.HOME ?? "",
+        APP_ENV: "production",
+        PORT: "0",
+        OAUTH_CLIENT_ID: "test-client-id",
+        OAUTH_CLIENT_SECRET: "test-client-secret",
+    };
+    // A web that boots anyway is killed, not left listening.
+    const proc = Bun.spawn(
+        [process.execPath, "--no-env-file", "src/index.ts"],
+        {
+            cwd: `${import.meta.dir}/..`,
+            env,
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 4_000,
+        },
+    );
+    const code = await proc.exited;
+    const stderr = await new Response(proc.stderr).text();
+    expect(stderr).toContain("CLIENT_IP_SOURCE must be set");
+    expect(code).toBe(1);
 });
 
 test("parseClientIpConfig throws on bad values", () => {
@@ -303,9 +351,7 @@ test("clientIpConfigBootLine", () => {
             trustedHops: 1,
             cloudflareOriginSecret: null,
         }),
-    ).toBe(
-        "[net] client address from x-real-ip (Railway default), cloudflare=off",
-    );
+    ).toBe("[net] client address from x-real-ip, cloudflare=off");
     expect(
         clientIpConfigBootLine({
             source: "x-real-ip",

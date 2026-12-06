@@ -676,6 +676,8 @@ export const NOT_PAGES: { pattern: string; why: string }[] = [
     { pattern: "/sw.js", why: "asset" },
     // Not HTML for a person.
     { pattern: "/health", why: "health check" },
+    { pattern: "/healthz", why: "liveness check, as /health" },
+    { pattern: "/readyz", why: "readiness check: 200 once the api answers" },
     {
         pattern: "/exports/:token",
         why: "the export download, handed to the api (web/api-handoff.ts)",

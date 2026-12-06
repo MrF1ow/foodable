@@ -16,7 +16,12 @@ DEAD_DATABASE = "postgresql://postgres@127.0.0.1:1/foodable"
 def make_settings(**env: str) -> Settings:
     """Settings for a test: a database nobody listens on unless the test names one."""
     base = {"DATABASE_URL": DEAD_DATABASE, "SESSION_SECRET": SECRET, "APP_ENV": "test"}
-    return Settings.from_env({**base, **env})
+    merged = {**base, **env}
+    # Production refuses to boot without an explicit source; a test that is about
+    # something else gets the socket, the default everywhere else.
+    if merged["APP_ENV"] == "production":
+        merged.setdefault("CLIENT_IP_SOURCE", "socket")
+    return Settings.from_env(merged)
 
 
 @asynccontextmanager

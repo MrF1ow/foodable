@@ -42,17 +42,12 @@ class ParitySeamError(RuntimeError):
 def parity_allowed(env: Mapping[str, str] | None = None) -> bool:
     """True in a test or a parity run, false in the deploy.
 
-    A production-like process (``APP_ENV=production``, which the api image sets;
-    ``NODE_ENV=production``; Railway's ``RAILWAY_ENVIRONMENT``) turns every seam off,
-    whatever else is set. Otherwise the seams apply under pytest (``PYTEST_VERSION``,
+    A production-like process (``APP_ENV=production``, which the api image sets, or
+    ``NODE_ENV=production``) turns every seam off, whatever else is set. Otherwise the seams apply under pytest (``PYTEST_VERSION``,
     ``APP_ENV=test``) or when the parity scripts set ``FOODABLE_PARITY_RUN=1``.
     """
     env = os.environ if env is None else env
-    if (
-        env.get("RAILWAY_ENVIRONMENT")
-        or env.get("APP_ENV") == "production"
-        or env.get("NODE_ENV") == "production"
-    ):
+    if env.get("APP_ENV") == "production" or env.get("NODE_ENV") == "production":
         return False
     return (
         env.get("APP_ENV") == "test"

@@ -50,6 +50,20 @@ const tracked = (): string[] =>
 const readJson = async (path: string) =>
     JSON.parse(await Bun.file(join(root, path)).text());
 
+describe(".flow/profile.yaml", () => {
+    test("every risk path matches a tracked file, so none names a file that is gone", async () => {
+        const profile = Bun.YAML.parse(
+            await Bun.file(join(root, ".flow/profile.yaml")).text(),
+        ) as { risk: { paths: string[] } };
+        const files = tracked();
+        const stale = profile.risk.paths.filter((glob) => {
+            const re = new Bun.Glob(glob);
+            return !files.some((f) => re.match(f));
+        });
+        expect(stale).toEqual([]);
+    });
+});
+
 describe(".oxlintrc.json", () => {
     test("every override glob matches a tracked file, so no rule is switched off by a move", async () => {
         const config = await readJson(".oxlintrc.json");
@@ -270,27 +284,6 @@ describe("the rules that name paths", () => {
     test("the Contracts rule's snapshot path exists and is a high-blast file", () => {
         expect(existsSync(join(root, MCP_SNAPSHOT))).toBe(true);
         expect(classifyPath(MCP_SNAPSHOT).level).toBe("high");
-    });
-
-    test("the flags workflow's path filters name files that exist", async () => {
-        const text = await Bun.file(
-            join(root, ".github/workflows/flags.yml"),
-        ).text();
-        const filter = text.split("paths:")[1]!.split("push:")[0]!;
-        const listed = [...filter.matchAll(/^\s+- (\S+)\s*$/gm)].map(
-            (m) => m[1]!,
-        );
-        // The detect step greps the same files by regex.
-        const pattern = /pattern='\^\((.+)\)\$'/.exec(text)?.[1] ?? "";
-        const grepped = pattern.split("|").map((p) => p.replace(/\\\./g, "."));
-        expect(listed.length).toBeGreaterThanOrEqual(3);
-        expect(grepped.length).toBeGreaterThanOrEqual(3);
-        for (const path of [...listed, ...grepped]) {
-            expect(existsSync(join(root, path)), `${path} does not exist`).toBe(
-                true,
-            );
-        }
-        expect([...listed].sort()).toEqual([...grepped].sort());
     });
 
     test("the skill the testing docs rely on watches files that exist", async () => {
@@ -727,12 +720,16 @@ test("brand colour", () => { expect(1).toBe(2); });
     });
 });
 
-describe("the image and the compose file", () => {
-    // The image runs from the app's folder, so a command that names a file
+describe("the web image and the compose file", () => {
+    // The web image runs from the app's folder, so a command that names a file
     // names it relative to that folder. Nothing else fails when this drifts:
     // the tests and `docker build` stay green and the container cannot start.
+    // deploy/Dockerfile.web replaced the root Dockerfile in P19.
+    // Instructions only: a continuation line (the HEALTHCHECK's own CMD) is
+    // folded into the line it continues.
     const dockerfile = async () =>
-        (await Bun.file(join(root, "Dockerfile")).text())
+        (await Bun.file(join(root, "deploy/Dockerfile.web")).text())
+            .replace(/\\\n/g, " ")
             .split("\n")
             .map((l) => l.trim());
     const imageDir = async () => {
@@ -775,17 +772,15 @@ describe("the image and the compose file", () => {
         await startsFrom(JSON.parse(cmd[0]!), inRepo(await imageDir()));
     });
 
-    test("the Railway pre-deploy command is a script of the package the image runs from", async () => {
-        const text = await Bun.file(join(root, ".railway/railway.ts")).text();
-        const command = /preDeploy:\s*"([^"]+)"/.exec(text)?.[1];
-        expect(command, "no preDeploy in .railway/railway.ts").toBeDefined();
-        expect(inRepo(await imageDir())).toBe(join(root, APP));
-        await startsFrom(command!.split(/\s+/), inRepo(await imageDir()));
+    test("the root image and compose file are gone: deploy/ is the only way to run it", () => {
+        for (const gone of ["Dockerfile", "docker-compose.yml", ".railway"]) {
+            expect(existsSync(join(root, gone)), `${gone} is back`).toBe(false);
+        }
     });
 
     test("every workspace's manifest is copied before the install", async () => {
         const lines = await dockerfile();
-        // The web reads the api through @foodable/contract since P15, so the root
+        // The web reads the api through @foodable/contract since P15, so the
         // image installs its manifest like every other workspace's.
         const manifests = tracked().filter((f) =>
             /^(apps|packages)\/[^/]+\/package\.json$/.test(f),
@@ -795,16 +790,18 @@ describe("the image and the compose file", () => {
         expect(install).toBeGreaterThan(-1);
         for (const m of manifests) {
             const copy = lines.findIndex((l) => l.startsWith(`COPY ${m} `));
-            expect(copy, `Dockerfile does not COPY ${m}`).toBeGreaterThan(-1);
+            expect(copy, `Dockerfile.web does not COPY ${m}`).toBeGreaterThan(
+                -1,
+            );
             expect(copy, `${m} is copied after the install`).toBeLessThan(
                 install,
             );
         }
     });
 
-    test("every compose service that builds the image starts what exists from its working folder", async () => {
+    test("every compose service that builds the web image starts what exists from its working folder", async () => {
         const compose = Bun.YAML.parse(
-            await Bun.file(join(root, "docker-compose.yml")).text(),
+            await Bun.file(join(root, "deploy/compose.yml")).text(),
         ) as {
             services: Record<
                 string,
@@ -816,30 +813,31 @@ describe("the image and the compose file", () => {
             >;
         };
         let checked = 0;
+        const imageCmd = (await dockerfile())
+            .map((l) => /^CMD\s+(\[.*\])$/.exec(l)?.[1])
+            .filter((c): c is string => c !== undefined)
+            .map((c) => JSON.parse(c) as string[])[0]!;
         for (const [name, service] of Object.entries(compose.services)) {
-            if (service.build === undefined) continue;
-            // The migrate step runs the Python runner from the api image (P4,
-            // Q56): it starts what that image has, checked below.
+            // The api, migrate and caddy run other images, checked below and
+            // in railway-iac.test.ts.
             if (
-                typeof service.build === "object" &&
-                service.build.dockerfile !== undefined &&
-                service.build.dockerfile !== "Dockerfile"
+                typeof service.build !== "object" ||
+                service.build.dockerfile !== "deploy/Dockerfile.web"
             ) {
                 continue;
             }
-            expect(service.command, `${name} has no command`).toBeDefined();
             const dir = inRepo(service.working_dir ?? (await imageDir()));
             expect(dir, `${name} runs outside the app's folder`).toBe(
                 join(root, APP),
             );
-            await startsFrom(service.command!, dir);
+            await startsFrom(service.command ?? imageCmd, dir);
             checked++;
         }
         expect(checked).toBeGreaterThanOrEqual(1);
     });
 
-    test("every compose file's migrate step runs the Python runner from the api image", async () => {
-        for (const file of ["docker-compose.yml", "deploy/compose.yml"]) {
+    test("the compose file's migrate step runs the Python runner from the api image", async () => {
+        for (const file of ["deploy/compose.yml"]) {
             const compose = Bun.YAML.parse(
                 await Bun.file(join(root, file)).text(),
             ) as {
@@ -1027,12 +1025,14 @@ describe("the api's own wording", () => {
 });
 
 describe("what the migration docs say about production's runner", () => {
-    // Until P19 Railway's pre-deploy runs the TS runner from the root image, with
-    // no advisory lock. Five places once said it already ran the Python one.
+    // Since P19 Railway's pre-deploy is the Python runner from the api image
+    // (deploy/railway/railway.ts), with its advisory lock. Before, these places
+    // said the TS runner ran there from the root image, until P19.
+    // docs/agents/migrations.md is the docs phase's (P20) to reword, and joins
+    // PLACES then.
     const PLACES = [
         "deploy/compose.yml",
         ".github/workflows/ci.yml",
-        "docs/agents/migrations.md",
         "scripts/migration-dryrun.ts",
         "scripts/db-rehearse.ts",
     ];
@@ -1044,27 +1044,29 @@ describe("what the migration docs say about production's runner", () => {
         );
 
     test.each(PLACES)(
-        "%s says the TS runner runs in production until P19",
+        "%s no longer says the TS runner runs in production",
         async (file) => {
             const text = await flat(file);
-            expect(text).toMatch(
-                /until P19,? (?:Railway's pre-deploy|that pre-deploy) runs the TS runner from the root image/i,
-            );
-            expect(text).toContain("no advisory lock");
-            expect(text).toMatch(/from P19,? (?:it runs|as Railway's)/);
+            expect(text).not.toMatch(/until P19/i);
+            expect(text).not.toMatch(/TS runner from the root image/i);
         },
     );
 
-    test.each(PLACES)(
-        "%s does not say production's pre-deploy already runs the Python runner",
-        async (file) => {
-            const text = await flat(file);
-            expect(text).not.toMatch(/production(?:'s pre-deploy)? runs/);
-            expect(text).not.toMatch(
-                /pre-deploy command and as compose's `migrate` service/,
-            );
-        },
-    );
+    test("the api image's pre-deploy is the runner compose and the dry run use", async () => {
+        const iac = await Bun.file(
+            join(root, "deploy/railway/railway.ts"),
+        ).text();
+        // Every stage but the rollback (railway-iac.test.ts pins that one).
+        for (const stage of ["prepare", "cutover", "live"]) {
+            expect(iac).toContain(`${stage}: "python -m foodable_api.migrate"`);
+        }
+        expect(await flat(".github/workflows/ci.yml")).toMatch(
+            /the one the api image runs as Railway's pre-deploy/,
+        );
+        expect(await flat("scripts/migration-dryrun.ts")).toMatch(
+            /the runner the api image runs as Railway's pre-deploy/,
+        );
+    });
 
     test("docs/agents/migrations.md records the known differences and the name rule", async () => {
         const text = await flat("docs/agents/migrations.md");

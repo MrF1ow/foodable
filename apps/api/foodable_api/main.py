@@ -60,9 +60,7 @@ def create_app(
     # Open Food Facts asks every client for a User-Agent that names it.
     food_source.configure(settings.off_user_agent)
     # FOODABLE_FLAGS overlays flag values on a local stack, as on the Bun app.
-    flags.configure_overlay(
-        flags.env_overlay(settings.foodable_flags, settings.railway_token)
-    )
+    flags.configure_overlay(flags.env_overlay(settings.foodable_flags))
     # A person leaves through every domain the app was built with, in their order.
     person_removal.install(
         [
@@ -80,7 +78,7 @@ def create_app(
         app.state.pools = pools
         jobs = (
             []
-            if parity_run()
+            if parity_run() or not settings.jobs_enabled
             else [*CORE_JOBS, *(job for domain in domains for job in domain.jobs)]
         )
         if parity_run():

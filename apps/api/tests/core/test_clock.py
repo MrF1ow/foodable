@@ -108,7 +108,9 @@ def test_the_seams_are_ignored_outside_a_test_or_a_parity_run(
         ({PARITY_RUN_ENV: "true"}, False),
         ({"APP_ENV": "production", PARITY_RUN_ENV: "1"}, False),
         ({"NODE_ENV": "production", "APP_ENV": "test"}, False),
-        ({"RAILWAY_ENVIRONMENT": "production", "PYTEST_VERSION": "9.2.0"}, False),
+        ({"APP_ENV": "production", "PYTEST_VERSION": "9.2.0"}, False),
+        # Only APP_ENV says where the process runs (I18): no platform variable.
+        ({"APP_ENV": "test", "PLATFORM_ENVIRONMENT": "production"}, True),
     ],
 )
 def test_where_the_seams_may_take_effect(env: dict[str, str], allowed: bool) -> None:
@@ -126,7 +128,7 @@ def test_a_parity_variable_where_the_seams_may_not_apply_stops_the_boot() -> Non
         ParitySeamError, match=f"{PARITY_IDS_ENV} and {PARITY_RUN_ENV} are set"
     ):
         assert_parity_seams_allowed(
-            {"RAILWAY_ENVIRONMENT": "x", PARITY_IDS_ENV: "0", PARITY_RUN_ENV: "1"}
+            {"APP_ENV": "production", PARITY_IDS_ENV: "0", PARITY_RUN_ENV: "1"}
         )
 
 

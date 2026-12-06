@@ -124,8 +124,6 @@ const HIGH_EXACT = new Set([
     ".claude/settings.json",
     ".flow/profile.yaml",
     ".github/agent-context-budget.json",
-    "Dockerfile",
-    "docker-compose.yml",
     ".github/CODEOWNERS",
     // The api's dependencies, its entry points and the contract package's manifest:
     // a change reaches every route and tool.
@@ -161,11 +159,12 @@ const HIGH_PREFIXES = [
     "apps/api/foodable_api/core/",
     ".github/workflows/",
     ".github/rulesets/",
-    ".railway/",
     "scripts/conventions/",
     "scripts/migration-safety/",
     "scripts/migration-dryrun",
     "scripts/db-rehearse",
+    // The cutover's proof that no household data changed (Q79).
+    "scripts/db-check-data",
     "scripts/lint-rules/",
     "packages/widgets/src/shared/",
 ];
@@ -396,8 +395,6 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     // The app's stylesheet and script assembly, split out of widgets.ts.
     "apps/web/src/web/assets.ts": "web",
     "bun.lock": "deps",
-    "flags/rollout.yml": "platform",
-    "scripts/flags-apply.ts": "platform",
     // The clock TypeScript tells while the api's tests record its answers.
     "apps/api/tests/support/ts_clock.ts": "mcp",
 };

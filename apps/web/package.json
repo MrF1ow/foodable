@@ -9,7 +9,6 @@
         "@hotwired/turbo": "8.0.23",
         "hono": "^4.13.19",
         "parse-ingredient": "3.2.1",
-        "railway": "3.17.0",
         "zod": "^4.6.7",
         "zxing-wasm": "3.1.7"
     },
@@ -27,7 +26,6 @@
         "check:nav": "bun --env-file=../../.env scripts/nav-check.ts",
         "e2e:agent": "bun --env-file=../../.env scripts/e2e-agent.ts",
         "test": "bun test",
-        "db:migrate": "bun --env-file=../../.env scripts/migrate.ts",
         "db:dev": "bun --env-file=../../.env scripts/dev-db.ts",
         "db:import-postgres": "bun --env-file=../../.env scripts/import-postgres-data.ts",
         "gen:pages": "bun --no-env-file scripts/gen-login.ts"

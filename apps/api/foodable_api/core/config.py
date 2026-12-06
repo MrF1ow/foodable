@@ -9,12 +9,17 @@ names the variable and never prints its value.
 The client-IP variables (``core/client_ip.py``):
 
 - ``CLIENT_IP_SOURCE``: ``socket`` (default), ``x-real-ip`` (behind Caddy) or
-  ``x-forwarded-for``;
+  ``x-forwarded-for``. With ``APP_ENV=production`` it must be set: unset there, the
+  boot stops, since behind Caddy every visitor would share Caddy's address;
 - ``TRUSTED_PROXY_HOPS``: which ``X-Forwarded-For`` hop is the visitor (default 1);
 - ``CLOUDFLARE_ORIGIN_SECRET``: 32+ characters, set when Cloudflare fronts the deploy;
 - ``TRUSTED_PROXY_CIDRS``: comma-separated CIDR ranges of the peers (the web, Caddy)
   whose ``X-Foodable-Client-IP`` names the visitor, or ``none``. Unset, the private
   ranges: 10/8, 172.16/12, 192.168/16, 100.64/10, 127/8, fc00::/7 and ::1.
+
+``FOODABLE_JOBS``: ``on`` (default) or ``off``. Off, the process serves requests and
+runs no background job: for a deploy that runs beside another server still running
+its own (a cutover's first stage).
 """
 
 import os
@@ -79,9 +84,10 @@ class Settings:
     trusted_proxy_cidrs: str | None
     off_user_agent: str | None
     signup_policy: str | None
-    # The local flag overlay (core/flags.py), ignored while RAILWAY_TOKEN is set.
+    # The local flag overlay (core/flags.py).
     foodable_flags: str | None = None
-    railway_token: str | None = field(default=None, repr=False)
+    # FOODABLE_JOBS: whether the lifespan starts the background jobs.
+    jobs_enabled: bool = True
 
     def client_ip_config(self) -> ClientIpConfig:
         """How rate limits and bans find the visitor's address (validated at boot)."""
@@ -119,8 +125,13 @@ class Settings:
             off_user_agent=_text(env, "OFF_USER_AGENT"),
             signup_policy=_text(env, "FOODABLE_SIGNUP_POLICY"),
             foodable_flags=_text(env, "FOODABLE_FLAGS"),
-            railway_token=_text(env, "RAILWAY_TOKEN"),
+            jobs_enabled=_jobs_enabled(env),
         )
+        if settings.app_env == "production" and settings.client_ip_source is None:
+            raise ConfigError(
+                "CLIENT_IP_SOURCE must be set when APP_ENV=production: x-real-ip "
+                "behind Caddy, socket when the api faces visitors directly"
+            )
         try:
             settings.client_ip_config()
         except ClientIpConfigError as error:
@@ -152,6 +163,15 @@ def _port(env: Mapping[str, str]) -> int:
     if not (raw.isascii() and raw.isdigit()) or not 1 <= int(raw) <= 65535:
         raise ConfigError("PORT must be an integer from 1 to 65535")
     return int(raw)
+
+
+def _jobs_enabled(env: Mapping[str, str]) -> bool:
+    raw = _text(env, "FOODABLE_JOBS")
+    if raw is None or raw == "on":
+        return True
+    if raw == "off":
+        return False
+    raise ConfigError("FOODABLE_JOBS must be on or off")
 
 
 def _app_env(env: Mapping[str, str]) -> AppEnv:

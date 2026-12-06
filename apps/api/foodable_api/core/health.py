@@ -2,7 +2,7 @@
 
 ``/healthz`` says the process serves. ``/readyz`` says it can do its job: both pools
 answer ``select 1`` and the migration ledger's newest version is the newest file in
-``db/migrations``. Railway health-checks each service directly; no health path is
+``db/migrations``. The platform health-checks each service directly; no health path is
 routed through Caddy. Neither depends on background jobs.
 """
 

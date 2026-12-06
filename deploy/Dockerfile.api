@@ -44,7 +44,7 @@ USER foodable
 
 EXPOSE 8080
 
-# Railway checks /healthz itself; this one is for `docker run` and compose.
+# The platform checks /readyz itself; this one is for `docker run` and compose.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', '8080'), timeout=2)"]
 

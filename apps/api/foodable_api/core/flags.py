@@ -14,11 +14,12 @@ A local stack can overlay values with ``FOODABLE_FLAGS=<flag>:all|off|internal,.
 parsed exactly as the Bun app parsed it (``parseFoodableFlags`` in
 ``apps/server/src/flags.ts``): a listed flag takes its mode over the owner's row and the
 fallback, and ``internal`` is on for any household (household-unit flags) or for a
-role that may view owner-only flags (user-unit flags). As on the Bun app, a set
-``RAILWAY_TOKEN`` means the deploy's own values rule and the overlay is ignored. It is
-read once at boot (``configure_overlay`` from ``main.create_app``).
+role that may view owner-only flags (user-unit flags). It is read once at boot
+(``configure_overlay`` from ``main.create_app``).
 
-The Railway reader, ``flags.yml``, pins, snapshots and ``flags-epoch`` are retired.
+The platform flag service the Bun app read, its rollout file and workflow, pins,
+snapshots and ``flags-epoch`` are retired (P19): the owner's rows are the only
+values a deploy has.
 """
 
 import logging
@@ -194,20 +195,9 @@ def parse_foodable_flags(raw: str) -> tuple[dict[str, Mode], list[str]]:
     return rules, warnings
 
 
-def env_overlay(
-    foodable_flags: str | None, railway_token: str | None
-) -> dict[str, Mode]:
-    """The overlay a deploy's environment asks for: none while ``RAILWAY_TOKEN`` is
-    set (the Bun app's ``initFlags`` read Railway then, and warned), else
-    ``FOODABLE_FLAGS``."""
+def env_overlay(foodable_flags: str | None) -> dict[str, Mode]:
+    """The overlay a deploy's environment asks for: ``FOODABLE_FLAGS``, if set."""
     raw = js_trim(foodable_flags or "")
-    if js_trim(railway_token or ""):
-        if raw:
-            _LOG.warning(
-                "[flags] FOODABLE_FLAGS is set but ignored while RAILWAY_TOKEN is "
-                "present"
-            )
-        return {}
     return parse_foodable_flags(raw)[0] if raw else {}
 
 

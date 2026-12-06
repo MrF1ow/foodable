@@ -13,9 +13,8 @@ the web and Caddy live); Caddy strips it from what visitors send, and from any o
 peer it is ignored. A deploy whose api is reachable through an edge with a private
 source address narrows the list to the web's and Caddy's range, or sets ``none``.
 
-The Bun server read ``RAILWAY_ENVIRONMENT_ID`` to default to ``x-real-ip``; the api
-reads no platform variable, so the default is the socket and a deploy behind a proxy
-sets ``CLIENT_IP_SOURCE`` (I18).
+The api reads no platform variable: the default is the socket, and a deploy behind a
+proxy sets ``CLIENT_IP_SOURCE`` (I18).
 """
 
 import hashlib
@@ -80,7 +79,7 @@ CLOUDFLARE_NETWORKS = tuple(
 
 
 # The networks a deploy's own services talk over: RFC 1918, carrier-grade NAT
-# (some platforms' private networks), unique local IPv6 (Railway's) and loopback.
+# (some platforms' private networks), unique local IPv6 (others') and loopback.
 # Not ``ipaddress``'s ``is_private``: that also counts the documentation ranges.
 PRIVATE_NETWORKS = tuple(
     ipaddress.ip_network(cidr)

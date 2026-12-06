@@ -9,11 +9,12 @@ import {
     PARITY_RUN_ENV,
 } from "./parity-seams.js";
 
-// What the real deploy looks like: the image sets NODE_ENV=production and
-// Railway sets RAILWAY_ENVIRONMENT. Neither says "test".
+// What the real deploy looks like: the web image sets NODE_ENV=production and
+// APP_ENV=production, and a shell given the deploy's variables may have only
+// APP_ENV. None of them says "test".
 const IMAGE = { NODE_ENV: "production" };
-const RAILWAY = { NODE_ENV: "production", RAILWAY_ENVIRONMENT: "production" };
-const RAILWAY_NO_NODE_ENV = { RAILWAY_ENVIRONMENT: "production" };
+const DEPLOY = { NODE_ENV: "production", APP_ENV: "production" };
+const APP_ENV_ONLY = { APP_ENV: "production" };
 const RUN = { [PARITY_RUN_ENV]: "1" };
 const NOON = "2026-11-30T14:00:00.000Z";
 
@@ -23,7 +24,7 @@ const NOON = "2026-11-30T14:00:00.000Z";
 const saved = {
     NODE_ENV: process.env.NODE_ENV,
     BUN_ENV: process.env.BUN_ENV,
-    RAILWAY_ENVIRONMENT: process.env.RAILWAY_ENVIRONMENT,
+    APP_ENV: process.env.APP_ENV,
     FOODABLE_PARITY_RUN: process.env.FOODABLE_PARITY_RUN,
     FOODABLE_PARITY_IDS: process.env.FOODABLE_PARITY_IDS,
     FOODABLE_PARITY_NOW: process.env.FOODABLE_PARITY_NOW,
@@ -35,9 +36,8 @@ function setEnv(env: Partial<Record<keyof typeof saved, string>>): void {
     else process.env.NODE_ENV = env.NODE_ENV;
     if (env.BUN_ENV === undefined) delete process.env.BUN_ENV;
     else process.env.BUN_ENV = env.BUN_ENV;
-    if (env.RAILWAY_ENVIRONMENT === undefined)
-        delete process.env.RAILWAY_ENVIRONMENT;
-    else process.env.RAILWAY_ENVIRONMENT = env.RAILWAY_ENVIRONMENT;
+    if (env.APP_ENV === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = env.APP_ENV;
     if (env.FOODABLE_PARITY_RUN === undefined)
         delete process.env.FOODABLE_PARITY_RUN;
     else process.env.FOODABLE_PARITY_RUN = env.FOODABLE_PARITY_RUN;
@@ -64,12 +64,12 @@ describe("where a parity variable may take effect", () => {
     test("not in the deploy, whatever else is set", () => {
         expect(parityAllowed({})).toBe(false);
         expect(parityAllowed(IMAGE)).toBe(false);
-        expect(parityAllowed(RAILWAY)).toBe(false);
-        expect(parityAllowed(RAILWAY_NO_NODE_ENV)).toBe(false);
+        expect(parityAllowed(DEPLOY)).toBe(false);
+        expect(parityAllowed(APP_ENV_ONLY)).toBe(false);
         // A marker does not unlock a production-like deploy.
         expect(parityAllowed({ ...IMAGE, ...RUN })).toBe(false);
-        expect(parityAllowed({ ...RAILWAY_NO_NODE_ENV, ...RUN })).toBe(false);
-        expect(parityAllowed({ ...RAILWAY, NODE_ENV: "test" })).toBe(false);
+        expect(parityAllowed({ ...APP_ENV_ONLY, ...RUN })).toBe(false);
+        expect(parityAllowed({ ...DEPLOY, NODE_ENV: "test" })).toBe(false);
     });
 
     test("the run marker is exactly 1", () => {
@@ -81,7 +81,7 @@ describe("where a parity variable may take effect", () => {
 
 describe("startup refuses a parity variable outside a test or a parity run", () => {
     test("the id seam in the deploy's environment", () => {
-        for (const env of [IMAGE, RAILWAY, RAILWAY_NO_NODE_ENV, {}]) {
+        for (const env of [IMAGE, DEPLOY, APP_ENV_ONLY, {}]) {
             expect(() =>
                 assertParitySeamsAllowed({ ...env, [PARITY_IDS_ENV]: "1" }),
             ).toThrow(PARITY_IDS_ENV);
@@ -99,13 +99,13 @@ describe("startup refuses a parity variable outside a test or a parity run", () 
     test("the clock seam, a good instant or a bad one", () => {
         for (const v of [NOON, "next monday"]) {
             expect(() =>
-                assertParitySeamsAllowed({ ...RAILWAY, [PARITY_NOW_ENV]: v }),
+                assertParitySeamsAllowed({ ...DEPLOY, [PARITY_NOW_ENV]: v }),
             ).toThrow(PARITY_NOW_ENV);
         }
     });
 
     test("the run marker itself in the deploy", () => {
-        expect(() => assertParitySeamsAllowed({ ...RAILWAY, ...RUN })).toThrow(
+        expect(() => assertParitySeamsAllowed({ ...DEPLOY, ...RUN })).toThrow(
             PARITY_RUN_ENV,
         );
     });
@@ -113,7 +113,7 @@ describe("startup refuses a parity variable outside a test or a parity run", () 
     test("a marker does not make the deploy a parity run", () => {
         expect(() =>
             assertParitySeamsAllowed({
-                ...RAILWAY,
+                ...DEPLOY,
                 ...RUN,
                 [PARITY_IDS_ENV]: "1",
             }),
@@ -132,13 +132,13 @@ describe("startup refuses a parity variable outside a test or a parity run", () 
 
     test("nothing set passes, in the deploy too", () => {
         expect(() => assertParitySeamsAllowed({})).not.toThrow();
-        expect(() => assertParitySeamsAllowed(RAILWAY)).not.toThrow();
+        expect(() => assertParitySeamsAllowed(DEPLOY)).not.toThrow();
     });
 });
 
 describe("the id seam in the deploy", () => {
     test("ids and secrets stay random with the variable set, so a restart cannot repeat them", () => {
-        for (const env of [IMAGE, RAILWAY, RAILWAY_NO_NODE_ENV]) {
+        for (const env of [IMAGE, DEPLOY, APP_ENV_ONLY]) {
             setEnv({ ...env, [PARITY_IDS_ENV]: "1" });
             setParityCall(0);
             const first = [newId(), newId(), secretBytes(16).toString("hex")];
@@ -153,7 +153,7 @@ describe("the id seam in the deploy", () => {
     });
 
     test("with a marker as well, still random", () => {
-        setEnv({ ...RAILWAY, ...RUN, [PARITY_IDS_ENV]: "1" });
+        setEnv({ ...DEPLOY, ...RUN, [PARITY_IDS_ENV]: "1" });
         setParityCall(0);
         expect(newId()).not.toBe(newId());
         expect(newId()[14]).toBe("4");
@@ -230,7 +230,7 @@ describe("the entrypoint", () => {
 
     test("does not start in the deploy's environment with a parity variable set", async () => {
         const { code, out } = await boot({
-            ...RAILWAY,
+            ...DEPLOY,
             SESSION_SECRET: "x".repeat(40),
             OAUTH_CLIENT_ID: "parity-client",
             OAUTH_CLIENT_SECRET: "parity-client-secret",

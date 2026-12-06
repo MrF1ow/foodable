@@ -11,8 +11,9 @@ import { findUv, runPythonMigrate } from "./python-migrate.js";
 // The Python runner (apps/api, `python -m foodable_api.migrate`) takes over from
 // the Bun one in production (Q28). These tests are the proof it is a drop-in: the
 // same files give the same ledger and the same schema, and each runner reads
-// what the other wrote. The Bun runner (./migrate.ts) is still what Railway's
-// pre-deploy runs from the root image, until P19 retires it.
+// what the other wrote. The Bun runner (./migrate.ts) is still what the test
+// databases are migrated with (./migrated.ts); since P19 production's pre-deploy
+// runs the Python one from the api image.
 
 const pgAvailable = await findPgBin();
 const uvAvailable = findUv() !== null;

@@ -1,7 +1,7 @@
 // The commands that record (`parity:record`, `parity:pages`, `parity:fixtures`)
 // need the parity seams on: the frozen clock and the repeatable ids. The seams
-// are off wherever NODE_ENV=production or RAILWAY_ENVIRONMENT is set (the image,
-// a `railway run` or `railway ssh` shell), whatever else is set
+// are off wherever NODE_ENV=production or APP_ENV=production is set (the images,
+// or a shell given the deploy's variables), whatever else is set
 // (src/domain/parity-seams.ts). A recording made there would run on the real
 // clock with random ids, say it wrote the goldens and exit 0, and without --out
 // it would replace the committed goldens with unstable ones. So each command
@@ -14,7 +14,7 @@ import {
 type Env = Record<string, string | undefined>;
 
 /** The two variables that turn the seams off, whatever else is set. */
-const DEPLOY_VARIABLES = ["NODE_ENV", "RAILWAY_ENVIRONMENT"] as const;
+const DEPLOY_VARIABLES = ["NODE_ENV", "APP_ENV"] as const;
 
 /**
  * Why `script` may not record in this environment, or null when it may. Asks
@@ -27,9 +27,7 @@ export function parityRunRefusal(
     if (parityAllowed({ ...env, [PARITY_RUN_ENV]: "1" })) return null;
     const culprits = [
         env.NODE_ENV === "production" ? "NODE_ENV=production" : null,
-        env.RAILWAY_ENVIRONMENT
-            ? `RAILWAY_ENVIRONMENT=${env.RAILWAY_ENVIRONMENT}`
-            : null,
+        env.APP_ENV?.trim() === "production" ? "APP_ENV=production" : null,
     ].filter((c): c is string => c !== null);
     return (
         `${script} refuses to run: ${culprits.join(" and ")} is set, which turns the parity seams off ` +

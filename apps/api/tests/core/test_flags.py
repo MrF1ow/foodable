@@ -163,10 +163,10 @@ async def test_a_gated_route_is_404_while_its_flag_is_off(real_db: RealDb) -> No
 # ---- FOODABLE_FLAGS: the local overlay (council C400)
 #
 # On 767f9128 ``FOODABLE_FLAGS=<flag>:all|off|internal`` changed what a local stack
-# did, and ``RAILWAY_TOKEN`` made the Bun app ignore it (apps/server/src/flags.ts).
-# The api is now the evaluator, so it reads the overlay with the same rules: a listed
-# flag takes its mode over the owner's row and the fallback; an unlisted one is the
-# row, else the fallback.
+# did (apps/server/src/flags.ts). The api is now the evaluator, so it reads the
+# overlay with the same rules: a listed flag takes its mode over the owner's row and
+# the fallback; an unlisted one is the row, else the fallback. The platform's own
+# flag service is retired (P19), so nothing else turns the overlay off.
 
 
 @pytest.fixture
@@ -194,16 +194,10 @@ def test_foodable_flags_parse_as_the_bun_app_parses_them(
     assert parse_foodable_flags("   ") == ({}, [])
 
 
-def test_railway_token_wins_over_foodable_flags(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    assert env_overlay(" mcp-share-links:all ", None) == {"mcp-share-links": "all"}
-    assert env_overlay(None, "tok") == {}
-    assert env_overlay("mcp-share-links:all", " tok ") == {}
-    assert caplog.messages[-1] == (
-        "[flags] FOODABLE_FLAGS is set but ignored while RAILWAY_TOKEN is present"
-    )
-    assert env_overlay(None, None) == {}
+def test_foodable_flags_alone_is_the_overlay() -> None:
+    assert env_overlay(" mcp-share-links:all ") == {"mcp-share-links": "all"}
+    assert env_overlay("   ") == {}
+    assert env_overlay(None) == {}
 
 
 async def test_a_listed_flag_takes_its_mode_over_the_owners_row(
@@ -254,13 +248,6 @@ async def test_the_app_reads_foodable_flags_at_boot_and_me_shows_it(
         client.cookies.set("nm_session", token)
         overlaid = (await client.get("/api/v1/me")).json()["flags"]["ui"]
     assert overlaid == {"barcode-camera": False, "mcp-share-links": False}
-    railway: Any = auth_app(
-        real_db, FOODABLE_FLAGS="barcode-camera:off", RAILWAY_TOKEN="tok"
-    )
-    async with served(railway, real_db) as client:
-        client.cookies.set("nm_session", token)
-        ignored = (await client.get("/api/v1/me")).json()["flags"]["ui"]
-    assert ignored == {"barcode-camera": True, "mcp-share-links": False}
 
 
 # ---- one answer per viewer (council C420)

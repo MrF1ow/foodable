@@ -6,8 +6,8 @@
  * DATABASE_URL (the shell's, or the repo's .env, which Bun loads from the
  * working directory) exactly as the Bun runner it replaces did. `db:dev
  * migrate` and `db:dryrun` call `runPythonMigrate` with the throwaway or dev
- * database they own. `src/db/migrate.ts` is the TypeScript runner that stays
- * only to migrate the test databases, until the TS tests move (P18).
+ * database they own. `./migrate.ts` is the TypeScript runner that stays only to
+ * migrate the test databases (`./migrated.ts`).
  */
 
 import { join, resolve } from "node:path";

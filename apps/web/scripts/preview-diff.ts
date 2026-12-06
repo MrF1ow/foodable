@@ -23,15 +23,13 @@
  * Rendered shot sets are kept in ~/.cache/foodable/preview-diff/<key>/
  * (base-1/, base-2/, head/), where <key> is the full commit SHA, the Chromium
  * version and, when any is set, a fingerprint of the environment variables that
- * move pixels (FOODABLE_FLAGS, NODE_ENV, RAILWAY_*, PUBLIC_ORIGIN: see
+ * move pixels (FOODABLE_FLAGS, NODE_ENV, APP_ENV, PUBLIC_ORIGIN: see
  * RENDER_ENV_VARS), so a flags-on run never reads a flags-off set.
  * FOODABLE_PREVIEW_CACHE moves the folder. CACHE_FORMAT is part of the key too:
  * bump it whenever the render invocation changes (the --shots flags, the page
  * clock, anything that moves pixels without moving a commit). The key cannot
  * see fonts or installed dependencies, so after changing either, run once with
- * --no-cache. A run with RAILWAY_TOKEN or RAILWAY_API_TOKEN set (the render then
- * reads flag values from Railway, which no key can hash) neither reads nor
- * writes the cache. The base is always cacheable, since
+ * --no-cache. The base is always cacheable, since
  * it is a commit; this checkout only when `git status --porcelain` is empty,
  * keyed by HEAD. A hit prints `cached` and renders nothing; a miss renders, then
  * stores the set whole (a temp folder renamed into place once the render
@@ -216,19 +214,15 @@ export function cacheRoot(
 
 /**
  * The environment variables the render (app-preview, and the src/ code it
- * imports) reads and that can change pixels: the feature flags (FOODABLE_FLAGS,
- * or Railway's when a token is set), the dev-only routes (NODE_ENV,
- * RAILWAY_ENVIRONMENT_NAME) and the public origin. The render child inherits
- * them, so they belong in the cache key.
+ * imports) reads and that can change pixels: the feature flags
+ * (FOODABLE_FLAGS), the dev-only routes (NODE_ENV, APP_ENV) and the public
+ * origin. The render child inherits them, so they belong in the cache key.
  */
 export const RENDER_ENV_VARS = [
+    "APP_ENV",
     "FOODABLE_FLAGS",
     "NODE_ENV",
     "PUBLIC_ORIGIN",
-    "RAILWAY_API_TOKEN",
-    "RAILWAY_ENVIRONMENT_ID",
-    "RAILWAY_ENVIRONMENT_NAME",
-    "RAILWAY_TOKEN",
 ] as const;
 
 /**
@@ -299,22 +293,6 @@ export async function workingTreePorcelain(cwd: string): Promise<string> {
     return await Bun.$`git status --porcelain --untracked-files=normal`
         .cwd(cwd)
         .text();
-}
-
-/**
- * Why the cache must not be used at all, or null. With a Railway token the
- * render reads its flag values from Railway: they can change with no change to
- * the commit or to the environment, so no key could tell a stale set.
- */
-export function cacheDisabledReason(
-    env: Record<string, string | undefined>,
-): string | null {
-    for (const name of ["RAILWAY_TOKEN", "RAILWAY_API_TOKEN"]) {
-        if ((env[name] ?? "") !== "") {
-            return `${name} is set, so the render reads live flag values from Railway`;
-        }
-    }
-    return null;
 }
 
 /**
@@ -779,11 +757,7 @@ async function main(options: Options) {
     // side from this commit beside one from an older run for --reuse-* to read.
     clearWorkSides(workDirs, { reuseBase, reuseHead });
 
-    const disabled = cacheDisabledReason(process.env);
-    if (disabled && !options.noCache) {
-        console.log(`render cache: not used (${disabled})`);
-    }
-    const noCache = options.noCache || disabled !== null;
+    const noCache = options.noCache;
 
     let baseSha = baseRef;
     let headSha = "";

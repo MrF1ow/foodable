@@ -192,12 +192,19 @@ export function parseClientIpConfig(
         );
     }
 
-    const railway = (env.RAILWAY_ENVIRONMENT_ID ?? "").trim();
+    // Set, never inferred from the platform (I18): behind Caddy it is x-real-ip.
     let source: ClientIpSource;
     const sourceRaw = (env.CLIENT_IP_SOURCE ?? "").trim();
     const sourceIsDefault = sourceRaw === "";
+    if (sourceIsDefault && (env.APP_ENV ?? "").trim() === "production") {
+        // Behind Caddy every visitor would share Caddy's address, and one
+        // person's failed sign-ins would lock the household out.
+        throw new Error(
+            "CLIENT_IP_SOURCE must be set when APP_ENV=production: x-real-ip behind Caddy, socket when the web faces visitors directly",
+        );
+    }
     if (sourceIsDefault) {
-        source = railway ? "x-real-ip" : "socket";
+        source = "socket";
     } else {
         const lowered = sourceRaw.toLowerCase();
         if (
@@ -413,11 +420,11 @@ export function getClientIpConfig(): ClientIpConfig {
     if (!cachedConfig) {
         // Read only the variables this module uses, by name.
         cachedConfig = parseClientIpConfig({
+            APP_ENV: process.env.APP_ENV,
             CLIENT_IP_SOURCE: process.env.CLIENT_IP_SOURCE,
             TRUSTED_PROXY_HOPS: process.env.TRUSTED_PROXY_HOPS,
             CLOUDFLARE_ORIGIN_SECRET: process.env.CLOUDFLARE_ORIGIN_SECRET,
             TRUST_CLOUDFLARE: process.env.TRUST_CLOUDFLARE,
-            RAILWAY_ENVIRONMENT_ID: process.env.RAILWAY_ENVIRONMENT_ID,
         });
     }
     return cachedConfig;
@@ -436,9 +443,7 @@ export function clientIpConfigBootLine(config: ClientIpConfig): string {
             source = "socket";
             break;
         case "x-real-ip":
-            source = config.sourceIsDefault
-                ? "x-real-ip (Railway default)"
-                : "x-real-ip";
+            source = "x-real-ip";
             break;
         case "x-forwarded-for":
             source = `x-forwarded-for, hops=${Number(config.trustedHops)}`;
