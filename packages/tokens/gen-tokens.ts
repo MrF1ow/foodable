@@ -1,5 +1,5 @@
 // Writes the token stylesheets from packages/tokens/src/tokens.ts, into
-// apps/server/public/ and packages/widgets/src/:
+// apps/web/public/ and packages/widgets/src/:
 //
 //   bun run gen:tokens
 //
@@ -16,8 +16,8 @@ import { APP_PUBLIC, WIDGETS_SRC } from "./src/outputs.js";
 // Each output: its folder, the path under it, and the name it is reported by.
 const OUTPUTS: [string, string, string, () => string][] = [
     [WIDGETS_SRC, "shared/tokens.css", "packages/widgets/src", renderTokensCss],
-    [APP_PUBLIC, "app/brand.css", "apps/server/public", renderBrandCss],
-    [APP_PUBLIC, "app/v2/tokens.css", "apps/server/public", renderV2TokensCss],
+    [APP_PUBLIC, "app/brand.css", "apps/web/public", renderBrandCss],
+    [APP_PUBLIC, "app/v2/tokens.css", "apps/web/public", renderV2TokensCss],
     [
         WIDGETS_SRC,
         "shared/v2/tokens.css",

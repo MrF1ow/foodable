@@ -15,14 +15,14 @@ function run(...args: string[]) {
 describe("blast CLI", () => {
     test("prints exactly the floor on stdout", () => {
         expect(run("--paths", "README.md").out).toBe("low\n");
-        expect(run("--paths", "apps/server/src/domain/fridge.ts").out).toBe(
+        expect(run("--paths", "apps/web/src/web/routes/fridge.ts").out).toBe(
             "medium\n",
         );
         expect(run("--paths", "package.json").out).toBe("high\n");
         expect(
             run(
                 "--paths",
-                "apps/server/src/domain/fridge.ts,apps/server/src/domain/grocery.ts",
+                "apps/web/src/web/routes/fridge.ts,apps/web/src/web/routes/grocery.ts",
             ).out,
         ).toBe("high\n");
     });

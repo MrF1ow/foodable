@@ -373,3 +373,13 @@ async def delete_weight_as_agent(
 async def all_entries(tx: Tx, user_id: str) -> list[Entry]:
     """Every weigh-in the person logged, oldest first, for the export."""
     return await repository.all_entries(tx, user_id)
+
+
+# ---- the composite views' reads, in the caller's transaction
+
+
+async def weigh_ins_in_window(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[dict[str, Any]]:
+    """Weigh-ins with ``start <= logged_at < end``, oldest first."""
+    return await repository.in_window(tx, user_id, start_iso, end_iso)

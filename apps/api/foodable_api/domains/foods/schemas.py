@@ -325,6 +325,29 @@ class ScoreSettingsOut(BaseModel):
     compare_goals: bool
 
 
+class ScoreChoiceIn(BaseModel):
+    """A score choice to save: a preset, or ``custom`` with a whole-number weight
+    from 0 to 100 for every part (at least one above 0)."""
+
+    preset: str
+    weights: dict[str, float] | None = None
+
+
+class ScoreSettingsUpdate(BaseModel):
+    """The viewer's settings to change: only the fields sent change. ``choice``
+    null means follow the household's default."""
+
+    choice: ScoreChoiceIn | None = None
+    warn_traces: bool | None = None
+    compare_goals: bool | None = None
+
+
+class HouseholdScoreDefaultUpdate(BaseModel):
+    """The household's default choice; null clears it (Balanced applies)."""
+
+    choice: ScoreChoiceIn | None
+
+
 class FoodDetailOut(FoodOut):
     """One catalog food as the product page reads it (``get_food``'s payload)."""
 
@@ -613,6 +636,17 @@ class BarcodeFoodAdd(BaseModel):
 class BarcodeFoodAdded(BaseModel):
     food_id: str
     barcode: str
+
+
+class BarcodeResolve(BaseModel):
+    """A barcode to log or stock: the household's food for it, else the food its
+    Open Food Facts product makes."""
+
+    barcode: str
+
+
+class BarcodeResolved(BaseModel):
+    food_id: str
 
 
 class DuplicatePairOut(BaseModel):

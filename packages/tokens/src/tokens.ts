@@ -5,7 +5,7 @@
 // render inside someone else's product, so they stay quiet. The household app
 // and the login page add the APP brand layer on top: the marketing site's
 // palette and type. packages/tokens/gen-tokens.ts writes both stylesheets from here, into
-// apps/server/public/:
+// apps/web/public/:
 //
 //   packages/widgets/src/shared/tokens.css   NEUTRAL, the shared base
 //   public/app/brand.css                   APP, included by app.css, never by

@@ -2,7 +2,6 @@
 (what the web's product pages, ``/api/foods/search`` and Usuals read and write)."""
 
 from collections.abc import Sequence
-from dataclasses import asdict
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +14,7 @@ from foodable_api.core.db import (
     DEFAULT_PAGE_LIMIT,
     MAX_PAGE_LIMIT,
     Tx,
+    advisory_xact_lock,
     decode_cursor,
     encode_cursor,
     run,
@@ -22,9 +22,10 @@ from foodable_api.core.db import (
 from foodable_api.core.dismissals import dismissed_key_set, list_for_household
 from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.core.ids import is_pg_uuid
+from foodable_api.core.js_number import js_sum
 from foodable_api.core.js_text import js_trim
 from foodable_api.core.notify import NotifyQueue, notifier_for
-from foodable_api.core.permissions import can
+from foodable_api.core.permissions import Denied, can
 from foodable_api.domains.foods import repository as repo
 from foodable_api.domains.foods import service
 from foodable_api.domains.foods.repository import FoodsStore
@@ -33,6 +34,8 @@ from foodable_api.domains.foods.schemas import (
     BarcodeFoodAdded,
     BarcodeOpen,
     BarcodeOpened,
+    BarcodeResolve,
+    BarcodeResolved,
     BulkDone,
     DuplicatePairOut,
     FoodCatalog,
@@ -44,6 +47,7 @@ from foodable_api.domains.foods.schemas import (
     FoodOut,
     FoodPairMergeCreate,
     FoodRow,
+    HouseholdScoreDefaultUpdate,
     PossibleDuplicates,
     ProductAdd,
     ProductAdded,
@@ -53,8 +57,10 @@ from foodable_api.domains.foods.schemas import (
     RestockScheduleSet,
     SavedBulkArchive,
     ScanCreate,
+    ScoreChoiceIn,
     ScoreChoiceOut,
     ScoreSettingsOut,
+    ScoreSettingsUpdate,
     UsualAdd,
     UsualAdded,
     UsualAmountIn,
@@ -121,7 +127,7 @@ async def list_foods(
 
 def food_row(food: service.Food) -> FoodRow:
     """A catalog food as ``FoodRow`` carries it."""
-    return FoodRow.model_validate(asdict(food))
+    return FoodRow.model_validate(food, from_attributes=True)
 
 
 async def read_catalog(
@@ -216,6 +222,100 @@ async def get_own_score_settings(
 ) -> ScoreSettingsOut:
     async with run(found.actor) as tx:
         return await read_score_settings(tx, _household(found), found.user_id)
+
+
+SCORE_PRESET_ERROR = "Pick a score preset."
+SCORE_WEIGHT_RANGE_ERROR = "Each weight is a whole number from 0 to 100."
+SCORE_WEIGHTS_SUM_ERROR = "Give at least one part a weight above 0."
+
+
+def checked_choice(choice: ScoreChoiceIn) -> ps.ScoreChoice:
+    """``validateScoreChoice``: a known preset; custom weights for every part,
+    whole numbers from 0 to 100, at least one above 0 (422 otherwise)."""
+    if choice.preset not in ps.SCORE_PRESET_LABELS:
+        raise ApiError(Code.invalid_input, SCORE_PRESET_ERROR)
+    if choice.preset != "custom":
+        return ps.ScoreChoice(choice.preset, None)
+    raw = choice.weights or {}
+    weights: dict[str, float] = {}
+    for part in ps.SCORE_PARTS:
+        value = raw.get(part)
+        if value is None or value != int(value) or not 0 <= value <= 100:
+            raise ApiError(Code.invalid_input, SCORE_WEIGHT_RANGE_ERROR)
+        weights[part] = int(value)
+    if set(raw) - set(ps.SCORE_PARTS):
+        raise ApiError(Code.invalid_input, SCORE_WEIGHT_RANGE_ERROR)
+    if js_sum(weights.values()) <= 0:
+        raise ApiError(Code.invalid_input, SCORE_WEIGHTS_SUM_ERROR)
+    return ps.ScoreChoice("custom", weights)
+
+
+@router.patch(
+    "/score-settings/me",
+    operation_id="foods_update_own_score_settings",
+    summary="Change the viewer's product-score choice or switches",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def update_own_score_settings(
+    body: ScoreSettingsUpdate,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> ScoreSettingsOut:
+    """``updateMemberScoreSettings``: the record is read, the fields sent laid over
+    it and the whole record written back, so one switch keeps the rest."""
+    household_id = _household(found)
+    choice = (
+        (None if body.choice is None else checked_choice(body.choice))
+        if "choice" in body.model_fields_set
+        else ...
+    )
+    async with run(found.actor) as tx:
+        row = await repo.member_score_settings(tx, household_id, found.user_id)
+        base = (
+            ps.member_score_settings_from_row(row)
+            if row
+            else ps.MemberScoreSettings("household", None, True, True)
+        )
+        preset, weights = base.preset, base.weights
+        if choice is not ...:
+            preset = choice.preset if choice else "household"
+            weights = choice.weights if choice else None
+        await repo.put_member_score_settings(
+            tx,
+            household_id,
+            found.user_id,
+            ps.MemberScoreSettings(
+                preset,
+                weights,
+                base.warn_traces if body.warn_traces is None else body.warn_traces,
+                base.compare_goals
+                if body.compare_goals is None
+                else body.compare_goals,
+            ),
+        )
+        return await read_score_settings(tx, household_id, found.user_id)
+
+
+@router.put(
+    "/score-settings/household",
+    operation_id="foods_set_household_score_default",
+    summary="Set or clear the household's default product-score choice",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def set_household_score_default(
+    body: HouseholdScoreDefaultUpdate,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> ScoreSettingsOut:
+    """Owners and admins only (``household.manage``)."""
+    household_id = _household(found)
+    verdict = can(found.user_id, found.role, "household.manage")
+    if isinstance(verdict, Denied):
+        raise ApiError(
+            Code.forbidden, "Only an owner or admin can change the household default."
+        )
+    choice = None if body.choice is None else checked_choice(body.choice)
+    async with run(found.actor) as tx:
+        await repo.set_household_score_default(tx, household_id, choice)
+        return await read_score_settings(tx, household_id, found.user_id)
 
 
 @router.get(
@@ -850,6 +950,33 @@ async def create_barcode_food(
             FoodsStore(tx), _household(found), body.barcode, body.name
         )
     return BarcodeFoodAdded(food_id=food_id, barcode=barcode)
+
+
+@router.post(
+    "/barcode-resolutions",
+    operation_id="foods_resolve_barcode",
+    summary="The household's food for a barcode, made from Open Food Facts when new",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def resolve_barcode(
+    body: BarcodeResolve,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> BarcodeResolved:
+    """``findOrCreateFoodByBarcode`` for the log sheet: a known barcode's food
+    (its Open Food Facts quality filled once), else the food the product makes.
+    A code that is no barcode, or a product nobody knows, is a 422 in the words
+    the sheet shows."""
+    household_id = _household(found)
+    async with run(found.actor) as tx:
+        normalized = food_source.normalize_barcode(body.barcode)
+        if normalized:
+            await advisory_xact_lock(
+                tx, service.barcode_lock_key(household_id, normalized)
+            )
+        food = await service.find_or_create_food_by_barcode(
+            FoodsStore(tx), household_id, body.barcode
+        )
+    return BarcodeResolved(food_id=food.id)
 
 
 @router.get(

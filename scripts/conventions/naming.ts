@@ -116,25 +116,6 @@ export const WELL_KNOWN_DIRS: ReadonlySet<string> = new Set([
 export const GRANDFATHERED: Readonly<Record<string, string>> = {
     "packages/widgets/STYLE_GUIDE.md":
         "the widget style guide, named in CLAUDE.md and the widgets doc; moves with the widgets",
-    "apps/server/src/db/foods.barcode-name.test.ts":
-        "tests named by a qualifier",
-    "apps/server/src/db/foods.batch.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.guard.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.merge.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.plurals.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.quality.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.satfat.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.schedule.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/foods.serving.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/grocery-stores.contract.test.ts":
-        "tests named by a qualifier",
-    "apps/server/src/db/grocery.contract.test.ts": "tests named by a qualifier",
-    "apps/server/src/db/household-stores.contract.test.ts":
-        "tests named by a qualifier",
-    "apps/server/src/db/plans.contract.test.ts": "tests named by a qualifier",
-    "apps/server/src/mcp.format.test.ts": "tests named by a qualifier",
-    "apps/server/src/mcp/tools/recipes.kill-switch.test.ts":
-        "tests named by a qualifier",
 };
 
 const MIGRATION = /^db\/migrations\/\d{14}_[a-z0-9]+(_[a-z0-9]+)*\.sql$/;
@@ -191,7 +172,7 @@ export const RECORDED_PREFIXES = [
     "apps/api/tests/parity/goldens/",
     "apps/api/tests/fixtures/",
     "apps/api/tests/snapshots/",
-    "apps/server/tests/parity/pages/",
+    "apps/web/tests/parity/pages/",
 ] as const;
 
 function isRecorded(path: string): boolean {

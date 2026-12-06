@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { makeNormalizer } = await import(server + \"/tests/parity/normalize.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:02:50.173021+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:50.173302+00:00",
+   "2026-12-06T02:02:50.237566+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.064000+00:00"
+  ]
+ },
+ "stdout": "[[\"{{date:-274}} and {{date:-213}} and {{date:+1}} and {{date:-740315}} and 2026-13-01\",\"{{date:-274}} and {{date:-213}} and {{date:+1}} and {{date:-740315}} and 2026-13-01\"],[\"2026-11-29T08:30:00+05:60 then 2026-11-29T08:30:00+25:00\",\"2026-11-29T08:30:00+05:60 then 2026-11-29T08:30:00+25:00\"],[\"{{ts:-2d 03:31:00|YYYY-MM-DDTHH:MM:SS+23:59}} and {{ts:-1d 03:30:00|YYYY-MM-DDTHH:MM:SS-0000}} and {{ts:-1d 03:30:00|YYYY-MM-DD HH:MM:SS+00}}\",\"{{ts:-2d 03:31:00|YYYY-MM-DDTHH:MM:SS+23:59}} and {{ts:-1d 03:30:00|YYYY-MM-DDTHH:MM:SS-0000}} and {{ts:-1d 03:30:00|YYYY-MM-DD HH:MM:SS+00}}\"],[\"2026-11-29T08:30.5Z and {{ts:-1d 19:00:00|YYYY-MM-DDTHH:MM:SSZ}} and 2026-11-29T24:00:01Z\",\"2026-11-29T08:30.5Z and {{ts:-1d 19:00:00|YYYY-MM-DDTHH:MM:SSZ}} and 2026-11-29T24:00:01Z\"],[\"{{ts:-267d 03:30:00|YYYY-MM-DDTHH:MM:SSZ}} {{ts:-267d 01:59:59.999|YYYY-MM-DDTHH:MM:SS.fffZ}} {{ts:-29d 05:30:00|YYYY-MM-DDTHH:MM:SS[local hh:mm]}}\",\"{{ts:-267d 03:30:00|YYYY-MM-DDTHH:MM:SSZ}} {{ts:-267d 01:59:59.999|YYYY-MM-DDTHH:MM:SS.fffZ}} {{ts:-29d 05:30:00|YYYY-MM-DDTHH:MM:SS[local hh:mm]}}\"],[\"{{ts:-29d 01:30:00|YYYY-MM-DDTHH:MM:SS[local hh:mm]}} {{ts:-29d 01:30:00|YYYY-MM-DDTHH:MM:SS[local hh:mm]}} {{ts:+0d 09:00:00|YYYY-MM-DD HH:MM:SS[local hhmm]}}\",\"{{ts:-29d 01:30:00|YYYY-MM-DDTHH:MM:SS[local hh:mm]}} {{ts:-29d 01:30:00|YYYY-MM-DDTHH:MM:SS[local hh:mm]}} {{ts:+0d 09:00:00|YYYY-MM-DD HH:MM:SS[local hhmm]}}\"],[\"{{date:+2912109}} and {{ts:-NaNd 19:03:58|YYYY-MM-DDTHH:MM:SSZ}} and {{ts:+0d 09:00:00.123|YYYY-MM-DDTHH:MM:SS.fffffffffZ}}\",\"{{date:+2912109}} and {{ts:-NaNd 19:03:58|YYYY-MM-DDTHH:MM:SSZ}} and {{ts:+0d 09:00:00.123|YYYY-MM-DDTHH:MM:SS.fffffffffZ}}\"],[\"{{md:+92|Mon D}}, {{md:-88|Sept D}}, {{md:+31|D Mon}}, {{md:+32|Mon D}}, {{md:+91|D Month}}, {{md:+32|Mon D}}, {{md:-1|Mon D}}\",\"{{md:+92|Mon D}}, {{md:-88|Sept D}}, {{md:+31|D Mon}}, {{md:+32|Mon D}}, {{md:+91|D Month}}, {{md:+32|Mon D}}, {{md:-1|Mon D}}\"],[\"e1.@@u0@@.{{ts:+1d 10:00:00}}.{{hmac}}\",\"e1.@@u0@@.{{ts:+1d 10:00:00}}.{{hmac}}\"],[\"auto:{{digest}} import:{{digest}}:3\",\"auto:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc import:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:3\"]]"
+}

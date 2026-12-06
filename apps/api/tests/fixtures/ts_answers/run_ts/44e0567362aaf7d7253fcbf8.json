@@ -1,0 +1,248 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { registerTools } = await import(src + \"/mcp/server.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:58:40.679470+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:58:40.983579+00:00",
+   "2026-12-06T01:58:41.627179+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.304000+00:00",
+   "2026-12-05T12:00:00.947000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[analytics] put_away_grocery_lines success 172ms user=@@u1@@\n{\"isError\":false,\"text\":\"Put away Eggs. [id: 93b122d5-5a47-427f-b615-195168e53017] [food_id: @@u5@@]\\nEnter a unit.\",\"sc\":{\"put_away\":[{\"line_id\":\"@@u3@@\",\"display_name\":\"Eggs\",\"fridge_item_id\":\"93b122d5-5a47-427f-b615-195168e53017\",\"product_food_id\":\"@@u5@@\"}],\"failed\":[{\"line_id\":\"@@u2@@\",\"message\":\"Enter a unit.\"}]}}\n",
+ "database": {
+  "foods": "5:ce32719b9c5ac479",
+  "fridge_locations": "3:5f5de4abe3aea59a",
+  "grocery_lines": "2:a569b50f81c7b99b",
+  "grocery_sections": "5:3217d65f03bba9e4",
+  "grocery_stores": "3:6ca13738461a078a",
+  "household_members": "4:4b703ff166681759",
+  "households": "2:b2ab964bd59216f1",
+  "users": "5:ac891499556b0521"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.123139-05:00",
+  "2026-12-05T07:00:00.097726-05:00",
+  "2026-12-05T07:00:00.259202-05:00",
+  "2026-12-05T07:00:00.115516-05:00",
+  "2026-12-05T07:00:00.105686-05:00",
+  "2026-12-05T07:00:00.085677-05:00",
+  "2026-12-05T07:00:00.079072-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "0a78c10d8cefbdab",
+    [
+     "2026-12-05T07:00:00.123139-05:00",
+     "2026-12-05T07:00:00.123139-05:00"
+    ]
+   ],
+   [
+    "33c8730263916ab2",
+    [
+     "2026-12-05T07:00:00.123139-05:00",
+     "2026-12-05T07:00:00.123139-05:00"
+    ]
+   ],
+   [
+    "bc1326fb3f890330",
+    [
+     "2026-12-05T07:00:00.123139-05:00",
+     "2026-12-05T07:00:00.123139-05:00"
+    ]
+   ],
+   [
+    "f69796bdd43c6b54",
+    [
+     "2026-12-05T07:00:00.123139-05:00",
+     "2026-12-05T07:00:00.123139-05:00"
+    ]
+   ],
+   [
+    "fba3a20f90df68a6",
+    [
+     "2026-12-05T07:00:00.123139-05:00",
+     "2026-12-05T07:00:00.123139-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "87275c39e6098447",
+    [
+     "2026-12-05T07:00:00.097726-05:00"
+    ]
+   ],
+   [
+    "b5b44e93435082d7",
+    [
+     "2026-12-05T07:00:00.097726-05:00"
+    ]
+   ],
+   [
+    "b7b7e8a2be3b3023",
+    [
+     "2026-12-05T07:00:00.097726-05:00"
+    ]
+   ]
+  ],
+  "grocery_lines": [
+   [
+    "3b4ab124f27b5477",
+    [
+     "2026-12-05T07:00:00.259202-05:00",
+     "2026-12-05T07:00:00.259202-05:00"
+    ]
+   ],
+   [
+    "4dbca0143905ca58",
+    [
+     "2026-12-05T07:00:00.259202-05:00",
+     "2026-12-05T07:00:00.259202-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "1b8dd8398854b34a",
+    [
+     "2026-12-05T07:00:00.115516-05:00"
+    ]
+   ],
+   [
+    "27cd1b9052068a15",
+    [
+     "2026-12-05T07:00:00.115516-05:00"
+    ]
+   ],
+   [
+    "4fa4df7a81945968",
+    [
+     "2026-12-05T07:00:00.115516-05:00"
+    ]
+   ],
+   [
+    "7783a5bc91bb57b0",
+    [
+     "2026-12-05T07:00:00.115516-05:00"
+    ]
+   ],
+   [
+    "bd81c252c6731f54",
+    [
+     "2026-12-05T07:00:00.115516-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "55f750e982687a6f",
+    [
+     "2026-12-05T07:00:00.105686-05:00"
+    ]
+   ],
+   [
+    "be8dfc077484f1b5",
+    [
+     "2026-12-05T07:00:00.105686-05:00"
+    ]
+   ],
+   [
+    "cf9aa73114ec499e",
+    [
+     "2026-12-05T07:00:00.105686-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "95740386afcc3759",
+    [
+     "2026-12-05T07:00:00.085677-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.085677-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "4dc71c5fc82f7e24",
+    [
+     "2026-12-05T07:00:00.079072-05:00",
+     "2026-12-05T07:00:00.079072-05:00"
+    ]
+   ],
+   [
+    "7b776ec45c1b8cd9",
+    [
+     "2026-12-05T07:00:00.079072-05:00",
+     "2026-12-05T07:00:00.079072-05:00"
+    ]
+   ],
+   [
+    "aa74135513e813e1",
+    [
+     "2026-12-05T07:00:00.079072-05:00",
+     "2026-12-05T07:00:00.079072-05:00"
+    ]
+   ],
+   [
+    "cc02084bebb48c6f",
+    [
+     "2026-12-05T07:00:00.079072-05:00",
+     "2026-12-05T07:00:00.079072-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.079072-05:00",
+     "2026-12-05T07:00:00.079072-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "foods": {
+   "deleted": [
+    "{\"id\": \"@@u5@@\", \"kind\": \"food\", \"name\": \"Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.123139-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.123139-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"each\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": 50, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u5@@\", \"kind\": \"food\", \"name\": \"Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.123139-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.817-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"each\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": 50, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": \"2026-12-05\", \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ]
+  },
+  "fridge_items": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"93b122d5-5a47-427f-b615-195168e53017\", \"kind\": \"food\", \"unit\": \"each\", \"amount\": 6, \"food_id\": \"@@u5@@\", \"opened_on\": null, \"created_at\": \"2026-12-05T07:00:00.888623-05:00\", \"expires_on\": null, \"updated_at\": \"2026-12-05T07:00:00.888623-05:00\", \"location_id\": \"@@u4@@\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"purchased_on\": \"2026-12-05\"}"
+   ]
+  },
+  "grocery_lines": {
+   "deleted": [
+    "{\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 6, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u5@@\", \"store_id\": \"@@u13@@\", \"created_at\": \"2026-12-05T07:00:00.259202-05:00\", \"section_id\": \"@@u14@@\", \"updated_at\": \"2026-12-05T07:00:00.259202-05:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}"
+   ],
+   "inserted": []
+  },
+  "stock_movements": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"77a54ced-eae9-4bbe-8c69-4b4a9dcc8a84\", \"unit\": \"each\", \"delta\": 6, \"reason\": \"purchase\", \"food_id\": \"@@u5@@\", \"meal_id\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.773-05:00\", \"household_id\": \"@@u0@@\", \"actor_user_id\": null, \"fridge_item_id\": \"93b122d5-5a47-427f-b615-195168e53017\", \"grocery_line_id\": \"@@u3@@\"}"
+   ]
+  },
+  "tool_analytics": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"b90e9b11-8c8c-475f-b5ad-f74431f8df41\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"put_away_grocery_lines\", \"created_at\": \"2026-12-05T07:00:00.923139-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.65-05:00\", \"duration_ms\": 172, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}"
+   ]
+  }
+ }
+}

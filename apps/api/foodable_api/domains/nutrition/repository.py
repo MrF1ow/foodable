@@ -386,3 +386,17 @@ async def read_archive(tx: Tx, user_id: str) -> bytes | None:
 
 async def sweep_archives(tx: Tx) -> None:
     await tx.execute("delete from public.export_archives where expires_at < now()")
+
+
+async def logged_at_between(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[str]:
+    """When each of a person's meals in ``[start, end)`` was logged (the streak's
+    dates, ``getMealLoggedLocalDatesInRange``)."""
+    with failing_as("list meal log dates"):
+        found = await tx.rows(
+            "select logged_at from public.meals where user_id = %s "
+            "and logged_at >= %s and logged_at < %s",
+            (user_id, start_iso, end_iso),
+        )
+    return [str(r["logged_at"]) for r in found]

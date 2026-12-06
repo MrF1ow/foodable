@@ -1,0 +1,259 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const I = await import(src + \"/domain/recipe-import.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:01:57.984499+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:01:58.272868+00:00",
+   "2026-12-06T02:01:58.767250+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.288000+00:00",
+   "2026-12-05T12:00:00.782000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[[\"unverified_needs_review\",\"Tomato & Egg Soup\",\"unverified\",false,true,[\"website\",\"https://soup.example/recipe\",\"soup.example\"],null,[\"200g flour 100g sugar\"],[\"unresolved_lines\"],\"Imported as a draft: 1 line needs checking.\"],[\"duplicate\",\"Tomato & Egg Soup\",\"unverified\",false,true,[\"website\",\"https://soup.example/recipe\",\"soup.example\"],null,[],[\"unresolved_lines\"],\"You already imported this.\"],[\"site_refused\",null,null,false,true,[\"website\",\"https://refuses.example/r\",\"refuses.example\"],null,[],[],\"The site refused the request. Paste the recipe instead.\"],[\"site_refused\",null,null,true,false,[\"website\",\"https://refuses.example/r\",\"refuses.example\"],null,[],[],\"This site refused Foodable recently. Paste the recipe instead.\"],[\"not_found\",null,null,false,true,[\"website\",\"https://gone.example/r\",\"gone.example\"],null,[],[],\"That page doesn't exist anymore.\"],[\"not_found\",null,null,true,false,[\"website\",\"https://gone.example/r\",\"gone.example\"],null,[],[],\"That page doesn't exist anymore.\"],[\"not_found\",null,null,false,true,[\"website\",\"https://gone.example/forever\",\"gone.example\"],null,[],[],\"That page doesn't exist anymore.\"],[\"unverified_needs_review\",\"Fried rice\",\"unverified\",false,true,[\"instagram\",\"https://www.instagram.com/p/ABC\",\"Instagram\"],null,[],[\"no_instructions\"],\"Imported as a draft: the steps need checking.\"],[\"imported\",\"Garlic butter pasta\",\"unverified\",false,true,[\"tiktok\",\"https://www.tiktok.com/@chef/video/123\",\"TikTok\"],null,[],[],\"Imported Garlic butter pasta from TikTok as a draft. Save it to keep it.\"],[\"unverified_needs_review\",\"Toast\",\"unverified\",false,true,[\"website\",\"https://refuses.example/r\",\"refuses.example\"],null,[],[\"no_instructions\"],\"Imported as a draft: the steps need checking.\"],[\"paste_needed\",null,null,false,true,[\"instagram\",\"https://www.instagram.com/p/NOPE\",\"Instagram\"],null,[],[],\"Paste the Instagram caption below.\"],[\"invalid_link\",null,null,false,true,null,null,[],[],\"That doesn't look like a web link.\"]]\n",
+ "database": {
+  "foods": "5:b6a3c6580717de9c",
+  "fridge_locations": "3:0b893d391e17649c",
+  "grocery_sections": "5:76c9f4dd10aa24de",
+  "grocery_stores": "3:4ac9bb6bfa97a8e5",
+  "household_members": "4:dab8831c912f3782",
+  "households": "2:5971012231275dc2",
+  "users": "5:875d5f386c8738db"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.126017-05:00",
+  "2026-12-05T07:00:00.103160-05:00",
+  "2026-12-05T07:00:00.117362-05:00",
+  "2026-12-05T07:00:00.109846-05:00",
+  "2026-12-05T07:00:00.088933-05:00",
+  "2026-12-05T07:00:00.082555-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "122d8f21d6d04f52",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "16c7ce15f3b1d582",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "670e63ccd3e74351",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "8706b9928b407d6e",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "cae0bcb4656371cc",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "1bc5e607ea32ede8",
+    [
+     "2026-12-05T07:00:00.10316-05:00"
+    ]
+   ],
+   [
+    "76dd0c621a2ff8f4",
+    [
+     "2026-12-05T07:00:00.10316-05:00"
+    ]
+   ],
+   [
+    "7f420cc9f9bf1df8",
+    [
+     "2026-12-05T07:00:00.10316-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "1ff09cd8fff83ff9",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "7a4b2492eec6ff17",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "9074a9c52b43c0be",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "d8b735151862c539",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "e46e7edfb1c2a28d",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "00a77cc22fed9564",
+    [
+     "2026-12-05T07:00:00.109846-05:00"
+    ]
+   ],
+   [
+    "c56983de74adf7cd",
+    [
+     "2026-12-05T07:00:00.109846-05:00"
+    ]
+   ],
+   [
+    "efdf8c7df95b1994",
+    [
+     "2026-12-05T07:00:00.109846-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.088933-05:00"
+    ]
+   ],
+   [
+    "fca7c362a1cbc792",
+    [
+     "2026-12-05T07:00:00.088933-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "05b788a6e30b3b91",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "175c8e937460f175",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "67184fcba1b0dfbd",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "e3a031df3c2a3554",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "dead_links": {
+   "deleted": [],
+   "inserted": [
+    "{\"url\": \"https://gone.example/forever\", \"status\": 410, \"seen_at\": \"2026-12-05T07:00:00.568-05:00\", \"url_hash\": \"3c7a6e1cddf0e37feb29c236645d8b1c4cbeb1186be3b294cc088397d3f4e06d\", \"expires_at\": null, \"household_id\": \"@@u0@@\"}",
+    "{\"url\": \"https://gone.example/r\", \"status\": 404, \"seen_at\": \"2026-12-05T07:00:00.553-05:00\", \"url_hash\": \"e6e955c0f163476910a727078b0a9caf4dac9fbb0c0fdec7f0ec66cb7b9f66df\", \"expires_at\": \"2027-01-04T07:00:00.553-05:00\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "fetch_host_refusals": {
+   "deleted": [],
+   "inserted": [
+    "{\"host\": \"cdn.refuses.example\", \"status\": 403, \"expires_at\": \"2026-12-12T07:00:00.645-05:00\", \"refused_at\": \"2026-12-05T07:00:00.645-05:00\", \"household_id\": \"@@u0@@\"}",
+    "{\"host\": \"refuses.example\", \"status\": 403, \"expires_at\": \"2026-12-12T07:00:00.645-05:00\", \"refused_at\": \"2026-12-05T07:00:00.645-05:00\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "foods": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"1a14c7a7-1742-4077-a824-ef0572e0a762\", \"kind\": \"food\", \"name\": \"rice\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.593-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.593-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"rice\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"3b616fde-3a2b-413a-b1fa-97c2bde80386\", \"kind\": \"food\", \"name\": \"slices bread\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.666-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.666-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"slices bread\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"73386095-4bca-4364-9029-a4c61b8405f2\", \"kind\": \"food\", \"name\": \"pasta\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.628-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.628-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"pasta\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"c446260b-a86d-4b8b-84fc-366ae8d07fa7\", \"kind\": \"food\", \"name\": \"butter\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.636-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.636-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"butter\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"ce353d47-d511-4f3c-9a26-6ac6c4a32d0a\", \"kind\": \"food\", \"name\": \"salt\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.484-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.484-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"salt\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ]
+  },
+  "recipe_imports": {
+   "deleted": [],
+   "inserted": [
+    "{\"credit\": null, \"problems\": [], \"recipe_id\": \"d50ff3d6-1e76-45e0-9ac2-efbe2ec1a09c\", \"source_url\": \"https://www.tiktok.com/@chef/video/123\", \"transcript\": null, \"imported_at\": \"2026-12-05T07:00:00.638-05:00\", \"source_kind\": \"tiktok\", \"source_text\": \"Garlic butter pasta\\n\\nIngredients:\\n2 cups pasta\\n2 tbsp butter\\n\\nDirections:\\n1. Boil pasta\\n2. Toss with butter\", \"household_id\": \"@@u0@@\", \"unresolved_lines\": [], \"dismissed_mentions\": [], \"source_text_origin\": \"read\"}",
+    "{\"credit\": null, \"problems\": [{\"code\": \"no_instructions\", \"line\": null, \"message\": \"Add the steps.\", \"ingredientId\": null}], \"recipe_id\": \"7b150b16-561e-4187-9e58-6a7aca5d35a8\", \"source_url\": \"https://www.instagram.com/p/ABC\", \"transcript\": null, \"imported_at\": \"2026-12-05T07:00:00.598-05:00\", \"source_kind\": \"instagram\", \"source_text\": \"Fried rice\\n2 eggs\\n1 cup rice\", \"household_id\": \"@@u0@@\", \"unresolved_lines\": [], \"dismissed_mentions\": [], \"source_text_origin\": \"pasted\"}",
+    "{\"credit\": null, \"problems\": [{\"code\": \"no_instructions\", \"line\": null, \"message\": \"Add the steps.\", \"ingredientId\": null}], \"recipe_id\": \"f44b1809-4853-498d-a5b4-0f99a30f219b\", \"source_url\": \"https://refuses.example/r\", \"transcript\": null, \"imported_at\": \"2026-12-05T07:00:00.669-05:00\", \"source_kind\": \"website\", \"source_text\": \"Toast\\n2 slices bread\", \"household_id\": \"@@u0@@\", \"unresolved_lines\": [], \"dismissed_mentions\": [], \"source_text_origin\": \"pasted\"}",
+    "{\"credit\": null, \"problems\": [{\"code\": \"unresolved_lines\", \"line\": \"200g flour 100g sugar\", \"message\": \"\\\"200g flour 100g sugar\\\" couldn't be read as an ingredient.\", \"ingredientId\": null}], \"recipe_id\": \"5b3ac124-466c-4b8c-87a3-bec03f36a008\", \"source_url\": \"https://soup.example/recipe\", \"transcript\": null, \"imported_at\": \"2026-12-05T07:00:00.492-05:00\", \"source_kind\": \"website\", \"source_text\": null, \"household_id\": \"@@u0@@\", \"unresolved_lines\": [\"200g flour 100g sugar\"], \"dismissed_mentions\": [], \"source_text_origin\": null}"
+   ]
+  },
+  "recipe_ingredients": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"19c69749-c6e8-4749-b284-b9fb29d71a05\", \"kind\": \"food\", \"note\": \"to taste\", \"unit\": null, \"amount\": null, \"food_id\": \"ce353d47-d511-4f3c-9a26-6ac6c4a32d0a\", \"recipe_id\": \"5b3ac124-466c-4b8c-87a3-bec03f36a008\", \"created_at\": \"2026-12-05T07:00:00.554382-05:00\", \"sort_order\": 2, \"display_name\": \"salt\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"1d3d839f-67aa-44f1-bde3-5c583593d9c8\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 2, \"food_id\": \"@@u2@@\", \"recipe_id\": \"5b3ac124-466c-4b8c-87a3-bec03f36a008\", \"created_at\": \"2026-12-05T07:00:00.554382-05:00\", \"sort_order\": 0, \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"3a1fc517-f97d-4801-a919-6f9da0014ba0\", \"kind\": \"food\", \"note\": null, \"unit\": \"cup\", \"amount\": 2, \"food_id\": \"73386095-4bca-4364-9029-a4c61b8405f2\", \"recipe_id\": \"d50ff3d6-1e76-45e0-9ac2-efbe2ec1a09c\", \"created_at\": \"2026-12-05T07:00:00.707008-05:00\", \"sort_order\": 0, \"display_name\": \"pasta\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"8b5ac769-22fc-479d-892b-aab8fd1b88be\", \"kind\": \"food\", \"note\": null, \"unit\": \"ml\", \"amount\": 250, \"food_id\": \"@@u6@@\", \"recipe_id\": \"5b3ac124-466c-4b8c-87a3-bec03f36a008\", \"created_at\": \"2026-12-05T07:00:00.554382-05:00\", \"sort_order\": 1, \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"9159a738-c4a7-4c84-a4fa-822eda2ae82d\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 2, \"food_id\": \"@@u2@@\", \"recipe_id\": \"7b150b16-561e-4187-9e58-6a7aca5d35a8\", \"created_at\": \"2026-12-05T07:00:00.67179-05:00\", \"sort_order\": 0, \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"a91612f6-bbb7-4dda-9987-86a7c1ce4c1c\", \"kind\": \"food\", \"note\": null, \"unit\": \"tbsp\", \"amount\": 2, \"food_id\": \"c446260b-a86d-4b8b-84fc-366ae8d07fa7\", \"recipe_id\": \"d50ff3d6-1e76-45e0-9ac2-efbe2ec1a09c\", \"created_at\": \"2026-12-05T07:00:00.707008-05:00\", \"sort_order\": 1, \"display_name\": \"butter\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"b1aca0fa-7140-4c71-9e1c-38ecaadb7348\", \"kind\": \"food\", \"note\": null, \"unit\": \"cup\", \"amount\": 1, \"food_id\": \"1a14c7a7-1742-4077-a824-ef0572e0a762\", \"recipe_id\": \"7b150b16-561e-4187-9e58-6a7aca5d35a8\", \"created_at\": \"2026-12-05T07:00:00.67179-05:00\", \"sort_order\": 1, \"display_name\": \"rice\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"ba1eb387-4d44-4058-8634-af1422a5a591\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 2, \"food_id\": \"3b616fde-3a2b-413a-b1fa-97c2bde80386\", \"recipe_id\": \"f44b1809-4853-498d-a5b4-0f99a30f219b\", \"created_at\": \"2026-12-05T07:00:00.747782-05:00\", \"sort_order\": 0, \"display_name\": \"slices bread\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipes": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"5b3ac124-466c-4b8c-87a3-bec03f36a008\", \"name\": \"Tomato & Egg Soup\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.554382-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": \"https://soup.example/recipe\", \"updated_at\": \"2026-12-05T07:00:00.554382-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": \"Whisk\", \"prep_minutes\": 10, \"verification\": \"unverified\", \"yield_portions\": 4, \"draft_expires_at\": \"2026-12-12T07:00:00.489-05:00\"}",
+    "{\"id\": \"7b150b16-561e-4187-9e58-6a7aca5d35a8\", \"name\": \"Fried rice\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.67179-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": \"https://www.instagram.com/p/ABC\", \"updated_at\": \"2026-12-05T07:00:00.67179-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": null, \"prep_minutes\": null, \"verification\": \"unverified\", \"yield_portions\": 1, \"draft_expires_at\": \"2026-12-12T07:00:00.596-05:00\"}",
+    "{\"id\": \"d50ff3d6-1e76-45e0-9ac2-efbe2ec1a09c\", \"name\": \"Garlic butter pasta\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.707008-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": \"https://www.tiktok.com/@chef/video/123\", \"updated_at\": \"2026-12-05T07:00:00.707008-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": \"Boil pasta\\nToss with butter\", \"prep_minutes\": null, \"verification\": \"unverified\", \"yield_portions\": 1, \"draft_expires_at\": \"2026-12-12T07:00:00.637-05:00\"}",
+    "{\"id\": \"f44b1809-4853-498d-a5b4-0f99a30f219b\", \"name\": \"Toast\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.747782-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": \"https://refuses.example/r\", \"updated_at\": \"2026-12-05T07:00:00.747782-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": null, \"prep_minutes\": null, \"verification\": \"unverified\", \"yield_portions\": 1, \"draft_expires_at\": \"2026-12-12T07:00:00.668-05:00\"}"
+   ]
+  },
+  "social_reader_status": {
+   "deleted": [],
+   "inserted": [
+    "{\"reader\": \"tiktok\", \"household_id\": \"@@u0@@\", \"last_failure_at\": null, \"last_success_at\": \"2026-12-05T07:00:00.611-05:00\", \"last_failure_reason\": null}"
+   ]
+  }
+ }
+}

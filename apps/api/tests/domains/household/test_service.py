@@ -4,9 +4,9 @@ config's stored shape; and the rows each server writes, read back by the other."
 
 import asyncio
 import json
-import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, LiteralString
 
 import psycopg
@@ -37,7 +37,7 @@ from tests.core.conftest import (
     auth_app,
     seed_household,
 )
-from tests.support.ts_server import SERVER_SRC, run_ts, user_actor
+from tests.support.ts_server import run_ts, user_actor
 
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
 MEMBER = UserActor(MEMBER_ID, HOUSEHOLD_ID)
@@ -145,15 +145,25 @@ async def test_removal_hooks_run_before_lock_first_and_deletes_in_typescript_ord
     )
 
 
+# deleteAllUserData's statement order in apps/server/src/db/nutrition.ts at d3bb0311,
+# read from its source when the TS server was removed (P18).
+TS_REMOVAL_ORDER = [
+    "tool_analytics",
+    "water_log",
+    "weight_log",
+    "nutrition_goals",
+    "profiles",
+    "recipe_portions",
+    "meals",
+    "oauth_tokens",
+    "refresh_tokens",
+    "auth_codes",
+]
+
+
 def test_the_removal_order_is_the_typescript_one() -> None:
-    """``REMOVAL_ORDER`` is deleteAllUserData's statement order, read from its source."""
-    source = (SERVER_SRC / "db" / "nutrition.ts").read_text()
-    body = source[source.index("export async function deleteAllUserData(") :]
-    body = body[: body.index("\n}\n")]
-    constants = dict(re.findall(r'^const (\w+) = "(\w+)";', source, re.M))
-    named = re.findall(r'deleteUserRows\((?:"(\w+)"|(\w+)),', body)
-    tables = [literal or constants[name] for literal, name in named]
-    assert tables == list(person_removal.REMOVAL_ORDER)
+    """``REMOVAL_ORDER`` is deleteAllUserData's statement order."""
+    assert list(person_removal.REMOVAL_ORDER) == TS_REMOVAL_ORDER
 
 
 def test_a_delete_outside_the_typescript_order_is_refused() -> None:
@@ -530,6 +540,26 @@ async def test_a_failed_add_leaves_no_login_behind(
     assert count(seeded, "select count(*) from public.users") == 5
 
 
+async def test_a_failed_role_step_is_a_refusal_and_leaves_no_login_behind(
+    seeded: RealDb,
+) -> None:
+    # The database's words never reach the person (TS answered the same refusal).
+    draft = service.parse_member_input("Kim", "kim@example.invalid", PASSWORD)
+    seeded.execute(
+        "create function public.test_refuse_role() returns trigger language plpgsql "
+        "as $$ begin raise exception 'boom from the database'; end $$"
+    )
+    seeded.execute(
+        "create trigger test_refuse_role before update of role "
+        "on public.household_members for each row "
+        "execute function public.test_refuse_role()"
+    )
+    with pytest.raises(ApiError) as refused:
+        await service.add_member(HOUSEHOLD_ID, draft, "admin")
+    assert refused.value.detail == "Could not add the household member."
+    assert count(seeded, "select count(*) from public.users") == 5
+
+
 @pytest.mark.parametrize(
     ("name", "login", "password", "message"),
     [
@@ -721,6 +751,52 @@ async def test_a_member_cannot_turn_their_switch_on_while_the_household_s_is_off
         "household_allowed": False,
         "member_allowed": True,
     }
+
+
+# d3bb0311's ``domain/settings.test.ts``: the household's switch is on unless
+# stored as exactly false; each member's is off until set, per person.
+
+
+@pytest.mark.parametrize(
+    ("prefs", "allowed"),
+    [
+        (None, True),
+        ([], True),
+        ({}, True),
+        ({"agents.destructive_allowed": True}, True),
+        ({"agents.destructive_allowed": "false"}, True),
+        ({"agents.destructive_allowed": 0}, True),
+        ({"agents.destructive_allowed": None}, True),
+        ({"agents.destructive_allowed": "off"}, True),
+        ({"agents.destructive_allowed": False}, False),
+    ],
+)
+def test_the_agents_switch_is_allowed_unless_stored_as_exactly_false(
+    prefs: object, allowed: bool
+) -> None:
+    assert service.household_switch(prefs) is allowed
+
+
+async def test_each_member_s_switch_is_off_until_set_and_apart_from_the_household_s(
+    seeded: RealDb,
+) -> None:
+    async def member(user_id: str) -> bool:
+        return (await service.agent_permissions(OWNER, HOUSEHOLD_ID, user_id))[
+            "member_allowed"
+        ]
+
+    assert await member(MEMBER_ID) is False
+    await service.set_member_switch(MEMBER, HOUSEHOLD_ID, MEMBER_ID, "member", True)
+    assert await member(MEMBER_ID) is True
+    # Per person, and apart from the household's own switch.
+    assert await member(OWNER_ID) is False
+    await service.set_household_switch(OWNER, HOUSEHOLD_ID, False)
+    assert await member(MEMBER_ID) is True
+    await service.set_member_switch(MEMBER, HOUSEHOLD_ID, MEMBER_ID, "member", False)
+    assert await member(MEMBER_ID) is False
+    assert (await service.agent_permissions(OWNER, HOUSEHOLD_ID, OWNER_ID))[
+        "household_allowed"
+    ] is False
 
 
 # ---- the config
@@ -1006,9 +1082,20 @@ async def test_members_each_server_changes_read_back_through_the_other(
     assert perms == {"household_allowed": False, "member_allowed": True}
 
 
+def _fixed_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The api's invite codes and tokens made of fixed bytes: TypeScript's answer to
+    one is recorded (``ts_recorded``), so the code it is asked about stays the same."""
+
+    def token_bytes(n: int) -> bytes:
+        return bytes(range(n))
+
+    monkeypatch.setattr(service, "secrets", SimpleNamespace(token_bytes=token_bytes))
+
+
 async def test_invites_each_server_writes_read_back_through_the_other(
-    seeded: RealDb, tmp_path: Path
+    seeded: RealDb, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _fixed_secrets(monkeypatch)
     invite, code = await service.create_invite(OWNER, HOUSEHOLD_ID, OWNER_ID)
     read = run_ts(
         seeded.owner_url,
@@ -1051,8 +1138,9 @@ async def test_invites_each_server_writes_read_back_through_the_other(
 
 
 async def test_a_token_either_server_rotates_is_the_bearer_for_the_other(
-    seeded: RealDb, tmp_path: Path
+    seeded: RealDb, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _fixed_secrets(monkeypatch)
     token, _ = await service.rotate_token(HOUSEHOLD_ID, OWNER_ID)
     found = run_ts(
         seeded.owner_url,

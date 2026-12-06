@@ -7,6 +7,7 @@ as one. Numbers are bound as float8, as Bun.sql binds a JS number, so a value bo
 servers store is the same numeric.
 """
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Literal, LiteralString, cast
 
@@ -14,6 +15,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from foodable_api.core import dismissals
+from foodable_api.core import product_score as ps
 from foodable_api.core.db import Tx, failing_as
 from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.js_number import js_json, math_round
@@ -856,6 +858,62 @@ async def member_score_settings(
             "where household_id = %s and user_id = %s",
             (household_id, user_id),
             "load score settings",
+        )
+
+
+async def put_member_score_settings(
+    tx: Tx,
+    household_id: str,
+    user_id: str,
+    settings: ps.MemberScoreSettings,
+) -> None:
+    """Writes a member's whole record (``putMember``): the weights only for custom."""
+    weights = (
+        None
+        if settings.preset != "custom" or settings.weights is None
+        else json.dumps(dict(settings.weights))
+    )
+    with failing_as("save score settings"):
+        await tx.execute(
+            "insert into public.member_score_settings "
+            "(user_id, household_id, preset, weights, warn_traces, compare_goals) "
+            "values (%s, %s, %s, %s::jsonb, %s, %s) "
+            "on conflict (user_id) do update set preset = excluded.preset, "
+            "weights = excluded.weights, warn_traces = excluded.warn_traces, "
+            "compare_goals = excluded.compare_goals, updated_at = now()",
+            (
+                user_id,
+                household_id,
+                settings.preset,
+                weights,
+                settings.warn_traces,
+                settings.compare_goals,
+            ),
+        )
+
+
+async def set_household_score_default(
+    tx: Tx, household_id: str, choice: ps.ScoreChoice | None
+) -> None:
+    """Writes (or, with ``None``, clears) the household's default; the other
+    preferences stay (``setHouseholdDefault``)."""
+    value = (
+        None
+        if choice is None
+        else json.dumps(
+            {
+                "preset": choice.preset,
+                "weights": None if choice.weights is None else dict(choice.weights),
+            }
+        )
+    )
+    with failing_as("save household score default"):
+        await tx.execute(
+            "update public.households set household_preferences = "
+            "(coalesce(household_preferences, '{}'::jsonb) - 'score.default') "
+            "|| jsonb_strip_nulls(jsonb_build_object('score.default', %s::jsonb)) "
+            "where id = %s",
+            (value, household_id),
         )
 
 

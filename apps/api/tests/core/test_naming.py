@@ -145,11 +145,16 @@ def untyped_spots(
 # Untyped on purpose, or until the phase that types them: ``Me.settings`` is the
 # person's free-form settings map; the four item lists are typed when P15 rewires the
 # pages that read them. ``ProductPageCheck`` is a ``MemberCheck`` plus its short
-# reason, so it carries the same notices. A new entry here needs the same kind of reason.
+# reason, so it carries the same notices. ``LogSearchOff.hits[]`` are the same Open
+# Food Facts results as ``FoodMatches.foods[]``, and ``NotificationRowOut.payload`` is a
+# notification's free-form payload, as stored (P18). A new entry here needs the same
+# kind of reason.
 ACCEPTED_UNTYPED = {
     "Me.settings",
     "FoodDetailOut.notices[]",
     "FoodMatches.foods[]",
+    "LogSearchOff.hits[]",
+    "NotificationRowOut.payload",
     "MemberCheck.notices[]",
     "ProductPageCheck.notices[]",
     "UsualList.usuals[]",

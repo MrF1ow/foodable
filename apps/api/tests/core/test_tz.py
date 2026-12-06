@@ -82,3 +82,44 @@ def test_a_nan_time_value_raises_what_intl_raises() -> None:
         tz.IntlRangeError, match=r"not finite in DateTimeFormat format\(\)"
     ):
         tz.local_date(float("nan"), "UTC")
+
+
+# ``parseTodayDateParam`` (d3bb0311 ``pages/v2/today.test.ts``): TS's ``\d`` is ASCII,
+# the year is held to 1970-2999 (year 9999's last day steps into 10000), and a day
+# the calendar lacks is no day. Anything else falls back to today.
+TODAY = "2026-11-10"
+
+
+def _digits(ascii_date: str, zero: int) -> str:
+    """``ascii_date`` written in the digits of another script (``zero`` is its 0)."""
+    return "".join(chr(zero + int(c)) if c.isdigit() else c for c in ascii_date)
+
+
+DATE_PARAMS = [
+    ("9999-12-31", TODAY),
+    ("0100-01-01", TODAY),
+    ("1969-12-31", TODAY),
+    ("3000-01-01", TODAY),
+    ("1970-01-01", "1970-01-01"),
+    ("2999-12-31", "2999-12-31"),
+    ("2026-03-01", "2026-03-01"),
+    ("2026-08-03", "2026-08-03"),
+    (" 2026-08-03\n", "2026-08-03"),
+    ("2026-02-30", TODAY),
+    ("2028-02-29", "2028-02-29"),
+    ("nope", TODAY),
+    ("", TODAY),
+    (None, TODAY),
+    ("2026-8-03", TODAY),
+    # Arabic-Indic and fullwidth digits are digits to Python's \d, never to TS's.
+    (_digits("2026-08-03", 0x0660), TODAY),
+    (_digits("2026-08-03", 0xFF10), TODAY),
+    ("2026-08-0" + chr(0x0663), TODAY),
+]
+
+
+@pytest.mark.parametrize(("raw", "want"), DATE_PARAMS)
+def test_today_date_param_keeps_only_an_ascii_date_of_1970_to_2999(
+    raw: str | None, want: str
+) -> None:
+    assert tz.today_date_param(raw, TODAY) == want

@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { z } = await import(\"zod\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:00.581312+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:00.581639+00:00",
+   "2026-12-06T01:56:00.634782+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.053000+00:00"
+  ]
+ },
+ "stdout": "[null,\"Invalid input: expected number, received object\"]"
+}

@@ -4,6 +4,8 @@ recipe is 404; a cook keeps the ledger whole and does not deadlock with an eat."
 
 import asyncio
 import contextvars
+import hashlib
+import itertools
 from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
 from typing import Any, LiteralString
@@ -857,9 +859,22 @@ async def _share(real: RealDb, body: dict[str, Any]) -> str:
     return made.json()["url"].rsplit("/", 1)[1]
 
 
+def _fixed_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Share tokens made of fixed bytes, one set per token in turn: TypeScript's view
+    of a token is recorded (``ts_recorded``), so the tokens it is asked about stay
+    the same."""
+    made = itertools.count()
+
+    def secret_bytes(size: int) -> bytes:
+        return hashlib.sha256(f"share#{next(made)}".encode()).digest()[:size]
+
+    monkeypatch.setattr(service, "secret_bytes", secret_bytes)
+
+
 async def test_a_visitor_reads_a_live_share_link_as_typescript_shows_it(
-    kitchen: RealDb, tmp_path: Path
+    kitchen: RealDb, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _fixed_secrets(monkeypatch)
     recipe = await omelette(kitchen)
     kitchen.execute(
         "insert into public.feature_flag_values (household_id, name, value) "
@@ -904,8 +919,9 @@ async def test_a_visitor_reads_a_live_share_link_as_typescript_shows_it(
 
 
 async def test_a_live_recipe_link_serves_typescripts_portable_document(
-    kitchen: RealDb, tmp_path: Path
+    kitchen: RealDb, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _fixed_secrets(monkeypatch)
     recipe = await omelette(kitchen)
     kitchen.execute(
         "insert into public.feature_flag_values (household_id, name, value) "

@@ -1,21 +1,28 @@
 """core/clock.py: the wall clock, the frozen parity instant, and where the seams apply."""
 
 import time
-from datetime import UTC, datetime
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
+from psycopg import sql
 
 from foodable_api.core.clock import (
     PARITY_IDS_ENV,
     PARITY_NOW_ENV,
     PARITY_RUN_ENV,
+    TEST_SHIFT_ENV,
     ParitySeamError,
     assert_parity_seams_allowed,
     frozen_now,
     now,
     now_ms,
     parity_allowed,
+    pin_for_tests,
+    pinned,
 )
+from tests.support.pg import TempPostgres, copy_database
 
 
 @pytest.fixture(autouse=True)
@@ -121,3 +128,113 @@ def test_a_parity_variable_where_the_seams_may_not_apply_stops_the_boot() -> Non
         assert_parity_seams_allowed(
             {"RAILWAY_ENVIRONMENT": "x", PARITY_IDS_ENV: "0", PARITY_RUN_ENV: "1"}
         )
+
+
+def test_a_test_clock_shift_moves_the_wall_clock_by_whole_days(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(TEST_SHIFT_ENV, "400")
+    ahead = now() - datetime.now(UTC)
+    assert timedelta(days=400) - timedelta(seconds=1) < ahead <= timedelta(days=400)
+    monkeypatch.setenv(TEST_SHIFT_ENV, "next week")
+    with pytest.raises(ValueError, match=TEST_SHIFT_ENV):
+        now()
+
+
+def test_a_pinned_clock_starts_at_its_instant_and_ticks_whatever_the_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(TEST_SHIFT_ENV, "7")
+    at = datetime(2026, 12, 5, 12, tzinfo=UTC)
+    pin_for_tests(at)
+    try:
+        first = now()
+        time.sleep(0.02)
+        second = now()
+        assert pinned() == at
+        assert at <= first < second < at + timedelta(seconds=5)
+    finally:
+        pin_for_tests(None)
+    assert pinned() is None
+    assert now() - datetime.now(UTC) > timedelta(days=6)
+
+
+def test_the_test_seams_are_refused_outside_a_test() -> None:
+    with pytest.raises(ParitySeamError, match=TEST_SHIFT_ENV):
+        assert_parity_seams_allowed({"APP_ENV": "production", TEST_SHIFT_ENV: "1"})
+
+
+# ---- A test database tells the time the api's clock tells (``follow_test_clock``):
+# the api and TypeScript stamp rows with SQL ``now()`` as well as with that clock
+# and compare the two, so a test pinned to a recorded day must find that day in
+# Postgres too, and a test moved by ``FOODABLE_TEST_CLOCK_SHIFT`` the moved day.
+
+CLOSE = timedelta(seconds=30)
+
+
+def _database_now(pg: TempPostgres, template: str) -> tuple[datetime, datetime, str]:
+    name = copy_database(pg, template, "clock")
+    try:
+        with psycopg.connect(pg.url_for("postgres", name), autocommit=True) as conn:
+            conn.execute(
+                "create table public.stamped (n int, at timestamptz default now())"
+            )
+            conn.execute("insert into public.stamped (n) values (1)")
+            row = conn.execute(
+                "select now(), (select at from public.stamped)"
+            ).fetchone()
+            assert row is not None
+            conn.execute("set search_path = pg_catalog")
+            default = conn.execute(
+                "select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d "
+                "join pg_class c on c.oid = d.adrelid "
+                "where c.relname = 'agent_actions' "
+                "and pg_get_expr(d.adbin, d.adrelid) like '%now()%'"
+            ).fetchone()
+            assert default is not None
+            return row[0], row[1], str(default[0])
+    finally:
+        with pg.admin() as conn:
+            conn.execute(
+                sql.SQL("drop database if exists {} with (force)").format(
+                    sql.Identifier(name)
+                )
+            )
+
+
+@pytest.fixture
+def unpinned() -> Iterator[None]:
+    was = pinned()
+    pin_for_tests(None)
+    try:
+        yield
+    finally:
+        if was is not None:
+            pin_for_tests(was)
+
+
+def test_a_pinned_test_finds_the_pinned_day_in_its_database(
+    pg: TempPostgres, migrated_core_template: str, unpinned: None
+) -> None:
+    pin_for_tests(datetime(2026, 12, 5, 12, tzinfo=UTC))
+    try:
+        db_now, stamped, default = _database_now(pg, migrated_core_template)
+        assert abs(db_now - now()) < CLOSE
+        # a row the database stamps itself, through a column default
+        assert abs(stamped - now()) < CLOSE
+        assert default == "public.now()"
+    finally:
+        pin_for_tests(None)
+
+
+def test_a_test_moved_by_days_finds_the_moved_day_in_its_database(
+    pg: TempPostgres,
+    migrated_core_template: str,
+    unpinned: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(TEST_SHIFT_ENV, "400")
+    db_now, stamped, _ = _database_now(pg, migrated_core_template)
+    later = datetime.now(UTC) + timedelta(days=400)
+    assert abs(db_now - later) < CLOSE
+    assert abs(stamped - later) < CLOSE

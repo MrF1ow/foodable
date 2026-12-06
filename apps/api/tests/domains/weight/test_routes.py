@@ -1,11 +1,13 @@
 """``/api/v1/weight``: the signed-in person's weigh-ins."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 
 from foodable_api.core.actor import UserActor
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.domains.weight import service
 from tests.core.conftest import (
     HOUSEHOLD_ID,
@@ -149,6 +151,19 @@ async def test_weigh_ins_are_listed_a_page_at_a_time(seeded: RealDb) -> None:
     assert bad.status_code == 422
 
 
+async def test_a_page_of_exactly_the_limit_has_no_next_page(seeded: RealDb) -> None:
+    """C269: TS answered no cursor when a range held exactly ``limit`` weigh-ins."""
+    for day in ("28", "29", "30"):
+        await call(
+            seeded, OWNER_ID, "POST", "/api/v1/weight/entries",
+            {"weight": 80, "unit": "kg", "logged_at": f"2026-11-{day}T08:00:00.000Z"},
+        )  # fmt: skip
+    path = "/api/v1/weight/entries?from=2026-11-28&to=2026-11-30&limit=3"
+    page = (await call(seeded, OWNER_ID, "GET", path)).json()
+    assert len(page["entries"]) == 3
+    assert page["next_cursor"] is None
+
+
 # ---- values TypeScript reads as JavaScript, which Postgres or zod refuse
 
 
@@ -167,3 +182,25 @@ async def test_a_weight_or_text_postgres_cannot_hold_is_invalid_input_not_a_500(
     res = await call_raw(seeded, OWNER_ID, "POST", "/api/v1/weight/entries", body)
     assert res.status_code == 422, res.text
     assert res.json()["code"] == "invalid_input"
+
+
+async def test_a_weigh_in_with_no_time_is_stamped_now_to_the_millisecond(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """d3bb0311's ``insertWeight`` stamped ``clockNow().toISOString()``: the instant
+    of the call, not a day or a minute off it."""
+    now = "2026-11-30T07:30:12.345Z"
+    monkeypatch.setenv(PARITY_NOW_ENV, now)
+    res = await call(
+        seeded, OWNER_ID, "POST", "/api/v1/weight/entries", {"weight": 80, "unit": "kg"}
+    )
+    assert res.status_code == 201
+    assert datetime.fromisoformat(res.json()["logged_at"]) == datetime(
+        2026, 11, 30, 7, 30, 12, 345000, tzinfo=UTC
+    )
+    stored = seeded.scalar(
+        "select to_char(logged_at at time zone 'UTC', "
+        '\'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\') from public.weight_log where user_id = %s',
+        (OWNER_ID,),
+    )
+    assert stored == now

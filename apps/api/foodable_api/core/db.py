@@ -44,6 +44,7 @@ from psycopg.rows import DictRow, dict_row
 from psycopg.types.string import StrDumperUnknown
 from psycopg_pool import AsyncConnectionPool
 
+from foodable_api.core import ids
 from foodable_api.core.actor import Actor, SystemActor, jwt_sub_and_household
 from foodable_api.core.js_text import has_lone_surrogate, to_usv
 
@@ -507,6 +508,8 @@ async def run(actor: Actor, *, timeout_ms: int | None = None) -> AsyncGenerator[
             "set_config('app.household_id', %s, true)",
             (str(effective_timeout_ms), jwt_sub, household_id),
         )
+        if ids.parity_call_follows_db():
+            await _follow_parity_call(tx)
         active = _Active(
             tx=tx,
             system=system,
@@ -520,6 +523,16 @@ async def run(actor: Actor, *, timeout_ms: int | None = None) -> AsyncGenerator[
         finally:
             active.open = False
             _active.reset(token)
+
+
+async def _follow_parity_call(tx: Tx) -> None:
+    """Parity runs only: take the call index the harness wrote to ``parity_ids``."""
+    present = await tx.rows("select to_regclass('public.parity_ids') is not null as ok")
+    if not present[0]["ok"]:
+        return
+    found = await tx.rows("select call from public.parity_ids limit 1")
+    if found:
+        ids.follow_parity_call(int(found[0]["call"]))
 
 
 def _raise_if_aborted(tx: Tx) -> None:

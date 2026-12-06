@@ -1,0 +1,231 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const R = await import(src + \"/domain/recipes.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:00:20.763314+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:00:20.922285+00:00",
+   "2026-12-06T02:00:21.090365+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.158000+00:00",
+   "2026-12-05T12:00:00.327000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n\"130bd8ea-7704-4a62-8df1-fa5805ebe2bf\"\n",
+ "database": {
+  "foods": "5:201aca96c7fc716c",
+  "fridge_locations": "3:37df5d5cff8784ce",
+  "grocery_sections": "5:ff500cd0c0013c5f",
+  "grocery_stores": "3:311ca99cb2c7ad7d",
+  "household_members": "4:43b8083b6839233c",
+  "households": "2:b2ab964bd59216f1",
+  "users": "5:625d4ba0c0740bd0"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.058469-05:00",
+  "2026-12-05T07:00:00.046673-05:00",
+  "2026-12-05T07:00:00.054285-05:00",
+  "2026-12-05T07:00:00.050521-05:00",
+  "2026-12-05T07:00:00.039158-05:00",
+  "2026-12-05T07:00:00.035848-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "0a78c10d8cefbdab",
+    [
+     "2026-12-05T07:00:00.058469-05:00",
+     "2026-12-05T07:00:00.058469-05:00"
+    ]
+   ],
+   [
+    "8706b9928b407d6e",
+    [
+     "2026-12-05T07:00:00.058469-05:00",
+     "2026-12-05T07:00:00.058469-05:00"
+    ]
+   ],
+   [
+    "e174eb23d19bbbfd",
+    [
+     "2026-12-05T07:00:00.058469-05:00",
+     "2026-12-05T07:00:00.058469-05:00"
+    ]
+   ],
+   [
+    "e78e8da2bac78fb5",
+    [
+     "2026-12-05T07:00:00.058469-05:00",
+     "2026-12-05T07:00:00.058469-05:00"
+    ]
+   ],
+   [
+    "fba3a20f90df68a6",
+    [
+     "2026-12-05T07:00:00.058469-05:00",
+     "2026-12-05T07:00:00.058469-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "05362b424da4e362",
+    [
+     "2026-12-05T07:00:00.046673-05:00"
+    ]
+   ],
+   [
+    "096a320851fecc9c",
+    [
+     "2026-12-05T07:00:00.046673-05:00"
+    ]
+   ],
+   [
+    "c0052dc43d3974f7",
+    [
+     "2026-12-05T07:00:00.046673-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "051a2c3b1594a24b",
+    [
+     "2026-12-05T07:00:00.054285-05:00"
+    ]
+   ],
+   [
+    "226a7a2ea5befde8",
+    [
+     "2026-12-05T07:00:00.054285-05:00"
+    ]
+   ],
+   [
+    "4eaefa625423fd4d",
+    [
+     "2026-12-05T07:00:00.054285-05:00"
+    ]
+   ],
+   [
+    "e2f6e76e670ccadd",
+    [
+     "2026-12-05T07:00:00.054285-05:00"
+    ]
+   ],
+   [
+    "e65de7044356bcae",
+    [
+     "2026-12-05T07:00:00.054285-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "4690f04695745fdf",
+    [
+     "2026-12-05T07:00:00.050521-05:00"
+    ]
+   ],
+   [
+    "55f750e982687a6f",
+    [
+     "2026-12-05T07:00:00.050521-05:00"
+    ]
+   ],
+   [
+    "d6a9a3b301799377",
+    [
+     "2026-12-05T07:00:00.050521-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "95740386afcc3759",
+    [
+     "2026-12-05T07:00:00.039158-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.039158-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "175c8e937460f175",
+    [
+     "2026-12-05T07:00:00.035848-05:00",
+     "2026-12-05T07:00:00.035848-05:00"
+    ]
+   ],
+   [
+    "2d72718de2b87637",
+    [
+     "2026-12-05T07:00:00.035848-05:00",
+     "2026-12-05T07:00:00.035848-05:00"
+    ]
+   ],
+   [
+    "757a5774a1bdb245",
+    [
+     "2026-12-05T07:00:00.035848-05:00",
+     "2026-12-05T07:00:00.035848-05:00"
+    ]
+   ],
+   [
+    "e3a031df3c2a3554",
+    [
+     "2026-12-05T07:00:00.035848-05:00",
+     "2026-12-05T07:00:00.035848-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.035848-05:00",
+     "2026-12-05T07:00:00.035848-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "fridge_items": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"66d5ce36-11f0-42d8-a963-645f2dae9480\", \"kind\": \"food\", \"unit\": \"each\", \"amount\": 30, \"food_id\": \"@@u2@@\", \"opened_on\": null, \"created_at\": \"2026-12-05T07:00:00.307972-05:00\", \"expires_on\": null, \"updated_at\": \"2026-12-05T07:00:00.307972-05:00\", \"location_id\": \"@@u3@@\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"purchased_on\": null}",
+    "{\"id\": \"d409d7a0-7a61-4cf3-ae16-353ea65d2733\", \"kind\": \"food\", \"unit\": \"ml\", \"amount\": 3000, \"food_id\": \"@@u4@@\", \"opened_on\": null, \"created_at\": \"2026-12-05T07:00:00.314516-05:00\", \"expires_on\": null, \"updated_at\": \"2026-12-05T07:00:00.314516-05:00\", \"location_id\": \"@@u3@@\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"purchased_on\": null}"
+   ]
+  },
+  "recipe_ingredients": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"15fc704a-6157-4640-a612-542423f61013\", \"kind\": \"food\", \"note\": null, \"unit\": \"ml\", \"amount\": 100, \"food_id\": \"@@u4@@\", \"recipe_id\": \"130bd8ea-7704-4a62-8df1-fa5805ebe2bf\", \"created_at\": \"2026-12-05T07:00:00.291699-05:00\", \"sort_order\": 1, \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"7160b08b-91f6-4b24-b246-8f9fe866b19f\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 4, \"food_id\": \"@@u2@@\", \"recipe_id\": \"130bd8ea-7704-4a62-8df1-fa5805ebe2bf\", \"created_at\": \"2026-12-05T07:00:00.282692-05:00\", \"sort_order\": 0, \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipe_variant_overrides": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"72902a22-b8e6-483c-9ef7-d2dd329c091d\", \"unit\": \"each\", \"action\": \"amount\", \"amount\": 1, \"food_id\": null, \"user_id\": \"@@u5@@\", \"recipe_id\": \"130bd8ea-7704-4a62-8df1-fa5805ebe2bf\", \"created_at\": \"2026-12-05T07:00:00.301444-05:00\", \"updated_at\": \"2026-12-05T07:00:00.301444-05:00\", \"display_name\": null, \"household_id\": \"@@u0@@\", \"ingredient_id\": \"7160b08b-91f6-4b24-b246-8f9fe866b19f\"}"
+   ]
+  },
+  "recipes": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"130bd8ea-7704-4a62-8df1-fa5805ebe2bf\", \"name\": \"Omelette\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.27287-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": null, \"updated_at\": \"2026-12-05T07:00:00.291699-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": null, \"prep_minutes\": null, \"verification\": \"verified\", \"yield_portions\": 2, \"draft_expires_at\": null}"
+   ]
+  },
+  "stock_movements": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"5db43914-5814-45e3-911f-edebafa409d6\", \"unit\": \"ml\", \"delta\": 3000, \"reason\": \"adjust\", \"food_id\": \"@@u4@@\", \"meal_id\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.285-05:00\", \"household_id\": \"@@u0@@\", \"actor_user_id\": null, \"fridge_item_id\": \"d409d7a0-7a61-4cf3-ae16-353ea65d2733\", \"grocery_line_id\": null}",
+    "{\"id\": \"e0230bd9-f556-43f4-8dd9-c4dbba909baa\", \"unit\": \"each\", \"delta\": 30, \"reason\": \"adjust\", \"food_id\": \"@@u2@@\", \"meal_id\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.278-05:00\", \"household_id\": \"@@u0@@\", \"actor_user_id\": null, \"fridge_item_id\": \"66d5ce36-11f0-42d8-a963-645f2dae9480\", \"grocery_line_id\": null}"
+   ]
+  }
+ }
+}

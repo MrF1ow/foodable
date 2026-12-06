@@ -1,7 +1,8 @@
 """The Python twins of TS's snapshot and size-budget tests in ``apps/server/src/
 mcp.test.ts`` (P14): ``tools/list`` names the snapshot's tools in its order, with
 every flag on, and the snapshot less the flag-gated sharing tools with every flag
-off; the all-flags-on list stays within TS's budget; the snapshot copy is TS's."""
+off; the all-flags-on list stays within TS's budget. The snapshot is the api's
+own since P18 removed TS's copy."""
 
 import json
 from typing import Any
@@ -21,9 +22,6 @@ from tests.support.mcp import ERAS, parse_body, rpc
 
 SNAPSHOT = (
     repo_root() / "apps" / "api" / "tests" / "snapshots" / "tools-list.snapshot.json"
-)
-TS_SNAPSHOT = (
-    repo_root() / "apps" / "server" / "src" / "mcp" / "tools-list.snapshot.json"
 )
 NAMES: list[str] = json.loads(SNAPSHOT.read_text("utf-8"))
 # What ``mcp.test.ts`` budgets: JSON.stringify(tools).length and tools.length.
@@ -58,10 +56,6 @@ async def _listed(era: str, flags: frozenset[str]) -> list[dict[str, Any]]:
         res = await rpc(client, "tools/list", era=era)
     assert res.status_code == 200, res.text
     return parse_body(res)["result"]["tools"]
-
-
-def test_the_snapshot_is_a_copy_of_typescript_s() -> None:
-    assert SNAPSHOT.read_bytes() == TS_SNAPSHOT.read_bytes()
 
 
 def test_the_declared_tool_order_is_the_snapshot() -> None:

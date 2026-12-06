@@ -369,6 +369,9 @@ async def token(request: Request) -> JSONResponse:
         return _json({"error": "invalid_client"}, 401, limit)
 
     if grant_type == "refresh_token":
+        # A file part is a value that can never match (TS: invalid_grant).
+        if "refresh_token" in files:
+            return _json({"error": "invalid_grant"}, 400, limit)
         refresh = body.get("refresh_token")
         if not refresh:
             return _json({"error": "invalid_request"}, 400, limit)
@@ -381,6 +384,8 @@ async def token(request: Request) -> JSONResponse:
 
     if grant_type != "authorization_code":
         return _json({"error": "unsupported_grant_type"}, 400, limit)
+    if "code" in files:
+        return _json({"error": "invalid_grant"}, 400, limit)
     code = body.get("code")
     if not code:
         return _json({"error": "invalid_request"}, 400, limit)

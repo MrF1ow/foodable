@@ -24,7 +24,12 @@ from foodable_api.core.db import Pools
 from foodable_api.main import create_app
 from foodable_api.migrate.runner import migrate
 from foodable_api.registry import DOMAINS, Domain
-from tests.support.pg import APP_ROLE, TempPostgres
+from tests.support.pg import (
+    APP_ROLE,
+    FOLLOW_TEST_CLOCK,
+    TempPostgres,
+    follow_test_clock,
+)
 
 OWNER_ID = "00000000-0000-4000-8000-010000000001"
 ADMIN_ID = "00000000-0000-4000-8000-010000000002"
@@ -42,6 +47,8 @@ def _create_database(pg: TempPostgres, template: str | None = None) -> str:
         query = sql.SQL("{} template {}").format(query, sql.Identifier(template))
     with pg.admin() as conn:
         conn.execute(query)
+    if template is not None:
+        follow_test_clock(pg, name)
     return name
 
 
@@ -81,6 +88,8 @@ async def migrated_core_template(pg: TempPostgres) -> AsyncIterator[str]:
         await migrate(pools.owner)
     finally:
         await pools.close()
+    with psycopg.connect(pg.url_for("postgres", name), autocommit=True) as conn:
+        conn.execute(cast("LiteralString", FOLLOW_TEST_CLOCK))
     try:
         yield name
     finally:

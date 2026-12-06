@@ -101,3 +101,17 @@ async def all_entries(tx: Tx, user_id: str) -> list[dict[str, Any]]:
             "order by logged_at asc, id asc",
             (user_id,),
         )
+
+
+async def logged_at_between(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[str]:
+    """When each of a person's water entries in ``[start, end)`` was logged
+    (``getWaterLoggedLocalDatesInRange``)."""
+    with failing_as("list water log dates"):
+        found = await tx.rows(
+            "select logged_at from public.water_log where user_id = %s "
+            "and logged_at >= %s and logged_at < %s",
+            (user_id, start_iso, end_iso),
+        )
+    return [str(r["logged_at"]) for r in found]

@@ -24,6 +24,7 @@ from tests.core.conftest import (
     HOUSEHOLD_ID,
     LONER_ID,
     MEMBER_ID,
+    OTHER_HOUSEHOLD_ID,
     OTHER_OWNER_ID,
     OWNER_ID,
     RealDb,
@@ -52,7 +53,8 @@ from tests.support.ts_server import run_ts, user_actor
 
 __all__ = ["kitchen"]
 
-OFF_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "off"
+API_DIR = Path(__file__).resolve().parents[3]
+OFF_FIXTURES = API_DIR / "tests" / "fixtures" / "off"
 
 
 async def call(
@@ -321,6 +323,52 @@ async def test_a_usual_typed_by_hand_converts_a_serving_to_per_100(
     )
 
 
+async def test_a_type_it_that_loses_the_name_race_reuses_the_food_the_other_made(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry: dict[str, Any] = {
+        "name": "Oat milk", "basis": "per_100ml", "calories": "45",
+        "protein_g": "1", "carbs_g": "6", "fat_g": "1.5",
+    }  # fmt: skip
+    lookup = service.find_plain_food_by_name
+    outside = contextvars.copy_context()  # the other submit's own transaction
+    raced: list[str] = []
+
+    async def other_submit() -> service.Food:
+        async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+            return await service.add_usual_by_hand(
+                FoodsStore(tx),
+                HOUSEHOLD_ID,
+                service.ByHand(
+                    **entry, serving_amount=None, serving_unit=None, barcode=None,
+                    purchase=None, created_by=OWNER_ID,
+                ),
+                None,
+            )  # fmt: skip
+
+    async def other_submit_first(*args: Any, **kwargs: Any) -> Any:
+        if not raced:
+            # The other submit of the same name commits between this one's
+            # lookup and its insert, which then loses the name key.
+            raced.append("raced")
+            other = await asyncio.create_task(other_submit(), context=outside)
+            raced.append(other.id)
+            return None
+        return await lookup(*args, **kwargs)
+
+    monkeypatch.setattr(service, "find_plain_food_by_name", other_submit_first)
+    made = await call(
+        seeded, MEMBER_ID, "POST", "/api/v1/foods/usuals", {"by_hand": entry}
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["food_id"] == raced[1]
+    assert seeded.rows(
+        "select id::text, usual_added_at is not null from public.foods"
+        " where household_id = %s and name = 'Oat milk'",
+        (HOUSEHOLD_ID,),
+    ) == [(raced[1], True)]
+
+
 async def test_removing_a_usual_takes_its_products_off(seeded: RealDb) -> None:
     res = await call(seeded, MEMBER_ID, "DELETE", f"/api/v1/foods/usuals/{EGGS}")
     assert res.status_code == 204, res.text
@@ -467,7 +515,7 @@ globalThis.fetch = async (url) => {
     const u = new URL(String(url));
     if (u.host !== "world.openfoodfacts.org") throw new Error("network off " + u.host);
     if (u.pathname === "/cgi/search.pl") {
-        return new Response(fs.readFileSync(input.off + "/search.json", "utf8"), {
+        return new Response(fs.readFileSync(input.api + "/" + input.off + "/search.json", "utf8"), {
             status: 200,
             headers: { "content-type": "application/json" },
         });
@@ -516,7 +564,7 @@ async def test_matches_keep_open_food_facts_order_as_the_web_search_does(
         actor=user_actor(OWNER_ID, HOUSEHOLD_ID),
         householdId=HOUSEHOLD_ID,
         q="hazelnut",
-        off=str(OFF_FIXTURES),
+        off=str(OFF_FIXTURES.relative_to(API_DIR)),
     )
     assert api == [(f["source"], f["name"]) for f in ts]
     assert [name for _, name in api] == [
@@ -1928,3 +1976,219 @@ async def test_the_search_reads_every_matched_food_s_barcodes_in_one_read(
         "Rice": "5000000000024",
         "White Rice": "5000000000017",
     }
+
+
+# ---- a refused usual store or amount names why and writes nothing, the store
+#      first (d3bb0311 foods-usual-purchase.test.ts: "usual purchase rejections:
+#      exact message and nothing written", "parseUsualPurchase invalid unit before
+#      bad amount", "rejected usual purchase leaves rows unchanged")
+
+_FOREIGN_STORE = "00000000-0000-4000-8000-070000000099"
+_PURCHASE_REFUSALS: list[tuple[str, dict[str, Any], str]] = [
+    ("bad unit", {"usual_amount": {"amount": 1, "unit": "nope"}},
+     "Pick a known unit for the usual amount."),
+    ("amount 0", {"usual_amount": {"amount": 0, "unit": "g"}},
+     "The usual amount must be greater than zero."),
+    ("negative amount", {"usual_amount": {"amount": -2, "unit": "g"}},
+     "The usual amount must be greater than zero."),
+    ("amount without unit", {"usual_amount": {"amount": 2, "unit": ""}},
+     "Enter a usual amount with its unit."),
+    ("unit without amount", {"usual_amount": {"amount": None, "unit": "g"}},
+     "Enter a usual amount with its unit."),
+    ("unknown unit before a non-positive amount",
+     {"usual_amount": {"amount": -1, "unit": "badu"}},
+     "Pick a known unit for the usual amount."),
+    ("another household's store", {"usual_store_id": _FOREIGN_STORE},
+     "Unknown store."),
+    ("the store before the amount",
+     {"usual_store_id": _FOREIGN_STORE, "usual_amount": {"amount": 1, "unit": "nope"}},
+     "Unknown store."),
+]  # fmt: skip
+
+
+def _foods_rows(real: RealDb) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select id::text, generic_food_id::text, usual_product_id::text, "
+        "usual_store_id::text, usual_amount::text, usual_unit, updated_at::text "
+        "from public.foods order by id"
+    )
+
+
+@pytest.mark.parametrize("writer", ["saved edit", "usual sheet"])
+@pytest.mark.parametrize(
+    ("purchase", "message"),
+    [(p, m) for _, p, m in _PURCHASE_REFUSALS],
+    ids=[name for name, _, _ in _PURCHASE_REFUSALS],
+)
+async def test_a_refused_usual_purchase_says_why_and_writes_nothing(
+    seeded: RealDb, writer: str, purchase: dict[str, Any], message: str
+) -> None:
+    """The product is filed under Eggs but not yet its usual, so the usual sheet
+    would change Eggs if it wrote anything before checking."""
+    seeded.execute(
+        "update public.foods set usual_product_id = null where id = %s", (EGGS,)
+    )
+    seeded.execute(
+        "insert into public.grocery_stores (id, household_id, name, sort_order) "
+        "values (%s, %s, 'Far', 0)",
+        (_FOREIGN_STORE, OTHER_HOUSEHOLD_ID),
+    )
+    before = _foods_rows(seeded)
+    if writer == "saved edit":
+        res = await call(
+            seeded, OWNER_ID, "PATCH", f"/api/v1/foods/foods/{EGGS}", purchase
+        )
+    else:
+        res = await call(
+            seeded,
+            OWNER_ID,
+            "PUT",
+            f"/api/v1/foods/foods/{EGGS}/usual-product",
+            {"product_id": KIRKLAND, **purchase},
+        )
+    assert (res.status_code, res.json()["detail"]) == (422, message)
+    assert _foods_rows(seeded) == before
+
+
+async def test_a_written_spelling_of_a_unit_is_saved_as_the_standard_unit(
+    seeded: RealDb,
+) -> None:
+    res = await call(
+        seeded,
+        OWNER_ID,
+        "PUT",
+        f"/api/v1/foods/foods/{EGGS}/usual-product",
+        {"product_id": KIRKLAND, "usual_amount": {"amount": 2, "unit": " Pints "}},
+    )
+    assert res.status_code == 200, res.text
+    assert seeded.rows(
+        "select usual_amount::float, usual_unit from public.foods where id = %s",
+        (KIRKLAND,),
+    ) == [(2.0, "pint")]
+
+
+# ---- d3bb0311's ``domain/score-settings.test.ts``: the viewer's own choice, else the
+# household's, else Balanced; a switch keeps the rest of the record
+
+_MINE = "/api/v1/foods/score-settings/me"
+_HOUSE = "/api/v1/foods/score-settings/household"
+
+
+def _preset_weights(name: str) -> dict[str, int]:
+    from foodable_api.core import product_score as ps
+
+    return dict(ps.SCORE_PRESETS[name])
+
+
+async def _mine(real: RealDb, user: str = MEMBER_ID) -> dict[str, Any]:
+    return (await call(real, user, "GET", _MINE)).json()
+
+
+async def _house_default(real: RealDb, choice: Any) -> None:
+    done = await call(real, OWNER_ID, "PUT", _HOUSE, {"choice": choice})
+    assert done.status_code == 200, done.text
+
+
+def _stored(real: RealDb) -> tuple[Any, ...] | None:
+    rows = real.rows(
+        "select preset, weights, warn_traces, compare_goals "
+        "from public.member_score_settings where user_id = %s",
+        (MEMBER_ID,),
+    )
+    return rows[0] if rows else None
+
+
+async def test_a_member_with_no_row_gets_no_choice_both_switches_on_and_balanced(
+    seeded: RealDb,
+) -> None:
+    view = await _mine(seeded)
+    assert view["member"] is None
+    assert (view["warn_traces"], view["compare_goals"]) == (True, True)
+    assert view["weights"] == _preset_weights("balanced")
+    assert view["preset"] == "balanced"
+
+
+async def test_the_household_default_applies_to_a_member_without_a_row(
+    seeded: RealDb,
+) -> None:
+    await _house_default(seeded, {"preset": "planet", "weights": None})
+    view = await _mine(seeded)
+    assert (view["weights"], view["preset"]) == (_preset_weights("planet"), "planet")
+    # Another household is untouched.
+    other = await _mine(seeded, OTHER_OWNER_ID)
+    assert other["weights"] == _preset_weights("balanced")
+
+
+async def test_a_member_s_own_choice_beats_the_household_default(
+    seeded: RealDb,
+) -> None:
+    await _house_default(seeded, {"preset": "planet", "weights": None})
+    await call(
+        seeded, MEMBER_ID, "PATCH", _MINE,
+        {"choice": {"preset": "health_first", "weights": None}},
+    )  # fmt: skip
+    assert (await _mine(seeded))["weights"] == _preset_weights("health_first")
+
+
+async def test_updating_one_switch_keeps_the_choice_and_the_other_switch(
+    seeded: RealDb,
+) -> None:
+    await call(
+        seeded, MEMBER_ID, "PATCH", _MINE,
+        {"choice": {"preset": "less_processed", "weights": None}, "compare_goals": False},
+    )  # fmt: skip
+    await call(seeded, MEMBER_ID, "PATCH", _MINE, {"warn_traces": False})
+    assert _stored(seeded) == ("less_processed", None, False, False)
+    await call(seeded, MEMBER_ID, "PATCH", _MINE, {"compare_goals": True})
+    assert _stored(seeded) == ("less_processed", None, False, True)
+
+
+async def test_a_switch_alone_on_a_member_with_no_row_stores_no_choice(
+    seeded: RealDb,
+) -> None:
+    await _house_default(seeded, {"preset": "planet", "weights": None})
+    await call(seeded, MEMBER_ID, "PATCH", _MINE, {"warn_traces": False})
+    view = await _mine(seeded)
+    assert view["warn_traces"] is False
+    # The switch did not pin the member to Balanced: the default still applies.
+    assert view["weights"] == _preset_weights("planet")
+    assert view["member"] is None
+    stored = _stored(seeded)
+    assert stored is not None
+    assert stored[0] == "household"
+
+
+async def test_custom_weights_are_stored_and_a_zero_sum_custom_is_refused_unwritten(
+    seeded: RealDb,
+) -> None:
+    weights = {"nutrition": 5, "processing": 5, "additives": 5, "environment": 85}
+    await call(
+        seeded, MEMBER_ID, "PATCH", _MINE, {"choice": {"preset": "custom", "weights": weights}}
+    )  # fmt: skip
+    assert (await _mine(seeded))["weights"] == weights
+    zero = dict.fromkeys(weights, 0)
+    refused = await call(
+        seeded, MEMBER_ID, "PATCH", _MINE, {"choice": {"preset": "custom", "weights": zero}}
+    )  # fmt: skip
+    assert (refused.status_code, refused.json()["detail"]) == (
+        422,
+        "Give at least one part a weight above 0.",
+    )
+    bare = await call(
+        seeded, OWNER_ID, "PUT", _HOUSE, {"choice": {"preset": "custom", "weights": None}}
+    )  # fmt: skip
+    assert bare.status_code == 422
+    assert (await _mine(seeded))["weights"] == weights
+
+
+async def test_the_viewer_s_preset_is_their_own_else_the_household_s_else_balanced(
+    seeded: RealDb,
+) -> None:
+    assert (await _mine(seeded))["preset"] == "balanced"
+    await _house_default(seeded, {"preset": "planet", "weights": None})
+    assert (await _mine(seeded))["preset"] == "planet"
+    custom = {"nutrition": 10, "processing": 0, "additives": 0, "environment": 0}
+    await call(
+        seeded, MEMBER_ID, "PATCH", _MINE, {"choice": {"preset": "custom", "weights": custom}}
+    )  # fmt: skip
+    assert (await _mine(seeded))["preset"] == "custom"

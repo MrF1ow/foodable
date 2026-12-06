@@ -506,3 +506,126 @@ async def test_a_parity_run_reads_open_food_facts_from_its_recording_s_folder() 
                 await client.get("https://example.com/")
     finally:
         food_source.install(None)
+
+
+# ---- d3bb0311's foods-serving.test.ts: the per-100 basis and the pack serving
+# ``fetchProductFromOFF`` read from a product body.
+
+_HALF_AND_HALF = {
+    "product_name": "Half & Half",
+    "brands": "Members Mark",
+    "serving_size": "1 portion (30 ml)",
+    "serving_quantity": 30,
+    "serving_quantity_unit": "ml",
+    "nutrition_data_per": "100ml",
+    "nutriments": {
+        "energy-kcal_100g": 133.33,
+        "energy-kcal_serving": 40,
+        "proteins_100g": 3.33,
+        "proteins_serving": 1,
+        "carbohydrates_100g": 3.33,
+        "carbohydrates_serving": 1,
+        "sugars_100g": 3.33,
+        "sugars_serving": 1,
+        "fat_100g": 10,
+        "fat_serving": 3,
+        "saturated-fat_100g": 6.67,
+        "saturated-fat_serving": 2,
+    },
+}
+
+
+def _off(product: dict[str, Any], barcode: str = BARCODE) -> Any:
+    return food_source.normalize_off_product(
+        product, barcode, "2026-11-01T00:00:00.000Z"
+    )
+
+
+def _milk(**over: Any) -> dict[str, Any]:
+    product: dict[str, Any] = {
+        "product_name": "Whole Milk",
+        "serving_size": "1 cup (240 ml)",
+        "serving_quantity": 240,
+        "serving_quantity_unit": "ml",
+        "nutrition_data_per": "serving",
+        "nutriments": {
+            "energy-kcal_100g": 62.5,
+            "energy-kcal_serving": 150,
+            "proteins_100g": 3.3,
+            "proteins_serving": 8,
+            "fat_100g": 3.3,
+            "fat_serving": 8,
+            "carbohydrates_100g": 5,
+            "carbohydrates_serving": 12,
+        },
+    }
+    product.update(over)
+    return {k: v for k, v in product.items() if v is not None}
+
+
+def test_half_and_half_keeps_per_100_ml_values_beside_the_per_serving_ones() -> None:
+    food = _off(_HALF_AND_HALF, "0193968379117")
+    assert food["nutrition_basis"] == "100ml"
+    # One decimal like every other OFF value.
+    per100 = food["per_100"]
+    assert (per100["calories"], per100["fat_g"], per100["saturated_fat_g"]) == (
+        133.3,
+        10,
+        6.7,
+    )
+    assert per100["alcohol_g"] is None
+    assert food["serving_size"] == "1 portion (30 ml)"
+    # The top-level fields keep their per-serving meaning.
+    assert (food["calories"], food["serving"]) == (40, "1 portion (30 ml)")
+
+
+def test_a_product_with_no_serving_is_per_100_g_with_the_same_values() -> None:
+    food = _off(
+        {
+            "product_name": "Oats",
+            "nutriments": {"energy-kcal_100g": 372, "proteins_100g": 13},
+        }
+    )
+    assert food["nutrition_basis"] == "100g"
+    assert (food["per_100"]["calories"], food["per_100"]["carbs_g"]) == (372, None)
+    assert food["serving_size"] is None
+
+
+def test_a_negative_per_100_saturated_fat_from_off_is_kept_as_given_here() -> None:
+    food = _off(
+        {
+            "product_name": "Odd",
+            "nutriments": {"energy-kcal_100g": 100, "saturated-fat_100g": -1},
+        }
+    )
+    assert food["per_100"]["saturated_fat_g"] == -1
+
+
+@pytest.mark.parametrize(
+    ("over", "basis"),
+    [
+        pytest.param({}, "100ml", id="nutrition_data_per serving, an ml serving"),
+        pytest.param(
+            {"nutrition_data_per": None}, "100ml", id="no nutrition_data_per, ml"
+        ),
+        pytest.param(
+            {
+                "serving_size": "2 cookies (30 g)",
+                "serving_quantity": 30,
+                "serving_quantity_unit": "g",
+            },
+            "100g",
+            id="a gram serving stays per 100 g",
+        ),
+        pytest.param(
+            {"nutrition_data_per": "100g"}, "100g", id="an explicit 100g stays"
+        ),
+    ],
+)
+def test_a_millilitre_serving_makes_the_basis_per_100_ml_unless_told_otherwise(
+    over: dict[str, Any], basis: str
+) -> None:
+    food = _off(_milk(**over), "0041900076641")
+    assert food["nutrition_basis"] == basis
+    if not over:
+        assert (food["calories"], food["per_100"]["calories"]) == (150, 62.5)

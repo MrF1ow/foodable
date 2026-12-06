@@ -504,6 +504,24 @@ def test_the_recipes_domain_serves_33_paths_and_40_operations() -> None:
     )
 
 
+# P18's operations: the reads the web's Today, Log, Trends, notifications and score
+# pages need, the barcode resolutions and the log sheet's writes.
+P18_OPERATIONS = [
+    "/api/v1/foods/barcode-resolutions",
+    "/api/v1/foods/score-settings/household",
+    "/api/v1/nutrition/meals/copy-yesterday",
+    "/api/v1/nutrition/meals/{meal_id}/again",
+    "/api/v1/nutrition/meals/{meal_id}/sheet-edit",
+    "/api/v1/views/app-pages/shell",
+    "/api/v1/views/log-pages/search",
+    "/api/v1/views/log-pages/search/off",
+    "/api/v1/views/log-pages/today",
+    "/api/v1/views/notifications",
+    "/api/v1/views/settings/score",
+    "/api/v1/views/trends",
+]
+
+
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
     assert sorted(app.openapi()["paths"]) == sorted(
@@ -518,6 +536,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P15_OPERATIONS
         + P16_OPERATIONS
         + P17_OPERATIONS
+        + P18_OPERATIONS
     )
 
 

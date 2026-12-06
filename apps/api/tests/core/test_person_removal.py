@@ -14,7 +14,6 @@ TS's slot, after waiting for any align of a recipe the person has a version of).
 """
 
 import json
-import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -43,7 +42,7 @@ from tests.core.conftest import (
     served,
 )
 from tests.domains.household.conftest import call_tool
-from tests.support.pg import APP_ROLE, TempPostgres
+from tests.support.pg import APP_ROLE, TempPostgres, copy_database
 from tests.support.ts_server import run_ts, user_actor
 
 APP_HOOKS = [
@@ -414,14 +413,7 @@ class Twins:
 
 
 def _database(pg: TempPostgres, template: str) -> str:
-    name = f"twin_{uuid.uuid4().hex[:10]}"
-    with pg.admin() as conn:
-        conn.execute(
-            sql.SQL("create database {} template {}").format(
-                sql.Identifier(name), sql.Identifier(template)
-            )
-        )
-    return name
+    return copy_database(pg, template, "twin")
 
 
 def _drop(pg: TempPostgres, name: str) -> None:

@@ -3,7 +3,6 @@ to work in: a fridge location, a store with three sections, and foods (eggs coun
 by the each at 50 g, milk by the millilitre at 1.03 g, flour with no factors at all,
 and kitchen roll, a supply)."""
 
-import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +31,7 @@ from tests.core.conftest import (
     seed_household,
 )
 from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
-from tests.support.pg import APP_ROLE, TempPostgres
+from tests.support.pg import APP_ROLE, TempPostgres, copy_database
 from tests.support.ts_server import run_ts, user_actor
 
 __all__ = [
@@ -171,14 +170,7 @@ class Twins:
 
 
 def _database(pg: TempPostgres, template: str) -> str:
-    name = f"kitchen_{uuid.uuid4().hex[:10]}"
-    with pg.admin() as conn:
-        conn.execute(
-            sql.SQL("create database {} template {}").format(
-                sql.Identifier(name), sql.Identifier(template)
-            )
-        )
-    return name
+    return copy_database(pg, template, "kitchen")
 
 
 def _drop(pg: TempPostgres, name: str) -> None:

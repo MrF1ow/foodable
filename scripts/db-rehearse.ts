@@ -23,16 +23,9 @@
 import { closeSync, mkdtempSync, openSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import {
-    binPrefix,
-    findPgBin,
-    PG_BIN_HINT,
-} from "../apps/server/src/db/testing/pg-shared.js";
-import { stopClusterSync } from "../apps/server/src/db/testing/pg-temp.js";
-import {
-    findUv,
-    UV_HINT,
-} from "../apps/server/src/db/testing/python-migrate.js";
+import { binPrefix, findPgBin, PG_BIN_HINT } from "./lib/pg/pg-shared.js";
+import { stopClusterSync } from "./lib/pg/pg-temp.js";
+import { findUv, UV_HINT } from "./lib/pg/python-migrate.js";
 
 export const DEFAULTS = {
     project: "5c73bffd-c005-4e7f-8c92-57db06aed483",
@@ -333,6 +326,13 @@ async function main(): Promise<number> {
 }
 
 if (import.meta.main) {
+    const help = process.argv
+        .slice(2)
+        .some((a) => a === "--help" || a === "-h");
+    if (help) {
+        console.log(USAGE);
+        process.exit(0);
+    }
     try {
         process.exitCode = await main();
     } catch (err) {

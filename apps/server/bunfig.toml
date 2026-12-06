@@ -1,4 +1,0 @@
-# The app's tests run with this directory as their working directory
-# (`bun run test` at the root does that), so these paths are relative to it.
-[test]
-preload = ["./scripts/test-preload.ts", "./src/db/testing/test-teardown.ts"]

@@ -2,12 +2,13 @@
 store) and its twin databases, and one step language both servers run, so a
 sequence split between them can be held to TypeScript's own rows."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import psycopg
 
+from foodable_api.core import clock
 from foodable_api.core.actor import UserActor
 from foodable_api.domains.recipes import service
 from tests.core.conftest import HOUSEHOLD_ID, OWNER_ID, RealDb
@@ -39,11 +40,13 @@ OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
 
 
 def plan_day(days_ahead: int = 2) -> str:
-    return (datetime.now(UTC).date() + timedelta(days=days_ahead)).isoformat()
+    """A day ``days_ahead`` after today on the test's clock (pinned by
+    ``tests/conftest.py`` to the day TypeScript's answers were recorded)."""
+    return (clock.now().date() + timedelta(days=days_ahead)).isoformat()
 
 
 def today() -> str:
-    return datetime.now(UTC).date().isoformat()
+    return clock.now().date().isoformat()
 
 
 # ---- one step language, run by either server

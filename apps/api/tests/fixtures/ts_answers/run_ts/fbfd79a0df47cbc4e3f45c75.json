@@ -1,0 +1,232 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "process.env.BUN_ENV = \"test\";",
+ "run": {
+  "real_began": "2026-12-06T01:58:50.245296+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:58:50.666822+00:00",
+   "2026-12-06T01:58:50.969594+00:00"
+  ],
+  "pinned": [
+   "2026-11-30T12:00:00+00:00",
+   "2026-11-30T12:00:00+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\nnull\n",
+ "database": {
+  "foods": "5:b6a3c6580717de9c",
+  "fridge_items": "1:3d8816a43c6e5077",
+  "fridge_locations": "3:bdbb2dc6131a6dab",
+  "grocery_sections": "5:44f3a5414f148dd6",
+  "grocery_stores": "3:7cc2ea8377345ccc",
+  "household_members": "4:44e9f0d8a7938b6e",
+  "households": "2:5971012231275dc2",
+  "site_sessions": "1:56ddc82e320ac3b4",
+  "users": "5:4d552bd57558e7d6"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.102021-05:00",
+  "2026-12-05T07:00:00.108953-05:00",
+  "2026-12-05T07:00:00.085373-05:00",
+  "2026-12-05T07:00:00.096517-05:00",
+  "2026-12-05T07:00:00.091179-05:00",
+  "2026-12-05T07:00:00.073221-05:00",
+  "2026-12-05T07:00:00.138634-05:00",
+  "2027-01-04T07:00:00.138634-05:00",
+  "2026-12-05T07:00:00.068162-05:00",
+  "2026-12-05T07:00:00.326868-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "122d8f21d6d04f52",
+    [
+     "2026-12-05T07:00:00.102021-05:00",
+     "2026-12-05T07:00:00.102021-05:00"
+    ]
+   ],
+   [
+    "16c7ce15f3b1d582",
+    [
+     "2026-12-05T07:00:00.102021-05:00",
+     "2026-12-05T07:00:00.102021-05:00"
+    ]
+   ],
+   [
+    "670e63ccd3e74351",
+    [
+     "2026-12-05T07:00:00.102021-05:00",
+     "2026-12-05T07:00:00.102021-05:00"
+    ]
+   ],
+   [
+    "8706b9928b407d6e",
+    [
+     "2026-12-05T07:00:00.102021-05:00",
+     "2026-12-05T07:00:00.102021-05:00"
+    ]
+   ],
+   [
+    "cae0bcb4656371cc",
+    [
+     "2026-12-05T07:00:00.102021-05:00",
+     "2026-12-05T07:00:00.102021-05:00"
+    ]
+   ]
+  ],
+  "fridge_items": [
+   [
+    "c38e0c94b4fba250",
+    [
+     "2026-12-05T07:00:00.108953-05:00",
+     "2026-12-05T07:00:00.108953-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "096a320851fecc9c",
+    [
+     "2026-12-05T07:00:00.085373-05:00"
+    ]
+   ],
+   [
+    "3fb0e13477a3e9f9",
+    [
+     "2026-12-05T07:00:00.085373-05:00"
+    ]
+   ],
+   [
+    "bab977f8177a966a",
+    [
+     "2026-12-05T07:00:00.085373-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "226a7a2ea5befde8",
+    [
+     "2026-12-05T07:00:00.096517-05:00"
+    ]
+   ],
+   [
+    "4eaefa625423fd4d",
+    [
+     "2026-12-05T07:00:00.096517-05:00"
+    ]
+   ],
+   [
+    "7ad8d39f8dcde1d5",
+    [
+     "2026-12-05T07:00:00.096517-05:00"
+    ]
+   ],
+   [
+    "e2f6e76e670ccadd",
+    [
+     "2026-12-05T07:00:00.096517-05:00"
+    ]
+   ],
+   [
+    "e65de7044356bcae",
+    [
+     "2026-12-05T07:00:00.096517-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "55f750e982687a6f",
+    [
+     "2026-12-05T07:00:00.091179-05:00"
+    ]
+   ],
+   [
+    "c7d0f40db2a97b19",
+    [
+     "2026-12-05T07:00:00.091179-05:00"
+    ]
+   ],
+   [
+    "d6a9a3b301799377",
+    [
+     "2026-12-05T07:00:00.091179-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.073221-05:00"
+    ]
+   ],
+   [
+    "fca7c362a1cbc792",
+    [
+     "2026-12-05T07:00:00.073221-05:00"
+    ]
+   ]
+  ],
+  "site_sessions": [
+   [
+    "38e7c962bcb920e6",
+    [
+     "2026-12-05T07:00:00.138634-05:00",
+     "2027-01-04T07:00:00.138634-05:00",
+     "2026-12-05T07:00:00.138634-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "2d72718de2b87637",
+    [
+     "2026-12-05T07:00:00.068162-05:00",
+     "2026-12-05T07:00:00.068162-05:00"
+    ]
+   ],
+   [
+    "8bbea80b543357fb",
+    [
+     "2026-12-05T07:00:00.068162-05:00",
+     "2026-12-05T07:00:00.068162-05:00",
+     "2026-12-05T07:00:00.326868-05:00"
+    ]
+   ],
+   [
+    "9c0100c3264c31c2",
+    [
+     "2026-12-05T07:00:00.068162-05:00",
+     "2026-12-05T07:00:00.068162-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.068162-05:00",
+     "2026-12-05T07:00:00.068162-05:00"
+    ]
+   ],
+   [
+    "ff24a647e3a365ba",
+    [
+     "2026-12-05T07:00:00.068162-05:00",
+     "2026-12-05T07:00:00.068162-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "notifications": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"b1b3ea32-b7c9-460c-85b8-73bfbae17f2e\", \"kind\": \"food_expiring\", \"bucket\": \"household\", \"source\": \"condition\", \"payload\": {\"code\": \"fridge.expiring\", \"params\": {\"name\": \"Milk\", \"unit\": \"ml\", \"level\": \"medium\", \"amount\": 500, \"daysLeft\": 2, \"expiresOn\": \"2026-12-02\", \"onGroceryList\": \"no\"}, \"related\": []}, \"read_at\": null, \"created_at\": \"2026-11-30T07:00:00-05:00\", \"notice_key\": \"fridge.expiring|fridge_item|@@u8@@|\", \"snoozed_by\": null, \"subject_id\": \"@@u8@@\", \"resolved_at\": null, \"dismissed_at\": null, \"dismissed_by\": null, \"household_id\": \"@@u0@@\", \"subject_kind\": \"fridge_item\", \"actor_user_id\": null, \"snoozed_until\": null, \"recipient_user_id\": \"@@u20@@\"}",
+    "{\"id\": \"b58656e9-f9a1-4de1-824f-444d4a8587cf\", \"kind\": \"food_expiring\", \"bucket\": \"household\", \"source\": \"condition\", \"payload\": {\"code\": \"fridge.expiring\", \"params\": {\"name\": \"Milk\", \"unit\": \"ml\", \"level\": \"medium\", \"amount\": 500, \"daysLeft\": 2, \"expiresOn\": \"2026-12-02\", \"onGroceryList\": \"no\"}, \"related\": []}, \"read_at\": null, \"created_at\": \"2026-11-30T07:00:00-05:00\", \"notice_key\": \"fridge.expiring|fridge_item|@@u8@@|\", \"snoozed_by\": null, \"subject_id\": \"@@u8@@\", \"resolved_at\": null, \"dismissed_at\": null, \"dismissed_by\": null, \"household_id\": \"@@u0@@\", \"subject_kind\": \"fridge_item\", \"actor_user_id\": null, \"snoozed_until\": null, \"recipient_user_id\": \"@@u1@@\"}",
+    "{\"id\": \"df8d4ff8-d35d-4fac-9f0b-fb5378581af4\", \"kind\": \"food_expiring\", \"bucket\": \"household\", \"source\": \"condition\", \"payload\": {\"code\": \"fridge.expiring\", \"params\": {\"name\": \"Milk\", \"unit\": \"ml\", \"level\": \"medium\", \"amount\": 500, \"daysLeft\": 2, \"expiresOn\": \"2026-12-02\", \"onGroceryList\": \"no\"}, \"related\": []}, \"read_at\": null, \"created_at\": \"2026-11-30T07:00:00-05:00\", \"notice_key\": \"fridge.expiring|fridge_item|@@u8@@|\", \"snoozed_by\": null, \"subject_id\": \"@@u8@@\", \"resolved_at\": null, \"dismissed_at\": null, \"dismissed_by\": null, \"household_id\": \"@@u0@@\", \"subject_kind\": \"fridge_item\", \"actor_user_id\": null, \"snoozed_until\": null, \"recipient_user_id\": \"@@u21@@\"}"
+   ]
+  }
+ }
+}

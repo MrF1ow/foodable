@@ -1,0 +1,151 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "the TypeScript guard",
+ "run": {
+  "real_began": "2026-12-06T01:55:39.653442+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:55:39.759727+00:00",
+   "2026-12-06T01:55:39.915827+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.106000+00:00",
+   "2026-12-05T12:00:00.262000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n{\"status\":\"undone\",\"message\":\"Undone: Deleted Milk\"}\n",
+ "database": {
+  "agent_actions": "1:ac89adeab9e15a78",
+  "foods": "1:79bd8692863b93c6",
+  "fridge_locations": "1:5f7ad7c1acc19ab1",
+  "grocery_sections": "1:e219cd533c1c6a5d",
+  "grocery_stores": "1:7f7e7d18a1ef120a",
+  "household_members": "4:c163e8c056e12048",
+  "households": "2:8338b85a5d603839",
+  "users": "5:e1778b4002ec3c7a"
+ },
+ "instants": [
+  "2026-12-05T12:00:00.069545+00:00",
+  "2026-12-05T07:00:00.076000-05:00",
+  "2026-12-06T07:00:00.076000-05:00",
+  "2026-12-05T07:00:00.060871-05:00",
+  "2026-12-05T07:00:00.064616-05:00",
+  "2026-12-05T07:00:00.057046-05:00",
+  "2026-12-05T07:00:00.053137-05:00",
+  "2026-12-05T07:00:00.042994-05:00",
+  "2026-12-05T07:00:00.039155-05:00"
+ ],
+ "rows": {
+  "agent_actions": [
+   [
+    "581ad9284d6a62f6",
+    [
+     "2026-12-05T12:00:00.069545+00:00",
+     "2026-12-05T12:00:00.069545+00:00",
+     "2026-12-05T07:00:00.076-05:00",
+     "2026-12-06T07:00:00.076-05:00"
+    ]
+   ]
+  ],
+  "foods": [
+   [
+    "09b112ad9fc895f3",
+    [
+     "2026-12-05T07:00:00.060871-05:00",
+     "2026-12-05T07:00:00.060871-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "6339cc628a19818e",
+    [
+     "2026-12-05T07:00:00.064616-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "af99606078380a84",
+    [
+     "2026-12-05T07:00:00.057046-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "c1ad7e72d63a891a",
+    [
+     "2026-12-05T07:00:00.053137-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "ab99d803e4fb0214",
+    [
+     "2026-12-05T07:00:00.042994-05:00"
+    ]
+   ],
+   [
+    "d79b65c6d2430885",
+    [
+     "2026-12-05T07:00:00.042994-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "17472e7bf1e92887",
+    [
+     "2026-12-05T07:00:00.039155-05:00",
+     "2026-12-05T07:00:00.039155-05:00"
+    ]
+   ],
+   [
+    "a04848f08f1ca4ea",
+    [
+     "2026-12-05T07:00:00.039155-05:00",
+     "2026-12-05T07:00:00.039155-05:00"
+    ]
+   ],
+   [
+    "a9a794ab67022814",
+    [
+     "2026-12-05T07:00:00.039155-05:00",
+     "2026-12-05T07:00:00.039155-05:00"
+    ]
+   ],
+   [
+    "e8ff9b52e7a71d06",
+    [
+     "2026-12-05T07:00:00.039155-05:00",
+     "2026-12-05T07:00:00.039155-05:00"
+    ]
+   ],
+   [
+    "fb479a3bb7443805",
+    [
+     "2026-12-05T07:00:00.039155-05:00",
+     "2026-12-05T07:00:00.039155-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "agent_actions": {
+   "deleted": [
+    "{\"id\": \"@@u0@@\", \"tool\": \"delete_grocery_line\", \"summary\": \"Deleted Milk\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"deleted\", \"row\": {\"id\": \"@@u2@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"L\", \"amount\": 2.5, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u3@@\", \"store_id\": \"@@u4@@\", \"created_at\": \"2026-12-05T12:00:00.069545+00:00\", \"section_id\": \"@@u5@@\", \"updated_at\": \"2026-12-05T12:00:00.069545+00:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u6@@\", \"source_fridge_item_id\": null}, \"table\": \"grocery_lines\"}]}, \"undoable\": true, \"member_id\": \"@@u1@@\", \"undone_at\": null, \"undone_by\": null, \"connection\": \"Claude\", \"created_at\": \"2026-12-05T07:00:00.076-05:00\", \"destructive\": true, \"household_id\": \"@@u6@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.076-05:00\"}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u0@@\", \"tool\": \"delete_grocery_line\", \"summary\": \"Deleted Milk\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"deleted\", \"row\": {\"id\": \"@@u2@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"L\", \"amount\": 2.5, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u3@@\", \"store_id\": \"@@u4@@\", \"created_at\": \"2026-12-05T12:00:00.069545+00:00\", \"section_id\": \"@@u5@@\", \"updated_at\": \"2026-12-05T12:00:00.069545+00:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u6@@\", \"source_fridge_item_id\": null}, \"table\": \"grocery_lines\"}]}, \"undoable\": true, \"member_id\": \"@@u1@@\", \"undone_at\": \"2026-12-05T07:00:00.202-05:00\", \"undone_by\": \"@@u1@@\", \"connection\": \"Claude\", \"created_at\": \"2026-12-05T07:00:00.076-05:00\", \"destructive\": true, \"household_id\": \"@@u6@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.076-05:00\"}"
+   ]
+  },
+  "grocery_lines": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"@@u2@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"L\", \"amount\": 2.5, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u3@@\", \"store_id\": \"@@u4@@\", \"created_at\": \"2026-12-05T07:00:00.069545-05:00\", \"section_id\": \"@@u5@@\", \"updated_at\": \"2026-12-05T07:00:00.069545-05:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u6@@\", \"source_fridge_item_id\": null}"
+   ]
+  }
+ }
+}

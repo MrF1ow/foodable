@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const src = server + \"/src\";",
+ "run": {
+  "real_began": "2026-12-06T01:55:31.852905+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:55:31.853563+00:00",
+   "2026-12-06T01:55:31.911587+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.058000+00:00"
+  ]
+ },
+ "stdout": "{\"/loop\":[\"TooManyRedirects: The response redirected too many times. For more information, pass `verbose: true` in the second argument to fetch()\",\"invalid_date_format\",127],\"/chain/126\":[200,\"Oat\",127],\"/chain/127\":[\"TooManyRedirects: The response redirected too many times. For more information, pass `verbose: true` in the second argument to fetch()\",\"invalid_date_format\",127]}"
+}

@@ -32,7 +32,7 @@ export const INCLUDE_RE = /\/\*@include\s+([^\s@]+)\s*@\*\//g;
 
 // Second marker: inline a TypeScript module as plain JS, by its repo-root path.
 //
-//     /*@inlinets apps/server/src/domain/csv.ts@*/
+//     /*@inlinets apps/web/src/view/lib/csv.ts@*/
 //
 // Exists so a widget can use tested server-side code instead of a hand-copied
 // twin. The CSV parser is the case in point: it faces arbitrary user files, so it

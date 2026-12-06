@@ -39,15 +39,15 @@ describe("namingViolations", () => {
         // Recorded parity data mirrors tool names, URL paths and viewer ids.
         expect(
             pathProblem(
-                "apps/server/tests/parity/pages/api/foods/search/milk.owner.html",
+                "apps/web/tests/parity/pages/api/foods/search/milk.owner.html",
             ),
         ).toBeNull();
         expect(
             pathProblem("apps/api/tests/parity/goldens/oauth/token-use.json"),
         ).toBeNull();
-        expect(
-            pathProblem("apps/server/src/domain/add_fridge_item.ts"),
-        ).toContain("kebab-case");
+        expect(pathProblem("apps/web/src/domain/add_fridge_item.ts")).toContain(
+            "kebab-case",
+        );
     });
 
     test("the api's Python names: dunder files are allowed, anything else is snake_case", () => {
@@ -215,12 +215,12 @@ describe("namingViolations", () => {
     test("accepts kebab-case folders and files, dotted test names and the well-known files", () => {
         expect(
             namingViolations([
-                "apps/server/src/web/route-map.ts",
-                "apps/server/src/domain/fridge.test.ts",
-                "apps/server/src/db/fridge.db.test.ts",
+                "apps/web/src/web/route-map.ts",
+                "apps/web/src/domain/fridge.test.ts",
+                "apps/web/src/db/fridge.db.test.ts",
                 "packages/tokens/gen-tokens.ts",
                 "packages/widgets/src/templates/v2/week-plan.html",
-                "apps/server/src/domain/__snapshots__/product-score.test.ts.snap",
+                "apps/web/src/domain/__snapshots__/product-score.test.ts.snap",
                 "docs/agents/mcp-server.md",
                 "README.md",
                 "CONTRIBUTING.md",
@@ -237,10 +237,10 @@ describe("namingViolations", () => {
 
     test("flags a folder or file that is camelCase, snake_case or PascalCase", () => {
         for (const path of [
-            "apps/server/src/fooBar.ts",
-            "apps/server/src/foo_bar.ts",
-            "apps/server/src/FooBar.ts",
-            "apps/server/src/webApp/route-map.ts",
+            "apps/web/src/fooBar.ts",
+            "apps/web/src/foo_bar.ts",
+            "apps/web/src/FooBar.ts",
+            "apps/web/src/webApp/route-map.ts",
             "apps/Server/src/index.ts",
             "docs/agents/Notes.md",
         ]) {
@@ -249,36 +249,36 @@ describe("namingViolations", () => {
     });
 
     test("a test is <name>.test.ts or <name>.db.test.ts", () => {
-        expect(pathProblem("apps/server/src/foo.unit.test.ts")).toContain(
+        expect(pathProblem("apps/web/src/foo.unit.test.ts")).toContain(
             "<name>.test.ts",
         );
-        expect(pathProblem("apps/server/src/foo.db.test.ts")).toBeNull();
-        expect(pathProblem("apps/server/src/foo.test.ts")).toBeNull();
+        expect(pathProblem("apps/web/src/foo.db.test.ts")).toBeNull();
+        expect(pathProblem("apps/web/src/foo.test.ts")).toBeNull();
     });
 
     test("what follows the first dot is a known chain, not a free-form qualifier", () => {
         for (const path of [
-            "apps/server/src/foo.Bar.ts",
-            "apps/server/src/foo.bar.ts",
-            "apps/server/src/foo.spec.ts",
-            "apps/server/src/foo.db.ts",
-            "apps/server/src/foo.test.TS",
-            "apps/server/src/foo.snapshot.ts",
-            "apps/server/src/foo.test.js.snap",
-            "apps/server/src/foo.bar_baz.json",
+            "apps/web/src/foo.Bar.ts",
+            "apps/web/src/foo.bar.ts",
+            "apps/web/src/foo.spec.ts",
+            "apps/web/src/foo.db.ts",
+            "apps/web/src/foo.test.TS",
+            "apps/web/src/foo.snapshot.ts",
+            "apps/web/src/foo.test.js.snap",
+            "apps/web/src/foo.bar_baz.json",
         ]) {
             expect(pathProblem(path), path).not.toBeNull();
         }
         for (const path of [
-            "apps/server/src/foo.ts",
-            "apps/server/src/foo.test.ts",
-            "apps/server/src/foo.db.test.ts",
-            "apps/server/src/foo.d.ts",
-            "apps/server/src/db/contract/foo.contract.ts",
-            "apps/server/src/domain/__snapshots__/foo.test.ts.snap",
-            "apps/server/src/mcp/tools-list.snapshot.json",
+            "apps/web/src/foo.ts",
+            "apps/web/src/foo.test.ts",
+            "apps/web/src/foo.db.test.ts",
+            "apps/web/src/foo.d.ts",
+            "apps/web/src/db/contract/foo.contract.ts",
+            "apps/web/src/domain/__snapshots__/foo.test.ts.snap",
+            "apps/web/src/mcp/tools-list.snapshot.json",
             "tsconfig.base.json",
-            "apps/server/public/app/app.css",
+            "apps/web/public/app/app.css",
         ]) {
             expect(pathProblem(path), path).toBeNull();
         }

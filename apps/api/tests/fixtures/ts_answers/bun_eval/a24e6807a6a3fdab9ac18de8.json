@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { z } = await import(\"zod\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:00.970272+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:00.970589+00:00",
+   "2026-12-06T01:56:01.025519+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.055000+00:00"
+  ]
+ },
+ "stdout": "[[\"@@u0@@\",[]],[\"123E4567-E89B-42D3-A456-426614174000\",[]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[\"@@u1@@\",[]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid UUID\"]],[null,[\"Invalid input: expected string, received null\"]],[null,[\"Invalid input: expected string, received number\"]]]"
+}

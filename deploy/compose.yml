@@ -9,8 +9,8 @@
 # OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
 # FOODABLE_PORT is where the one origin listens on this machine (default 8080).
 #
-# The web reads sign-in, consent, Settings and avatars from the api since P15
-# (API_URL); the rest of the web still reads Postgres itself until P16-P18. The
+# The web reads everything from the api (API_URL) and opens no database since
+# P18, so it is not handed DATABASE_URL: only migrate and the api are. The
 # migrations run from the api image with the Python runner. Until P19, Railway's
 # pre-deploy runs the TS runner from the root image (no advisory lock);
 # from P19 it runs this Python runner from the api image.
@@ -78,7 +78,6 @@ services:
             dockerfile: deploy/Dockerfile.web
         environment:
             <<: *secrets
-            DATABASE_URL: *database_url
             API_URL: http://api:8080
             CLIENT_IP_SOURCE: x-real-ip
             PORT: "8080"

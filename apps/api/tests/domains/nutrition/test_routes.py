@@ -1,16 +1,17 @@
 """``/api/v1/nutrition``: the signed-in person's meals and day totals."""
 
-import base64
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.clock import PARITY_NOW_ENV
 from tests.core.conftest import (
     LONER_ID,
     MEMBER_ID,
     OTHER_OWNER_ID,
     OWNER_ID,
-    SECRET,
     RealDb,
     auth_app,
     served,
@@ -324,20 +325,6 @@ async def test_a_day_out_of_the_calendar_s_range_is_invalid_input(
 # ---- Settings > Export: ``POST /settings/export``'s twin
 
 
-TS_DOWNLOAD = """
-process.env.SESSION_SECRET = input.secret;
-const { createExportsRouter } = await import(src + "/exports-route.ts");
-const limits = await import(src + "/rate-limit.ts");
-const { setRateLimitStore, createPostgresRateLimitStore } = limits;
-setRateLimitStore(createPostgresRateLimitStore());
-const res = await createExportsRouter().request(input.path);
-return {
-    status: res.status,
-    type: res.headers.get("content-type"),
-    body: Buffer.from(await res.arrayBuffer()).toString("base64"),
-};
-"""
-
 TS_SPEND = """
 const limits = await import(src + "/rate-limit.ts");
 const { setRateLimitStore, createPostgresRateLimitStore, checkRateLimit } = limits;
@@ -348,8 +335,8 @@ return out.map((r) => [r.allowed, r.remaining, r.retryAfterSeconds ?? null]);
 """
 
 
-async def test_an_export_link_the_api_issues_downloads_from_typescript_and_the_api(
-    seeded: RealDb, tmp_path: Path
+async def test_an_export_link_the_api_issues_downloads_the_archive(
+    seeded: RealDb,
 ) -> None:
     seed_history(seeded)
     res = await call(seeded, OWNER_ID, "POST", "/api/v1/nutrition/exports")
@@ -366,9 +353,6 @@ async def test_an_export_link_the_api_issues_downloads_from_typescript_and_the_a
     async with served(auth_app(seeded), seeded) as client:
         from_api = await client.get(path)
     assert (from_api.status_code, from_api.content) == (200, archive)
-    from_ts = ts(seeded, tmp_path, TS_DOWNLOAD, secret=SECRET, path=path)
-    assert (from_ts["status"], from_ts["type"]) == (200, "application/zip")
-    assert base64.b64decode(from_ts["body"]) == archive
 
 
 async def test_an_account_with_nothing_gets_no_link_and_no_archive(
@@ -404,3 +388,333 @@ async def test_the_export_spends_the_person_s_rate_limit_as_typescript_does(
     ((ts_allowed, ts_remaining, ts_retry),) = ts(seeded, tmp_path, TS_SPEND, times=1)
     assert (ts_allowed, ts_remaining) == (False, 0)
     assert 1 <= ts_retry <= 60
+
+
+# ---- Again, copy yesterday and the edit sheet (P18)
+#
+# The Today page's meal writes on ``/api/v1/nutrition`` (P18): Again, copy
+# yesterday, the edit sheet, and a log-sheet meal whose description comes from its
+# items. Each was a TS route over the stores; the web now only forwards the form.
+
+
+# A Tuesday evening in New York, already Wednesday in UTC: the day boundary that a
+# UTC "yesterday" would get wrong.
+NOW = "2026-12-02T03:30:00.000Z"
+NY = "America/New_York"
+
+
+@pytest.fixture
+def at_now(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, NOW)
+
+
+def _in_new_york(real: RealDb, user_id: str = OWNER_ID) -> None:
+    real.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, %s)",
+        (user_id, NY),
+    )
+
+
+async def _meal(real: RealDb, **body: Any) -> dict[str, Any]:
+    created = await call(
+        real, OWNER_ID, "POST", "/api/v1/nutrition/meals",
+        {"meal_type": "lunch", **body},
+    )  # fmt: skip
+    assert created.status_code == 201, created.text
+    return created.json()["meal"]
+
+
+async def test_a_log_sheet_meal_takes_its_description_from_its_items(
+    seeded: RealDb,
+) -> None:
+    meal = await _meal(seeded, items=[{"food_id": EGGS, "amount": 2, "unit": "each"}])
+    assert meal["description"] == "2 each Eggs"
+    assert meal["calories"] == 143
+
+
+async def test_a_meal_with_neither_items_nor_a_description_is_invalid_input(
+    seeded: RealDb,
+) -> None:
+    res = await call(
+        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals", {"meal_type": "lunch"}
+    )
+    assert res.status_code == 422
+
+
+async def test_again_relogs_a_food_meal_now_from_today_s_catalog_figures(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(
+        seeded,
+        items=[{"food_id": EGGS, "amount": 2, "unit": "each"}],
+        logged_at="2026-11-30T12:00:00.000Z",
+    )
+    seeded.execute("update public.foods set calories = 200 where id = %s", (EGGS,))
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/again", {}
+    )
+    assert res.status_code == 201, res.text
+    again = res.json()["meal"]
+    assert again["id"] != meal["id"]
+    assert (again["description"], again["calories"]) == ("2 each Eggs", 200)
+    assert again["logged_at"].startswith("2026-12-02T03:30:00")
+    assert [i["food_id"] for i in again["items"]] == [EGGS]
+
+
+async def test_again_keeps_an_archived_food_s_logged_figures(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(
+        seeded,
+        items=[{"food_id": EGGS, "amount": 2, "unit": "each"}],
+        logged_at="2026-11-30T12:00:00.000Z",
+    )
+    seeded.execute(
+        "update public.foods set calories = 200, archived_at = now() where id = %s",
+        (EGGS,),
+    )
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/again", {}
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["meal"]["calories"] == 143
+
+
+async def test_a_second_tap_on_one_again_form_logs_nothing_more(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(seeded, description="Soup", calories=300)
+    path = f"/api/v1/nutrition/meals/{meal['id']}/again"
+    first = await call(seeded, OWNER_ID, "POST", path, {"submit_key": "k1"})
+    second = await call(seeded, OWNER_ID, "POST", path, {"submit_key": "k1"})
+    assert (first.status_code, second.status_code) == (201, 200)
+    assert second.json()["meal"]["id"] == first.json()["meal"]["id"]
+    assert first.json()["meal"]["calories"] == 300
+
+
+async def test_again_on_a_past_day_logs_on_that_day(
+    seeded: RealDb, at_now: None
+) -> None:
+    _in_new_york(seeded)
+    meal = await _meal(seeded, description="Soup", calories=300)
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/again",
+        {"date": "2026-11-28"},
+    )  # fmt: skip
+    assert res.status_code == 201, res.text
+    # Noon-less: a bare day resolves to that local day in New York.
+    assert res.json()["meal"]["logged_at"].startswith("2026-11-28")
+
+
+async def test_no_one_logs_another_person_s_meal_again(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(seeded, description="Soup", calories=300)
+    path = f"/api/v1/nutrition/meals/{meal['id']}/again"
+    assert (await call(seeded, MEMBER_ID, "POST", path, {})).status_code == 404
+    bad = "/api/v1/nutrition/meals/not-a-uuid/again"
+    assert (await call(seeded, OWNER_ID, "POST", bad, {})).status_code == 404
+
+
+async def test_copy_yesterday_merges_the_slot_of_the_local_yesterday(
+    seeded: RealDb, at_now: None
+) -> None:
+    _in_new_york(seeded)
+    # Monday evening in New York (Tuesday in UTC): yesterday to a Tuesday-evening
+    # viewer in New York, though not to UTC's Wednesday.
+    await _meal(
+        seeded, description="Soup", calories=300,
+        logged_at="2026-12-01T01:00:00.000Z",
+    )  # fmt: skip
+    await _meal(
+        seeded, description="Bread", calories=100,
+        logged_at="2026-12-01T02:00:00.000Z",
+    )  # fmt: skip
+    res = await call(
+        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
+        {"slot": "lunch"},
+    )  # fmt: skip
+    assert res.status_code == 201, res.text
+    copied = res.json()["meal"]
+    assert (copied["description"], copied["calories"]) == ("Soup + Bread", 400)
+    assert copied["meal_type"] == "lunch"
+    again = await call(
+        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
+        {"slot": "lunch"},
+    )  # fmt: skip
+    assert again.status_code == 200
+    assert again.json()["meal"]["id"] == copied["id"]
+
+
+async def test_copy_yesterday_with_nothing_in_the_slot_is_not_found(
+    seeded: RealDb, at_now: None
+) -> None:
+    res = await call(
+        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
+        {"slot": "dinner"},
+    )  # fmt: skip
+    assert res.status_code == 404
+
+
+async def test_the_edit_sheet_recomputes_an_item_whose_amount_changed(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(seeded, items=[{"food_id": EGGS, "amount": 2, "unit": "each"}])
+    item = meal["items"][0]["id"]
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
+        {"meal_type": "dinner", "date": "2026-12-01", "logged_time": "03:30",
+         "item_amounts": {item: 3}},
+    )  # fmt: skip
+    assert res.status_code == 200, res.text
+    edited = res.json()["meal"]
+    assert (edited["meal_type"], edited["calories"]) == ("dinner", 215)
+    assert edited["description"] == "3 each Eggs"
+
+
+async def test_the_edit_sheet_scales_a_quick_meal_by_its_servings(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(seeded, description="Soup", calories=300, protein_g=10)
+    path = f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit"
+    body = {"meal_type": "lunch", "date": "2026-12-01", "logged_time": "03:30"}
+    res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": 2})
+    assert res.status_code == 200, res.text
+    edited = res.json()["meal"]
+    assert (edited["calories"], edited["protein_g"], edited["servings"]) == (600, 20, 2)
+    # A second save at 2 does not double again.
+    res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": 2})
+    assert res.json()["meal"]["calories"] == 600
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"meal_type": "brunch"}, "Choose a meal type."),
+        ({"logged_time": "25:00"}, "Enter a valid time."),
+        ({"servings": 0}, "Enter servings greater than zero."),
+    ],
+)
+async def test_the_edit_sheet_refuses_in_the_words_the_sheet_shows(
+    seeded: RealDb, at_now: None, change: dict[str, Any], message: str
+) -> None:
+    meal = await _meal(seeded, description="Soup", calories=300)
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
+        {"meal_type": "lunch", "date": "2026-12-01", "logged_time": "03:30", **change},
+    )  # fmt: skip
+    assert res.status_code == 422
+    assert res.json()["detail"] == message
+
+
+async def test_an_item_amount_of_zero_is_refused(seeded: RealDb, at_now: None) -> None:
+    meal = await _meal(seeded, items=[{"food_id": EGGS, "amount": 2, "unit": "each"}])
+    item = meal["items"][0]["id"]
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
+        {"meal_type": "lunch", "date": "2026-12-01", "logged_time": "03:30",
+         "item_amounts": {item: 0}},
+    )  # fmt: skip
+    assert res.status_code == 422
+    assert res.json()["detail"] == "Enter an amount greater than zero."
+
+
+async def test_copy_yesterday_copies_only_the_slot_asked_for(
+    seeded: RealDb, at_now: None
+) -> None:
+    await _meal(
+        seeded, meal_type="breakfast", description="Oats", calories=200,
+        logged_at="2026-12-01T12:00:00.000Z",
+    )  # fmt: skip
+    await _meal(
+        seeded, description="Soup", calories=300,
+        logged_at="2026-12-01T13:00:00.000Z",
+    )  # fmt: skip
+    res = await call(
+        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
+        {"slot": "lunch"},
+    )  # fmt: skip
+    assert res.status_code == 201, res.text
+    copied = res.json()["meal"]
+    assert (copied["description"], copied["calories"]) == ("Soup", 300)
+
+
+async def test_again_keeps_the_meal_s_notes(seeded: RealDb, at_now: None) -> None:
+    earlier = "2026-11-30T12:00:00.000Z"
+    quick = await _meal(
+        seeded, description="Soup", calories=300, notes="no salt", logged_at=earlier
+    )
+    eggs = await _meal(
+        seeded,
+        items=[{"food_id": EGGS, "amount": 2, "unit": "each"}],
+        notes="soft boiled",
+        logged_at=earlier,
+    )
+    for meal, notes in ((quick, "no salt"), (eggs, "soft boiled")):
+        res = await call(
+            seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/again",
+            {},
+        )  # fmt: skip
+        assert res.status_code == 201, res.text
+        assert res.json()["meal"]["notes"] == notes
+
+
+async def test_a_sheet_saved_as_it_opened_writes_nothing(
+    seeded: RealDb, at_now: None
+) -> None:
+    # Logged with the unit left out: the stored line holds the default, so a digest
+    # rebuilt from it would move the meal's key and stop a replay deduping.
+    meal = await _meal(seeded, items=[{"food_id": EGGS, "amount": 2}])
+    item = meal["items"][0]["id"]
+
+    def version() -> Any:
+        return seeded.rows(
+            "select xmin::text, idempotency_key from public.meals where id = %s",
+            (meal["id"],),
+        )
+
+    before = version()
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
+        {"meal_type": "lunch", "date": "2026-12-02", "logged_time": "03:30",
+         "item_amounts": {item: "2"}},
+    )  # fmt: skip
+    assert res.status_code == 200, res.text
+    assert version() == before
+
+
+async def test_the_sheet_reads_an_unchanged_time_in_the_person_s_zone(
+    seeded: RealDb, at_now: None
+) -> None:
+    # 15:15 in New York: saved at 15:15, the meal keeps its instant to the
+    # millisecond; read in UTC (20:15) it would be moved to 15:15:00 local.
+    _in_new_york(seeded)
+    meal = await _meal(
+        seeded, description="Soup", calories=300,
+        logged_at="2026-12-01T20:15:37.123Z",
+    )  # fmt: skip
+    res = await call(
+        seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
+        {"meal_type": "dinner", "date": "2026-12-01", "logged_time": "15:15",
+         "servings": "1"},
+    )  # fmt: skip
+    assert res.status_code == 200, res.text
+    edited = res.json()["meal"]
+    assert edited["meal_type"] == "dinner"
+    assert edited["logged_at"] == meal["logged_at"]
+
+
+async def test_typed_servings_are_rounded_to_two_places_before_they_scale(
+    seeded: RealDb, at_now: None
+) -> None:
+    meal = await _meal(seeded, description="Soup", calories=300)
+    path = f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit"
+    body = {"meal_type": "lunch", "date": "2026-12-02", "logged_time": "03:30"}
+    # 1.004 is the 1 the meal opened at: nothing is scaled.
+    res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": "1.004"})
+    assert res.status_code == 200, res.text
+    assert (res.json()["meal"]["calories"], res.json()["meal"]["servings"]) == (
+        300, None)  # fmt: skip
+    res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": "2.333"})
+    assert (res.json()["meal"]["calories"], res.json()["meal"]["servings"]) == (
+        699, 2.33)  # fmt: skip

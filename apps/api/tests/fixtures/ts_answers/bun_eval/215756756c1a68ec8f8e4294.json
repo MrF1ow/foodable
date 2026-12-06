@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const s = await import(server + \"/src/domain/sharing-source.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:01:50.660005+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:01:50.660593+00:00",
+   "2026-12-06T02:01:50.806832+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.146000+00:00"
+  ]
+ },
+ "stdout": "[{\"err\":[\"not_share_link\",\"Paste a share link or the recipe's JSON.\"]},{\"err\":[\"not_share_link\",\"Paste a share link or the recipe's JSON.\"]},{\"ok\":{\"kind\":\"url\",\"url\":\"https://food.example/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.json\"}},{\"ok\":{\"kind\":\"url\",\"url\":\"https://food.example/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.json\"}},{\"err\":[\"not_share_link\",\"Foodable can't import from that address.\"]},{\"err\":[\"not_share_link\",\"Share links start with https://. Paste the whole link.\"]},{\"err\":[\"not_share_link\",\"Foodable can't import from that address.\"]},{\"err\":[\"not_share_link\",\"Foodable can't import from that address.\"]},{\"err\":[\"not_share_link\",\"Foodable can't import from that address.\"]},{\"err\":[\"not_share_link\",\"That isn't a Foodable share link. Paste a link that looks like https://…/s/… or the recipe's JSON.\"]},{\"err\":[\"not_share_link\",\"That isn't a Foodable share link. Paste a link that looks like https://…/s/… or the recipe's JSON.\"]},{\"ok\":{\"kind\":\"url\",\"url\":\"https://food.example/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.json\"}},{\"err\":[\"not_share_link\",\"Share links start with https://. Paste the whole link.\"]},{\"err\":[\"not_share_link\",\"That isn't a Foodable share link. Paste a link that looks like https://…/s/… or the recipe's JSON.\"]},{\"err\":[\"not_share_link\",\"That isn't a Foodable share link. Paste a link that looks like https://…/s/… or the recipe's JSON.\"]},{\"ok\":{\"kind\":\"document\",\"text\":\"{\\\"version\\\":1}\"}},{\"ok\":{\"kind\":\"document\",\"text\":\"﻿{\\\"version\\\":1}\"}}]"
+}

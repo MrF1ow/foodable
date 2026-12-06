@@ -113,6 +113,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/barcode-resolutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The household's food for a barcode, made from Open Food Facts when new
+         * @description ``findOrCreateFoodByBarcode`` for the log sheet: a known barcode's food
+         *     (its Open Food Facts quality filled once), else the food the product makes.
+         *     A code that is no barcode, or a product nobody knows, is a 422 in the words
+         *     the sheet shows.
+         */
+        post: operations["foods_resolve_barcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/barcodes/{barcode}/score": {
         parameters: {
             query?: never;
@@ -411,6 +434,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/score-settings/household": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the household's default product-score choice
+         * @description Owners and admins only (``household.manage``).
+         */
+        put: operations["foods_set_household_score_default"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/score-settings/me": {
         parameters: {
             query?: never;
@@ -425,7 +468,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change the viewer's product-score choice or switches
+         * @description ``updateMemberScoreSettings``: the record is read, the fields sent laid over
+         *     it and the whole record written back, so one switch keeps the rest.
+         */
+        patch: operations["foods_update_own_score_settings"];
         trace?: never;
     };
     "/api/v1/foods/usuals": {
@@ -1433,6 +1481,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nutrition/meals/copy-yesterday": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy yesterday's meal slot into one meal now */
+        post: operations["nutrition_copy_yesterday"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nutrition/meals/{meal_id}": {
         parameters: {
             query?: never;
@@ -1450,6 +1515,40 @@ export interface paths {
         head?: never;
         /** Change one of the signed-in person's meals */
         patch: operations["nutrition_update_meal"];
+        trace?: never;
+    };
+    "/api/v1/nutrition/meals/{meal_id}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log one of the signed-in person's meals again, from today's catalog */
+        post: operations["nutrition_log_meal_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nutrition/meals/{meal_id}/sheet-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save the Today edit sheet for one of the signed-in person's meals */
+        post: operations["nutrition_edit_meal_from_sheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/profile/profiles/me": {
@@ -2225,6 +2324,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/views/app-pages/shell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shell around every page: household, pictures, bell and open notices
+         * @description Reading it brings the household's stored notifications up to date, as every
+         *     page load did.
+         */
+        get: operations["views_get_shell"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/kitchen-pages/fridge": {
         parameters: {
             query?: never;
@@ -2285,6 +2405,87 @@ export interface paths {
         };
         /** Kitchen > Usuals: the viewer, the catalog, the list and the restock day */
         get: operations["views_get_kitchen_usuals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/log-pages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log sheet's search: history, catalog, recipes and fridge rows
+         * @description Each search spends one of the person's ``web-search:<id>`` slots (the bucket
+         *     TS's ``checkWebSearchRateLimit`` spends); over it is a 429 with Retry-After.
+         */
+        get: operations["views_get_log_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/log-pages/search/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The log sheet's search: Open Food Facts' products for the words */
+        get: operations["views_get_log_search_off"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/log-pages/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today: a member's day and week, their goals and streak, the viewer's last weigh-in
+         * @description ``member`` reads a peer's day (read-only); one outside the viewer's
+         *     household is refused (403). ``date`` is any text: one that is not a real day
+         *     reads as the member's today.
+         */
+        get: operations["views_get_today"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notifications: the viewer's stored rows, choices and the household's names
+         * @description As stored; with ``shell=true`` the shell too, read first, whose sync brings
+         *     them up to date: the inbox page's one call.
+         */
+        get: operations["views_get_notifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2485,6 +2686,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/views/settings/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings > Product score: the viewer, their score settings and allergens */
+        get: operations["views_get_settings_score"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/settings/shared-links": {
         parameters: {
             query?: never;
@@ -2514,6 +2732,27 @@ export interface paths {
         };
         /** Settings > Household > Stores (and one store): the viewer, stores, rules */
         get: operations["views_get_settings_stores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trends: a member's last year of meals, water, goals and weigh-ins
+         * @description ``member`` reads a peer's trends; one outside the viewer's household is
+         *     refused (403).
+         */
+        get: operations["views_get_trends"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2912,6 +3151,20 @@ export interface components {
              * @enum {string}
              */
             outcome: "food" | "unknown" | "lookup_failed";
+        };
+        /**
+         * BarcodeResolve
+         * @description A barcode to log or stock: the household's food for it, else the food its
+         *     Open Food Facts product makes.
+         */
+        BarcodeResolve: {
+            /** Barcode */
+            barcode: string;
+        };
+        /** BarcodeResolved */
+        BarcodeResolved: {
+            /** Food Id */
+            food_id: string;
         };
         Boolean: boolean;
         /**
@@ -3601,6 +3854,7 @@ export interface components {
             /** Usual Store Id */
             usual_store_id: string | null;
         };
+        FormNumber: components["schemas"]["PostgresText"] | number | null;
         /**
          * FridgeItemCreate
          * @description What to put in a place: a catalog ``food_id``, a ``barcode`` or a ``name``
@@ -4124,12 +4378,38 @@ export interface components {
             /** Household Id */
             household_id: string;
         };
+        /** HouseholdDismissalOut */
+        HouseholdDismissalOut: {
+            /** Code */
+            code: string;
+            /** Created At */
+            created_at: string;
+            /** Dismissed By */
+            dismissed_by: string | null;
+            /** Household Id */
+            household_id: string;
+            /** Id */
+            id: string;
+            /** Related Key */
+            related_key: string;
+            /** Subject Id */
+            subject_id: string;
+            /** Subject Kind */
+            subject_kind: string;
+        };
         /** HouseholdRules */
         HouseholdRules: {
             /** Person */
             person: components["schemas"]["PersonRulesOut"][];
             /** Store Rules */
             store_rules: components["schemas"]["StoreRuleOut"][];
+        };
+        /**
+         * HouseholdScoreDefaultUpdate
+         * @description The household's default choice; null clears it (Balanced applies).
+         */
+        HouseholdScoreDefaultUpdate: {
+            choice: components["schemas"]["ScoreChoiceIn"] | null;
         };
         /**
          * HouseholdSettings
@@ -4481,6 +4761,7 @@ export interface components {
             fridge: components["schemas"]["FridgeRows"];
             grocery: components["schemas"]["GroceryRows"];
             profile: components["schemas"]["ProfileOut"];
+            recipes: components["schemas"]["RecipeRows"];
             score: components["schemas"]["ScoreSettingsOut"];
         };
         /** KitchenFridgeView */
@@ -4534,6 +4815,51 @@ export interface components {
         };
         /** @enum {string} */
         LineChange: "amount" | "food" | "add";
+        /**
+         * LogSearchOff
+         * @description Open Food Facts' products for the words (cache first; none when lookups are
+         *     paused or fail) and, for those that carry a barcode the household filed, the
+         *     household food each barcode names.
+         */
+        LogSearchOff: {
+            /** Barcode Food Ids */
+            barcode_food_ids: {
+                [key: string]: string;
+            };
+            /** Hits */
+            hits: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * LogSearchPage
+         * @description The rows the log sheet's search merges (``buildLogSearchSources``): the
+         *     person's history (meals matching the words, newest first; with no words, every
+         *     meal of the recent window, for the web to keep the distinct ones), the catalog,
+         *     the recipes, the fridge and the viewer's score settings. ``rate_limit`` and
+         *     ``rate_remaining`` are the person's web-search bucket after this search.
+         */
+        LogSearchPage: {
+            foods: components["schemas"]["FoodCatalog"];
+            fridge: components["schemas"]["FridgeRows"];
+            /** History */
+            history: components["schemas"]["MealRow"][];
+            /** Rate Limit */
+            rate_limit: number;
+            /** Rate Remaining */
+            rate_remaining: number;
+            /** Recent */
+            recent: boolean;
+            recipes: components["schemas"]["RecipeRows"];
+            score: components["schemas"]["ScoreSettingsOut"];
+            /** Timezone */
+            timezone: string;
+        };
+        /** LogSearchView */
+        LogSearchView: {
+            page: components["schemas"]["LogSearchPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
         /** LoginSessionCreated */
         LoginSessionCreated: {
             /** Id */
@@ -4628,16 +4954,33 @@ export interface components {
             id: string;
         };
         /**
+         * MealAgain
+         * @description Again on the Today page: ``date`` is the page's day (as its ``?date``
+         *     reads), ``submit_key`` names the rendered form so a second tap logs nothing.
+         */
+        MealAgain: {
+            date?: components["schemas"]["PostgresText"] | null;
+            submit_key?: components["schemas"]["PostgresText"] | null;
+        };
+        /**
+         * MealCopyYesterday
+         * @description Copy yesterday's ``slot`` (in the person's zone) into one meal now.
+         */
+        MealCopyYesterday: {
+            slot: components["schemas"]["PostgresText"];
+        };
+        /**
          * MealCreate
          * @description A meal to log: free text with its figures, or ``items`` (foods and recipe
-         *     portions) whose snapshot totals replace any figures sent.
+         *     portions) whose snapshot totals replace any figures sent. A meal of items may
+         *     leave out its description: it is then written from the items ("2 each Eggs").
          */
         MealCreate: {
             alcohol_g?: components["schemas"]["AlcoholG"] | null;
             caffeine_mg?: components["schemas"]["CaffeineMg"] | null;
             calories?: components["schemas"]["Calories"] | null;
             carbs_g?: components["schemas"]["MacroG"] | null;
-            description: components["schemas"]["PostgresText"];
+            description?: components["schemas"]["PostgresText"] | null;
             fat_g?: components["schemas"]["MacroG"] | null;
             fiber_g?: components["schemas"]["MacroG"] | null;
             idempotency_key?: components["schemas"]["PostgresText"] | null;
@@ -4651,6 +4994,13 @@ export interface components {
             meal_type: "breakfast" | "lunch" | "dinner" | "snack";
             notes?: components["schemas"]["PostgresText"] | null;
             protein_g?: components["schemas"]["MacroG"] | null;
+            /**
+             * Recipe Version
+             * @description Whose version of a recipe item to log: the signed-in person's own (``viewer``, the default) or the household's base recipe (``base``, what the web's log sheet logs).
+             * @default viewer
+             * @enum {string}
+             */
+            recipe_version: "viewer" | "base";
             sugar_g?: components["schemas"]["MacroG"] | null;
         };
         /** MealItemIn */
@@ -4702,6 +5052,54 @@ export interface components {
             sugar_g: number | null;
             /** Unit */
             unit: string | null;
+        };
+        /**
+         * MealItemRow
+         * @description A meal item as stored (``meal_items``), every column.
+         */
+        MealItemRow: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Amount */
+            amount: number | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Created At */
+            created_at: string;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Food Id */
+            food_id: string | null;
+            /** Grams */
+            grams: number | null;
+            /** Household Id */
+            household_id: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Meal Id */
+            meal_id: string;
+            /** Portions */
+            portions: number | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Recipe Id */
+            recipe_id: string | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** Unit */
+            unit: string | null;
+            /** User Id */
+            user_id: string;
         };
         /**
          * MealList
@@ -4756,6 +5154,65 @@ export interface components {
             sugar_g: number | null;
             /** User Id */
             user_id: string;
+        };
+        /**
+         * MealRow
+         * @description A meal as stored, with its items when the view reads them.
+         */
+        MealRow: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Description */
+            description: string;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Id */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string | null;
+            /** Items */
+            items?: components["schemas"]["MealItemRow"][];
+            /** Logged At */
+            logged_at: string;
+            /** Meal Type */
+            meal_type: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Servings */
+            servings: number | null;
+            /** Sugar G */
+            sugar_g: number | null;
+            /** User Id */
+            user_id: string;
+        };
+        /**
+         * MealSheetEdit
+         * @description The Today edit sheet as typed. Numbers may come as the form's text: a blank
+         *     or missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its
+         *     own words.
+         */
+        MealSheetEdit: {
+            /** @default  */
+            date: components["schemas"]["PostgresText"];
+            /** Item Amounts */
+            item_amounts?: {
+                [key: string]: components["schemas"]["FormNumber"];
+            };
+            /** @default  */
+            logged_time: components["schemas"]["PostgresText"];
+            /** @default  */
+            meal_type: components["schemas"]["PostgresText"];
+            servings?: components["schemas"]["FormNumber"];
         };
         /**
          * MealUpdate
@@ -4962,6 +5419,16 @@ export interface components {
             /** Title */
             title: string;
         };
+        NoticeParam: string | number | string[] | null;
+        /** NoticeRelated */
+        NoticeRelated: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+        };
         /** NoticeRelatedOut */
         NoticeRelatedOut: {
             /** Id */
@@ -4970,6 +5437,15 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /** NoticeSubject */
+        NoticeSubject: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Recipeid */
+            recipeId?: string | null;
         };
         /** NoticeSubjectOut */
         NoticeSubjectOut: {
@@ -5008,6 +5484,59 @@ export interface components {
             snoozed_until: string | null;
             subject: components["schemas"]["NotificationSubject"] | null;
         };
+        /** NotificationPrefOut */
+        NotificationPrefOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Kind */
+            kind: string;
+            /** User Id */
+            user_id: string;
+        };
+        /**
+         * NotificationRowOut
+         * @description A stored notification as the inbox reads it (``notifications``).
+         */
+        NotificationRowOut: {
+            /** Actor User Id */
+            actor_user_id: string | null;
+            /** Bucket */
+            bucket: string;
+            /** Created At */
+            created_at: string;
+            /** Dismissed At */
+            dismissed_at: string | null;
+            /** Dismissed By */
+            dismissed_by: string | null;
+            /** Household Id */
+            household_id: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Notice Key */
+            notice_key: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Read At */
+            read_at: string | null;
+            /** Recipient User Id */
+            recipient_user_id: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Snoozed By */
+            snoozed_by: string | null;
+            /** Snoozed Until */
+            snoozed_until: string | null;
+            /** Source */
+            source: string;
+            /** Subject Id */
+            subject_id: string | null;
+            /** Subject Kind */
+            subject_kind: string | null;
+        };
         /**
          * NotificationSetting
          * @description What a person gets for one kind: the default unless they chose.
@@ -5036,6 +5565,33 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+        };
+        /**
+         * NotificationsPage
+         * @description The Notifications inbox's rows for the viewer, read after the household's
+         *     stored notifications were brought up to date: their rows, their choices, the
+         *     household's dismissals, the members' names and the household's zone.
+         */
+        NotificationsPage: {
+            /** Dismissals */
+            dismissals: components["schemas"]["HouseholdDismissalOut"][];
+            /** Member Names */
+            member_names: {
+                [key: string]: string;
+            };
+            /** Prefs */
+            prefs: components["schemas"]["NotificationPrefOut"][];
+            profile: components["schemas"]["ProfileOut"];
+            /** Rows */
+            rows: components["schemas"]["NotificationRowOut"][];
+            shell?: components["schemas"]["ShellPage"] | null;
+            /** Timezone */
+            timezone: string;
+        };
+        /** NotificationsView */
+        NotificationsView: {
+            page: components["schemas"]["NotificationsPage"] | null;
+            viewer: components["schemas"]["Me"];
         };
         /**
          * NutrientHidden
@@ -5097,6 +5653,23 @@ export interface components {
             updated_at: string;
             /** User Id */
             user_id: string;
+        };
+        /**
+         * PageNotice
+         * @description One notice as a page renders it (TS's ``Notice``).
+         */
+        PageNotice: {
+            /** Code */
+            code: string;
+            /** Params */
+            params: {
+                [key: string]: components["schemas"]["NoticeParam"];
+            };
+            /** Related */
+            related: components["schemas"]["NoticeRelated"][];
+            /** Severity */
+            severity: string;
+            subject: components["schemas"]["NoticeSubject"];
         };
         /**
          * PersonRule
@@ -6155,6 +6728,19 @@ export interface components {
             weight: number;
         };
         /**
+         * ScoreChoiceIn
+         * @description A score choice to save: a preset, or ``custom`` with a whole-number weight
+         *     from 0 to 100 for every part (at least one above 0).
+         */
+        ScoreChoiceIn: {
+            /** Preset */
+            preset: string;
+            /** Weights */
+            weights?: {
+                [key: string]: number;
+            } | null;
+        };
+        /**
          * ScoreChoiceOut
          * @description A stored score choice: a preset, with its weights when it is ``custom``.
          */
@@ -6185,6 +6771,18 @@ export interface components {
             weights: {
                 [key: string]: number;
             };
+        };
+        /**
+         * ScoreSettingsUpdate
+         * @description The viewer's settings to change: only the fields sent change. ``choice``
+         *     null means follow the household's default.
+         */
+        ScoreSettingsUpdate: {
+            choice?: components["schemas"]["ScoreChoiceIn"] | null;
+            /** Compare Goals */
+            compare_goals?: boolean | null;
+            /** Warn Traces */
+            warn_traces?: boolean | null;
         };
         /** ScoredProduct */
         ScoredProduct: {
@@ -6308,6 +6906,22 @@ export interface components {
          */
         SettingsSavedView: {
             page: components["schemas"]["SettingsSavedPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
+        /**
+         * SettingsScorePage
+         * @description Settings > Product score (and its household editor): the viewer's settings,
+         *     the household's default, and the viewer's own allergens.
+         */
+        SettingsScorePage: {
+            /** Allergens */
+            allergens: components["schemas"]["AllergenOut"][];
+            profile: components["schemas"]["ProfileOut"];
+            score: components["schemas"]["ScoreSettingsOut"];
+        };
+        /** SettingsScoreView */
+        SettingsScoreView: {
+            page: components["schemas"]["SettingsScorePage"] | null;
             viewer: components["schemas"]["Me"];
         };
         /**
@@ -6524,6 +7138,37 @@ export interface components {
             lines: components["schemas"]["SharedGroceryLineOut"][];
             /** Name */
             name: string;
+        };
+        /**
+         * ShellPage
+         * @description What the shell around every page shows: the household's name and size, the
+         *     members' picture versions, the bell's dot, and the household's open notices
+         *     (also the possible-duplicate badge), counted on the household's day.
+         */
+        ShellPage: {
+            /** Avatar Versions */
+            avatar_versions: {
+                [key: string]: string;
+            };
+            /** Household Name */
+            household_name: string;
+            /** Member Count */
+            member_count: number;
+            /** Notices */
+            notices: components["schemas"]["PageNotice"][];
+            /** Notifications Unread */
+            notifications_unread: boolean;
+            /** Possible Duplicate Pairs */
+            possible_duplicate_pairs: number;
+            /** Timezone */
+            timezone: string;
+            /** Today */
+            today: string;
+        };
+        /** ShellView */
+        ShellView: {
+            page: components["schemas"]["ShellPage"] | null;
+            viewer: components["schemas"]["Me"];
         };
         /**
          * ShortfallOut
@@ -6767,6 +7412,47 @@ export interface components {
             | "member";
         /** @enum {string} */
         TextOrigin: "pasted" | "shared";
+        /**
+         * TodayPage
+         * @description Today for one member and day (``loadToday``): the selected day's meals with
+         *     their items, yesterday's when the day is today, the Sunday week's meals
+         *     (without items), water and goals, and the local dates with a log in the last
+         *     400 days. ``date`` is the day asked for, or the member's today when that is
+         *     not a real date. ``subject_name`` is set when the viewer reads a peer's day.
+         */
+        TodayPage: {
+            /** Date */
+            date: string;
+            /** Goal Days */
+            goal_days: components["schemas"]["GoalDay"][];
+            goals: components["schemas"]["Goals"] | null;
+            /** Household Today */
+            household_today: string;
+            latest_weight: components["schemas"]["WeightEntry"] | null;
+            /** Logged Dates */
+            logged_dates: string[];
+            /** Meals */
+            meals: components["schemas"]["MealRow"][];
+            /** Subject Id */
+            subject_id: string;
+            /** Subject Name */
+            subject_name: string | null;
+            subject_profile: components["schemas"]["ProfileOut"];
+            /** Today */
+            today: string;
+            viewer_profile: components["schemas"]["ProfileOut"];
+            /** Week Meals */
+            week_meals: components["schemas"]["MealRow"][];
+            /** Week Water */
+            week_water: components["schemas"]["WaterEntry"][];
+            /** Yesterday Meals */
+            yesterday_meals: components["schemas"]["MealRow"][];
+        };
+        /** TodayView */
+        TodayView: {
+            page: components["schemas"]["TodayPage"] | null;
+            viewer: components["schemas"]["Me"];
+        };
         /** TokenRotated */
         TokenRotated: {
             /** Issued At */
@@ -6776,6 +7462,40 @@ export interface components {
              * @description Shown once: the token is stored only as a hash.
              */
             token: string;
+        };
+        /**
+         * TrendsPage
+         * @description Trends for one member: their last 365 local days (``start`` to ``today``)
+         *     of meals (without items), water, weigh-ins, standing goals and day overrides.
+         *     ``subject_name`` is set when the viewer reads a peer's trends.
+         */
+        TrendsPage: {
+            /** Goal Days */
+            goal_days: components["schemas"]["GoalDay"][];
+            goals: components["schemas"]["Goals"] | null;
+            /** Meals */
+            meals: components["schemas"]["MealRow"][];
+            /** Start */
+            start: string;
+            /** Subject Id */
+            subject_id: string;
+            /** Subject Name */
+            subject_name: string | null;
+            subject_profile: components["schemas"]["ProfileOut"];
+            /** Timezone */
+            timezone: string;
+            /** Today */
+            today: string;
+            viewer_profile: components["schemas"]["ProfileOut"];
+            /** Water */
+            water: components["schemas"]["WaterEntry"][];
+            /** Weights */
+            weights: components["schemas"]["WeightEntry"][];
+        };
+        /** TrendsView */
+        TrendsView: {
+            page: components["schemas"]["TrendsPage"] | null;
+            viewer: components["schemas"]["Me"];
         };
         /** Undone */
         Undone: {
@@ -7465,6 +8185,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeOpened"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_resolve_barcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodeResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeResolved"];
                 };
             };
             /** @description Sign in required */
@@ -8432,6 +9203,57 @@ export interface operations {
             };
         };
     };
+    foods_set_household_score_default: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdScoreDefaultUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreSettingsOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     foods_get_own_score_settings: {
         parameters: {
             query?: never;
@@ -8461,6 +9283,57 @@ export interface operations {
             };
             /** @description You are not in a household yet */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_update_own_score_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreSettingsOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12261,6 +13134,75 @@ export interface operations {
             };
         };
     };
+    nutrition_copy_yesterday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealCopyYesterday"];
+            };
+        };
+        responses: {
+            /** @description Already copied today: the first copy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     nutrition_get_meal: {
         parameters: {
             query?: never;
@@ -12387,6 +13329,148 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MealUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_log_meal_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealAgain"];
+            };
+        };
+        responses: {
+            /** @description Already logged: this form's key logged it before */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nutrition_edit_meal_from_sheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealSheetEdit"];
             };
         };
         responses: {
@@ -15366,6 +16450,35 @@ export interface operations {
             };
         };
     };
+    views_get_shell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     views_get_kitchen_fridge: {
         parameters: {
             query?: never;
@@ -15484,6 +16597,195 @@ export interface operations {
             };
             /** @description Sign in required */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_log_search: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogSearchView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests, retry shortly */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_log_search_off: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogSearchOff"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_today: {
+        parameters: {
+            query?: {
+                member?: string | null;
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_notifications: {
+        parameters: {
+            query?: {
+                shell?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15823,6 +17125,35 @@ export interface operations {
             };
         };
     };
+    views_get_settings_score: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsScoreView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     views_get_settings_shared_links: {
         parameters: {
             query?: never;
@@ -15872,6 +17203,55 @@ export interface operations {
             };
             /** @description Sign in required */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    views_get_trends: {
+        parameters: {
+            query?: {
+                member?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendsView"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

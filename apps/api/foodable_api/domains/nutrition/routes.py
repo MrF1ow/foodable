@@ -23,6 +23,7 @@ from foodable_api.core.errors import (
     placeable_days,
     problem_responses,
 )
+from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.origin import base_url
 from foodable_api.core.rate_limit import RateLimiter
 from foodable_api.domains.foods import service as foods
@@ -31,10 +32,13 @@ from foodable_api.domains.nutrition.schemas import (
     DayTotals,
     ExportCounts,
     ExportCreated,
+    MealAgain,
+    MealCopyYesterday,
     MealCreate,
     MealItemIn,
     MealList,
     MealOut,
+    MealSheetEdit,
     MealUpdate,
     MealWritten,
     NutritionSummary,
@@ -194,7 +198,7 @@ async def create_meal(
         found.actor, found.user_id, body.logged_at
     )
     write = service.MealWrite(
-        description=body.description,
+        description=body.description or "",
         meal_type=body.meal_type,
         calories=body.calories,
         protein_g=body.protein_g,
@@ -217,6 +221,7 @@ async def create_meal(
                 _specs(body.items),
                 _household_of(found),
                 "create",
+                base_recipe=body.recipe_version == "base",
             )
     except foods.SimilarFoodsError as error:  # pragma: no cover - "create" never asks
         raise ApiError(Code.invalid_input, str(error)) from error
@@ -275,6 +280,116 @@ async def delete_meal(
     if not await service.delete_meal(found.actor, found.user_id, str(meal_id)):
         raise ApiError(Code.not_found, f"No meal found with id {meal_id}.")
     return Response(status_code=204)
+
+
+def _inserted(inserted: service.Inserted, response: Response) -> MealWritten:
+    if inserted.deduplicated:
+        response.status_code = 200
+    return _written(service.Logged(inserted.meal, inserted.deduplicated, []))
+
+
+async def _owned(found: Viewer, meal_id: str) -> service.Row:
+    meal = (
+        await service.owned_meal(found.actor, found.user_id, meal_id)
+        if is_pg_uuid(meal_id)
+        else None
+    )
+    if meal is None:
+        raise ApiError(Code.not_found, f"No meal found with id {meal_id}.")
+    return meal
+
+
+@router.post(
+    "/meals/{meal_id}/again",
+    operation_id="nutrition_log_meal_again",
+    summary="Log one of the signed-in person's meals again, from today's catalog",
+    status_code=201,
+    responses={
+        200: {
+            "description": "Already logged: this form's key logged it before",
+            "model": MealWritten,
+        },
+        **problem_responses(*_ERRORS, Code.invalid_input, Code.not_found),
+    },
+)
+async def log_meal_again(
+    meal_id: str,
+    body: MealAgain,
+    response: Response,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> MealWritten:
+    meal = await _owned(found, meal_id)
+    with _within_columns():
+        inserted = await service.log_again(
+            found.actor,
+            found.user_id,
+            await _household_of(found)(),
+            meal,
+            body.date,
+            body.submit_key,
+        )
+    return _inserted(inserted, response)
+
+
+@router.post(
+    "/meals/copy-yesterday",
+    operation_id="nutrition_copy_yesterday",
+    summary="Copy yesterday's meal slot into one meal now",
+    status_code=201,
+    responses={
+        200: {
+            "description": "Already copied today: the first copy",
+            "model": MealWritten,
+        },
+        **problem_responses(*_ERRORS, Code.invalid_input, Code.not_found),
+    },
+)
+async def copy_yesterday(
+    body: MealCopyYesterday,
+    response: Response,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> MealWritten:
+    slot = body.slot.strip().lower()
+    if slot not in service.MEAL_TYPES:
+        raise ApiError(Code.invalid_input, "Choose a meal type.")
+    with _within_columns():
+        inserted = await service.copy_yesterday(
+            found.actor, found.user_id, await _household_of(found)(), slot
+        )
+    if inserted is None:
+        raise ApiError(Code.not_found, "Nothing was logged in that slot yesterday.")
+    return _inserted(inserted, response)
+
+
+@router.post(
+    "/meals/{meal_id}/sheet-edit",
+    operation_id="nutrition_edit_meal_from_sheet",
+    summary="Save the Today edit sheet for one of the signed-in person's meals",
+    responses=problem_responses(
+        *_ERRORS, Code.invalid_input, Code.not_found, Code.conflict
+    ),
+)
+async def edit_meal_from_sheet(
+    meal_id: str,
+    body: MealSheetEdit,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> MealWritten:
+    meal = await _owned(found, meal_id)
+    with _within_columns(), _one_of_a_kind():
+        saved = await service.edit_from_sheet(
+            found.actor,
+            found.user_id,
+            await _household_of(found)(),
+            meal,
+            service.SheetEdit(
+                meal_type=body.meal_type,
+                date=body.date,
+                logged_time=body.logged_time,
+                item_amounts=body.item_amounts,
+                servings=body.servings,
+            ),
+        )
+    return _written(service.Logged(saved, False, []))
 
 
 @router.get(

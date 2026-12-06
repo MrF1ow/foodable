@@ -14,22 +14,21 @@
         "typescript": "^5.9.3",
       },
     },
-    "apps/server": {
-      "name": "@foodable/server",
+    "apps/web": {
+      "name": "@foodable/web",
       "dependencies": {
         "@foodable/contract": "workspace:*",
         "@foodable/tokens": "workspace:*",
         "@hotwired/turbo": "8.0.23",
-        "@modelcontextprotocol/server": "^2.4.0",
         "hono": "^4.13.19",
         "parse-ingredient": "3.2.1",
         "railway": "3.17.0",
-        "robots-parser": "3.1.1",
         "zod": "^4.6.7",
         "zxing-wasm": "3.1.7",
       },
       "devDependencies": {
         "@modelcontextprotocol/client": "^2.4.0",
+        "@modelcontextprotocol/server": "^2.4.0",
       },
     },
     "packages/contract": {
@@ -55,9 +54,9 @@
 
     "@foodable/contract": ["@foodable/contract@workspace:packages/contract"],
 
-    "@foodable/server": ["@foodable/server@workspace:apps/server"],
-
     "@foodable/tokens": ["@foodable/tokens@workspace:packages/tokens"],
+
+    "@foodable/web": ["@foodable/web@workspace:apps/web"],
 
     "@foodable/widgets": ["@foodable/widgets@workspace:packages/widgets"],
 
@@ -196,8 +195,6 @@
     "railway": ["railway@3.17.0", "", { "dependencies": { "@graphql-typed-document-node/core": "^3.2.0", "graphql": "^16.10.0" }, "bin": { "railway-iac-ts": "dist/iac/bin.js" } }, "sha512-bVyzBcLUJfKuSvYT+8MFg0p2AUzylSdjJoCWpx2uk05p6DoAnhrq0Xm4VIoJ+gZ7BGI8YddYlEpp4rgsZIr8Ww=="],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
-
-    "robots-parser": ["robots-parser@3.1.1", "", {}, "sha512-ltsI9/0CiaaZpnJeLT4vwK86cW1AfSXoBgnQHIaCtBrg4K8UckV7HakNzWfG8UvT2hqwrLZ1YWilWMEiynBg6g=="],
 
     "shebang-command": ["shebang-command@2.0.0", "", { "dependencies": { "shebang-regex": "^3.0.0" } }, "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA=="],
 

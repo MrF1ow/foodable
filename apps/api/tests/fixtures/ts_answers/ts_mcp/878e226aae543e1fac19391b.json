@@ -1,0 +1,101 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "22 request(s) to /mcp",
+ "run": {
+  "real_began": "2026-12-06T02:02:40.530814+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:40.618905+00:00",
+   "2026-12-06T02:02:40.965092+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.088000+00:00",
+   "2026-12-05T12:00:00.434000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[req] POST /mcp 401 14ms ip=-\n[req] POST /mcp 401 4ms ip=-\n[req] POST /mcp 401 4ms ip=-\n[req] POST /mcp 401 8ms ip=-\n[req] POST /mcp 401 4ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 2ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 2ms ip=-\n[req] POST /mcp 401 1ms ip=-\n[req] POST /mcp 401 4ms ip=-\n[req] POST /mcp 401 2ms ip=-\n[req] POST /mcp 401 2ms ip=-\n[req] POST /mcp 200 32ms ip=- era=legacy\n[req] POST /mcp 401 3ms ip=-\n[req] POST /mcp 401 3ms ip=-\n[{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":200,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"cache-control\":\"no-cache, no-transform\",\"connection\":\"keep-alive\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"text/event-stream\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"x-accel-buffering\":\"no\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\",\"x-ratelimit-limit\":\"60\",\"x-ratelimit-remaining\":\"59\"},\"body\":\"event: message\\ndata: {\\\"result\\\":{},\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1}\\n\\n\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"}]",
+ "database": {
+  "household_members": "4:72754d992fe3cd53",
+  "households": "2:f7758f1552ace75b",
+  "oauth_tokens": "1:350e43151b4d2798",
+  "users": "5:d7ecc60cf0986e6f"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.047650-05:00",
+  "2026-12-05T07:00:00.056846-05:00",
+  "2027-12-05T07:00:00.056846-05:00",
+  "2026-12-05T07:00:00.043551-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "b4d2b62301e5fa8d",
+    [
+     "2026-12-05T07:00:00.04765-05:00"
+    ]
+   ],
+   [
+    "f0d506787616c8e0",
+    [
+     "2026-12-05T07:00:00.04765-05:00"
+    ]
+   ]
+  ],
+  "oauth_tokens": [
+   [
+    "12b97ffb46517238",
+    [
+     "2026-12-05T07:00:00.056846-05:00",
+     "2027-12-05T07:00:00.056846-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "268f22ec0739c12c",
+    [
+     "2026-12-05T07:00:00.043551-05:00",
+     "2026-12-05T07:00:00.043551-05:00"
+    ]
+   ],
+   [
+    "356552ec417fa8ff",
+    [
+     "2026-12-05T07:00:00.043551-05:00",
+     "2026-12-05T07:00:00.043551-05:00"
+    ]
+   ],
+   [
+    "4bee116e2f12611f",
+    [
+     "2026-12-05T07:00:00.043551-05:00",
+     "2026-12-05T07:00:00.043551-05:00"
+    ]
+   ],
+   [
+    "9471d120a51e9050",
+    [
+     "2026-12-05T07:00:00.043551-05:00",
+     "2026-12-05T07:00:00.043551-05:00"
+    ]
+   ],
+   [
+    "cd7de3a26a6fe0f7",
+    [
+     "2026-12-05T07:00:00.043551-05:00",
+     "2026-12-05T07:00:00.043551-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "oauth_tokens": {
+   "deleted": [
+    "{\"token\": \"@@u0@@\", \"user_id\": \"@@u3@@\", \"client_id\": null, \"created_at\": \"2026-12-05T07:00:00.056846-05:00\", \"expires_at\": \"2027-12-05T07:00:00.056846-05:00\", \"last_used_at\": null}"
+   ],
+   "inserted": [
+    "{\"token\": \"@@u0@@\", \"user_id\": \"@@u3@@\", \"client_id\": null, \"created_at\": \"2026-12-05T07:00:00.056846-05:00\", \"expires_at\": \"2027-12-05T07:00:00.056846-05:00\", \"last_used_at\": \"2026-12-05T07:00:00.35-05:00\"}"
+   ]
+  }
+ }
+}

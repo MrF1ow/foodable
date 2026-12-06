@@ -20,10 +20,12 @@ from collections.abc import (
     Callable,
     Generator,
     Iterable,
+    Iterator,
     Mapping,
     Sequence,
 )
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import cmp_to_key, lru_cache
@@ -222,7 +224,17 @@ OFF_FILL_KEYS = (
 
 
 def copy_food(row: Food) -> Food:
-    return copy.deepcopy(row)
+    """A deep copy, field by field: ``copy.deepcopy`` costs three times as much, and
+    a catalog read copies every food (the serving line is frozen, so it is shared)."""
+    out = copy.copy(row)
+    out.allergens = list(row.allergens)
+    if row.off_nutrient_levels is not None:
+        out.off_nutrient_levels = dict(row.off_nutrient_levels)
+    if row.usual_amount is not None:
+        out.usual_amount = UsualAmount(row.usual_amount.amount, row.usual_amount.unit)
+    if row.off_quality is not None:
+        out.off_quality = copy.deepcopy(row.off_quality)
+    return out
 
 
 def same_food(a: Food | str, b: Food | str) -> bool:
@@ -1065,9 +1077,75 @@ def is_usual_in(food: Food, listed: Sequence[Food]) -> bool:
     return any(row.generic_food_id == food.id and not row.archived_at for row in listed)
 
 
-def effective_foods_from_listed(listed: Sequence[Food]) -> dict[str, EffectiveFood]:
-    catalog = {food.id: food for food in listed}
-    return {food.id: effective_food(food, catalog) for food in listed}
+def effective_foods_from_listed(
+    listed: Sequence[Food],
+) -> Mapping[str, EffectiveFood]:
+    """Each listed food's effective food, by id, in the listing's order. Each is
+    resolved when first read, so a caller that looks a few up (the running-low
+    usuals, a plan's ingredients) does not pay for the whole catalog."""
+    memo = _listing.get()
+    if memo is not None:
+        for household_id, (foods, resolved) in memo.items():
+            if len(listed) == len(foods) and all(
+                a is b for a, b in zip(listed, foods, strict=True)
+            ):
+                if resolved is None:
+                    resolved = EffectiveCatalog(listed)
+                    memo[household_id] = (foods, resolved)
+                return resolved
+    return EffectiveCatalog(listed)
+
+
+class EffectiveCatalog(Mapping[str, EffectiveFood]):
+    """``{food.id: effective_food(food, catalog)}`` for a listing, read-only, each
+    value resolved on first read and kept."""
+
+    def __init__(self, listed: Sequence[Food]) -> None:
+        self._catalog = {food.id: food for food in listed}
+        self._resolved: dict[str, EffectiveFood] = {}
+
+    def __getitem__(self, food_id: str) -> EffectiveFood:
+        found = self._resolved.get(food_id)
+        if found is None:
+            found = effective_food(self._catalog[food_id], self._catalog)
+            self._resolved[food_id] = found
+        return found
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._catalog)
+
+    def __len__(self) -> int:
+        return len(self._catalog)
+
+    def __contains__(self, food_id: object) -> bool:
+        return food_id in self._catalog
+
+
+# A household's catalog, read and resolved once per read-only scope:
+# household id -> (its foods, their effective foods once asked for).
+type _Listing = dict[str, tuple[list[Food], EffectiveCatalog | None]]
+_listing: ContextVar[_Listing | None] = ContextVar("foods_listing", default=None)
+# household id -> its possible-duplicate pairs, dismissed ones included, once asked.
+_duplicates: ContextVar[dict[str, list[PossibleDuplicate]] | None] = ContextVar(
+    "foods_duplicates", default=None
+)
+
+
+@contextmanager
+def read_only_listing() -> Generator[None]:
+    """Inside, ``list_foods`` reads each household's catalog once and
+    ``effective_foods_from_listed`` resolves it once: for a request that only
+    reads the catalog, such as the shell view's notices. So are the catalog's
+    possible duplicates (``open_possible_duplicates``). Each caller still gets
+    its own list and dict; the foods in them are shared, so nothing inside may
+    change one."""
+    token = _listing.set({})
+    pairs = _duplicates.set({})
+    try:
+        yield
+    finally:
+        _duplicates.reset(pairs)
+        _listing.reset(token)
 
 
 # ---------------------------------------------------------------------------
@@ -1080,7 +1158,14 @@ async def get_food(store: FoodsStore, household_id: str, food_id: str) -> Food |
 
 
 async def list_foods(store: FoodsStore, household_id: str) -> list[Food]:
-    return [food_from_row(row) for row in await store.list_foods(household_id)]
+    memo = _listing.get()
+    if memo is not None and household_id in memo:
+        return list(memo[household_id][0])
+    listed = [food_from_row(row) for row in await store.list_foods(household_id)]
+    if memo is not None:
+        memo[household_id] = (listed, None)
+        return list(listed)
+    return listed
 
 
 async def find_food_by_id(store: FoodsStore, household_id: str, food_id: str) -> Food:
@@ -3036,7 +3121,7 @@ async def mark_usual_restocked(
 # Possible duplicates (``duplicatePairs``, ``possibleDuplicates``)
 
 
-def _duplicate_brand_key(brand: str | None) -> str | None:
+def duplicate_brand_key(brand: str | None) -> str | None:
     return js_trim(brand) if brand and js_trim(brand) else None
 
 
@@ -3064,7 +3149,7 @@ def _basis_words(food: Food) -> str:
     return "100 ml" if basis_of(food) == "100ml" else "100 g"
 
 
-def _nutrition_block_conflict(keep: Food, drop: Food) -> str | None:
+def nutrition_block_conflict(keep: Food, drop: Food) -> str | None:
     if not has_any_nutrient(keep) or not has_any_nutrient(drop):
         return None
     if basis_of(keep) != basis_of(drop):
@@ -3086,7 +3171,7 @@ class DuplicateMerge:
     drop_id: str
 
 
-def _group_sort_key(group: tuple[str, str, str, str | None]) -> Any:
+def duplicate_group_sort_key(group: tuple[str, str, str, str | None]) -> Any:
     household, kind, loose, brand = group
     return (
         sort_key(household),
@@ -3124,11 +3209,11 @@ def duplicate_merges(
         loose = group_key(row.name)
         if not loose:
             continue
-        key = (row.household_id, row.kind, loose, _duplicate_brand_key(row.brand))
+        key = (row.household_id, row.kind, loose, duplicate_brand_key(row.brand))
         by_key.setdefault(key, []).append(row)
     groups = sorted(
         ((k, rows) for k, rows in by_key.items() if len(rows) >= 2),
-        key=lambda item: _group_sort_key(item[0]),
+        key=lambda item: duplicate_group_sort_key(item[0]),
     )
     merges: list[DuplicateMerge] = []
     for _, rows in groups:
@@ -3178,7 +3263,7 @@ def duplicate_merges(
                 continue
             if ledger_default_unit(state) != ledger_default_unit(drop):
                 continue
-            if _nutrition_block_conflict(state, drop):
+            if nutrition_block_conflict(state, drop):
                 continue
             fields = merged_food_fields(state, drop)
             generic = state.generic_food_id or drop.generic_food_id
@@ -3211,7 +3296,7 @@ def duplicates_need_ref_counts(foods: Sequence[Food]) -> bool:
         loose = loose_food_key(row.name)
         if not loose:
             continue
-        key = (row.household_id, row.kind, loose, _duplicate_brand_key(row.brand))
+        key = (row.household_id, row.kind, loose, duplicate_brand_key(row.brand))
         sizes[key] = sizes.get(key, 0) + 1
         if sizes[key] >= 2:
             return True
@@ -3272,7 +3357,7 @@ def _pair_rule(a: Food, b: Food, set_a: set[str], set_b: set[str]) -> str | None
     small, large = (set_a, set_b) if len(set_a) < len(set_b) else (set_b, set_a)
     if not (len(small) < len(large) and small <= large):
         return None
-    if _duplicate_brand_key(large_food.brand) is not None:
+    if duplicate_brand_key(large_food.brand) is not None:
         return None
     return "contains_words"
 
@@ -3326,7 +3411,7 @@ def possible_duplicates(
             rule = _pair_rule(a, b, a_tokens, b_tokens)
             if rule is None:
                 continue
-            ba, bb = _duplicate_brand_key(a.brand), _duplicate_brand_key(b.brand)
+            ba, bb = duplicate_brand_key(a.brand), duplicate_brand_key(b.brand)
             if ba is not None and bb is not None and ba != bb:
                 continue
             subject, related = (a, b) if a.id < b.id else (b, a)
@@ -3449,7 +3534,10 @@ async def open_possible_duplicates(
     store: FoodsStore, household_id: str
 ) -> list[PossibleDuplicate]:
     """Every possible-duplicate pair of the catalog, dismissed ones included
-    (``noticesFor`` with ``includeDismissed``)."""
+    (``noticesFor`` with ``includeDismissed``); found once per read-only scope."""
+    memo = _duplicates.get()
+    if memo is not None and household_id in memo:
+        return list(memo[household_id])
     listed = await list_foods(store, household_id)
     aliases = await store.list_all_aliases(household_id)
     barcoded = await store.list_barcoded_food_ids(household_id)
@@ -3458,7 +3546,11 @@ async def open_possible_duplicates(
         if duplicates_need_ref_counts(listed)
         else {}
     )
-    return possible_duplicates(listed, aliases, barcoded, set(), refs)
+    found = possible_duplicates(listed, aliases, barcoded, set(), refs)
+    if memo is not None:
+        memo[household_id] = found
+        return list(found)
+    return found
 
 
 # ---------------------------------------------------------------------------
@@ -5355,7 +5447,7 @@ def _duplicate_group_ids(foods: Sequence[Food]) -> list[str]:
             continue
         loose = loose_food_key(row.name)
         if loose:
-            key = (row.household_id, row.kind, loose, _duplicate_brand_key(row.brand))
+            key = (row.household_id, row.kind, loose, duplicate_brand_key(row.brand))
             groups.setdefault(key, []).append(row.id)
     return [i for ids in groups.values() if len(ids) >= 2 for i in ids]
 
@@ -5541,3 +5633,10 @@ __all__ = [
     "resolve_scan",
     "scan_out",
 ]
+
+
+async def barcode_food_ids(
+    tx: Tx, household_id: str, barcodes: Sequence[str]
+) -> dict[str, str]:
+    """Which live food each of these barcodes is filed under."""
+    return await FoodsStore(tx).get_barcode_food_ids(household_id, barcodes)

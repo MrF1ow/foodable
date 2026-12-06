@@ -1,24 +1,23 @@
-"""Run a few lines of the TypeScript server against a test's own database.
+"""What a few lines of the TypeScript server returned on a test's own database.
 
 The cross-server tests prove that a row one server writes reads back the same through
-the other's adapter. ``run_ts`` runs ``body`` (an async function body, given ``src``,
-``input`` and ``actor``) in a ``bun`` child, as ``actor``, in a clean directory (no
-``.env`` to load) with only the throwaway database's URLs, and returns what it
-returns, through JSON.
+the other's adapter. ``run_ts`` is what ``body`` (an async function body, given
+``src``, ``input`` and ``actor``; ``input.api`` is this checkout's ``apps/api``, outside
+the recording's key) returned in a ``bun`` child, as ``actor``, in a clean
+directory (no ``.env`` to load) with only the throwaway database's URLs, through JSON.
+The TS server is gone (P18): the answer is the one recorded at d3bb0311
+(``ts_recorded``), so what the body wrote is not written now.
 """
 
 import json
-import os
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.support import ts_recorded
 from tests.support.pg import running_in_ci
-
-SERVER_SRC = Path(__file__).resolve().parents[3] / "server" / "src"
 
 _WRAPPER = """
 const input = JSON.parse(process.env.FOODABLE_CROSS_INPUT);
@@ -60,25 +59,32 @@ def run_ts(
     actor: dict[str, Any],
     **input_: Any,
 ) -> Any:
-    bun = bun_or_skip()
-    env = {
-        "PATH": os.environ.get("PATH", ""),
-        "HOME": os.environ.get("HOME", str(tmp_path)),
-        "TZ": "UTC",
-        "DATABASE_URL": owner_url,
-        "DATABASE_APP_URL": app_url,
-        "FOODABLE_CROSS_INPUT": json.dumps(
-            {"src": str(SERVER_SRC), "actor": actor, **input_}
-        ),
-    }
-    done = subprocess.run(
-        [bun, "--no-env-file", "-e", _WRAPPER.replace("__BODY__", body)],
-        cwd=tmp_path,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
+    def live(folder: Path) -> str:
+        return ts_recorded.run_bun(
+            _WRAPPER.replace("__BODY__", body),
+            cwd=tmp_path,
+            env={
+                "HOME": str(tmp_path),
+                "TZ": "UTC",
+                "DATABASE_URL": owner_url,
+                "DATABASE_APP_URL": app_url,
+                "FOODABLE_CROSS_INPUT": json.dumps(
+                    {
+                        "src": str(folder / "src"),
+                        "api": str(ts_recorded.API_DIR),
+                        "actor": actor,
+                        **input_,
+                    }
+                ),
+            },
+            timeout=120,
+        )
+
+    stdout = ts_recorded.answered(
+        "run_ts",
+        [body, actor, input_],
+        ts_recorded.label_of(body),
+        live,
+        db_url=owner_url,
     )
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout.strip().splitlines()[-1])
+    return json.loads(stdout.strip().splitlines()[-1])

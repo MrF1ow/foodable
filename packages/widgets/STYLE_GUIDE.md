@@ -29,7 +29,7 @@ Each widget is still a **single self-contained HTML file** — inline `<style>` 
 inline `<script>`, zero network requests — because the iframe CSP is deny-by-default
 (no external CSS/JS, no CDN, no fonts, no `<link>`). But the source is no longer
 duplicated: it is assembled from partials (`packages/widgets/build.ts`): by the TS
-server at startup (warmed in `apps/server/src/index.ts`), and into `dist/` by
+server at startup (warmed in `apps/web/src/index.ts`), and into `dist/` by
 `bun run widgets:build` for the Python api. Nothing generated is committed.
 
 - **Sources** live in `packages/widgets/src/`: the v2 partials in `shared/v2/`
@@ -46,7 +46,7 @@ server at startup (warmed in `apps/server/src/index.ts`), and into `dist/` by
   `{ name, loading, coerce, render, sample }`. Handshake details (the
   `appInfo`/`appCapabilities` gotcha, `data-theme`, `size-changed`) live in
   **`docs/agents/widgets.md`** and the `mcp-apps-widgets` memory.
-- `bun run test apps/server/src/widgets.test.ts` asserts every widget assembles with no unresolved
+- `bun run test apps/web/src/widgets.test.ts` asserts every widget assembles with no unresolved
   markers, valid inline JS, and each partial inlined in full.
 - `bun run test packages/widgets/macros.test.ts` pins the macro strip's behaviour — the
   caption wording, the limit-cell gates, the accessible names, the column counts.

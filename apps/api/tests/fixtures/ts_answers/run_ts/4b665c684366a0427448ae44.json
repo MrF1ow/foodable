@@ -1,0 +1,238 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const R = await import(src + \"/domain/recipes.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:01:53.200093+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:01:53.487557+00:00",
+   "2026-12-06T02:01:53.885020+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.287000+00:00",
+   "2026-12-05T12:00:00.684000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[\"ok\",\"ok\",\"ok\",\"ok\",\"ok\",\"ok\",\"ok\",\"ok\",\"Enter an amount greater than zero.\"]\n",
+ "database": {
+  "foods": "5:0ae8c0bd0cedc50c",
+  "fridge_locations": "3:7eb921321b45d985",
+  "grocery_sections": "5:8820bd4fbb290340",
+  "grocery_stores": "3:3deccb17486cf8eb",
+  "household_members": "4:d39ec9cb5b47bb77",
+  "households": "2:8974774589dc395f",
+  "users": "5:875d5f386c8738db"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.125544-05:00",
+  "2026-12-05T07:00:00.101310-05:00",
+  "2026-12-05T07:00:00.116061-05:00",
+  "2026-12-05T07:00:00.108115-05:00",
+  "2026-12-05T07:00:00.084983-05:00",
+  "2026-12-05T07:00:00.078524-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "15dbce233a2240d5",
+    [
+     "2026-12-05T07:00:00.125544-05:00",
+     "2026-12-05T07:00:00.125544-05:00"
+    ]
+   ],
+   [
+    "285feb536c6b3828",
+    [
+     "2026-12-05T07:00:00.125544-05:00",
+     "2026-12-05T07:00:00.125544-05:00"
+    ]
+   ],
+   [
+    "4c2730e6358fba09",
+    [
+     "2026-12-05T07:00:00.125544-05:00",
+     "2026-12-05T07:00:00.125544-05:00"
+    ]
+   ],
+   [
+    "7a88287bfe34f777",
+    [
+     "2026-12-05T07:00:00.125544-05:00",
+     "2026-12-05T07:00:00.125544-05:00"
+    ]
+   ],
+   [
+    "f69796bdd43c6b54",
+    [
+     "2026-12-05T07:00:00.125544-05:00",
+     "2026-12-05T07:00:00.125544-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "49c549036816fe6b",
+    [
+     "2026-12-05T07:00:00.10131-05:00"
+    ]
+   ],
+   [
+    "653d8d58a0d6e96e",
+    [
+     "2026-12-05T07:00:00.10131-05:00"
+    ]
+   ],
+   [
+    "87275c39e6098447",
+    [
+     "2026-12-05T07:00:00.10131-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "4d10d1e837caaa01",
+    [
+     "2026-12-05T07:00:00.116061-05:00"
+    ]
+   ],
+   [
+    "7138223606cd3315",
+    [
+     "2026-12-05T07:00:00.116061-05:00"
+    ]
+   ],
+   [
+    "8f7d35e7d6347def",
+    [
+     "2026-12-05T07:00:00.116061-05:00"
+    ]
+   ],
+   [
+    "e2f6e76e670ccadd",
+    [
+     "2026-12-05T07:00:00.116061-05:00"
+    ]
+   ],
+   [
+    "f857f3778453e94f",
+    [
+     "2026-12-05T07:00:00.116061-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "9029000b06e046e0",
+    [
+     "2026-12-05T07:00:00.108115-05:00"
+    ]
+   ],
+   [
+    "d6a9a3b301799377",
+    [
+     "2026-12-05T07:00:00.108115-05:00"
+    ]
+   ],
+   [
+    "fa1e2a500d9853d1",
+    [
+     "2026-12-05T07:00:00.108115-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.084983-05:00"
+    ]
+   ],
+   [
+    "f1e818bfe0f0f1af",
+    [
+     "2026-12-05T07:00:00.084983-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "05b788a6e30b3b91",
+    [
+     "2026-12-05T07:00:00.078524-05:00",
+     "2026-12-05T07:00:00.078524-05:00"
+    ]
+   ],
+   [
+    "175c8e937460f175",
+    [
+     "2026-12-05T07:00:00.078524-05:00",
+     "2026-12-05T07:00:00.078524-05:00"
+    ]
+   ],
+   [
+    "67184fcba1b0dfbd",
+    [
+     "2026-12-05T07:00:00.078524-05:00",
+     "2026-12-05T07:00:00.078524-05:00"
+    ]
+   ],
+   [
+    "e3a031df3c2a3554",
+    [
+     "2026-12-05T07:00:00.078524-05:00",
+     "2026-12-05T07:00:00.078524-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.078524-05:00",
+     "2026-12-05T07:00:00.078524-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "recipe_imports": {
+   "deleted": [],
+   "inserted": [
+    "{\"credit\": null, \"problems\": [{\"code\": \"no_instructions\", \"line\": null, \"message\": \"Add the steps.\", \"ingredientId\": null}], \"recipe_id\": \"d18dd23b-519d-4070-89d7-c5c2101ec2e1\", \"source_url\": null, \"transcript\": null, \"imported_at\": \"2026-12-05T07:00:00.576-05:00\", \"source_kind\": \"text\", \"source_text\": \"Pancakes\\n2 eggs\\n250 ml milk\", \"household_id\": \"@@u0@@\", \"unresolved_lines\": [], \"dismissed_mentions\": [], \"source_text_origin\": \"pasted\"}"
+   ]
+  },
+  "recipe_ingredients": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"97e25c47-b156-48b5-be49-87004624d971\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 3, \"food_id\": \"@@u4@@\", \"recipe_id\": \"07be0955-323d-4dcb-b0f1-c3248e40f117\", \"created_at\": \"2026-12-05T07:00:00.532652-05:00\", \"sort_order\": 0, \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"a0e9d9cc-e228-46ba-af43-7a366226d29b\", \"kind\": \"food\", \"note\": null, \"unit\": \"ml\", \"amount\": 250, \"food_id\": \"@@u5@@\", \"recipe_id\": \"d18dd23b-519d-4070-89d7-c5c2101ec2e1\", \"created_at\": \"2026-12-05T07:00:00.6513-05:00\", \"sort_order\": 1, \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"dec01519-6c61-40ad-8112-6d061b0cd7d4\", \"kind\": \"food\", \"note\": null, \"unit\": \"ml\", \"amount\": 100, \"food_id\": \"@@u5@@\", \"recipe_id\": \"07be0955-323d-4dcb-b0f1-c3248e40f117\", \"created_at\": \"2026-12-05T07:00:00.571586-05:00\", \"sort_order\": 1, \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"f086c6c6-c439-4645-ac47-05f240bc4d48\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 2, \"food_id\": \"@@u4@@\", \"recipe_id\": \"d18dd23b-519d-4070-89d7-c5c2101ec2e1\", \"created_at\": \"2026-12-05T07:00:00.646182-05:00\", \"sort_order\": 0, \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipe_plans": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"3e5c676c-8261-498f-9c42-9edba36f273d\", \"date\": \"2026-12-07\", \"slot\": \"breakfast\", \"servings\": 3, \"recipe_id\": \"07be0955-323d-4dcb-b0f1-c3248e40f117\", \"created_at\": \"2026-12-05T07:00:00.623928-05:00\", \"created_by\": \"@@u1@@\", \"member_ids\": [], \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipe_portions": {
+   "deleted": [],
+   "inserted": [
+    "{\"user_id\": \"@@u1@@\", \"recipe_id\": \"07be0955-323d-4dcb-b0f1-c3248e40f117\", \"household_id\": \"@@u0@@\", \"portion_count\": 1.5}"
+   ]
+  },
+  "recipe_variant_overrides": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"8d2e03fd-9e5f-4967-995b-6aa89a5b6b57\", \"unit\": \"each\", \"action\": \"amount\", \"amount\": 4, \"food_id\": null, \"user_id\": \"@@u1@@\", \"recipe_id\": \"07be0955-323d-4dcb-b0f1-c3248e40f117\", \"created_at\": \"2026-12-05T07:00:00.608962-05:00\", \"updated_at\": \"2026-12-05T07:00:00.608962-05:00\", \"display_name\": null, \"household_id\": \"@@u0@@\", \"ingredient_id\": \"97e25c47-b156-48b5-be49-87004624d971\"}"
+   ]
+  },
+  "recipes": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"07be0955-323d-4dcb-b0f1-c3248e40f117\", \"name\": \"Omelette\", \"tags\": [\"breakfast\"], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.503536-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": null, \"updated_at\": \"2026-12-05T07:00:00.571586-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": null, \"prep_minutes\": null, \"verification\": \"verified\", \"yield_portions\": 2, \"draft_expires_at\": null}",
+    "{\"id\": \"d18dd23b-519d-4070-89d7-c5c2101ec2e1\", \"name\": \"Pancakes\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:00.640805-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": null, \"updated_at\": \"2026-12-05T07:00:00.6513-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": null, \"prep_minutes\": null, \"verification\": \"unverified\", \"yield_portions\": 4, \"draft_expires_at\": \"2026-12-12T07:00:00.573-05:00\"}"
+   ]
+  }
+ }
+}

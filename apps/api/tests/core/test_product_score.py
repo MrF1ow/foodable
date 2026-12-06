@@ -2,10 +2,14 @@
 the score, its breakdown as shown and the nutrient info rows. A difference is a port
 bug."""
 
+import json
 import random
+from pathlib import Path
 from typing import Any, cast
 
+from foodable_api.core import food_source
 from foodable_api.core import product_score as ps
+from foodable_api.domains.foods import service
 from tests.support.bun_eval import bun_eval
 
 SEED = 20261204
@@ -141,3 +145,141 @@ def test_float_weights_score_as_typescripts_left_fold() -> None:
         for _ in range(20_000)
     ]  # fmt: skip
     assert _our_scores(cases) == _ts_scores(cases)
+
+
+# ---- a stored score choice and the weights it resolves to (d3bb0311
+#      product-score.test.ts "parseScoreChoice", "resolveWeights" and "every
+#      built-in preset is a valid choice")
+
+_CUSTOM = {"nutrition": 10, "processing": 10, "additives": 10, "environment": 70}
+_PLANET = ps.ScoreChoice("planet", None)
+
+
+def test_a_stored_preset_and_a_custom_choice_read_back_as_stored() -> None:
+    assert ps.parse_score_choice({"preset": "planet", "weights": None}) == _PLANET
+    weights = {"nutrition": 1, "processing": 2, "additives": 3, "environment": 4}
+    custom = ps.parse_score_choice({"preset": "custom", "weights": weights})
+    assert custom is not None
+    assert custom.preset == "custom"
+    assert dict(custom.weights or {}) == weights
+
+
+def test_a_preset_row_with_bad_weights_is_the_preset_and_bad_custom_has_none() -> None:
+    for weights in ({"nutrition": "x"}, 7):
+        assert ps.parse_score_choice({"preset": "planet", "weights": weights}) == (
+            _PLANET
+        )
+    assert ps.parse_score_choice(
+        {"preset": "custom", "weights": {"nutrition": -1}}
+    ) == ps.ScoreChoice("custom", None)
+
+
+def test_an_unknown_preset_or_a_non_object_is_no_choice() -> None:
+    raws: list[object] = [{"preset": "keto", "weights": None}, "planet", None, []]
+    for raw in raws:
+        assert ps.parse_score_choice(raw) is None
+
+
+def test_every_built_in_preset_reads_back_as_itself() -> None:
+    for preset in ps.SCORE_PRESETS:
+        choice = ps.parse_score_choice({"preset": preset, "weights": None})
+        assert choice is not None
+        assert choice.preset == preset
+
+
+def test_the_member_s_choice_wins_then_the_household_s_then_balanced() -> None:
+    health = ps.ScoreChoice("health_first", None)
+    assert ps.resolve_weights(health, _PLANET) == dict(ps.SCORE_PRESETS["health_first"])
+    own = ps.resolve_weights(ps.ScoreChoice("custom", _CUSTOM), _PLANET)
+    assert own == _CUSTOM
+    quality = ps.ScoreQuality(
+        nutriscore_grade="a", nova_group=4, ecoscore_grade="e", additives=[]
+    )
+    theirs = ps.resolve_weights(None, _PLANET)
+    assert (
+        ps.score_product(quality, own).score != ps.score_product(quality, theirs).score
+    )
+    assert theirs == dict(ps.SCORE_PRESETS["planet"])
+    assert ps.resolve_weights(None, ps.ScoreChoice("custom", _CUSTOM)) == _CUSTOM
+    assert ps.resolve_weights(None, None) == dict(ps.SCORE_PRESETS["balanced"])
+
+
+def test_unusable_custom_weights_fall_through_and_a_preset_ignores_weights() -> None:
+    empty = ps.ScoreChoice("custom", None)
+    assert ps.resolve_weights(empty, _PLANET) == dict(ps.SCORE_PRESETS["planet"])
+    assert ps.resolve_weights(empty, None) == dict(ps.SCORE_PRESETS["balanced"])
+    assert ps.resolve_weights(ps.ScoreChoice("planet", _CUSTOM), None) == dict(
+        ps.SCORE_PRESETS["planet"]
+    )
+
+
+# ---- Open Food Facts products scored with the Balanced preset (d3bb0311
+#      product-score.test.ts "OFF fixture scores (balanced preset)"; its fixtures
+#      are copied to tests/fixtures/off/scores, its snapshot written out here)
+
+_SCORE_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "off" / "scores"
+
+
+def _fixture_score(name: str) -> ps.ProductScore:
+    product = json.loads((_SCORE_FIXTURES / f"{name}.json").read_text())["product"]
+    hit = {"quality": food_source.quality_from_off(product, "2026-11-09T12:00:00.000Z")}
+    quality = service.score_quality_of(service.food_quality_from_hit(hit))
+    assert quality is not None
+    return ps.score_product(quality, ps.SCORE_PRESETS["balanced"])
+
+
+def test_each_off_fixture_scores_as_typescript_scored_it() -> None:
+    names = [
+        "cola", "yoghurt", "crisps", "cereal", "bread", "chocolate-spread", "beans",
+        "ready-meal",
+    ]  # fmt: skip
+    rows: list[str] = []
+    for name in names:
+        s = _fixture_score(name)
+        score = "null" if s.score is None else s.score
+        rows.append(
+            f"{name}: score={score} label={s.label} parts={s.parts_used}/{s.parts_total}"
+        )
+    assert rows == [
+        "cola: score=9 label=poor parts=3/4",
+        "yoghurt: score=86 label=good parts=4/4",
+        "crisps: score=34 label=poor parts=3/4",
+        "cereal: score=98 label=good parts=4/4",
+        "bread: score=59 label=middling parts=4/4",
+        "chocolate-spread: score=28 label=poor parts=4/4",
+        "beans: score=72 label=good parts=4/4",
+        "ready-meal: score=79 label=good parts=4/4",
+    ]
+    assert ps.DEFAULT_SCORE_PRESET == "balanced"
+
+
+def test_a_settings_row_reads_back_and_a_bad_one_falls_back_to_its_preset() -> None:
+    """d3bb0311 score-settings.test.ts: the row mapper."""
+    weights = {"nutrition": 1, "processing": 2, "additives": 3, "environment": 4}
+    row = {
+        "preset": "custom",
+        "weights": weights,
+        "warn_traces": False,
+        "compare_goals": True,
+    }
+    read = ps.member_score_settings_from_row(row)
+    assert (
+        read.preset,
+        dict(read.weights or {}),
+        read.warn_traces,
+        read.compare_goals,
+    ) == (
+        "custom",
+        weights,
+        False,
+        True,
+    )
+    broken = ps.member_score_settings_from_row(
+        {**row, "preset": "planet", "weights": {"nutrition": "lots"}}
+    )
+    assert (broken.preset, broken.weights) == ("planet", None)
+    # An unknown preset is no own choice: the household default applies.
+    unknown = ps.member_score_settings_from_row(
+        {**row, "preset": "keto", "weights": None}
+    )
+    assert (unknown.preset, unknown.weights) == ("household", None)

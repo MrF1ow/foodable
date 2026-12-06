@@ -1709,3 +1709,20 @@ async def test_every_answer_of_the_four_sign_in_paths_carries_the_limit_headers(
     # one header each, never the refusal's copy twice
     for name, res in answers:
         assert len(res.headers.get_list("x-ratelimit-limit")) == 1, name
+
+
+@pytest.mark.parametrize(
+    ("grant_type", "name"),
+    [("refresh_token", "refresh_token"), ("authorization_code", "code")],
+)
+async def test_a_grant_sent_as_a_file_part_is_a_bad_grant_as_ts_answered(
+    real_db: RealDb, app: Any, grant_type: str, name: str
+) -> None:
+    # Hono's parseBody hands TS a File for the part: present, never a grant value.
+    async with served(app, real_db) as client:
+        res = await client.post(
+            "/token",
+            data={"grant_type": grant_type},
+            files={name: ("token.txt", b"x")},
+        )
+    assert (res.status_code, res.json()) == (400, {"error": "invalid_grant"})

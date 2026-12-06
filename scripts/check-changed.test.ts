@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-    API_TS_ENTRIES,
     buildImportGraph,
     changedChecks,
     parseArgs,
@@ -14,53 +13,57 @@ import { INLINE_TS_RE } from "../packages/widgets/build.ts";
 // A small stand-in for the working tree: what exists on disk. The pure seam
 // never reads it, so these tests need no git and no disk.
 const FILES = [
-    "apps/server/src/domain/fridge.ts",
-    "apps/server/src/domain/fridge.test.ts",
-    "apps/server/src/domain/units.ts", // no sibling test
-    "apps/server/src/widgets.ts",
-    "apps/server/src/widgets.test.ts",
-    "apps/server/src/widget-frames.test.ts",
+    "apps/web/src/domain/fridge.ts",
+    "apps/web/src/domain/fridge.test.ts",
+    "apps/web/src/domain/units.ts", // no sibling test
+    "apps/web/src/widgets.ts",
+    "apps/web/src/widgets.test.ts",
+    "apps/web/src/widget-frames.test.ts",
     "packages/tokens/src/brand.ts",
     "packages/tokens/src/brand.test.ts",
-    "apps/server/src/app-assets.test.ts",
-    "apps/server/src/web/assets.ts",
-    "apps/server/src/web/assets.test.ts",
-    "apps/server/src/web/client/shell.js",
-    "apps/server/src/web/client/v2/kitchen.js",
-    "apps/server/public/app/app.css",
-    "apps/server/public/app/v2/kitchen.css",
+    "apps/web/src/app-assets.test.ts",
+    "apps/web/src/web/assets.ts",
+    "apps/web/src/web/assets.test.ts",
+    "apps/web/src/web/client/shell.js",
+    "apps/web/src/web/client/v2/kitchen.js",
+    "apps/web/public/app/app.css",
+    "apps/web/public/app/v2/kitchen.css",
     "packages/tokens/src/tokens.ts",
     "packages/tokens/src/tokens.test.ts",
     "packages/tokens/src/tokens-v2.test.ts",
-    "apps/server/src/mcp.test.ts",
-    "apps/server/src/mcp.format.test.ts",
-    "apps/server/src/mcp/tools/fridge.ts",
-    "apps/server/src/mcp/notices-wire.test.ts",
-    "apps/server/src/copy/tools.ts",
-    "apps/server/src/copy/notices.test.ts",
-    "apps/server/src/db/fridge.ts",
+    "apps/web/src/mcp.test.ts",
+    "apps/web/src/mcp.format.test.ts",
+    "apps/web/src/mcp/tools/fridge.ts",
+    "apps/web/src/mcp/notices-wire.test.ts",
+    "apps/web/src/copy/tools.ts",
+    "apps/web/src/copy/notices.test.ts",
+    "apps/web/src/db/fridge.ts",
     "packages/widgets/src/templates/fridge.html",
     "packages/widgets/macros.test.ts",
     "packages/widgets/import-run.test.ts",
     "packages/widgets/harness.test.ts",
-    "apps/server/scripts/widget-harness.ts",
+    "apps/web/scripts/widget-harness.ts",
+    "apps/web/tests/db/widget-harness.db.test.ts",
     "scripts/check-changed.ts",
     "scripts/check-changed.test.ts",
-    "apps/server/scripts/nav-check.ts",
+    "apps/web/scripts/nav-check.ts",
     "scripts/conventions/conventions.test.ts",
     "scripts/conventions/skills.test.ts",
-    "apps/server/src/fetch-safe.test.ts",
-    "apps/server/tests/parity/goldens.test.ts",
-    "apps/server/tests/parity/pages.test.ts",
-    "apps/server/src/flags.test.ts",
-    "apps/server/src/web/routes/fridge.test.ts",
-    "apps/server/src/web/routes/fridge.ts",
-    "apps/server/src/db/household-stores.contract.test.ts",
-    "apps/server/src/domain/recipe-text.test.ts",
-    "apps/server/src/domain/recipe-import.test.ts",
-    "apps/server/src/domain/fixtures/captions/prose.txt",
-    "apps/server/src/domain/fixtures/social/tiktok.vtt",
-    "apps/server/src/misc/data.txt", // an asset nothing maps
+    "apps/web/tests/parity/goldens.test.ts",
+    "apps/web/tests/parity/pages.test.ts",
+    "apps/web/tests/parity/goldens-fresh.test.ts",
+    "apps/web/tests/db/today-view.db.test.ts",
+    "apps/web/tests/db/recipes-plan.db.test.ts",
+    "apps/web/tests/support/db.db.test.ts",
+    "apps/web/src/flags.test.ts",
+    "apps/web/src/web/routes/fridge.test.ts",
+    "apps/web/src/web/routes/fridge.ts",
+    "apps/web/src/db/household-stores.contract.test.ts",
+    "apps/web/src/view/lib/recipe-text.test.ts",
+    "apps/web/src/view/lib/recipe-import.test.ts",
+    "apps/web/src/view/lib/fixtures/captions/prose.txt",
+    "apps/web/src/view/lib/fixtures/social/tiktok.vtt",
+    "apps/web/src/misc/data.txt", // an asset nothing maps
     "docs/self-hosting.md",
     "docs/fetcher.md",
     "README.md",
@@ -76,7 +79,6 @@ const FILES = [
     "apps/api/uv.lock",
     "apps/api/foodable_api/core/errors.py",
     "apps/api/foodable_api/migrate/runner.py",
-    "apps/server/src/db/migrate-python.test.ts",
     "apps/api/tests/core/test_errors.py",
     "apps/api/tests/parity/goldens/get_water.json",
     "apps/api/README.md",
@@ -93,24 +95,20 @@ const FILES = [
 // by its own test, by the MCP tool module (which src/mcp.test.ts imports), and
 // by a route module with its own test; the db contract test imports it too.
 const IMPORTS: Record<string, string[]> = {
-    "apps/server/src/domain/fridge.test.ts": [
-        "apps/server/src/domain/fridge.ts",
+    "apps/web/src/domain/fridge.test.ts": ["apps/web/src/domain/fridge.ts"],
+    "apps/web/src/mcp/tools/fridge.ts": ["apps/web/src/domain/fridge.ts"],
+    "apps/web/src/mcp.test.ts": [
+        "apps/web/src/mcp/tools/fridge.ts",
+        "apps/web/src/widgets.ts",
     ],
-    "apps/server/src/mcp/tools/fridge.ts": ["apps/server/src/domain/fridge.ts"],
-    "apps/server/src/mcp.test.ts": [
-        "apps/server/src/mcp/tools/fridge.ts",
-        "apps/server/src/widgets.ts",
+    "apps/web/src/web/routes/fridge.ts": ["apps/web/src/domain/fridge.ts"],
+    "apps/web/src/web/routes/fridge.test.ts": [
+        "apps/web/src/web/routes/fridge.ts",
     ],
-    "apps/server/src/web/routes/fridge.ts": [
-        "apps/server/src/domain/fridge.ts",
+    "apps/web/src/db/household-stores.contract.test.ts": [
+        "apps/web/src/domain/fridge.ts",
     ],
-    "apps/server/src/web/routes/fridge.test.ts": [
-        "apps/server/src/web/routes/fridge.ts",
-    ],
-    "apps/server/src/db/household-stores.contract.test.ts": [
-        "apps/server/src/domain/fridge.ts",
-    ],
-    "apps/server/src/widgets.test.ts": ["apps/server/src/widgets.ts"],
+    "apps/web/src/widgets.test.ts": ["apps/web/src/widgets.ts"],
     "packages/tokens/src/brand.test.ts": ["packages/tokens/src/brand.ts"],
     "packages/contract/src/client.test.ts": ["packages/contract/src/client.ts"],
 };
@@ -136,14 +134,14 @@ describe("changedChecks", () => {
     });
 
     test("one domain source file: format it, typecheck, run its sibling test", () => {
-        const checks = run(["apps/server/src/domain/fridge.ts"]);
+        const checks = run(["apps/web/src/domain/fridge.ts"]);
         expect(ids(checks)).toEqual(["format", "lint", "typecheck", "test"]);
         expect(byId(checks, "format").cmd).toEqual([
             "bun",
             "fmt",
             "--check",
             "--ignore-unknown",
-            "apps/server/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.ts",
         ]);
         expect(byId(checks, "typecheck").cmd).toEqual([
             "bun",
@@ -154,11 +152,11 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/server/src/db/household-stores.contract.test.ts",
-            "apps/server/src/domain/fridge.test.ts",
-            "apps/server/src/flags.test.ts",
-            "apps/server/src/mcp.test.ts",
-            "apps/server/src/web/routes/fridge.test.ts",
+            "apps/web/src/db/household-stores.contract.test.ts",
+            "apps/web/src/domain/fridge.test.ts",
+            "apps/web/src/flags.test.ts",
+            "apps/web/src/mcp.test.ts",
+            "apps/web/src/web/routes/fridge.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -166,12 +164,12 @@ describe("changedChecks", () => {
 
     test("a changed test file runs itself, once, even with its source", () => {
         const checks = run([
-            "apps/server/src/domain/fridge.ts",
-            "apps/server/src/domain/fridge.test.ts",
+            "apps/web/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.test.ts",
         ]);
         const cmd = byId(checks, "test").cmd;
         expect(
-            cmd.filter((a) => a === "apps/server/src/domain/fridge.test.ts"),
+            cmd.filter((a) => a === "apps/web/src/domain/fridge.test.ts"),
         ).toHaveLength(1);
     });
 
@@ -223,7 +221,7 @@ describe("changedChecks", () => {
         for (const path of [
             "apps/api/foodable_api/migrate/runner.py",
             "apps/api/foodable_api/migrate/ledger.py",
-            "apps/server/src/db/testing/python-migrate.ts",
+            "scripts/lib/pg/python-migrate.ts",
             "scripts/migration-dryrun.ts",
         ]) {
             expect(ids(run([path])), path).toContain("db-dryrun");
@@ -234,24 +232,13 @@ describe("changedChecks", () => {
         ).not.toContain("db-dryrun");
     });
 
-    test("the migration runner's code also runs the test that keeps it in step with the Bun runner", () => {
+    test("the migration runner's code runs the api tests", () => {
         for (const path of [
             "apps/api/foodable_api/migrate/runner.py",
             "apps/api/foodable_api/migrate/files.py",
         ]) {
-            const checks = run([path]);
-            // Not the full suite: only the files that cover this code.
-            const cmd = byId(checks, "test").cmd;
-            expect(cmd.slice(0, 3), path).toEqual(["bun", "run", "test"]);
-            expect(cmd, path).toContain(
-                "apps/server/src/db/migrate-python.test.ts",
-            );
-            expect(ids(checks), path).toContain("api-test");
+            expect(ids(run([path])), path).toContain("api-test");
         }
-        // Other api code does not need it.
-        expect(
-            byId(run(["apps/api/foodable_api/core/errors.py"]), "test").cmd,
-        ).not.toContain("apps/server/src/db/migrate-python.test.ts");
     });
 
     test("docs-only changes are format only", () => {
@@ -264,7 +251,7 @@ describe("changedChecks", () => {
     });
 
     test("src/db changes run the full suite", () => {
-        const checks = run(["apps/server/src/db/fridge.ts"]);
+        const checks = run(["apps/web/src/db/fridge.ts"]);
         expect(byId(checks, "test").cmd).toEqual(["bun", "run", "test"]);
     });
 
@@ -275,26 +262,25 @@ describe("changedChecks", () => {
         "tsconfig.json",
         "bunfig.toml",
         "packages/widgets/src/shared/v2/base.css",
-        "apps/server/src/mcp/tools-list.snapshot.json",
     ])("%s runs the full suite", (path) => {
         expect(byId(run([path]), "test").cmd).toEqual(["bun", "run", "test"]);
     });
 
     test("a source file with no mapped test falls back to the full suite", () => {
         // src/flags.test.ts scans every source file, but does not cover it
-        expect(
-            byId(run(["apps/server/src/domain/units.ts"]), "test").cmd,
-        ).toEqual(["bun", "run", "test"]);
+        expect(byId(run(["apps/web/src/domain/units.ts"]), "test").cmd).toEqual(
+            ["bun", "run", "test"],
+        );
     });
 
     test("scripts with no test do not trigger the full suite", () => {
-        const checks = run(["apps/server/scripts/nav-check.ts"]);
+        const checks = run(["apps/web/scripts/nav-check.ts"]);
         expect(ids(checks)).toEqual(["format", "lint", "typecheck", "test"]);
         expect(byId(checks, "test").cmd).toEqual([
             "bun",
             "run",
             "test",
-            "apps/server/src/flags.test.ts",
+            "apps/web/src/flags.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -309,8 +295,8 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/server/src/widget-frames.test.ts",
-            "apps/server/src/widgets.test.ts",
+            "apps/web/src/widget-frames.test.ts",
+            "apps/web/src/widgets.test.ts",
             "packages/widgets/harness.test.ts",
             "packages/widgets/import-run.test.ts",
             "packages/widgets/macros.test.ts",
@@ -329,12 +315,12 @@ describe("changedChecks", () => {
             "scripts/parity/calls.ts",
             "apps/api/tests/parity/goldens/get_meals.json",
             "apps/api/tests/fixtures/passwords.json",
-            "apps/server/tests/parity/pages/index.owner.html",
-            "apps/server/tests/parity/assets.json",
+            "apps/web/tests/parity/pages/index.owner.html",
+            "apps/web/tests/parity/assets.json",
         ]) {
             const cmd = byId(run([path]), "test").cmd;
-            expect(cmd).toContain("apps/server/tests/parity/goldens.test.ts");
-            expect(cmd).toContain("apps/server/tests/parity/pages.test.ts");
+            expect(cmd).toContain("apps/web/tests/parity/goldens.test.ts");
+            expect(cmd).toContain("apps/web/tests/parity/pages.test.ts");
         }
     });
 
@@ -350,53 +336,50 @@ describe("changedChecks", () => {
         expect(byId(run(["packages/tokens/src/brand.ts"]), "test").cmd).toEqual(
             expect.arrayContaining([
                 "packages/tokens/src/brand.test.ts",
-                "apps/server/src/app-assets.test.ts",
+                "apps/web/src/app-assets.test.ts",
             ]),
         );
     });
 
     test("the app's stylesheet, client and token sources run the asset assembly test, which reads them from disk", () => {
         for (const path of [
-            "apps/server/public/app/app.css",
-            "apps/server/public/app/v2/kitchen.css",
-            "apps/server/src/web/client/shell.js",
-            "apps/server/src/web/client/v2/kitchen.js",
+            "apps/web/public/app/app.css",
+            "apps/web/public/app/v2/kitchen.css",
+            "apps/web/src/web/client/shell.js",
+            "apps/web/src/web/client/v2/kitchen.js",
             "packages/tokens/src/tokens.ts",
             "packages/tokens/src/brand.ts",
         ]) {
             expect(byId(run([path]), "test").cmd, path).toContain(
-                "apps/server/src/web/assets.test.ts",
+                "apps/web/src/web/assets.test.ts",
             );
         }
     });
 
     test("the widget harness runs the tests that start it", () => {
         expect(
-            byId(run(["apps/server/scripts/widget-harness.ts"]), "test").cmd,
+            byId(run(["apps/web/scripts/widget-harness.ts"]), "test").cmd,
         ).toEqual(
             expect.arrayContaining([
-                "apps/server/src/widgets.test.ts",
+                "apps/web/src/widgets.test.ts",
                 "packages/widgets/harness.test.ts",
+                "apps/web/tests/db/widget-harness.db.test.ts",
             ]),
         );
     });
 
-    test("src/copy and src/mcp map to the MCP tests", () => {
-        for (const path of [
-            "apps/server/src/copy/tools.ts",
-            "apps/server/src/mcp/tools/fridge.ts",
-        ]) {
-            expect(byId(run([path]), "test").cmd).toEqual(
-                expect.arrayContaining([
-                    "apps/server/src/mcp.test.ts",
-                    "apps/server/src/mcp.format.test.ts",
-                ]),
-            );
-        }
+    test("src/copy maps to its own tests", () => {
+        const checks = changedChecks(["apps/web/src/copy/tools.ts"], {
+            files: [...FILES, "apps/web/src/copy/tools.test.ts"],
+            imports: IMPORTS,
+        });
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/src/copy/tools.test.ts",
+        );
     });
 
     test("a deleted file is not formatted and its missing sibling is not run", () => {
-        const checks = changedChecks(["apps/server/src/domain/gone.ts"], {
+        const checks = changedChecks(["apps/web/src/domain/gone.ts"], {
             files: FILES,
         });
         expect(ids(checks)).toEqual(["typecheck", "test"]);
@@ -404,14 +387,14 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/server/src/flags.test.ts",
+            "apps/web/src/flags.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
     });
 
     test("a deleted test file is not run", () => {
-        const checks = changedChecks(["apps/server/src/domain/gone.test.ts"], {
+        const checks = changedChecks(["apps/web/src/domain/gone.test.ts"], {
             files: FILES,
         });
         expect(ids(checks)).toEqual(["typecheck", "test"]);
@@ -419,7 +402,7 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/server/src/flags.test.ts",
+            "apps/web/src/flags.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -427,11 +410,11 @@ describe("changedChecks", () => {
 
     test("duplicate paths are collapsed", () => {
         const checks = run([
-            "apps/server/src/domain/fridge.ts",
-            "apps/server/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.ts",
         ]);
         expect(byId(checks, "format").cmd.slice(4)).toEqual([
-            "apps/server/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.ts",
         ]);
     });
 
@@ -451,7 +434,7 @@ describe("changedChecks", () => {
     });
 
     test("without a file list the changed files are taken to exist", () => {
-        const checks = changedChecks(["apps/server/src/foo.ts"]);
+        const checks = changedChecks(["apps/web/src/foo.ts"]);
         expect(ids(checks)).toEqual(["format", "lint", "typecheck", "test"]);
         // nothing maps src/foo.ts to a test, so everything runs
         expect(byId(checks, "test").cmd).toEqual(["bun", "run", "test"]);
@@ -461,7 +444,7 @@ describe("changedChecks", () => {
 describe("changedChecks: lint", () => {
     test("lints the changed code files, one by one", () => {
         const checks = run([
-            "apps/server/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.ts",
             "docs/self-hosting.md",
         ]);
         expect(byId(checks, "lint").cmd).toEqual([
@@ -469,7 +452,7 @@ describe("changedChecks: lint", () => {
             "run",
             "lint",
             "--no-error-on-unmatched-pattern",
-            "apps/server/src/domain/fridge.ts",
+            "apps/web/src/domain/fridge.ts",
         ]);
     });
 
@@ -481,7 +464,7 @@ describe("changedChecks: lint", () => {
     });
 
     test("a deleted file is not linted", () => {
-        expect(ids(run(["apps/server/src/gone.ts"]))).not.toContain("lint");
+        expect(ids(run(["apps/web/src/gone.ts"]))).not.toContain("lint");
     });
 
     test.each([
@@ -507,45 +490,45 @@ describe("changedChecks: lint", () => {
 describe("changedChecks: import graph", () => {
     test("a source file selects its sibling and every transitive importer", () => {
         const cmd = byId(
-            run(["apps/server/src/domain/fridge.ts"]),
+            run(["apps/web/src/domain/fridge.ts"]),
             "test",
         ).cmd.slice(2);
         // direct importers
-        expect(cmd).toContain("apps/server/src/domain/fridge.test.ts");
+        expect(cmd).toContain("apps/web/src/domain/fridge.test.ts");
         expect(cmd).toContain(
-            "apps/server/src/db/household-stores.contract.test.ts",
+            "apps/web/src/db/household-stores.contract.test.ts",
         );
         // through src/web/routes/fridge.ts
-        expect(cmd).toContain("apps/server/src/web/routes/fridge.test.ts");
+        expect(cmd).toContain("apps/web/src/web/routes/fridge.test.ts");
         // through src/mcp/tools/fridge.ts, two hops
-        expect(cmd).toContain("apps/server/src/mcp.test.ts");
+        expect(cmd).toContain("apps/web/src/mcp.test.ts");
         // unrelated tests stay out
         expect(cmd).not.toContain("packages/tokens/src/brand.test.ts");
-        expect(cmd).not.toContain("apps/server/src/widgets.test.ts");
+        expect(cmd).not.toContain("apps/web/src/widgets.test.ts");
     });
 
     test("a mid-chain module selects the tests above it only", () => {
         const cmd = byId(
-            run(["apps/server/src/web/routes/fridge.ts"]),
+            run(["apps/web/src/web/routes/fridge.ts"]),
             "test",
         ).cmd.slice(2);
-        expect(cmd).toContain("apps/server/src/web/routes/fridge.test.ts");
-        expect(cmd).not.toContain("apps/server/src/domain/fridge.test.ts");
-        expect(cmd).not.toContain("apps/server/src/mcp.test.ts");
+        expect(cmd).toContain("apps/web/src/web/routes/fridge.test.ts");
+        expect(cmd).not.toContain("apps/web/src/domain/fridge.test.ts");
+        expect(cmd).not.toContain("apps/web/src/mcp.test.ts");
     });
 
     test("a source with no importing test and no rule still runs everything", () => {
         // src/domain/units.ts is imported by no test in the graph
-        expect(
-            byId(run(["apps/server/src/domain/units.ts"]), "test").cmd,
-        ).toEqual(["bun", "run", "test"]);
+        expect(byId(run(["apps/web/src/domain/units.ts"]), "test").cmd).toEqual(
+            ["bun", "run", "test"],
+        );
         // ...but one imported by a test does not
         const cmd = byId(
-            run(["apps/server/src/domain/units.ts"], {
+            run(["apps/web/src/domain/units.ts"], {
                 imports: {
                     ...IMPORTS,
                     "packages/tokens/src/brand.test.ts": [
-                        "apps/server/src/domain/units.ts",
+                        "apps/web/src/domain/units.ts",
                     ],
                 },
             }),
@@ -557,24 +540,24 @@ describe("changedChecks: import graph", () => {
 
     test("without a graph only siblings and rules select tests", () => {
         const cmd = byId(
-            changedChecks(["apps/server/src/domain/fridge.ts"], {
+            changedChecks(["apps/web/src/domain/fridge.ts"], {
                 files: FILES,
             }),
             "test",
         ).cmd;
-        expect(cmd).toContain("apps/server/src/domain/fridge.test.ts");
-        expect(cmd).not.toContain("apps/server/src/mcp.test.ts");
+        expect(cmd).toContain("apps/web/src/domain/fridge.test.ts");
+        expect(cmd).not.toContain("apps/web/src/mcp.test.ts");
     });
 
     test("a deleted file selects no importers (its edges are stale)", () => {
         const imports = {
             ...IMPORTS,
             "packages/tokens/src/brand.test.ts": [
-                "apps/server/src/domain/gone.ts",
+                "apps/web/src/domain/gone.ts",
             ],
         };
         const cmd = byId(
-            changedChecks(["apps/server/src/domain/gone.ts"], {
+            changedChecks(["apps/web/src/domain/gone.ts"], {
                 files: FILES,
                 imports,
             }),
@@ -587,17 +570,17 @@ describe("changedChecks: import graph", () => {
         // 20 tests all importing one helper: that is 100% of the suite
         const tests = Array.from({ length: 20 }, (_, i) => `src/t${i}.test.ts`);
         const files = [
-            "apps/server/src/helper.ts",
+            "apps/web/src/helper.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
             ...tests,
         ];
         const imports = Object.fromEntries(
-            tests.map((t) => [t, ["apps/server/src/helper.ts"]]),
+            tests.map((t) => [t, ["apps/web/src/helper.ts"]]),
         );
         expect(
             byId(
-                changedChecks(["apps/server/src/helper.ts"], {
+                changedChecks(["apps/web/src/helper.ts"], {
                     files,
                     imports,
                 }),
@@ -607,11 +590,11 @@ describe("changedChecks: import graph", () => {
 
         // 5 of 20 is well under the line
         const few = Object.fromEntries(
-            tests.slice(0, 5).map((t) => [t, ["apps/server/src/helper.ts"]]),
+            tests.slice(0, 5).map((t) => [t, ["apps/web/src/helper.ts"]]),
         );
         expect(
             byId(
-                changedChecks(["apps/server/src/helper.ts"], {
+                changedChecks(["apps/web/src/helper.ts"], {
                     files,
                     imports: few,
                 }),
@@ -629,21 +612,21 @@ describe("changedChecks: import graph", () => {
 
     test("import cycles terminate", () => {
         const imports = {
-            "apps/server/src/a.ts": ["apps/server/src/b.ts"],
-            "apps/server/src/b.ts": ["apps/server/src/a.ts"],
-            "apps/server/src/a.test.ts": ["apps/server/src/a.ts"],
+            "apps/web/src/a.ts": ["apps/web/src/b.ts"],
+            "apps/web/src/b.ts": ["apps/web/src/a.ts"],
+            "apps/web/src/a.test.ts": ["apps/web/src/a.ts"],
         };
         const files = [
-            "apps/server/src/a.ts",
-            "apps/server/src/b.ts",
-            "apps/server/src/a.test.ts",
+            "apps/web/src/a.ts",
+            "apps/web/src/b.ts",
+            "apps/web/src/a.test.ts",
         ];
         expect(
             byId(
-                changedChecks(["apps/server/src/b.ts"], { files, imports }),
+                changedChecks(["apps/web/src/b.ts"], { files, imports }),
                 "test",
             ).cmd,
-        ).toEqual(["bun", "run", "test", "apps/server/src/a.test.ts"]);
+        ).toEqual(["bun", "run", "test", "apps/web/src/a.test.ts"]);
     });
 });
 
@@ -676,13 +659,8 @@ describe("changedChecks: docs that tests read", () => {
         }
     });
 
-    test("docs/fetcher.md runs the fetch-safe test; other docs stay format only", () => {
-        expect(byId(run(["docs/fetcher.md"]), "test").cmd).toEqual([
-            "bun",
-            "run",
-            "test",
-            "apps/server/src/fetch-safe.test.ts",
-        ]);
+    test("a doc no test reads stays format only", () => {
+        expect(ids(run(["docs/fetcher.md"]))).toEqual(["format"]);
         expect(ids(run(["docs/self-hosting.md"]))).toEqual(["format"]);
     });
 
@@ -704,16 +682,15 @@ describe("changedChecks: docs that tests read", () => {
 describe("changedChecks: non-code files under src/ and public/", () => {
     test("a caption fixture runs the tests that read the fixtures", () => {
         const cmd = byId(
-            run(["apps/server/src/domain/fixtures/captions/prose.txt"]),
+            run(["apps/web/src/view/lib/fixtures/captions/prose.txt"]),
             "test",
         ).cmd;
         expect(cmd).toEqual([
             "bun",
             "run",
             "test",
-            "apps/server/src/domain/recipe-import.test.ts",
-            "apps/server/src/domain/recipe-text.test.ts",
-            "apps/server/src/mcp.test.ts",
+            "apps/web/src/view/lib/recipe-import.test.ts",
+            "apps/web/src/view/lib/recipe-text.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -728,7 +705,7 @@ describe("changedChecks: non-code files under src/ and public/", () => {
                 ),
         );
         const checks = changedChecks(
-            ["apps/server/src/domain/fixtures/social/tiktok.vtt"],
+            ["apps/web/src/view/lib/fixtures/social/tiktok.vtt"],
             {
                 files,
                 imports: IMPORTS,
@@ -738,7 +715,7 @@ describe("changedChecks: non-code files under src/ and public/", () => {
     });
 
     test("an unmapped .txt asset falls back to the full suite", () => {
-        const checks = run(["apps/server/src/misc/data.txt"]);
+        const checks = run(["apps/web/src/misc/data.txt"]);
         expect(byId(checks, "test").cmd).toEqual(["bun", "run", "test"]);
         expect(ids(checks)).not.toContain("typecheck");
     });
@@ -775,57 +752,49 @@ describe("changedChecks: bun fmt inputs", () => {
 
 describe("resolveImport", () => {
     const set = new Set([
-        "apps/server/src/a.ts",
-        "apps/server/src/b.tsx",
-        "apps/server/src/dir/index.ts",
-        "apps/server/src/x.html",
-        "apps/server/src/util/c.ts",
+        "apps/web/src/a.ts",
+        "apps/web/src/b.tsx",
+        "apps/web/src/dir/index.ts",
+        "apps/web/src/x.html",
+        "apps/web/src/util/c.ts",
         "scripts/s.ts",
     ]);
     const r = (from: string, spec: string) => resolveImport(from, spec, set);
 
     test(".js specifiers resolve to the .ts source", () => {
-        expect(r("apps/server/src/main.ts", "./a.js")).toBe(
-            "apps/server/src/a.ts",
-        );
-        expect(r("apps/server/src/main.ts", "./b.js")).toBe(
-            "apps/server/src/b.tsx",
-        );
+        expect(r("apps/web/src/main.ts", "./a.js")).toBe("apps/web/src/a.ts");
+        expect(r("apps/web/src/main.ts", "./b.js")).toBe("apps/web/src/b.tsx");
     });
 
     test("explicit, extensionless and index specifiers", () => {
-        expect(r("apps/server/src/main.ts", "./a.ts")).toBe(
-            "apps/server/src/a.ts",
+        expect(r("apps/web/src/main.ts", "./a.ts")).toBe("apps/web/src/a.ts");
+        expect(r("apps/web/src/main.ts", "./a")).toBe("apps/web/src/a.ts");
+        expect(r("apps/web/src/main.ts", "./dir")).toBe(
+            "apps/web/src/dir/index.ts",
         );
-        expect(r("apps/server/src/main.ts", "./a")).toBe(
-            "apps/server/src/a.ts",
-        );
-        expect(r("apps/server/src/main.ts", "./dir")).toBe(
-            "apps/server/src/dir/index.ts",
-        );
-        expect(r("apps/server/src/main.ts", "./x.html")).toBe(
-            "apps/server/src/x.html",
+        expect(r("apps/web/src/main.ts", "./x.html")).toBe(
+            "apps/web/src/x.html",
         );
     });
 
     test("parent directories and nested importers", () => {
-        expect(r("apps/server/src/util/c.ts", "../a.js")).toBe(
-            "apps/server/src/a.ts",
+        expect(r("apps/web/src/util/c.ts", "../a.js")).toBe(
+            "apps/web/src/a.ts",
         );
-        expect(r("apps/server/scripts/t.test.ts", "../src/a.ts")).toBe(
-            "apps/server/src/a.ts",
+        expect(r("apps/web/scripts/t.test.ts", "../src/a.ts")).toBe(
+            "apps/web/src/a.ts",
         );
-        expect(r("apps/server/src/main.ts", "./util/../a.js")).toBe(
-            "apps/server/src/a.ts",
+        expect(r("apps/web/src/main.ts", "./util/../a.js")).toBe(
+            "apps/web/src/a.ts",
         );
     });
 
     test("packages, missing files and escapes from the root are null", () => {
-        expect(r("apps/server/src/main.ts", "bun:test")).toBeNull();
+        expect(r("apps/web/src/main.ts", "bun:test")).toBeNull();
         expect(
-            r("apps/server/src/main.ts", "@modelcontextprotocol/server"),
+            r("apps/web/src/main.ts", "@modelcontextprotocol/server"),
         ).toBeNull();
-        expect(r("apps/server/src/main.ts", "./nope.js")).toBeNull();
+        expect(r("apps/web/src/main.ts", "./nope.js")).toBeNull();
         expect(r("a.ts", "../../x.ts")).toBeNull();
     });
 });
@@ -908,68 +877,62 @@ describe("changedChecks: lint rules", () => {
 
 describe("changedChecks: tests that scan or read the web layer", () => {
     const WEB_TESTS = [
-        "apps/server/src/web/components/field.test.ts",
-        "apps/server/src/web/turbo-forms.test.ts",
-        "apps/server/src/web/components/v2/components-css.test.ts",
-        "apps/server/src/web/components/toast.test.ts",
-        "apps/server/src/web/components/ui.test.ts",
-        "apps/server/src/web/components/notices.test.ts",
+        "apps/web/src/web/components/field.test.ts",
+        "apps/web/src/web/turbo-forms.test.ts",
+        "apps/web/src/web/components/v2/components-css.test.ts",
+        "apps/web/src/web/components/toast.test.ts",
+        "apps/web/src/web/components/ui.test.ts",
+        "apps/web/src/web/components/notices.test.ts",
     ];
     const files = [
         ...FILES,
         ...WEB_TESTS,
-        "apps/server/src/web/pages/household.ts",
+        "apps/web/src/web/pages/household.ts",
     ];
     const testCmd = (paths: string[]) =>
         byId(
             changedChecks(paths, {
-                files: [
-                    ...files,
-                    "apps/server/src/web/pages/household.test.ts",
-                ],
+                files: [...files, "apps/web/src/web/pages/household.test.ts"],
                 imports: IMPORTS,
             }),
             "test",
         ).cmd;
 
     test("a web page runs the label scan and the Turbo forms test", () => {
-        const cmd = testCmd(["apps/server/src/web/pages/household.ts"]);
-        expect(cmd).toContain("apps/server/src/web/components/field.test.ts");
-        expect(cmd).toContain("apps/server/src/web/turbo-forms.test.ts");
-        expect(cmd).toContain("apps/server/src/web/components/ui.test.ts");
-        expect(cmd).toContain("apps/server/src/web/components/notices.test.ts");
+        const cmd = testCmd(["apps/web/src/web/pages/household.ts"]);
+        expect(cmd).toContain("apps/web/src/web/components/field.test.ts");
+        expect(cmd).toContain("apps/web/src/web/turbo-forms.test.ts");
+        expect(cmd).toContain("apps/web/src/web/components/ui.test.ts");
+        expect(cmd).toContain("apps/web/src/web/components/notices.test.ts");
     });
 
     test("a route runs the toast scan", () => {
-        expect(testCmd(["apps/server/src/web/routes/fridge.ts"])).toContain(
-            "apps/server/src/web/components/toast.test.ts",
+        expect(testCmd(["apps/web/src/web/routes/fridge.ts"])).toContain(
+            "apps/web/src/web/components/toast.test.ts",
         );
     });
 
     test("an app stylesheet runs the tests that read it", () => {
-        const cmd = testCmd(["apps/server/public/app/v2/components.css"]);
-        expect(cmd).toContain("apps/server/src/web/components/field.test.ts");
+        const cmd = testCmd(["apps/web/public/app/v2/components.css"]);
+        expect(cmd).toContain("apps/web/src/web/components/field.test.ts");
         expect(cmd).toContain(
-            "apps/server/src/web/components/v2/components-css.test.ts",
+            "apps/web/src/web/components/v2/components-css.test.ts",
         );
     });
 
     test("the login page runs the Turbo forms test", () => {
-        expect(testCmd(["apps/server/public/login.html"])).toContain(
-            "apps/server/src/web/turbo-forms.test.ts",
+        expect(testCmd(["apps/web/public/login.html"])).toContain(
+            "apps/web/src/web/turbo-forms.test.ts",
         );
     });
 
     test("a scanner alone does not cover a file nothing else tests", () => {
         // src/web/pages/household.ts has no sibling, importer or covering rule:
         // the incidental scanners ride along but the full suite still runs.
-        const checks = changedChecks(
-            ["apps/server/src/web/pages/household.ts"],
-            {
-                files,
-                imports: {},
-            },
-        );
+        const checks = changedChecks(["apps/web/src/web/pages/household.ts"], {
+            files,
+            imports: {},
+        });
         expect(byId(checks, "test").cmd).toEqual(["bun", "run", "test"]);
     });
 });
@@ -986,14 +949,10 @@ describe("changedChecks: tests that read files are mapped", () => {
     const EXEMPT: Record<string, string> = {
         "scripts/check-changed.test.ts":
             "reads the tracked tree only to build this guard; a change to check-changed.ts selects it as its sibling",
-        "apps/server/src/db/migrate.test.ts":
-            "reads db/migrations/ and db/bootstrap.sql, and src/db/ changes; FULL_SUITE already runs everything for all three",
-        "apps/server/src/mcp/tools/ids-in-text.db.test.ts":
-            "reads only src/mcp/tools-list.snapshot.json, which is in FULL_SUITE",
-        "apps/server/src/db/testing/python-migrate.test.ts":
-            "reads only whether apps/api/pyproject.toml exists, to check the wrapper finds the api; src/db/ changes already run FULL_SUITE",
-        "apps/server/src/db/testing/pg-temp.test.ts":
-            "reads only the postmaster.pid of a temp cluster it starts, never a repo file; src/db/ changes already run FULL_SUITE",
+        "scripts/lib/pg/python-migrate.test.ts":
+            "reads only whether apps/api/pyproject.toml exists, to check the wrapper finds the api; a change to python-migrate.ts selects it as its sibling",
+        "scripts/lib/pg/pg-temp.test.ts":
+            "reads only the files of the temp clusters it makes, never a repo file",
     };
 
     const tracked = (): string[] => {
@@ -1065,6 +1024,44 @@ describe("changedChecks: the api and its contract", () => {
             "--check",
             "--ignore-unknown",
         ]);
+    });
+
+    test("an api source file runs the web's db tests and the page goldens, which render from it (C256)", () => {
+        // The web's Today, Log, Trends, notices and plan pages are the api's
+        // views and services now: a change there must be judged by the tests
+        // that drive the real api and by a fresh recording of every page.
+        for (const path of [
+            "apps/api/foodable_api/domains/views/service.py",
+            "apps/api/foodable_api/domains/nutrition/service.py",
+            "apps/api/foodable_api/domains/recipes/service.py",
+            "apps/api/foodable_api/core/errors.py",
+            "apps/api/pyproject.toml",
+            "apps/api/uv.lock",
+        ]) {
+            const tests = byId(run([path]), "test").cmd;
+            expect(tests, path).toContain(
+                "apps/web/tests/db/today-view.db.test.ts",
+            );
+            expect(tests, path).toContain(
+                "apps/web/tests/db/recipes-plan.db.test.ts",
+            );
+            expect(tests, path).toContain(
+                "apps/web/tests/parity/goldens-fresh.test.ts",
+            );
+            expect(tests, path).not.toContain(
+                "apps/web/tests/support/db.db.test.ts",
+            );
+        }
+        // The api's own tests and docs reach no page.
+        for (const path of [
+            "apps/api/tests/core/test_errors.py",
+            "apps/api/README.md",
+        ]) {
+            const test = run([path]).find((c) => c.id === "test");
+            expect(test?.cmd ?? [], path).not.toContain(
+                "apps/web/tests/parity/goldens-fresh.test.ts",
+            );
+        }
     });
 
     test("a Python test lints and tests the api; it does not change the contract", () => {
@@ -1164,45 +1161,35 @@ describe("changedChecks: the api and its contract", () => {
         }
     });
 
-    test("the TS guard the cross-server tests run, and what it imports, run the api tests", () => {
-        // On a PR only check-changed runs; a change to the TS guard alone must still
-        // run the pytest tests that undo its actions from the api and back.
-        for (const path of API_TS_ENTRIES) {
-            expect(ids(run([path])), path).toContain("api-test");
-        }
-        const imports = {
-            ...IMPORTS,
-            "apps/server/src/db/agent-actions.ts": [
-                "apps/server/src/db/stock.ts",
-            ],
-            "apps/server/src/db/stock.ts": ["apps/server/src/domain/units.ts"],
-        };
+    test("a web source file does not run the api tests: they load no TypeScript (P18)", () => {
+        // The cross-server tests replay the answers recorded at d3bb0311
+        // (apps/api/tests/support/ts_recorded.py), which are api files.
         for (const path of [
-            "apps/server/src/db/stock.ts",
-            "apps/server/src/domain/units.ts",
+            "apps/web/src/web/routes/fridge.ts",
+            "apps/web/src/view/lib/recipes.ts",
+            "apps/web/package.json",
         ]) {
-            expect(ids(run([path], { imports })), path).toContain("api-test");
+            expect(ids(run([path])), path).not.toContain("api-test");
         }
-        // Their npm packages.
-        for (const path of ["apps/server/package.json", "bun.lock"]) {
-            expect(ids(run([path])), path).toContain("api-test");
-        }
-        // A TS file the harness never loads does not.
         expect(
-            ids(run(["apps/server/src/web/routes/fridge.ts"], { imports })),
-        ).not.toContain("api-test");
+            ids(run(["apps/api/tests/fixtures/ts_answers/run_ts/0.json"])),
+        ).toContain("api-test");
     });
 
-    test("the widget build's inputs and the TS snapshot run the api tests: they read the built widgets and compare the snapshot copy", () => {
-        // Parity's ui:// hashes and test_resources read packages/widgets/dist, and
-        // test_snapshot compares the api's snapshot copy with TS's; a template-only
-        // change must not merge green and turn main's full run red.
+    test("the recipe fixtures run the api tests: the recipes tests parse them", () => {
+        expect(
+            ids(run(["apps/web/src/view/lib/fixtures/captions/prose.txt"])),
+        ).toContain("api-test");
+    });
+
+    test("the widget build's inputs run the api tests: they read the built widgets", () => {
+        // Parity's ui:// hashes and test_resources read packages/widgets/dist; a
+        // template-only change must not merge green and turn main's full run red.
         for (const path of [
             "packages/widgets/src/templates/v2/attention.html",
             "packages/widgets/src/shared/v2/ui.js",
             "packages/widgets/src/shared/tokens.css",
             "packages/widgets/build.ts",
-            "apps/server/src/mcp/tools-list.snapshot.json",
             ...WIDGET_INLINE_TS,
         ]) {
             expect(ids(run([path])), path).toContain("api-test");
@@ -1223,62 +1210,6 @@ describe("changedChecks: the api and its contract", () => {
         }
         expect(inlined.size).toBeGreaterThan(0);
         expect([...inlined].sort()).toEqual([...WIDGET_INLINE_TS].sort());
-    });
-
-    test("API_TS_ENTRIES is exactly what the api's tests import from apps/server/src", async () => {
-        const root = `${import.meta.dir}/..`;
-        const loaded = new Set<string>();
-        const glob = new Bun.Glob("apps/api/tests/**/*.py");
-        for await (const file of glob.scan({ cwd: root })) {
-            const text = await Bun.file(`${root}/${file}`).text();
-            for (const m of text.matchAll(/import\(src \+ "\/([^"]+)"\)/g)) {
-                loaded.add(`apps/server/src/${m[1]}`);
-            }
-        }
-        expect([...loaded].sort()).toEqual([...API_TS_ENTRIES].sort());
-    });
-
-    test("the API_TS_ENTRIES docstring names every module on the list", async () => {
-        const source = await Bun.file(
-            `${import.meta.dir}/check-changed.ts`,
-        ).text();
-        const at = source.indexOf("export const API_TS_ENTRIES");
-        const doc = source.slice(source.lastIndexOf("/**", at), at);
-        const unnamed = API_TS_ENTRIES.map((p) =>
-            p.replace("apps/server/src/", ""),
-        ).filter((short) => !doc.includes(short));
-        expect(unnamed).toEqual([]);
-    });
-
-    test("on the real tree the guard's stock, sql and actor modules reach the api tests", async () => {
-        const root = `${import.meta.dir}/..`;
-        const files: string[] = [];
-        for await (const file of new Bun.Glob("apps/server/src/**/*.ts").scan({
-            cwd: root,
-        })) {
-            files.push(file);
-        }
-        const cwd = process.cwd();
-        process.chdir(root);
-        let imports: Record<string, string[]>;
-        try {
-            imports = await buildImportGraph(files);
-        } finally {
-            process.chdir(cwd);
-        }
-        for (const path of [
-            "apps/server/src/db/stock.ts",
-            "apps/server/src/db/sql.ts",
-            "apps/server/src/db/actor.ts",
-            "apps/server/src/domain/clock.ts",
-            "apps/server/src/domain/ids.ts",
-            // the guard texts and AGENT_TABLES the api's parity test reads
-            "apps/server/src/mcp/shared.ts",
-            "apps/server/src/domain/settings.ts",
-        ]) {
-            const checks = changedChecks([path], { files, imports });
-            expect(ids(checks), path).toContain("api-test");
-        }
     });
 
     test("a deleted Python file is not formatted, but the api is still checked", () => {

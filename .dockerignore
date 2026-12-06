@@ -6,7 +6,7 @@
 .idea
 .DS_Store
 tmp/
-apps/server/tmp/
+apps/web/tmp/
 .claude/
 *.md
 LICENSE

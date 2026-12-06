@@ -1,5 +1,6 @@
-"""What the TypeScript server's ``/mcp`` answers a raw HTTP request, for the transport
-tests that pin the api's answers to it (P14).
+"""What the TypeScript server's ``/mcp`` answered a raw HTTP request, for the transport
+tests that pin the api's answers to it (P14). The TS server is gone (P18): the answers
+are the ones recorded at d3bb0311 (``ts_recorded``).
 
 ``ts_answers(requests)`` sends each request to the TS app's own ``handleMcp`` (the
 SDK's ``createMcpHandler`` behind it) in a ``bun`` child, as the household token, which
@@ -14,13 +15,11 @@ headers and body. A request is ``RawRequest``: a method, headers and body bytes.
 
 import base64
 import json
-import os
-import subprocess
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
-from tests.support.bun_eval import SERVER_DIR
-from tests.support.ts_server import bun_or_skip
+from tests.support import ts_recorded
 
 _SCRIPT = """
 const { Hono } = await import("hono");
@@ -133,10 +132,21 @@ def _answers(
     return _run(script, requests, env)[0]
 
 
+def _readable(request: dict[str, Any]) -> dict[str, Any]:
+    """A request with its body as text when it is UTF-8, so the ids in it key the
+    recording by their order (``ts_recorded``)."""
+    body = request["body"]
+    if body is None:
+        return request
+    try:
+        return {**request, "body": base64.b64decode(body).decode("utf-8")}
+    except UnicodeDecodeError:
+        return request
+
+
 def _run(
     script: str, requests: list[RawRequest], env: dict[str, str]
 ) -> tuple[list[Answer], list[str]]:
-    bun = bun_or_skip()
     payload = [
         {
             "method": r.method,
@@ -148,25 +158,27 @@ def _run(
         }
         for r in requests
     ]
-    done = subprocess.run(
-        [bun, "--no-env-file", "-e", script.replace("__ANSWER__", _ANSWER)],
-        cwd=SERVER_DIR,
-        env={
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": os.environ.get("HOME", ""),
-            "TZ": "UTC",
-            **env,
-        },
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
+    keyed_env = {k: v for k, v in env.items() if not k.startswith("DATABASE_")}
+
+    def live(folder: Path) -> str:
+        return ts_recorded.run_bun(
+            script.replace("__ANSWER__", _ANSWER),
+            cwd=folder,
+            env={"HOME": str(folder), "TZ": "UTC", **env},
+            stdin=json.dumps(payload),
+        )
+
+    stdout = ts_recorded.answered(
+        "ts_mcp",
+        [script, payload, keyed_env],
+        f"{len(requests)} request(s) to /mcp",
+        live,
+        db_url=env.get("DATABASE_URL"),
+        keyed=[script, [_readable(p) for p in payload], keyed_env],
     )
-    assert done.returncode == 0, done.stderr
     # The server logs to stdout too ("[db] ...", "[ban] ..."): the answers are the
     # last line.
-    lines = done.stdout.strip().splitlines()
+    lines = stdout.strip().splitlines()
     answers = json.loads(lines[-1])
     logged = [line for line in lines[:-1] if line.startswith("[req] ")]
     return [Answer(a["status"], a["headers"], a["body"]) for a in answers], logged

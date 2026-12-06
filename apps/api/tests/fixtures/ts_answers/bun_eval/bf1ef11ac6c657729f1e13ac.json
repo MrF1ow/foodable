@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const lines = await import(`${server}/src/domain/ingredient-lines.ts`);",
+ "run": {
+  "real_began": "2026-12-06T02:01:56.394836+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:01:56.395414+00:00",
+   "2026-12-06T02:01:56.496711+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.101000+00:00"
+  ]
+ },
+ "stdout": "[{\"name\":\"Pancakes\",\"ingredients\":[{\"line\":\"2 cups flour\",\"name\":\"flour\",\"note\":null,\"section\":null,\"quantity\":[\"2\",\"cup\"]},{\"line\":\"1 egg\",\"name\":\"egg\",\"note\":null,\"section\":null,\"quantity\":[\"1\",\"each\"]},{\"line\":\"İnstructions\",\"name\":\"İnstructions\",\"note\":null,\"section\":null,\"quantity\":null},{\"line\":\"Mix the batter well\",\"name\":\"Mix the batter well\",\"note\":null,\"section\":null,\"quantity\":null},{\"line\":\"Bake it for ten minutes\",\"name\":\"Bake it for ten minutes\",\"note\":null,\"section\":null,\"quantity\":null}],\"steps\":[],\"unresolved\":[],\"hasRecipe\":true,\"yieldPortions\":null},{\"name\":\"Pancakes\",\"ingredients\":[{\"line\":\"2 cups flour\",\"name\":\"flour\",\"note\":null,\"section\":null,\"quantity\":[\"2\",\"cup\"]},{\"line\":\"1 egg\",\"name\":\"egg\",\"note\":null,\"section\":null,\"quantity\":[\"1\",\"each\"]},{\"line\":\"Instructıons\",\"name\":\"Instructıons\",\"note\":null,\"section\":null,\"quantity\":null},{\"line\":\"Mix the batter well\",\"name\":\"Mix the batter well\",\"note\":null,\"section\":null,\"quantity\":null},{\"line\":\"Bake it for ten minutes\",\"name\":\"Bake it for ten minutes\",\"note\":null,\"section\":null,\"quantity\":null}],\"steps\":[],\"unresolved\":[],\"hasRecipe\":true,\"yieldPortions\":null},{\"name\":\"Pancakes\",\"ingredients\":[],\"steps\":[\"Mix the batter well\",\"Bake it for ten minutes\"],\"unresolved\":[],\"hasRecipe\":false,\"yieldPortions\":null},{\"name\":\"Pancakes\",\"ingredients\":[{\"line\":\"2 cups flour\",\"name\":\"flour\",\"note\":null,\"section\":null,\"quantity\":[\"2\",\"cup\"]},{\"line\":\"1 egg\",\"name\":\"egg\",\"note\":null,\"section\":null,\"quantity\":[\"1\",\"each\"]}],\"steps\":[\"Mix the batter\"],\"unresolved\":[],\"hasRecipe\":true,\"yieldPortions\":null},{\"name\":\"Pancakes\",\"ingredients\":[{\"line\":\"2 cups flour\",\"name\":\"flour\",\"note\":null,\"section\":null,\"quantity\":[\"2\",\"cup\"]}],\"steps\":[\"Mix it\",\"Tİps\",\"keeps well\"],\"unresolved\":[],\"hasRecipe\":true,\"yieldPortions\":null}]"
+}

@@ -1,0 +1,349 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { liveAgentActionDeps } = await import(src + \"/db/agent-actions.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:58:37.575165+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:58:38.209365+00:00",
+   "2026-12-06T01:58:38.504258+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.634000+00:00",
+   "2026-12-05T12:00:00.929000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n{\"status\":\"undone\",\"message\":\"Undone: Deleted store Corner shop (moved 2 lines to Market)\"}\n",
+ "database": {
+  "agent_actions": "1:99f5b1d81326b88b",
+  "foods": "5:27a241260c63b2d0",
+  "fridge_items": "2:5733abaae3d02181",
+  "fridge_locations": "3:1be0126db2e22e7e",
+  "grocery_lines": "2:6df16bccc0a621d4",
+  "grocery_sections": "2:3d297305271c0466",
+  "grocery_stores": "2:06f7f3ff9c14a5f3",
+  "household_members": "4:cc60b0438eb23a68",
+  "households": "2:318a07b71eda8806",
+  "stock_movements": "2:c7f32c8d6bacbf4f",
+  "tool_analytics": "6:8ad8715b3c61382d",
+  "users": "5:a3c90494753cf078"
+ },
+ "instants": [
+  "2026-12-05T12:00:00.493585+00:00",
+  "2026-12-05T12:00:00.481682+00:00",
+  "2026-12-05T12:00:00.563000+00:00",
+  "2026-12-05T12:00:00.515337+00:00",
+  "2026-12-05T12:00:00.532000+00:00",
+  "2026-12-05T12:00:00.564000+00:00",
+  "2026-12-05T12:00:00.104893+00:00",
+  "2026-12-05T12:00:00.112477+00:00",
+  "2026-12-05T07:00:00.554000-05:00",
+  "2026-12-06T07:00:00.554000-05:00",
+  "2026-12-05T07:00:00.120749-05:00",
+  "2026-12-05T07:00:00.535000-05:00",
+  "2026-12-05T07:00:00.458990-05:00",
+  "2026-12-05T07:00:00.455633-05:00",
+  "2026-12-05T07:00:00.470987-05:00",
+  "2026-12-05T07:00:00.468230-05:00",
+  "2026-12-05T07:00:00.097399-05:00",
+  "2026-12-05T07:00:00.083925-05:00",
+  "2026-12-05T07:00:00.457000-05:00",
+  "2026-12-05T07:00:00.470000-05:00",
+  "2026-12-05T07:00:00.461738-05:00",
+  "2026-12-05T07:00:00.446000-05:00",
+  "2026-12-05T07:00:00.472547-05:00",
+  "2026-12-05T07:00:00.465000-05:00",
+  "2026-12-05T07:00:00.520197-05:00",
+  "2026-12-05T07:00:00.503000-05:00",
+  "2026-12-05T07:00:00.500261-05:00",
+  "2026-12-05T07:00:00.476000-05:00",
+  "2026-12-05T07:00:00.538282-05:00",
+  "2026-12-05T07:00:00.524000-05:00",
+  "2026-12-05T07:00:00.581128-05:00",
+  "2026-12-05T07:00:00.551000-05:00",
+  "2026-12-05T07:00:00.076826-05:00"
+ ],
+ "rows": {
+  "agent_actions": [
+   [
+    "eec888a9b032977e",
+    [
+     "2026-12-05T12:00:00.493585+00:00",
+     "2026-12-05T12:00:00.481682+00:00",
+     "2026-12-05T12:00:00.493585+00:00",
+     "2026-12-05T12:00:00.563+00:00",
+     "2026-12-05T12:00:00.515337+00:00",
+     "2026-12-05T12:00:00.532+00:00",
+     "2026-12-05T12:00:00.515337+00:00",
+     "2026-12-05T12:00:00.564+00:00",
+     "2026-12-05T12:00:00.104893+00:00",
+     "2026-12-05T12:00:00.112477+00:00",
+     "2026-12-05T12:00:00.112477+00:00",
+     "2026-12-05T12:00:00.112477+00:00",
+     "2026-12-05T07:00:00.554-05:00",
+     "2026-12-06T07:00:00.554-05:00"
+    ]
+   ]
+  ],
+  "foods": [
+   [
+    "285feb536c6b3828",
+    [
+     "2026-12-05T07:00:00.120749-05:00",
+     "2026-12-05T07:00:00.120749-05:00"
+    ]
+   ],
+   [
+    "740ab21f0f291e1e",
+    [
+     "2026-12-05T07:00:00.120749-05:00",
+     "2026-12-05T07:00:00.535-05:00"
+    ]
+   ],
+   [
+    "b34ee4e7dcf60586",
+    [
+     "2026-12-05T07:00:00.120749-05:00",
+     "2026-12-05T07:00:00.120749-05:00"
+    ]
+   ],
+   [
+    "f518bd7f13725f01",
+    [
+     "2026-12-05T07:00:00.120749-05:00",
+     "2026-12-05T07:00:00.120749-05:00"
+    ]
+   ],
+   [
+    "f83efaa68e369420",
+    [
+     "2026-12-05T07:00:00.120749-05:00",
+     "2026-12-05T07:00:00.120749-05:00"
+    ]
+   ]
+  ],
+  "fridge_items": [
+   [
+    "79b87f714f20bdbc",
+    [
+     "2026-12-05T07:00:00.470987-05:00",
+     "2026-12-05T07:00:00.46823-05:00"
+    ]
+   ],
+   [
+    "bca97e431ca99d52",
+    [
+     "2026-12-05T07:00:00.45899-05:00",
+     "2026-12-05T07:00:00.455633-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "2c434d47a5a823b3",
+    [
+     "2026-12-05T07:00:00.097399-05:00"
+    ]
+   ],
+   [
+    "6973aaf5e84c2ba5",
+    [
+     "2026-12-05T07:00:00.097399-05:00"
+    ]
+   ],
+   [
+    "e5ec03fd0a304661",
+    [
+     "2026-12-05T07:00:00.097399-05:00"
+    ]
+   ]
+  ],
+  "grocery_lines": [
+   [
+    "9e2d4c6690803812",
+    [
+     "2026-12-05T07:00:00.515337-05:00",
+     "2026-12-05T07:00:00.564-05:00"
+    ]
+   ],
+   [
+    "a16d31e6d1164738",
+    [
+     "2026-12-05T07:00:00.493585-05:00",
+     "2026-12-05T07:00:00.563-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "b2d81773e4fd1df0",
+    [
+     "2026-12-05T07:00:00.112477-05:00"
+    ]
+   ],
+   [
+    "d93d5a3ff8ec6ea6",
+    [
+     "2026-12-05T07:00:00.112477-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "3c90c1b198a34212",
+    [
+     "2026-12-05T07:00:00.104893-05:00"
+    ]
+   ],
+   [
+    "a1c7fdb931b42684",
+    [
+     "2026-12-05T07:00:00.104893-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "ca7be9c56e9b88b3",
+    [
+     "2026-12-05T07:00:00.083925-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.083925-05:00"
+    ]
+   ]
+  ],
+  "stock_movements": [
+   [
+    "969c8353341638d6",
+    [
+     "2026-12-05T07:00:00.457-05:00"
+    ]
+   ],
+   [
+    "e80edb493d7867b7",
+    [
+     "2026-12-05T07:00:00.47-05:00"
+    ]
+   ]
+  ],
+  "tool_analytics": [
+   [
+    "398f30fbb0a5c9bc",
+    [
+     "2026-12-05T07:00:00.500261-05:00",
+     "2026-12-05T07:00:00.476-05:00"
+    ]
+   ],
+   [
+    "6d7845bbf105c56c",
+    [
+     "2026-12-05T07:00:00.538282-05:00",
+     "2026-12-05T07:00:00.524-05:00"
+    ]
+   ],
+   [
+    "d9bd50016dbfec30",
+    [
+     "2026-12-05T07:00:00.472547-05:00",
+     "2026-12-05T07:00:00.465-05:00"
+    ]
+   ],
+   [
+    "dcb21b8e964efe92",
+    [
+     "2026-12-05T07:00:00.461738-05:00",
+     "2026-12-05T07:00:00.446-05:00"
+    ]
+   ],
+   [
+    "def48d913c6f78a2",
+    [
+     "2026-12-05T07:00:00.581128-05:00",
+     "2026-12-05T07:00:00.551-05:00"
+    ]
+   ],
+   [
+    "ef65932a4039362f",
+    [
+     "2026-12-05T07:00:00.520197-05:00",
+     "2026-12-05T07:00:00.503-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "2236af46785401b0",
+    [
+     "2026-12-05T07:00:00.076826-05:00",
+     "2026-12-05T07:00:00.076826-05:00"
+    ]
+   ],
+   [
+    "399885fb03d8a6fa",
+    [
+     "2026-12-05T07:00:00.076826-05:00",
+     "2026-12-05T07:00:00.076826-05:00"
+    ]
+   ],
+   [
+    "651f43874284ab98",
+    [
+     "2026-12-05T07:00:00.076826-05:00",
+     "2026-12-05T07:00:00.076826-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.076826-05:00",
+     "2026-12-05T07:00:00.076826-05:00"
+    ]
+   ],
+   [
+    "f4767f11bad6bce6",
+    [
+     "2026-12-05T07:00:00.076826-05:00",
+     "2026-12-05T07:00:00.076826-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "agent_actions": {
+   "deleted": [
+    "{\"id\": \"@@u2@@\", \"tool\": \"delete_store\", \"summary\": \"Deleted store Corner shop (moved 2 lines to Market)\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"updated\", \"row\": {\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u4@@\", \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.493585+00:00\", \"section_id\": \"@@u6@@\", \"updated_at\": \"2026-12-05T12:00:00.481682+00:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"after\": {\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u4@@\", \"store_id\": \"@@u7@@\", \"created_at\": \"2026-12-05T12:00:00.493585+00:00\", \"section_id\": \"@@u8@@\", \"updated_at\": \"2026-12-05T12:00:00.563+00:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"table\": \"grocery_lines\"}, {\"op\": \"updated\", \"row\": {\"id\": \"@@u9@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u10@@\", \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.515337+00:00\", \"section_id\": \"@@u6@@\", \"updated_at\": \"2026-12-05T12:00:00.532+00:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"after\": {\"id\": \"@@u9@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u10@@\", \"store_id\": \"@@u7@@\", \"created_at\": \"2026-12-05T12:00:00.515337+00:00\", \"section_id\": \"@@u8@@\", \"updated_at\": \"2026-12-05T12:00:00.564+00:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"table\": \"grocery_lines\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u5@@\", \"name\": \"Corner shop\", \"created_at\": \"2026-12-05T12:00:00.104893+00:00\", \"sort_order\": 0, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_stores\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u11@@\", \"name\": \"Other\", \"hidden\": false, \"is_other\": true, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.112477+00:00\", \"sort_order\": 2, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_sections\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u6@@\", \"name\": \"Dairy\", \"hidden\": false, \"is_other\": false, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.112477+00:00\", \"sort_order\": 1, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_sections\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u12@@\", \"name\": \"Produce\", \"hidden\": false, \"is_other\": false, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.112477+00:00\", \"sort_order\": 0, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_sections\"}]}, \"undoable\": true, \"member_id\": \"@@u1@@\", \"undone_at\": null, \"undone_by\": null, \"connection\": \"OAuth app\", \"created_at\": \"2026-12-05T07:00:00.554-05:00\", \"destructive\": true, \"household_id\": \"@@u0@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.554-05:00\"}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u2@@\", \"tool\": \"delete_store\", \"summary\": \"Deleted store Corner shop (moved 2 lines to Market)\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"updated\", \"row\": {\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u4@@\", \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.493585+00:00\", \"section_id\": \"@@u6@@\", \"updated_at\": \"2026-12-05T12:00:00.481682+00:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"after\": {\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u4@@\", \"store_id\": \"@@u7@@\", \"created_at\": \"2026-12-05T12:00:00.493585+00:00\", \"section_id\": \"@@u8@@\", \"updated_at\": \"2026-12-05T12:00:00.563+00:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"table\": \"grocery_lines\"}, {\"op\": \"updated\", \"row\": {\"id\": \"@@u9@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u10@@\", \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.515337+00:00\", \"section_id\": \"@@u6@@\", \"updated_at\": \"2026-12-05T12:00:00.532+00:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"after\": {\"id\": \"@@u9@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u10@@\", \"store_id\": \"@@u7@@\", \"created_at\": \"2026-12-05T12:00:00.515337+00:00\", \"section_id\": \"@@u8@@\", \"updated_at\": \"2026-12-05T12:00:00.564+00:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}, \"table\": \"grocery_lines\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u5@@\", \"name\": \"Corner shop\", \"created_at\": \"2026-12-05T12:00:00.104893+00:00\", \"sort_order\": 0, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_stores\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u11@@\", \"name\": \"Other\", \"hidden\": false, \"is_other\": true, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.112477+00:00\", \"sort_order\": 2, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_sections\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u6@@\", \"name\": \"Dairy\", \"hidden\": false, \"is_other\": false, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.112477+00:00\", \"sort_order\": 1, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_sections\"}, {\"op\": \"deleted\", \"row\": {\"id\": \"@@u12@@\", \"name\": \"Produce\", \"hidden\": false, \"is_other\": false, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T12:00:00.112477+00:00\", \"sort_order\": 0, \"household_id\": \"@@u0@@\"}, \"table\": \"grocery_sections\"}]}, \"undoable\": true, \"member_id\": \"@@u1@@\", \"undone_at\": \"2026-12-05T07:00:00.774-05:00\", \"undone_by\": \"@@u1@@\", \"connection\": \"OAuth app\", \"created_at\": \"2026-12-05T07:00:00.554-05:00\", \"destructive\": true, \"household_id\": \"@@u0@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.554-05:00\"}"
+   ]
+  },
+  "grocery_lines": {
+   "deleted": [
+    "{\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u4@@\", \"store_id\": \"@@u7@@\", \"created_at\": \"2026-12-05T07:00:00.493585-05:00\", \"section_id\": \"@@u8@@\", \"updated_at\": \"2026-12-05T07:00:00.563-05:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}",
+    "{\"id\": \"@@u9@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u10@@\", \"store_id\": \"@@u7@@\", \"created_at\": \"2026-12-05T07:00:00.515337-05:00\", \"section_id\": \"@@u8@@\", \"updated_at\": \"2026-12-05T07:00:00.564-05:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u3@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u4@@\", \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T07:00:00.493585-05:00\", \"section_id\": \"@@u6@@\", \"updated_at\": \"2026-12-05T07:00:00.563-05:00\", \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}",
+    "{\"id\": \"@@u9@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 1, \"source\": \"manual\", \"checked\": true, \"food_id\": \"@@u10@@\", \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T07:00:00.515337-05:00\", \"section_id\": \"@@u6@@\", \"updated_at\": \"2026-12-05T07:00:00.564-05:00\", \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}"
+   ]
+  },
+  "grocery_sections": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"@@u12@@\", \"name\": \"Produce\", \"hidden\": false, \"is_other\": false, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T07:00:00.112477-05:00\", \"sort_order\": 0, \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"@@u6@@\", \"name\": \"Dairy\", \"hidden\": false, \"is_other\": false, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T07:00:00.112477-05:00\", \"sort_order\": 1, \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"@@u11@@\", \"name\": \"Other\", \"hidden\": false, \"is_other\": true, \"store_id\": \"@@u5@@\", \"created_at\": \"2026-12-05T07:00:00.112477-05:00\", \"sort_order\": 2, \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "grocery_stores": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"@@u5@@\", \"name\": \"Corner shop\", \"created_at\": \"2026-12-05T07:00:00.104893-05:00\", \"sort_order\": 0, \"household_id\": \"@@u0@@\"}"
+   ]
+  }
+ }
+}

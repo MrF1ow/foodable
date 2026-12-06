@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const m = await import(server + \"/src/domain/recipe-mentions.ts\"); return input.map((c) => m.findMissingMentions(c));",
+ "run": {
+  "real_began": "2026-12-06T02:01:31.825047+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:01:31.825682+00:00",
+   "2026-12-06T02:01:32.001541+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.176000+00:00"
+  ]
+ },
+ "stdout": "[[{\"food\":\"onion\",\"key\":\"onion\",\"excerpt\":\"…you prepare everything else for the recipe 🍳 carefully, then 🍳 whisk the onions until smooth and silky 🍳 before serving to guests who are waiting 🍳 at…\",\"stepIndex\":0,\"start\":164,\"end\":170,\"excerptStart\":76,\"excerptEnd\":82,\"amount\":null,\"note\":null,\"message\":\"The steps mention onion, which isn't an ingredient.\"}],[{\"food\":\"onion\",\"key\":\"onion\",\"excerpt\":\"… while you prepare everything else for the recipe  carefully, then  whisk the onions until smooth and silky  before serving to guests who are waiting  at the…\",\"stepIndex\":0,\"start\":156,\"end\":162,\"excerptStart\":79,\"excerptEnd\":85,\"amount\":null,\"note\":null,\"message\":\"The steps mention onion, which isn't an ingredient.\"}],[{\"food\":\"onion\",\"key\":\"onion\",\"excerpt\":\"…you prepare everything else for the recipe 🍳🍳 carefully, then 🍳🍳 whisk the onions until smooth and silky 🍳🍳 before serving to guests who are waiting 🍳🍳…\",\"stepIndex\":0,\"start\":172,\"end\":178,\"excerptStart\":80,\"excerptEnd\":86,\"amount\":null,\"note\":null,\"message\":\"The steps mention onion, which isn't an ingredient.\"}]]"
+}

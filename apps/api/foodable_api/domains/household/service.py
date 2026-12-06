@@ -756,10 +756,19 @@ async def add_member(household_id: str, draft: MemberDraft, role: str) -> str:
             ) from None
         if added is None:
             raise ApiError(Code.conflict, "Could not add the household member.")
-        if role == "admin" and not await repository.set_member_role(
-            tx, household_id, added, "admin"
-        ):
-            raise ApiError(Code.conflict, NOT_CHANGEABLE)
+        if role == "admin":
+            # A database failure in the role step is a refusal, never the
+            # database's words (TS answered the same); the whole add rolls back.
+            try:
+                changed = await repository.set_member_role(
+                    tx, household_id, added, "admin"
+                )
+            except psycopg.Error:
+                raise ApiError(
+                    Code.conflict, "Could not add the household member."
+                ) from None
+            if not changed:
+                raise ApiError(Code.conflict, NOT_CHANGEABLE)
     return added
 
 
@@ -1191,3 +1200,8 @@ async def set_member_switch(
         )
     if saved is None:
         raise ApiError(Code.not_found, NOT_IN_HOUSEHOLD)
+
+
+async def avatar_versions(tx: Tx, household_id: str) -> dict[str, str]:
+    """Each member's picture version, for the shell's avatars."""
+    return await repository.avatar_versions(tx, household_id)

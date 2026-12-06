@@ -18,11 +18,11 @@ import hmac
 import math
 import re
 import struct
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import cmp_to_key
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastmcp.tools.base import ToolResult
 from psycopg import errors as pg_errors
@@ -60,6 +60,7 @@ from foodable_api.core.quantity import (
     nutrition_scale_amount,
     to_grams,
 )
+from foodable_api.core.tz import today_date_param, validate_tz, wall_fields
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.goals import service as goals
 from foodable_api.domains.nutrition import repository
@@ -465,6 +466,9 @@ class MealItemSpec:
     unit: str | None = None
     portions: float | None = None
     new_food: bool | None = None
+    logged: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
+    """The stored line this spec re-creates (Again, copy yesterday, an amount edit):
+    the fallback figures for a unit the food cannot scale, rescaled by amount."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -493,6 +497,16 @@ def install_recipe_portion(source: RecipePortion | None) -> None:
     a recipe item is an unknown recipe."""
     global _recipe_portion
     _recipe_portion = source
+
+
+async def recipe_portion(
+    tx: Tx, household_id: str, recipe_id: str, portions: float, for_user_id: str | None
+) -> RecipeMealSource | None:
+    """The installed recipe source (``install_recipe_portion``), or None when no
+    recipes domain is installed."""
+    if _recipe_portion is None:
+        return None
+    return await _recipe_portion(tx, household_id, recipe_id, portions, for_user_id)
 
 
 def _round_amount(amount: float) -> float:
@@ -529,7 +543,7 @@ def sum_item_nutrients(items: Iterable[Mapping[str, Any]]) -> dict[str, float | 
     return totals
 
 
-def _parse_positive(value: float | None, label: str) -> float | None:
+def parse_positive(value: float | None, label: str) -> float | None:
     if value is None:
         return None
     if not math.isfinite(value) or value <= 0:
@@ -555,22 +569,56 @@ def _default_unit(food: foods.Food | None) -> str:
     return unit
 
 
-def _snapshot_food_item(
+def _rescale_logged(
+    logged: Mapping[str, Any] | None, amount: float, unit: str
+) -> tuple[dict[str, float | None], float | None] | None:
+    """``rescaleLogged``: the logged figures at a new amount in the same unit, or
+    None (no snapshot, another unit, no logged amount)."""
+    if logged is None:
+        return None
+    before = logged.get("amount")
+    if before is None or not float(before) > 0:
+        return None
+    logged_unit = (js_trim(logged.get("unit") or "") or "g").lower()
+    if logged_unit != unit.lower():
+        return None
+    ratio = amount / float(before)
+
+    def scale(value: Any) -> float | None:
+        if value is None:
+            return None
+        return float(value) if ratio == 1 else _round_amount(float(value) * ratio)
+
+    return {k: scale(logged.get(k)) for k in NUTRIENTS}, scale(logged.get("grams"))
+
+
+def snapshot_food_item(
     spec: MealItemSpec, food: foods.Food | None, sort_order: int
 ) -> dict[str, Any]:
-    amount = _parse_positive(spec.amount, "amount")
+    """``snapshotFoodItem``: one food line's figures now."""
+    amount = parse_positive(spec.amount, "amount")
     unit = (js_trim(spec.unit) if spec.unit else "") or _default_unit(food)
     grams = None if amount is None else to_grams(amount, unit, _factors(food))
     scale = (
         None if amount is None else nutrition_scale_amount(amount, unit, _factors(food))
     )
-    nutrients = _food_nutrients(food, scale) if food else _empty_nutrients()
+    # A unit the food cannot scale falls back to what the line was logged with.
+    kept = (
+        _rescale_logged(spec.logged, amount, unit)
+        if food is not None and amount is not None and scale is None
+        else None
+    )
+    nutrients = (
+        kept[0]
+        if kept is not None
+        else (_food_nutrients(food, scale) if food else _empty_nutrients())
+    )
     label = (
         (js_trim(spec.name) if spec.name else "")
         or (food.name if food else "")
         or (f"{js(amount)} {unit}" if amount is not None else "Food")
     )
-    unknown = food is None or scale is None or _all_null(nutrients)
+    unknown = food is None or (scale is None and kept is None) or _all_null(nutrients)
     return {
         "food_id": food.id
         if food
@@ -579,7 +627,7 @@ def _snapshot_food_item(
         "label": label,
         "amount": amount,
         "unit": unit,
-        "grams": grams,
+        "grams": grams if grams is not None else (kept[1] if kept else None),
         "portions": None,
         **nutrients,
         "sort_order": sort_order,
@@ -587,7 +635,7 @@ def _snapshot_food_item(
     }
 
 
-def _snapshot_recipe_item(
+def snapshot_recipe_item(
     spec: MealItemSpec, source: RecipeMealSource, portions: float, sort_order: int
 ) -> dict[str, Any]:
     nutrients = {k: source.nutrients.get(k) for k in NUTRIENTS}
@@ -740,7 +788,7 @@ async def meal_write_from_items(
             raise MealItemsError("Add at least one food or recipe item.")
         for index, spec in enumerate(resolved):
             if spec.recipe_id:
-                portions = _parse_positive(spec.portions, "portion count") or 1.0
+                portions = parse_positive(spec.portions, "portion count") or 1.0
                 source = (
                     await _recipe_portion(
                         tx, household_id, spec.recipe_id, portions, for_user_id
@@ -750,13 +798,13 @@ async def meal_write_from_items(
                 )
                 if source is None:
                     raise MealItemsError("Unknown recipe.")
-                snapshots.append(_snapshot_recipe_item(spec, source, portions, index))
+                snapshots.append(snapshot_recipe_item(spec, source, portions, index))
                 continue
             assert spec.food_id is not None  # noqa: S101
             food = by_id.get(spec.food_id)
             if food is None:
                 raise MealItemsError("Unknown food.")
-            snapshots.append(_snapshot_food_item(spec, food, index))
+            snapshots.append(snapshot_food_item(spec, food, index))
     totals = sum_item_nutrients(snapshots)
     unknown = [_unknown_item_label(s, by_id) for s in snapshots if s["unknown"]]
     return ItemsWrite(
@@ -1061,20 +1109,26 @@ async def log_meal(
     items: Sequence[MealItemSpec] | None,
     household_id_of: Callable[[], Awaitable[str]],
     on_similar: Literal["ask", "create"] = "ask",
+    base_recipe: bool = False,
 ) -> Logged:
     """Log a meal: free text as given, or built from ``items`` (foods and recipe
     portions), whose snapshot totals replace any figures in ``write``. The one
     write path behind ``log_meal``, the web's log sheet and the kitchen and recipe
     domains. ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask`` and a named
-    item is close to a catalog food."""
+    item is close to a catalog food. ``base_recipe`` logs a recipe item from the
+    household's base recipe rather than ``user_id``'s own version."""
     notes: list[str] = []
     if items:
         computed = await meal_write_from_items(
-            actor, await household_id_of(), items, on_similar, user_id
+            actor,
+            await household_id_of(),
+            items,
+            on_similar,
+            None if base_recipe else user_id,
         )
         notes = _item_notes({k: getattr(write, k) for k in NUTRIENTS}, computed)
         write = MealWrite(
-            description=write.description,
+            description=write.description or computed.description,
             meal_type=write.meal_type,
             notes=write.notes,
             idempotency_key=write.idempotency_key,
@@ -3555,3 +3609,721 @@ def summary_text(result: ExportResult, url: str) -> str:
         f"Exported all data to a ZIP archive: {contents}.\n"
         f"Download (link valid for 60 minutes): {url}"
     )
+
+
+# ---- the composite views' reads, in the caller's transaction
+
+
+async def meals_in_window(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[dict[str, Any]]:
+    """A person's meals with ``start <= logged_at < end``, oldest first."""
+    return await repository.in_window(tx, user_id, start_iso, end_iso)
+
+
+async def with_meal_items(
+    tx: Tx, user_id: str, meals: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Each meal with its ``items`` (``attachMealItems``)."""
+    return await repository.attach_items(tx, user_id, meals)
+
+
+async def meal_times_between(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[str]:
+    """When each of a person's meals in ``[start, end)`` was logged."""
+    return await repository.logged_at_between(tx, user_id, start_iso, end_iso)
+
+
+# ---- relog and the edit sheet (P18)
+#
+# The Today page's meal writes (P18): Again and copy yesterday (``relogMeal``,
+# ``relogSlotMeals`` of ``domain/meals.ts`` with ``web/routes/log-relog.ts``) and the
+# edit sheet (``domain/today-edit.ts`` with ``web/routes/today-meals.ts``).
+#
+# A re-log re-snapshots each food line from the catalog as it is now; a line whose
+# food was archived or deleted, or whose recipe is gone, keeps the figures it was
+# logged with. The edit sheet rebuilds only the lines whose amount changed and scales
+# a quick meal by its servings. Both write through ``insert_meal`` / ``update_meal``.
+
+
+MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
+_FIELDS = ("food_id", "recipe_id", "label", "amount", "unit", "grams", "portions")
+
+
+def _unit_or_g(unit: Any) -> str:
+    return (js_trim(unit) if isinstance(unit, str) else "") or "g"
+
+
+def _num(value: Any) -> float | None:
+    return None if value is None else float(value)
+
+
+async def viewer_timezone(actor: Actor, user_id: str) -> str:
+    """The person's zone when it is a real one, else UTC (``validateTz``)."""
+    tz = profile.timezone_of(await profile.get_profile(actor, user_id))
+    return tz if tz and validate_tz(tz) else "UTC"
+
+
+# ---------------------------------------------------------------------------
+# Re-logging (``relogMeal``, ``relogSlotMeals``)
+
+
+def _relog_meal_type(raw: Any) -> str:
+    return raw if raw in MEAL_TYPES else "snack"
+
+
+def _nutrients_of(row: Mapping[str, Any]) -> dict[str, float | None]:
+    return {k: _num(row.get(k)) for k in NUTRIENTS}
+
+
+def _stored_snapshot(item: Mapping[str, Any], sort_order: int) -> dict[str, Any]:
+    return {
+        **{k: item.get(k) for k in _FIELDS},
+        **_nutrients_of(item),
+        "sort_order": sort_order,
+    }
+
+
+def _spec_from_stored(item: Mapping[str, Any]) -> MealItemSpec:
+    amount = _num(item.get("amount"))
+    if item.get("recipe_id"):
+        portions = _num(item.get("portions"))
+        return MealItemSpec(
+            recipe_id=item["recipe_id"],
+            name=item.get("label"),
+            portions=1.0 if portions is None else portions,
+        )
+    if item.get("food_id"):
+        return MealItemSpec(
+            food_id=item["food_id"],
+            name=item.get("label"),
+            amount=1.0 if amount is None else amount,
+            unit=_unit_or_g(item.get("unit")),
+            logged=item,
+        )
+    return MealItemSpec(
+        name=item.get("label"),
+        amount=1.0 if amount is None else amount,
+        unit=_unit_or_g(item.get("unit")),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Relogged:
+    """``RelogMealOutput``: what a re-log writes."""
+
+    meal_type: str
+    description: str
+    notes: str | None
+    nutrients: dict[str, float | None]
+    items: list[dict[str, Any]] | None
+    item_digest: str | None
+
+
+async def _relive(
+    actor: Actor,
+    household_id: str,
+    items: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Each stored line as it would be logged now, or as it was logged when its
+    food or recipe is gone (``itemCanRelive``)."""
+    food_ids = [i["food_id"] for i in items if i.get("food_id")]
+    async with run(actor) as tx:
+        effective = await foods.effective_foods_by_ids(
+            foods.store_of(tx), household_id, food_ids
+        )
+        out: list[dict[str, Any]] = []
+        for index, item in enumerate(items):
+            spec = _spec_from_stored(item)
+            if spec.recipe_id:
+                portions = parse_positive(spec.portions, "portion count")
+                source = await recipe_portion(
+                    tx, household_id, spec.recipe_id, portions or 1.0, None
+                )
+                if source is not None:
+                    out.append(
+                        snapshot_recipe_item(spec, source, portions or 1.0, index)
+                    )
+                    continue
+            elif spec.food_id:
+                found = effective.get(spec.food_id)
+                if found is not None and found.food.archived_at is None:
+                    out.append(snapshot_food_item(spec, found.food, index))
+                    continue
+            out.append(_stored_snapshot(item, index))
+    return out
+
+
+async def relog_meal(
+    actor: Actor, household_id: str, meal: Mapping[str, Any]
+) -> Relogged:
+    """``relogMeal``: a new write from a prior log (free text copies its totals)."""
+    items: list[Mapping[str, Any]] = list(meal.get("items") or [])
+    notes = meal.get("notes") or None
+    if not items:
+        return Relogged(
+            _relog_meal_type(meal.get("meal_type")),
+            str(meal["description"]),
+            notes,
+            _nutrients_of(meal),
+            None,
+            None,
+        )
+    merged = await _relive(actor, household_id, items)
+    return Relogged(
+        _relog_meal_type(meal.get("meal_type")),
+        description_from_items(merged),
+        notes,
+        sum_item_nutrients(merged),
+        [
+            {"household_id": household_id, **{k: s[k] for k in ITEM_FIELDS}}
+            for s in merged
+        ],
+        item_list_digest([_spec_from_stored(i) for i in items]),
+    )
+
+
+async def relog_slot(
+    actor: Actor, household_id: str, meals: Sequence[Mapping[str, Any]], slot: str
+) -> Relogged | None:
+    """``relogSlotMeals``: every log of a slot merged into one new log. A free-text
+    log beside item logs becomes a label-only line that keeps its totals."""
+    if not meals:
+        return None
+    flat: list[Mapping[str, Any]] = [
+        i for m in meals for i in cast(list[Mapping[str, Any]], m.get("items") or [])
+    ]
+    if not flat:
+        totals = sum_item_nutrients(_nutrients_of(m) for m in meals)
+        return Relogged(
+            slot,
+            " + ".join(str(m["description"]) for m in meals),
+            None,
+            totals,
+            None,
+            None,
+        )
+    text_items = [
+        {
+            "food_id": None,
+            "recipe_id": None,
+            "label": m["description"],
+            "amount": None,
+            "unit": None,
+            "grams": None,
+            "portions": None,
+            **_nutrients_of(m),
+        }
+        for m in meals
+        if not (m.get("items") or [])
+    ]
+    out = await relog_meal(
+        actor,
+        household_id,
+        {"meal_type": slot, "description": "", "items": [*flat, *text_items]},
+    )
+    return replace(out, meal_type=slot)
+
+
+def _write_of(
+    out: Relogged,
+    logged_at: str,
+    sources: Sequence[Mapping[str, Any]],
+    idempotency_key: str | None,
+) -> MealWrite:
+    only = sources[0] if len(sources) == 1 else None
+    servings = (
+        _num(only.get("servings"))
+        if only is not None and not (only.get("items") or [])
+        else None
+    )
+    return MealWrite(
+        description=out.description,
+        meal_type=out.meal_type,
+        **{k: v for k, v in out.nutrients.items() if v is not None},
+        servings=servings,
+        logged_at=logged_at,
+        notes=out.notes,
+        idempotency_key=idempotency_key,
+        items=out.items,
+        item_digest=out.item_digest,
+    )
+
+
+_SUBMIT_KEY_DROP = re.compile(r"[^A-Za-z0-9_-]")
+
+
+async def log_again(
+    actor: Actor,
+    user_id: str,
+    household_id: str,
+    meal: Mapping[str, Any],
+    raw_date: str | None,
+    submit_key: str | None,
+) -> Inserted:
+    """Again (``today-again.ts``): the meal logged once more, now when the page
+    showed today, else on the page's day. One rendered form's key logs once."""
+    tz = await viewer_timezone(actor, user_id)
+    now = clock.now()
+    today = profile.date_in_tz(now, tz)
+    day = today_date_param(raw_date or "", today)
+    if day == today:
+        logged_at = profile.js_iso(now)
+    else:
+        iso, _ = await profile.resolve_write_timestamp(actor, user_id, day)
+        if iso is None:  # pragma: no cover - a day always resolves
+            raise MealItemsError("Could not resolve when to log this meal.")
+        logged_at = iso
+    key = _SUBMIT_KEY_DROP.sub("", js_trim(submit_key or ""))[:64]
+    out = await relog_meal(actor, household_id, meal)
+    write = _write_of(
+        out, logged_at, [meal], f"again:{meal['id']}:{key}" if key else None
+    )
+    return await insert_meal(actor, user_id, write)
+
+
+async def copy_yesterday(
+    actor: Actor, user_id: str, household_id: str, slot: str
+) -> Inserted | None:
+    """Copy yesterday (``/log/copy-yesterday``): yesterday's ``slot`` in the
+    person's zone, merged into one meal now. None when the slot was empty."""
+    tz = await viewer_timezone(actor, user_id)
+    now = clock.now()
+    today = profile.date_in_tz(now, tz)
+    yesterday = shift_local_date(today, -1)
+    day = await meals_between(actor, user_id, yesterday, yesterday, tz)
+    in_slot = [m for m in day if _relog_meal_type(m.get("meal_type")) == slot]
+    out = await relog_slot(actor, household_id, in_slot, slot)
+    if out is None:
+        return None
+    write = _write_of(
+        out, profile.js_iso(now), in_slot, f"copy:{user_id}:{today}:{slot}"
+    )
+    return await insert_meal(actor, user_id, write)
+
+
+# ---------------------------------------------------------------------------
+# The edit sheet (``domain/today-edit.ts``)
+
+MAX_SERVINGS = 999
+MAX_SPEC_COMBOS = 256
+
+
+def _edits_by_portions(item: Mapping[str, Any]) -> bool:
+    return item.get("recipe_id") is not None or (
+        item.get("food_id") is None and item.get("amount") is None
+    )
+
+
+def edit_item_quantity(item: Mapping[str, Any]) -> float:
+    """``editItemQuantity``'s value: portions for a recipe line (or one whose food
+    and amount are gone), else the amount."""
+    if _edits_by_portions(item):
+        portions = _num(item.get("portions"))
+        return 1.0 if portions is None else portions
+    amount = _num(item.get("amount"))
+    return 1.0 if amount is None else amount
+
+
+def meal_servings(meal: Mapping[str, Any]) -> float:
+    s = _num(meal.get("servings"))
+    return s if s is not None and math.isfinite(s) and s > 0 else 1.0
+
+
+def scale_meal_totals(meal: Mapping[str, Any], servings: float) -> dict[str, Any]:
+    """``scaleMealTotals``: a quick meal's totals at ``servings`` (stored totals
+    are at the meal's own servings, so a second save at 2 does not double)."""
+    if not math.isfinite(servings) or servings <= 0:
+        raise MealItemsError("Enter servings greater than zero.")
+    if servings > MAX_SERVINGS:
+        raise MealItemsError(f"Enter {MAX_SERVINGS} servings or fewer.")
+    factor = servings / meal_servings(meal)
+    out: dict[str, Any] = {}
+    for key in NUTRIENTS:
+        value = _num(meal.get(key))
+        if value is None or not math.isfinite(value):
+            out[key] = None
+        elif key == "calories":
+            out[key] = math_round(value * factor)
+        else:
+            out[key] = math_round(value * factor * 100) / 100
+    return out
+
+
+def _item_macros_at(item: Mapping[str, Any], amount: float) -> dict[str, Any]:
+    base = (
+        (_num(item.get("portions")) or 1.0)
+        if _edits_by_portions(item)
+        else _num(item.get("amount"))
+    )
+    if base is None or not math.isfinite(base) or base <= 0:
+        return _nutrients_of(item)
+    factor = amount / base
+    out: dict[str, Any] = {}
+    for key in NUTRIENTS:
+        value = _num(item.get(key))
+        if value is None or not math.isfinite(value):
+            out[key] = None
+        else:
+            out[key] = (
+                math_round(value * factor) if key == "calories" else value * factor
+            )
+    return out
+
+
+def _unique(specs: list[MealItemSpec]) -> list[MealItemSpec]:
+    seen: set[str] = set()
+    out: list[MealItemSpec] = []
+    for spec in specs:
+        key = item_list_digest([spec])
+        if key not in seen:
+            seen.add(key)
+            out.append(spec)
+    return out
+
+
+def _candidates(item: Mapping[str, Any]) -> list[MealItemSpec]:
+    """``itemSpecCandidatesFromStoredItem``: the specs a stored line may have been
+    logged from (unit omitted or not, name passed or not)."""
+    label = js_trim(item.get("label") or "")
+    if item.get("recipe_id"):
+        portions = _num(item.get("portions"))
+        p = 1.0 if portions is None else portions
+        variants = [MealItemSpec(recipe_id=item["recipe_id"], portions=p)]
+        if label:
+            variants.append(
+                MealItemSpec(recipe_id=item["recipe_id"], portions=p, name=label)
+            )
+        return _unique(variants)
+    raw_amount = _num(item.get("amount"))
+    amount = 1.0 if raw_amount is None else raw_amount
+    unit = _unit_or_g(item.get("unit"))
+    if item.get("food_id"):
+        fid = item["food_id"]
+        variants = [
+            MealItemSpec(food_id=fid, amount=amount, unit=unit),
+            MealItemSpec(food_id=fid, amount=amount),
+        ]
+        if label:
+            variants += [
+                MealItemSpec(food_id=fid, name=label, amount=amount, unit=unit),
+                MealItemSpec(food_id=fid, name=label, amount=amount),
+            ]
+        return _unique(variants)
+    return _unique(
+        [
+            MealItemSpec(name=label, amount=amount, unit=unit),
+            MealItemSpec(name=label, amount=amount),
+        ]
+    )
+
+
+def _candidate_lists(lists: list[list[MealItemSpec]]) -> Iterator[list[MealItemSpec]]:
+    """``candidateSpecLists``: the uniform picks first, then mixed ones up to
+    ``MAX_SPEC_COMBOS``."""
+    if not lists:
+        return
+    widest = max(len(c) for c in lists)
+    seen: set[str] = set()
+    tried = 0
+
+    def fresh(combo: list[MealItemSpec]) -> bool:
+        nonlocal tried
+        key = item_list_digest(combo)
+        if key in seen:
+            return False
+        seen.add(key)
+        tried += 1
+        return True
+
+    for k in range(widest):
+        combo = [c[min(k, len(c) - 1)] for c in lists]
+        if fresh(combo):
+            yield combo
+    index = [0] * len(lists)
+    while tried < MAX_SPEC_COMBOS:
+        combo = [c[index[i]] for i, c in enumerate(lists)]
+        if fresh(combo):
+            yield combo
+        pos = len(lists) - 1
+        while pos >= 0:
+            index[pos] += 1
+            if index[pos] < len(lists[pos]):
+                break
+            index[pos] = 0
+            pos -= 1
+        if pos < 0:
+            return
+
+
+def recover_logging_specs(
+    user_id: str, meal: Mapping[str, Any]
+) -> list[MealItemSpec] | None:
+    """``recoverLoggingSpecsFromMeal``: the specs a meal with a server-derived key
+    was logged from, found by matching that key."""
+    if not str(meal.get("idempotency_key") or "").startswith("auto:"):
+        return None
+    items = list(meal.get("items") or [])
+    if not items:
+        return None
+    logged_at = profile.js_iso(profile.parse_instant(meal["logged_at"]))
+    for specs in _candidate_lists([_candidates(i) for i in items]):
+        write = MealWrite(
+            description=meal["description"],
+            meal_type=meal.get("meal_type"),
+            calories=_num(meal.get("calories")),
+            protein_g=_num(meal.get("protein_g")),
+            carbs_g=_num(meal.get("carbs_g")),
+            fat_g=_num(meal.get("fat_g")),
+            notes=meal.get("notes"),
+            item_digest=item_list_digest(specs),
+        )
+        key = meal_idempotency_key(user_id, write, logged_at)
+        if key == meal["idempotency_key"]:
+            return specs
+    return None
+
+
+def _specs_of_stored(items: Sequence[Mapping[str, Any]]) -> list[MealItemSpec]:
+    """``itemSpecsFromStoredItems``."""
+    out: list[MealItemSpec] = []
+    for item in items:
+        amount = _num(item.get("amount"))
+        if item.get("recipe_id"):
+            portions = _num(item.get("portions"))
+            out.append(
+                MealItemSpec(
+                    recipe_id=item["recipe_id"],
+                    portions=1.0 if portions is None else portions,
+                )
+            )
+        elif item.get("food_id"):
+            out.append(
+                MealItemSpec(
+                    food_id=item["food_id"],
+                    name=item.get("label"),
+                    amount=1.0 if amount is None else amount,
+                    unit=_unit_or_g(item.get("unit")),
+                )
+            )
+        else:
+            out.append(
+                MealItemSpec(
+                    name=item.get("label"),
+                    amount=1.0 if amount is None else amount,
+                    unit=_unit_or_g(item.get("unit")),
+                )
+            )
+    return out
+
+
+def _spec_at(
+    spec: MealItemSpec, item: Mapping[str, Any], amount: float
+) -> MealItemSpec:
+    """``loggingSpecAtAmount``."""
+    if item.get("recipe_id"):
+        return replace(spec, recipe_id=item["recipe_id"], portions=amount)
+    if item.get("food_id"):
+        return replace(spec, food_id=item["food_id"], amount=amount)
+    return replace(spec, name=item.get("label"), amount=amount)
+
+
+def _spec_for_changed(item: Mapping[str, Any], amount: float) -> MealItemSpec:
+    if item.get("recipe_id"):
+        return MealItemSpec(recipe_id=item["recipe_id"], portions=amount)
+    if item.get("food_id"):
+        return MealItemSpec(
+            food_id=item["food_id"],
+            name=item.get("label"),
+            amount=amount,
+            unit=_unit_or_g(item.get("unit")),
+            logged=item,
+        )
+    return MealItemSpec(
+        name=item.get("label"), amount=amount, unit=_unit_or_g(item.get("unit"))
+    )
+
+
+def _to_recompute(spec: MealItemSpec, item: Mapping[str, Any]) -> MealItemSpec:
+    if not item.get("food_id"):
+        return spec
+    unit = (js_trim(spec.unit) if spec.unit else "") or _unit_or_g(item.get("unit"))
+    return replace(spec, unit=unit, logged=item)
+
+
+def _write_row(item: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "household_id": item.get("household_id"),
+        **{k: item.get(k) for k in _FIELDS},
+        **_nutrients_of(item),
+        "sort_order": item.get("sort_order"),
+    }
+
+
+def _scaled_free_text(item: Mapping[str, Any], amount: float) -> dict[str, Any]:
+    scaled = _item_macros_at(item, amount)
+    if _edits_by_portions(item):
+        return {**_write_row(item), "portions": amount, **scaled}
+    base = _num(item.get("amount"))
+    base = 1.0 if base is None else base
+    grams = _num(item.get("grams"))
+    if grams is not None and base > 0:
+        grams = math_round(grams * amount / base * 10) / 10
+    return {**_write_row(item), "amount": amount, "grams": grams, **scaled}
+
+
+async def _patch_from_amounts(
+    actor: Actor,
+    household_id: str,
+    items: Sequence[Mapping[str, Any]],
+    amounts: Mapping[str, float],
+    stored_description: str | None,
+    logging_specs: Sequence[MealItemSpec] | None,
+) -> dict[str, Any]:
+    """``mealEditPatchFromItemAmounts``: rebuild only the lines whose amount
+    changed; untouched lines stay as logged."""
+    before = description_from_items(items)
+    keep_description = stored_description is not None and stored_description != before
+    writes: list[dict[str, Any]] = []
+    digest_specs: list[MealItemSpec] = []
+    for index, item in enumerate(items):
+        amount = amounts[item["id"]]
+        prior = edit_item_quantity(item)
+        logging = logging_specs[index] if logging_specs else None
+        if logging is not None:
+            digest_specs.append(
+                logging if amount == prior else _spec_at(logging, item, amount)
+            )
+        if amount == prior:
+            writes.append(_write_row(item))
+            continue
+        if item.get("food_id") or item.get("recipe_id"):
+            spec = _to_recompute(
+                _spec_at(logging, item, amount)
+                if logging is not None
+                else _spec_for_changed(item, amount),
+                item,
+            )
+            computed = await meal_write_from_items(actor, household_id, [spec])
+            if not computed.items:  # pragma: no cover - one spec makes one line
+                raise MealItemsError("Could not recompute this meal item.")
+            writes.append({**computed.items[0], "sort_order": item.get("sort_order")})
+            continue
+        writes.append(_scaled_free_text(item, amount))
+    totals = sum_item_nutrients(writes)
+    return {
+        "description": stored_description
+        if keep_description and stored_description is not None
+        else description_from_items(writes),
+        **totals,
+        "items": writes,
+        "item_digest": item_list_digest(digest_specs or _specs_of_stored(writes)),
+    }
+
+
+def _form_number(raw: str | float | None) -> float:
+    """``Number(formText(...))``: a blank or missing field is 0, junk is NaN."""
+    if raw is None:
+        return 0.0
+    if isinstance(raw, str):
+        return string_to_number(raw)
+    return float(raw)
+
+
+_TIME = re.compile(r"^(\d{1,2}):(\d{2})$", re.ASCII)
+
+
+def local_time_value(logged_at: str, tz: str) -> str:
+    """``mealLocalTimeValue``: ``HH:MM`` of the meal in ``tz``."""
+    ms = profile.to_ms(profile.parse_instant(logged_at))
+    _, _, _, hour, minute, _ = wall_fields(ms, tz)
+    return f"{hour:02d}:{minute:02d}"
+
+
+def logged_at_from_local_time(day: str, time: str) -> str:
+    """``mealLoggedAtFromLocalTime``: wall time on ``day``, for
+    ``resolve_write_timestamp``."""
+    m = _TIME.match(js_trim(time))
+    if not m:
+        raise MealItemsError("Enter a valid time.")
+    hour, minute = int(m.group(1)), int(m.group(2))
+    if hour > 23 or minute > 59:
+        raise MealItemsError("Enter a valid time.")
+    return f"{day}T{hour:02d}:{minute:02d}:00"
+
+
+@dataclass(frozen=True, slots=True)
+class SheetEdit:
+    """The edit sheet's form, as typed (``today-meals.ts``)."""
+
+    meal_type: str
+    date: str
+    logged_time: str
+    item_amounts: Mapping[str, str | float | None]
+    servings: str | float | None
+
+
+async def edit_from_sheet(
+    actor: Actor,
+    user_id: str,
+    household_id: str,
+    meal: Row,
+    form: SheetEdit,
+) -> Row:
+    """Save the edit sheet: the slot, the time, each line's amount (only changed
+    lines are rebuilt) or a quick meal's servings. A sheet saved as it opened writes
+    nothing."""
+    day = form.date or profile.date_in_tz(
+        profile.parse_instant(meal["logged_at"]), "UTC"
+    )
+    tz = await viewer_timezone(actor, user_id)
+    meal_type = js_trim(form.meal_type).lower()
+    if meal_type not in MEAL_TYPES:
+        raise MealItemsError("Choose a meal type.")
+    time_unchanged = js_trim(form.logged_time) == local_time_value(
+        meal["logged_at"], tz
+    )
+    patch: dict[str, Any] = {"meal_type": meal_type}
+    if not time_unchanged:
+        local = logged_at_from_local_time(today_date_param(day, day), form.logged_time)
+        iso, _ = await profile.resolve_write_timestamp(actor, user_id, local)
+        patch["logged_at"] = iso
+    items: list[Mapping[str, Any]] = list(meal.get("items") or [])
+    if items:
+        amounts: dict[str, float] = {}
+        for item in items:
+            amount = _form_number(form.item_amounts.get(item["id"]))
+            if amount <= 0:
+                raise MealItemsError("Enter an amount greater than zero.")
+            amounts[item["id"]] = amount
+        logging = recover_logging_specs(user_id, meal)
+        digest_specs = logging if logging is not None else _specs_of_stored(items)
+        unchanged = all(amounts[i["id"]] == edit_item_quantity(i) for i in items)
+        if not unchanged:
+            patch.update(
+                await _patch_from_amounts(
+                    actor, household_id, items, amounts, meal["description"], logging
+                )
+            )
+        elif time_unchanged and meal_type == meal.get("meal_type"):
+            return meal
+        else:
+            patch["item_digest"] = item_list_digest(digest_specs)
+    else:
+        current = meal_servings(meal)
+        servings = math_round(_form_number(form.servings) * 100) / 100
+        if servings != current:
+            scaled = scale_meal_totals(meal, servings)
+            patch.update({k: v for k, v in scaled.items() if v is not None})
+            patch["servings"] = servings
+    return await update_meal(actor, user_id, meal["id"], MealPatch(**patch))
+
+
+async def owned_meal(actor: Actor, user_id: str, meal_id: str) -> Row | None:
+    """The person's meal with its items, or None (also for an id that is no uuid)."""
+    async with run(actor) as tx:
+        meal = await repository.by_id(tx, user_id, meal_id)
+        if meal is None:
+            return None
+        return (await repository.attach_items(tx, user_id, [meal]))[0]

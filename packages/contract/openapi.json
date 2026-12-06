@@ -485,6 +485,29 @@
                 "title": "BarcodeOpened",
                 "type": "object"
             },
+            "BarcodeResolve": {
+                "description": "A barcode to log or stock: the household's food for it, else the food its\nOpen Food Facts product makes.",
+                "properties": {
+                    "barcode": {
+                        "title": "Barcode",
+                        "type": "string"
+                    }
+                },
+                "required": ["barcode"],
+                "title": "BarcodeResolve",
+                "type": "object"
+            },
+            "BarcodeResolved": {
+                "properties": {
+                    "food_id": {
+                        "title": "Food Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["food_id"],
+                "title": "BarcodeResolved",
+                "type": "object"
+            },
             "Boolean": {
                 "type": "boolean"
             },
@@ -2781,6 +2804,19 @@
                 "title": "FoodRow",
                 "type": "object"
             },
+            "FormNumber": {
+                "anyOf": [
+                    {
+                        "$ref": "#/components/schemas/PostgresText"
+                    },
+                    {
+                        "type": "number"
+                    },
+                    {
+                        "type": "null"
+                    }
+                ]
+            },
             "FridgeItemCreate": {
                 "description": "What to put in a place: a catalog ``food_id``, a ``barcode`` or a ``name``\n(``new_food`` makes a new catalog food even when the name is like one).",
                 "properties": {
@@ -4493,6 +4529,61 @@
                 "title": "HouseholdCreated",
                 "type": "object"
             },
+            "HouseholdDismissalOut": {
+                "properties": {
+                    "code": {
+                        "title": "Code",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "dismissed_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Dismissed By"
+                    },
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "related_key": {
+                        "title": "Related Key",
+                        "type": "string"
+                    },
+                    "subject_id": {
+                        "title": "Subject Id",
+                        "type": "string"
+                    },
+                    "subject_kind": {
+                        "title": "Subject Kind",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "household_id",
+                    "code",
+                    "subject_kind",
+                    "subject_id",
+                    "related_key",
+                    "dismissed_by",
+                    "created_at"
+                ],
+                "title": "HouseholdDismissalOut",
+                "type": "object"
+            },
             "HouseholdRules": {
                 "properties": {
                     "person": {
@@ -4512,6 +4603,24 @@
                 },
                 "required": ["store_rules", "person"],
                 "title": "HouseholdRules",
+                "type": "object"
+            },
+            "HouseholdScoreDefaultUpdate": {
+                "description": "The household's default choice; null clears it (Balanced applies).",
+                "properties": {
+                    "choice": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ScoreChoiceIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["choice"],
+                "title": "HouseholdScoreDefaultUpdate",
                 "type": "object"
             },
             "HouseholdSettings": {
@@ -5623,11 +5732,21 @@
                     "profile": {
                         "$ref": "#/components/schemas/ProfileOut"
                     },
+                    "recipes": {
+                        "$ref": "#/components/schemas/RecipeRows"
+                    },
                     "score": {
                         "$ref": "#/components/schemas/ScoreSettingsOut"
                     }
                 },
-                "required": ["profile", "fridge", "foods", "grocery", "score"],
+                "required": [
+                    "profile",
+                    "fridge",
+                    "foods",
+                    "grocery",
+                    "score",
+                    "recipes"
+                ],
                 "title": "KitchenFridgePage",
                 "type": "object"
             },
@@ -5796,6 +5915,102 @@
             "LineChange": {
                 "enum": ["amount", "food", "add"],
                 "type": "string"
+            },
+            "LogSearchOff": {
+                "description": "Open Food Facts' products for the words (cache first; none when lookups are\npaused or fail) and, for those that carry a barcode the household filed, the\nhousehold food each barcode names.",
+                "properties": {
+                    "barcode_food_ids": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "title": "Barcode Food Ids",
+                        "type": "object"
+                    },
+                    "hits": {
+                        "items": {
+                            "additionalProperties": true,
+                            "type": "object"
+                        },
+                        "title": "Hits",
+                        "type": "array"
+                    }
+                },
+                "required": ["hits", "barcode_food_ids"],
+                "title": "LogSearchOff",
+                "type": "object"
+            },
+            "LogSearchPage": {
+                "description": "The rows the log sheet's search merges (``buildLogSearchSources``): the\nperson's history (meals matching the words, newest first; with no words, every\nmeal of the recent window, for the web to keep the distinct ones), the catalog,\nthe recipes, the fridge and the viewer's score settings. ``rate_limit`` and\n``rate_remaining`` are the person's web-search bucket after this search.",
+                "properties": {
+                    "foods": {
+                        "$ref": "#/components/schemas/FoodCatalog"
+                    },
+                    "fridge": {
+                        "$ref": "#/components/schemas/FridgeRows"
+                    },
+                    "history": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealRow"
+                        },
+                        "title": "History",
+                        "type": "array"
+                    },
+                    "rate_limit": {
+                        "title": "Rate Limit",
+                        "type": "integer"
+                    },
+                    "rate_remaining": {
+                        "title": "Rate Remaining",
+                        "type": "integer"
+                    },
+                    "recent": {
+                        "title": "Recent",
+                        "type": "boolean"
+                    },
+                    "recipes": {
+                        "$ref": "#/components/schemas/RecipeRows"
+                    },
+                    "score": {
+                        "$ref": "#/components/schemas/ScoreSettingsOut"
+                    },
+                    "timezone": {
+                        "title": "Timezone",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "rate_limit",
+                    "rate_remaining",
+                    "timezone",
+                    "recent",
+                    "history",
+                    "foods",
+                    "recipes",
+                    "fridge",
+                    "score"
+                ],
+                "title": "LogSearchPage",
+                "type": "object"
+            },
+            "LogSearchView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LogSearchPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "LogSearchView",
+                "type": "object"
             },
             "LoginSessionCreated": {
                 "properties": {
@@ -6071,8 +6286,46 @@
                 "title": "MeUser",
                 "type": "object"
             },
+            "MealAgain": {
+                "description": "Again on the Today page: ``date`` is the page's day (as its ``?date``\nreads), ``submit_key`` names the rendered form so a second tap logs nothing.",
+                "properties": {
+                    "date": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "submit_key": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "title": "MealAgain",
+                "type": "object"
+            },
+            "MealCopyYesterday": {
+                "description": "Copy yesterday's ``slot`` (in the person's zone) into one meal now.",
+                "properties": {
+                    "slot": {
+                        "$ref": "#/components/schemas/PostgresText"
+                    }
+                },
+                "required": ["slot"],
+                "title": "MealCopyYesterday",
+                "type": "object"
+            },
             "MealCreate": {
-                "description": "A meal to log: free text with its figures, or ``items`` (foods and recipe\nportions) whose snapshot totals replace any figures sent.",
+                "description": "A meal to log: free text with its figures, or ``items`` (foods and recipe\nportions) whose snapshot totals replace any figures sent. A meal of items may\nleave out its description: it is then written from the items (\"2 each Eggs\").",
                 "properties": {
                     "alcohol_g": {
                         "anyOf": [
@@ -6115,8 +6368,15 @@
                         ]
                     },
                     "description": {
-                        "$ref": "#/components/schemas/PostgresText",
-                        "minLength": 1
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText",
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "fat_g": {
                         "anyOf": [
@@ -6199,6 +6459,13 @@
                             }
                         ]
                     },
+                    "recipe_version": {
+                        "default": "viewer",
+                        "description": "Whose version of a recipe item to log: the signed-in person's own (``viewer``, the default) or the household's base recipe (``base``, what the web's log sheet logs).",
+                        "enum": ["viewer", "base"],
+                        "title": "Recipe Version",
+                        "type": "string"
+                    },
                     "sugar_g": {
                         "anyOf": [
                             {
@@ -6210,7 +6477,7 @@
                         ]
                     }
                 },
-                "required": ["meal_type", "description"],
+                "required": ["meal_type"],
                 "title": "MealCreate",
                 "type": "object"
             },
@@ -6486,6 +6753,225 @@
                 "title": "MealItemOut",
                 "type": "object"
             },
+            "MealItemRow": {
+                "description": "A meal item as stored (``meal_items``), every column.",
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Alcohol G"
+                    },
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Caffeine Mg"
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Calories"
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Carbs G"
+                    },
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fat G"
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fiber G"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "grams": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Grams"
+                    },
+                    "household_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Household Id"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "label": {
+                        "title": "Label",
+                        "type": "string"
+                    },
+                    "meal_id": {
+                        "title": "Meal Id",
+                        "type": "string"
+                    },
+                    "portions": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Portions"
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protein G"
+                    },
+                    "recipe_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recipe Id"
+                    },
+                    "sort_order": {
+                        "title": "Sort Order",
+                        "type": "integer"
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sugar G"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "food_id",
+                    "recipe_id",
+                    "label",
+                    "amount",
+                    "unit",
+                    "grams",
+                    "portions",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "fiber_g",
+                    "sugar_g",
+                    "alcohol_g",
+                    "caffeine_mg",
+                    "sort_order",
+                    "meal_id",
+                    "user_id",
+                    "household_id",
+                    "created_at"
+                ],
+                "title": "MealItemRow",
+                "type": "object"
+            },
             "MealList": {
                 "description": "A person's meals over local days ``start`` to ``end`` (inclusive), oldest\nfirst.",
                 "properties": {
@@ -6693,6 +7179,215 @@
                     "idempotency_key"
                 ],
                 "title": "MealOut",
+                "type": "object"
+            },
+            "MealRow": {
+                "description": "A meal as stored, with its items when the view reads them.",
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Alcohol G"
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Caffeine Mg"
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Calories"
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Carbs G"
+                    },
+                    "description": {
+                        "title": "Description",
+                        "type": "string"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fat G"
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fiber G"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Idempotency Key"
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealItemRow"
+                        },
+                        "title": "Items",
+                        "type": "array"
+                    },
+                    "logged_at": {
+                        "title": "Logged At",
+                        "type": "string"
+                    },
+                    "meal_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Meal Type"
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Notes"
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protein G"
+                    },
+                    "servings": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Servings"
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sugar G"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "user_id",
+                    "logged_at",
+                    "meal_type",
+                    "description",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "fiber_g",
+                    "sugar_g",
+                    "alcohol_g",
+                    "caffeine_mg",
+                    "servings",
+                    "notes",
+                    "idempotency_key"
+                ],
+                "title": "MealRow",
+                "type": "object"
+            },
+            "MealSheetEdit": {
+                "description": "The Today edit sheet as typed. Numbers may come as the form's text: a blank\nor missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its\nown words.",
+                "properties": {
+                    "date": {
+                        "$ref": "#/components/schemas/PostgresText",
+                        "default": ""
+                    },
+                    "item_amounts": {
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/FormNumber"
+                        },
+                        "title": "Item Amounts",
+                        "type": "object"
+                    },
+                    "logged_time": {
+                        "$ref": "#/components/schemas/PostgresText",
+                        "default": ""
+                    },
+                    "meal_type": {
+                        "$ref": "#/components/schemas/PostgresText",
+                        "default": ""
+                    },
+                    "servings": {
+                        "$ref": "#/components/schemas/FormNumber"
+                    }
+                },
+                "title": "MealSheetEdit",
                 "type": "object"
             },
             "MealUpdate": {
@@ -7279,6 +7974,47 @@
                 "title": "NoticeOut",
                 "type": "object"
             },
+            "NoticeParam": {
+                "anyOf": [
+                    {
+                        "type": "string"
+                    },
+                    {
+                        "type": "integer"
+                    },
+                    {
+                        "type": "number"
+                    },
+                    {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    {
+                        "type": "null"
+                    }
+                ]
+            },
+            "NoticeRelated": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    }
+                },
+                "required": ["kind", "id", "name"],
+                "title": "NoticeRelated",
+                "type": "object"
+            },
             "NoticeRelatedOut": {
                 "properties": {
                     "id": {
@@ -7296,6 +8032,32 @@
                 },
                 "required": ["kind", "id", "name"],
                 "title": "NoticeRelatedOut",
+                "type": "object"
+            },
+            "NoticeSubject": {
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "recipeId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recipeid"
+                    }
+                },
+                "required": ["kind", "id"],
+                "title": "NoticeSubject",
                 "type": "object"
             },
             "NoticeSubjectOut": {
@@ -7396,6 +8158,188 @@
                 "title": "Notification",
                 "type": "object"
             },
+            "NotificationPrefOut": {
+                "properties": {
+                    "enabled": {
+                        "title": "Enabled",
+                        "type": "boolean"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": ["user_id", "kind", "enabled"],
+                "title": "NotificationPrefOut",
+                "type": "object"
+            },
+            "NotificationRowOut": {
+                "description": "A stored notification as the inbox reads it (``notifications``).",
+                "properties": {
+                    "actor_user_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Actor User Id"
+                    },
+                    "bucket": {
+                        "title": "Bucket",
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "title": "Created At",
+                        "type": "string"
+                    },
+                    "dismissed_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Dismissed At"
+                    },
+                    "dismissed_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Dismissed By"
+                    },
+                    "household_id": {
+                        "title": "Household Id",
+                        "type": "string"
+                    },
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                    },
+                    "notice_key": {
+                        "title": "Notice Key",
+                        "type": "string"
+                    },
+                    "payload": {
+                        "additionalProperties": true,
+                        "title": "Payload",
+                        "type": "object"
+                    },
+                    "read_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Read At"
+                    },
+                    "recipient_user_id": {
+                        "title": "Recipient User Id",
+                        "type": "string"
+                    },
+                    "resolved_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Resolved At"
+                    },
+                    "snoozed_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Snoozed By"
+                    },
+                    "snoozed_until": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Snoozed Until"
+                    },
+                    "source": {
+                        "title": "Source",
+                        "type": "string"
+                    },
+                    "subject_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subject Id"
+                    },
+                    "subject_kind": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subject Kind"
+                    }
+                },
+                "required": [
+                    "id",
+                    "household_id",
+                    "recipient_user_id",
+                    "kind",
+                    "bucket",
+                    "source",
+                    "notice_key",
+                    "subject_kind",
+                    "subject_id",
+                    "actor_user_id",
+                    "payload",
+                    "created_at",
+                    "read_at",
+                    "snoozed_until",
+                    "snoozed_by",
+                    "dismissed_at",
+                    "dismissed_by",
+                    "resolved_at"
+                ],
+                "title": "NotificationRowOut",
+                "type": "object"
+            },
             "NotificationSetting": {
                 "description": "What a person gets for one kind: the default unless they chose.",
                 "properties": {
@@ -7456,6 +8400,86 @@
                 },
                 "required": ["kind", "id"],
                 "title": "NotificationSubject",
+                "type": "object"
+            },
+            "NotificationsPage": {
+                "description": "The Notifications inbox's rows for the viewer, read after the household's\nstored notifications were brought up to date: their rows, their choices, the\nhousehold's dismissals, the members' names and the household's zone.",
+                "properties": {
+                    "dismissals": {
+                        "items": {
+                            "$ref": "#/components/schemas/HouseholdDismissalOut"
+                        },
+                        "title": "Dismissals",
+                        "type": "array"
+                    },
+                    "member_names": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "title": "Member Names",
+                        "type": "object"
+                    },
+                    "prefs": {
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationPrefOut"
+                        },
+                        "title": "Prefs",
+                        "type": "array"
+                    },
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "rows": {
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationRowOut"
+                        },
+                        "title": "Rows",
+                        "type": "array"
+                    },
+                    "shell": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ShellPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "timezone": {
+                        "title": "Timezone",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "profile",
+                    "timezone",
+                    "rows",
+                    "prefs",
+                    "dismissals",
+                    "member_names"
+                ],
+                "title": "NotificationsPage",
+                "type": "object"
+            },
+            "NotificationsView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationsPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "NotificationsView",
                 "type": "object"
             },
             "NutrientHidden": {
@@ -7627,6 +8651,45 @@
                     "updated_at"
                 ],
                 "title": "OverrideRow",
+                "type": "object"
+            },
+            "PageNotice": {
+                "description": "One notice as a page renders it (TS's ``Notice``).",
+                "properties": {
+                    "code": {
+                        "title": "Code",
+                        "type": "string"
+                    },
+                    "params": {
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/NoticeParam"
+                        },
+                        "title": "Params",
+                        "type": "object"
+                    },
+                    "related": {
+                        "items": {
+                            "$ref": "#/components/schemas/NoticeRelated"
+                        },
+                        "title": "Related",
+                        "type": "array"
+                    },
+                    "severity": {
+                        "title": "Severity",
+                        "type": "string"
+                    },
+                    "subject": {
+                        "$ref": "#/components/schemas/NoticeSubject"
+                    }
+                },
+                "required": [
+                    "code",
+                    "severity",
+                    "subject",
+                    "related",
+                    "params"
+                ],
+                "title": "PageNotice",
                 "type": "object"
             },
             "PersonRule": {
@@ -10846,6 +11909,32 @@
                 "title": "ScoreBreakdownEntry",
                 "type": "object"
             },
+            "ScoreChoiceIn": {
+                "description": "A score choice to save: a preset, or ``custom`` with a whole-number weight\nfrom 0 to 100 for every part (at least one above 0).",
+                "properties": {
+                    "preset": {
+                        "title": "Preset",
+                        "type": "string"
+                    },
+                    "weights": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": {
+                                    "type": "number"
+                                },
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Weights"
+                    }
+                },
+                "required": ["preset"],
+                "title": "ScoreChoiceIn",
+                "type": "object"
+            },
             "ScoreChoiceOut": {
                 "description": "A stored score choice: a preset, with its weights when it is ``custom``.",
                 "properties": {
@@ -10924,6 +12013,45 @@
                     "compare_goals"
                 ],
                 "title": "ScoreSettingsOut",
+                "type": "object"
+            },
+            "ScoreSettingsUpdate": {
+                "description": "The viewer's settings to change: only the fields sent change. ``choice``\nnull means follow the household's default.",
+                "properties": {
+                    "choice": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ScoreChoiceIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "compare_goals": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Compare Goals"
+                    },
+                    "warn_traces": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Warn Traces"
+                    }
+                },
+                "title": "ScoreSettingsUpdate",
                 "type": "object"
             },
             "ScoredProduct": {
@@ -11297,6 +12425,47 @@
                 },
                 "required": ["viewer", "page"],
                 "title": "SettingsSavedView",
+                "type": "object"
+            },
+            "SettingsScorePage": {
+                "description": "Settings > Product score (and its household editor): the viewer's settings,\nthe household's default, and the viewer's own allergens.",
+                "properties": {
+                    "allergens": {
+                        "items": {
+                            "$ref": "#/components/schemas/AllergenOut"
+                        },
+                        "title": "Allergens",
+                        "type": "array"
+                    },
+                    "profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "score": {
+                        "$ref": "#/components/schemas/ScoreSettingsOut"
+                    }
+                },
+                "required": ["profile", "score", "allergens"],
+                "title": "SettingsScorePage",
+                "type": "object"
+            },
+            "SettingsScoreView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SettingsScorePage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "SettingsScoreView",
                 "type": "object"
             },
             "SettingsSharedLinksPage": {
@@ -11999,6 +13168,81 @@
                 "title": "SharedStoreOut",
                 "type": "object"
             },
+            "ShellPage": {
+                "description": "What the shell around every page shows: the household's name and size, the\nmembers' picture versions, the bell's dot, and the household's open notices\n(also the possible-duplicate badge), counted on the household's day.",
+                "properties": {
+                    "avatar_versions": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "title": "Avatar Versions",
+                        "type": "object"
+                    },
+                    "household_name": {
+                        "title": "Household Name",
+                        "type": "string"
+                    },
+                    "member_count": {
+                        "title": "Member Count",
+                        "type": "integer"
+                    },
+                    "notices": {
+                        "items": {
+                            "$ref": "#/components/schemas/PageNotice"
+                        },
+                        "title": "Notices",
+                        "type": "array"
+                    },
+                    "notifications_unread": {
+                        "title": "Notifications Unread",
+                        "type": "boolean"
+                    },
+                    "possible_duplicate_pairs": {
+                        "title": "Possible Duplicate Pairs",
+                        "type": "integer"
+                    },
+                    "timezone": {
+                        "title": "Timezone",
+                        "type": "string"
+                    },
+                    "today": {
+                        "title": "Today",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "household_name",
+                    "member_count",
+                    "avatar_versions",
+                    "notifications_unread",
+                    "notices",
+                    "possible_duplicate_pairs",
+                    "today",
+                    "timezone"
+                ],
+                "title": "ShellPage",
+                "type": "object"
+            },
+            "ShellView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ShellPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "ShellView",
+                "type": "object"
+            },
             "ShortfallOut": {
                 "description": "How much was asked for beyond what the item held.",
                 "properties": {
@@ -12522,6 +13766,145 @@
                 "enum": ["pasted", "shared"],
                 "type": "string"
             },
+            "TodayPage": {
+                "description": "Today for one member and day (``loadToday``): the selected day's meals with\ntheir items, yesterday's when the day is today, the Sunday week's meals\n(without items), water and goals, and the local dates with a log in the last\n400 days. ``date`` is the day asked for, or the member's today when that is\nnot a real date. ``subject_name`` is set when the viewer reads a peer's day.",
+                "properties": {
+                    "date": {
+                        "title": "Date",
+                        "type": "string"
+                    },
+                    "goal_days": {
+                        "items": {
+                            "$ref": "#/components/schemas/GoalDay"
+                        },
+                        "title": "Goal Days",
+                        "type": "array"
+                    },
+                    "goals": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Goals"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "household_today": {
+                        "title": "Household Today",
+                        "type": "string"
+                    },
+                    "latest_weight": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/WeightEntry"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "logged_dates": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Logged Dates",
+                        "type": "array"
+                    },
+                    "meals": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealRow"
+                        },
+                        "title": "Meals",
+                        "type": "array"
+                    },
+                    "subject_id": {
+                        "title": "Subject Id",
+                        "type": "string"
+                    },
+                    "subject_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subject Name"
+                    },
+                    "subject_profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "today": {
+                        "title": "Today",
+                        "type": "string"
+                    },
+                    "viewer_profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "week_meals": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealRow"
+                        },
+                        "title": "Week Meals",
+                        "type": "array"
+                    },
+                    "week_water": {
+                        "items": {
+                            "$ref": "#/components/schemas/WaterEntry"
+                        },
+                        "title": "Week Water",
+                        "type": "array"
+                    },
+                    "yesterday_meals": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealRow"
+                        },
+                        "title": "Yesterday Meals",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "viewer_profile",
+                    "subject_profile",
+                    "subject_id",
+                    "subject_name",
+                    "date",
+                    "today",
+                    "household_today",
+                    "meals",
+                    "yesterday_meals",
+                    "week_meals",
+                    "week_water",
+                    "goals",
+                    "goal_days",
+                    "logged_dates",
+                    "latest_weight"
+                ],
+                "title": "TodayPage",
+                "type": "object"
+            },
+            "TodayView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TodayPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "TodayView",
+                "type": "object"
+            },
             "TokenRotated": {
                 "properties": {
                     "issued_at": {
@@ -12536,6 +13919,118 @@
                 },
                 "required": ["token", "issued_at"],
                 "title": "TokenRotated",
+                "type": "object"
+            },
+            "TrendsPage": {
+                "description": "Trends for one member: their last 365 local days (``start`` to ``today``)\nof meals (without items), water, weigh-ins, standing goals and day overrides.\n``subject_name`` is set when the viewer reads a peer's trends.",
+                "properties": {
+                    "goal_days": {
+                        "items": {
+                            "$ref": "#/components/schemas/GoalDay"
+                        },
+                        "title": "Goal Days",
+                        "type": "array"
+                    },
+                    "goals": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Goals"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "meals": {
+                        "items": {
+                            "$ref": "#/components/schemas/MealRow"
+                        },
+                        "title": "Meals",
+                        "type": "array"
+                    },
+                    "start": {
+                        "title": "Start",
+                        "type": "string"
+                    },
+                    "subject_id": {
+                        "title": "Subject Id",
+                        "type": "string"
+                    },
+                    "subject_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Subject Name"
+                    },
+                    "subject_profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "timezone": {
+                        "title": "Timezone",
+                        "type": "string"
+                    },
+                    "today": {
+                        "title": "Today",
+                        "type": "string"
+                    },
+                    "viewer_profile": {
+                        "$ref": "#/components/schemas/ProfileOut"
+                    },
+                    "water": {
+                        "items": {
+                            "$ref": "#/components/schemas/WaterEntry"
+                        },
+                        "title": "Water",
+                        "type": "array"
+                    },
+                    "weights": {
+                        "items": {
+                            "$ref": "#/components/schemas/WeightEntry"
+                        },
+                        "title": "Weights",
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "viewer_profile",
+                    "subject_profile",
+                    "subject_id",
+                    "subject_name",
+                    "today",
+                    "start",
+                    "timezone",
+                    "meals",
+                    "water",
+                    "weights",
+                    "goals",
+                    "goal_days"
+                ],
+                "title": "TrendsPage",
+                "type": "object"
+            },
+            "TrendsView": {
+                "properties": {
+                    "page": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TrendsPage"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "viewer": {
+                        "$ref": "#/components/schemas/Me"
+                    }
+                },
+                "required": ["viewer", "page"],
+                "title": "TrendsView",
                 "type": "object"
             },
             "Undone": {
@@ -14174,6 +15669,66 @@
                 "tags": ["foods"]
             }
         },
+        "/api/v1/foods/barcode-resolutions": {
+            "post": {
+                "description": "``findOrCreateFoodByBarcode`` for the log sheet: a known barcode's food\n(its Open Food Facts quality filled once), else the food the product makes.\nA code that is no barcode, or a product nobody knows, is a 422 in the words\nthe sheet shows.",
+                "operationId": "foods_resolve_barcode",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BarcodeResolve"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BarcodeResolved"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The household's food for a barcode, made from Open Food Facts when new",
+                "tags": ["foods"]
+            }
+        },
         "/api/v1/foods/barcodes/{barcode}/score": {
             "get": {
                 "description": "A barcode no household food holds asks Open Food Facts; when that lookup\nfails (down, busy, a non-2xx answer) the answer is 502 ``lookup_failed`` with the\nfailure's words in ``detail``, which the web's barcode page shows.",
@@ -15348,6 +16903,66 @@
                 "tags": ["foods"]
             }
         },
+        "/api/v1/foods/score-settings/household": {
+            "put": {
+                "description": "Owners and admins only (``household.manage``).",
+                "operationId": "foods_set_household_score_default",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HouseholdScoreDefaultUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScoreSettingsOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Set or clear the household's default product-score choice",
+                "tags": ["foods"]
+            }
+        },
         "/api/v1/foods/score-settings/me": {
             "get": {
                 "operationId": "foods_get_own_score_settings",
@@ -15384,6 +16999,64 @@
                     }
                 },
                 "summary": "The viewer's product-score settings and the weights they resolve to",
+                "tags": ["foods"]
+            },
+            "patch": {
+                "description": "``updateMemberScoreSettings``: the record is read, the fields sent laid over\nit and the whole record written back, so one switch keeps the rest.",
+                "operationId": "foods_update_own_score_settings",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScoreSettingsUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScoreSettingsOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Change the viewer's product-score choice or switches",
                 "tags": ["foods"]
             }
         },
@@ -20044,6 +21717,85 @@
                 "tags": ["nutrition"]
             }
         },
+        "/api/v1/nutrition/meals/copy-yesterday": {
+            "post": {
+                "operationId": "nutrition_copy_yesterday",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MealCopyYesterday"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Already copied today: the first copy"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Copy yesterday's meal slot into one meal now",
+                "tags": ["nutrition"]
+            }
+        },
         "/api/v1/nutrition/meals/{meal_id}": {
             "delete": {
                 "operationId": "nutrition_delete_meal",
@@ -20263,6 +22015,186 @@
                     }
                 },
                 "summary": "Change one of the signed-in person's meals",
+                "tags": ["nutrition"]
+            }
+        },
+        "/api/v1/nutrition/meals/{meal_id}/again": {
+            "post": {
+                "operationId": "nutrition_log_meal_again",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "meal_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Meal Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MealAgain"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Already logged: this form's key logged it before"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Log one of the signed-in person's meals again, from today's catalog",
+                "tags": ["nutrition"]
+            }
+        },
+        "/api/v1/nutrition/meals/{meal_id}/sheet-edit": {
+            "post": {
+                "operationId": "nutrition_edit_meal_from_sheet",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "meal_id",
+                        "required": true,
+                        "schema": {
+                            "title": "Meal Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MealSheetEdit"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MealWritten"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request conflicts with the current state"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Save the Today edit sheet for one of the signed-in person's meals",
                 "tags": ["nutrition"]
             }
         },
@@ -23959,6 +25891,36 @@
                 "tags": ["settings"]
             }
         },
+        "/api/v1/views/app-pages/shell": {
+            "get": {
+                "description": "Reading it brings the household's stored notifications up to date, as every\npage load did.",
+                "operationId": "views_get_shell",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShellView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "The shell around every page: household, pictures, bell and open notices",
+                "tags": ["views"]
+            }
+        },
         "/api/v1/views/kitchen-pages/fridge": {
             "get": {
                 "operationId": "views_get_kitchen_fridge",
@@ -24094,6 +26056,277 @@
                     }
                 },
                 "summary": "Kitchen > Usuals: the viewer, the catalog, the list and the restock day",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/log-pages/search": {
+            "get": {
+                "description": "Each search spends one of the person's ``web-search:<id>`` slots (the bucket\nTS's ``checkWebSearchRateLimit`` spends); over it is a 429 with Retry-After.",
+                "operationId": "views_get_log_search",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": false,
+                        "schema": {
+                            "default": "",
+                            "title": "Q",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "required": false,
+                        "schema": {
+                            "default": 20,
+                            "maximum": 50,
+                            "minimum": 1,
+                            "title": "Limit",
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LogSearchView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    },
+                    "429": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Too many requests, retry shortly"
+                    }
+                },
+                "summary": "The log sheet's search: history, catalog, recipes and fridge rows",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/log-pages/search/off": {
+            "get": {
+                "operationId": "views_get_log_search_off",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": false,
+                        "schema": {
+                            "default": "",
+                            "title": "Q",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LogSearchOff"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "The log sheet's search: Open Food Facts' products for the words",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/log-pages/today": {
+            "get": {
+                "description": "``member`` reads a peer's day (read-only); one outside the viewer's\nhousehold is refused (403). ``date`` is any text: one that is not a real day\nreads as the member's today.",
+                "operationId": "views_get_today",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "member",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Member"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TodayView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Today: a member's day and week, their goals and streak, the viewer's last weigh-in",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/notifications": {
+            "get": {
+                "description": "As stored; with ``shell=true`` the shell too, read first, whose sync brings\nthem up to date: the inbox page's one call.",
+                "operationId": "views_get_notifications",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "shell",
+                        "required": false,
+                        "schema": {
+                            "default": false,
+                            "title": "Shell",
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Notifications: the viewer's stored rows, choices and the household's names",
                 "tags": ["views"]
             }
         },
@@ -24439,6 +26672,35 @@
                 "tags": ["views"]
             }
         },
+        "/api/v1/views/settings/score": {
+            "get": {
+                "operationId": "views_get_settings_score",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsScoreView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    }
+                },
+                "summary": "Settings > Product score: the viewer, their score settings and allergens",
+                "tags": ["views"]
+            }
+        },
         "/api/v1/views/settings/shared-links": {
             "get": {
                 "description": "``links`` is null while ``mcp-share-links`` is off for the viewer.",
@@ -24495,6 +26757,74 @@
                     }
                 },
                 "summary": "Settings > Household > Stores (and one store): the viewer, stores, rules",
+                "tags": ["views"]
+            }
+        },
+        "/api/v1/views/trends": {
+            "get": {
+                "description": "``member`` reads a peer's trends; one outside the viewer's household is\nrefused (403).",
+                "operationId": "views_get_trends",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "member",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Member"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrendsView"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Trends: a member's last year of meals, water, goals and weigh-ins",
                 "tags": ["views"]
             }
         },

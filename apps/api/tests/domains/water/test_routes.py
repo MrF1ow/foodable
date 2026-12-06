@@ -167,6 +167,23 @@ async def test_a_range_is_listed_a_page_at_a_time_with_the_whole_range_s_total(
     assert whole.json()["next_cursor"] is None
 
 
+async def test_a_page_of_exactly_the_limit_has_no_next_page(seeded: RealDb) -> None:
+    """C269: TS answered no cursor when a range held exactly ``limit`` drinks."""
+    for at, ml in (
+        ("2026-11-28T08:00:00.000Z", 100),
+        ("2026-11-29T08:00:00.000Z", 200),
+        ("2026-11-30T08:00:00.000Z", 400),
+    ):
+        await call(
+            seeded, OWNER_ID, "POST", "/api/v1/water/entries",
+            {"amount_ml": ml, "logged_at": at},
+        )  # fmt: skip
+    path = "/api/v1/water/entries?from=2026-11-28&to=2026-11-30&limit=3"
+    page = (await call(seeded, OWNER_ID, "GET", path)).json()
+    assert [e["amount_ml"] for e in page["entries"]] == [100, 200, 400]
+    assert (page["total_ml"], page["next_cursor"]) == (700, None)
+
+
 @pytest.mark.parametrize("query", ["limit=0", "limit=501", "cursor=nope"])
 async def test_a_bad_page_is_invalid_input(seeded: RealDb, query: str) -> None:
     res = await call(seeded, OWNER_ID, "GET", f"/api/v1/water/entries?{query}")

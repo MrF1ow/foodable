@@ -216,11 +216,11 @@ def _running_low(
 ) -> list[Condition]:
     """``runningLowNotices``: usuals below their level and not on the list."""
     by_id = foods.effective_foods_from_listed(listed)
-    usuals = [f for f in by_id.values() if f.food.restock_when_low]
+    # Only the usuals kept when low are resolved: an effective food keeps its
+    # plain food's restock settings and generic food.
+    usuals = [by_id[f.id] for f in listed if f.restock_when_low]
     stock = [foods.StockRow(i.kind, i.food_id, i.amount, i.unit) for i in items]
-    refs = {
-        fid: kitchen.FoodRef(fid, e.food.generic_food_id) for fid, e in by_id.items()
-    }
+    refs = {f.id: kitchen.FoodRef(f.id, f.generic_food_id) for f in listed}
     line_refs = [(line.food_id, line.checked) for line in lines]
     out: list[Condition] = []
     for due in foods.usuals_due(usuals, stock, today, -1, by_id):
@@ -971,13 +971,15 @@ async def sync_household(
     *,
     now: datetime | None = None,
     conditions: Sequence[Condition] | None = None,
+    day: HouseholdClock | None = None,
 ) -> SyncPlan:
     """``syncHouseholdNotifications``: the household's stored rows brought up to what
-    is true now, the reads and the writes in one transaction."""
+    is true now, the reads and the writes in one transaction. ``day`` is the
+    household's day and zone when the caller has just read them."""
     at = now or clock.now()
     if conditions is None:
         conditions = await household_conditions(
-            actor, household_id, await household_clock(actor, household_id, at)
+            actor, household_id, day or await household_clock(actor, household_id, at)
         )
     async with run(actor) as tx:
         members = [
@@ -1002,10 +1004,12 @@ async def sync_household(
     return plan
 
 
-async def try_sync_household(actor: Actor, household_id: str) -> SyncPlan | None:
+async def try_sync_household(
+    actor: Actor, household_id: str, day: HouseholdClock | None = None
+) -> SyncPlan | None:
     """``trySyncHouseholdNotifications``: a failure is logged, not raised."""
     try:
-        return await sync_household(actor, household_id)
+        return await sync_household(actor, household_id, day=day)
     except Exception as err:
         logger.error(
             "[notifications] household=%s sync failed: %s", household_id[:8], err
@@ -1096,6 +1100,18 @@ def inbox_for(
             ),
         ),
     )
+
+
+async def inbox_rows(
+    actor: Actor, household_id: str, user_id: str
+) -> tuple[list[NotificationRow], list[Pref], list[Dismissal]]:
+    """What ``load_inbox`` reads, unshaped: the person's rows, their choices and the
+    household dismissals (the web's inbox shapes them itself)."""
+    async with run(actor) as tx:
+        rows = _rows(await repo.list_for_recipient(tx, household_id, user_id))
+        prefs = await settings.prefs_of(tx, household_id, user_id)
+        found = await dismissals_store.list_for_household(tx, household_id)
+    return rows, list(prefs), list(found)
 
 
 async def load_inbox(
@@ -2356,3 +2372,156 @@ async def household_digest(
 def digest_text(digest: Json) -> str:
     """The tool's text: the digest, then the ids behind its lines."""
     return "\n".join([digest["text"], *id_lines(digest)])
+
+
+# ---------------------------------------------------------------------------
+# The notices a page shows (``loadHouseholdNotices`` with ``actionable``, then
+# ``shownOnPage``): every notice ``noticesFor`` builds for the household, less the
+# Allergens conditions (shown where they are made) and what the household dismissed.
+
+
+@dataclass(frozen=True, slots=True)
+class PageNotices:
+    """The page's notices as TS's ``Notice`` objects, and how many possible-duplicate
+    pairs the catalog has that nobody dismissed (Saved foods' count)."""
+
+    notices: list[Json]
+    possible_duplicate_pairs: int
+
+
+def _notice_wire(
+    code: str,
+    subject_kind: str,
+    subject_id: str,
+    params: Mapping[str, Any],
+    related: Iterable[Mapping[str, Any]],
+    recipe_id: str | None = None,
+) -> Json:
+    """One notice in ``Notice``'s shape (``domain/notices.ts``)."""
+    subject: Json = {"kind": subject_kind, "id": subject_id}
+    if subject_kind == "recipe_ingredient":
+        subject["recipeId"] = recipe_id
+    return {
+        "code": code,
+        "severity": NOTICE_SEVERITY[code],
+        "subject": subject,
+        "related": [
+            {"kind": r["kind"], "id": r["id"], "name": r["name"]} for r in related
+        ],
+        "params": dict(params),
+    }
+
+
+def _related_of(n: Any) -> list[Json]:
+    return [{"kind": r.kind, "id": r.id, "name": r.name} for r in n.related]
+
+
+async def page_notices(
+    actor: Actor, household_id: str, at: HouseholdClock
+) -> PageNotices:
+    """``noticesFor`` (actionable, dismissed ones included) as a page reads it, in its
+    order: each recipe's ingredient notices, the fridge, the possible duplicates,
+    the restocked lines, then running low, missing for the plan and weigh-in due;
+    sorted block, warn, info; then the dismissed ones taken out."""
+    today, tz = at.today, at.timezone
+    db = recipes.Db(actor)
+    async with run(actor) as tx:
+        dismissals = await list_for_household(tx, household_id)
+        items = await kitchen.list_items(tx, household_id)
+        lines = await kitchen.list_lines(tx, household_id)
+        grocery = await kitchen.grocery_context(tx, household_id)
+        store = foods.store_of(tx)
+        listed = await foods.list_foods(store, household_id)
+        pairs = await foods.open_possible_duplicates(store, household_id)
+        latest = await repo.latest_weigh_ins(tx, household_id)
+    recipe_rows = await db.list_recipes(household_id)
+    all_ingredients = await db.list_household_ingredients(household_id)
+    async with run(actor) as tx:
+        catalog = await foods.effective_foods_by_ids(
+            foods.store_of(tx),
+            household_id,
+            dict.fromkeys(i.food_id for i in all_ingredients if i.food_id),
+        )
+    dismissed = dismissed_key_set(dismissals)
+
+    raw: list[tuple[Json, Condition]] = []
+
+    def add(
+        code: str,
+        subject_kind: str,
+        subject_id: str,
+        params: Mapping[str, Any],
+        related: list[Json],
+        recipe_id: str | None = None,
+    ) -> None:
+        wire = _notice_wire(code, subject_kind, subject_id, params, related, recipe_id)
+        raw.append(
+            (wire, Condition(code, subject_kind, subject_id, dict(params), related))
+        )
+
+    by_recipe: dict[str, list[Any]] = {}
+    for ing in all_ingredients:
+        by_recipe.setdefault(ing.recipe_id, []).append(ing)
+    for recipe in recipe_rows:
+        for n in recipes.recipe_notices(
+            recipe.id, by_recipe.get(recipe.id, []), catalog
+        ):
+            add(
+                n.code,
+                n.subject_kind,
+                n.subject_id,
+                {**n.params, "recipeName": recipe.name},
+                _related_of(n),
+                n.recipe_id,
+            )
+    for n in kitchen.fridge_notices(items, today, grocery):
+        add(n.code, n.subject_kind, n.subject_id, n.params, _related_of(n))
+    for p in pairs:
+        add(
+            "food.possible_duplicate",
+            "food",
+            p.subject.id,
+            {
+                "rule": p.rule,
+                "name": foods.food_display_name(p.subject),
+                "foodId": p.subject.id,
+            },
+            [
+                {
+                    "kind": "food",
+                    "id": p.related.id,
+                    "name": foods.food_display_name(p.related),
+                }
+            ],
+        )
+    for n in kitchen.restock_notices(lines, items, today):
+        add(n.code, n.subject_kind, n.subject_id, n.params, _related_of(n))
+    for c in _running_low(listed, items, lines, today):
+        add(c.code, c.subject_kind, c.subject_id, c.params, list(c.related))
+    for n in await recipes.open_plan_notices(
+        actor, household_id, today, include_dismissed=True
+    ):
+        add(n.code, n.subject_kind, n.subject_id, n.params, _related_of(n))
+    for c in _weigh_ins_due(latest, today, tz):
+        add(c.code, c.subject_kind, c.subject_id, c.params, list(c.related))
+
+    ordered = sorted(raw, key=lambda pair: _SEVERITY_ORDER[pair[1].severity])
+    # No Allergens condition is built here: the page would take it out again.
+    shown = [
+        wire
+        for wire, cond in ordered
+        if key_string(dismissal_key(cond)) not in dismissed
+    ]
+    # The pairs nobody dismissed: what ``possible_duplicates`` finds given the
+    # dismissals, which skips a dismissed pair and keeps every other as it is.
+    open_pairs = [
+        p
+        for p in pairs
+        if key_string(
+            lookup_dismissal_key(
+                "food.possible_duplicate", "food", p.subject.id, p.related.id, pair=True
+            )
+        )
+        not in dismissed
+    ]
+    return PageNotices(notices=shown, possible_duplicate_pairs=len(open_pairs))

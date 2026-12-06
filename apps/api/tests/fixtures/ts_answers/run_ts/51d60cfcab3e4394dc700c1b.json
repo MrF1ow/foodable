@@ -1,0 +1,89 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const h = await import(src + \"/db/household.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:51.435138+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:51.944330+00:00",
+   "2026-12-06T01:56:52.159603+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.509000+00:00",
+   "2026-12-05T12:00:00.724000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\nnull\n",
+ "database": {
+  "household_members": "4:26ae20fe25b85b66",
+  "households": "2:aa696d2dd1cf3d7b",
+  "users": "5:4894929c96516e39"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.075399-05:00",
+  "2026-12-05T07:00:00.066847-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "00c823286037f297",
+    [
+     "2026-12-05T07:00:00.075399-05:00"
+    ]
+   ],
+   [
+    "faaefe99b113275d",
+    [
+     "2026-12-05T07:00:00.075399-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "04aa8b3b3ce694ad",
+    [
+     "2026-12-05T07:00:00.066847-05:00",
+     "2026-12-05T07:00:00.066847-05:00"
+    ]
+   ],
+   [
+    "1864d8f5dd419d49",
+    [
+     "2026-12-05T07:00:00.066847-05:00",
+     "2026-12-05T07:00:00.066847-05:00"
+    ]
+   ],
+   [
+    "4bee116e2f12611f",
+    [
+     "2026-12-05T07:00:00.066847-05:00",
+     "2026-12-05T07:00:00.066847-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.066847-05:00",
+     "2026-12-05T07:00:00.066847-05:00"
+    ]
+   ],
+   [
+    "f375a51d8d43eac7",
+    [
+     "2026-12-05T07:00:00.066847-05:00",
+     "2026-12-05T07:00:00.066847-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "households": {
+   "deleted": [
+    "{\"id\": \"@@u0@@\", \"name\": \"Nest\", \"location\": \"Kyiv\", \"created_at\": \"2026-12-05T07:00:00.075399-05:00\", \"plurals_same_food\": true, \"recipe_search_places\": [{\"url\": \"https://x.test\", \"kind\": \"recipe_site\", \"name\": \"Ny\"}], \"household_preferences\": {\"budget\": \"low\", \"restock\": {\"time\": \"08:30\", \"enabled\": true, \"weekday\": 3, \"lastRunOn\": null, \"lastRunAdded\": null}, \"timezone\": null, \"constraints\": [\"halal\"], \"socialReaders\": {\"tiktok\": false, \"facebook\": false}, \"shoppingCadence\": null}}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u0@@\", \"name\": \"Den\", \"location\": \"Kyiv\", \"created_at\": \"2026-12-05T07:00:00.075399-05:00\", \"plurals_same_food\": false, \"recipe_search_places\": [{\"url\": \"https://x.test\", \"kind\": \"recipe_site\", \"name\": \"Ny\"}], \"household_preferences\": {\"budget\": \"low\", \"restock\": {\"time\": \"08:30\", \"enabled\": false, \"weekday\": 3, \"lastRunOn\": null, \"lastRunAdded\": null}, \"timezone\": \"Europe/Kyiv\", \"constraints\": [\"halal\"], \"socialReaders\": {\"tiktok\": false, \"facebook\": false}, \"shoppingCadence\": null}}"
+   ]
+  }
+ }
+}

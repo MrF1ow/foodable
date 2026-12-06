@@ -4,5 +4,5 @@
 // working directory.
 import { join } from "node:path";
 
-export const APP_PUBLIC = join(import.meta.dir, "../../../apps/server/public");
+export const APP_PUBLIC = join(import.meta.dir, "../../../apps/web/public");
 export const WIDGETS_SRC = join(import.meta.dir, "../../widgets/src");

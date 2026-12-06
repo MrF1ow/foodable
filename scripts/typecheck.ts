@@ -15,7 +15,7 @@
 /** Every tsconfig.json that is a typecheck project, repo-relative. */
 export const PROJECTS = [
     "tsconfig.json",
-    "apps/server/tsconfig.json",
+    "apps/web/tsconfig.json",
     "packages/tokens/tsconfig.json",
     "packages/contract/tsconfig.json",
     "packages/widgets/tsconfig.json",

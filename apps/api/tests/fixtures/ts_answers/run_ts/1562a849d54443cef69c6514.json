@@ -1,0 +1,348 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { liveFoodsStore } = await import(src + \"/db/foods.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:42.297954+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:42.594883+00:00",
+   "2026-12-06T01:56:42.958143+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.296000+00:00",
+   "2026-12-05T12:00:00.660000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\nnull\n",
+ "database": {
+  "food_aliases": "1:a7fc7f33fb824f72",
+  "food_barcodes": "2:3091c76403068625",
+  "foods": "6:cb177457f0685d6b",
+  "fridge_items": "1:25d7a3b50e123e6e",
+  "fridge_locations": "1:9d61cda168c1e8ae",
+  "grocery_lines": "1:832149b1e2a63d93",
+  "grocery_sections": "1:0a6a6e522d9ca68c",
+  "grocery_stores": "1:152a356ac0b5caf1",
+  "household_members": "4:52e886168f18fbd4",
+  "households": "2:53cd76b67de76fd6",
+  "meal_items": "1:207a6a4e4c57d1d3",
+  "meals": "1:52dbbcee14777b85",
+  "member_dislikes": "1:0b4359c79a5a2041",
+  "recipe_ingredients": "1:d0b3419e2b3f1a8a",
+  "recipe_variant_overrides": "1:5dca4584bf49b333",
+  "recipes": "1:1f893c89e15e5e92",
+  "stock_movements": "1:0e4eb25c81441a92",
+  "users": "5:84db195b6beb5402"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.084480-05:00",
+  "2026-12-05T07:00:00.088657-05:00",
+  "2026-12-05T07:00:00.092545-05:00",
+  "2026-12-05T07:00:00.091722-05:00",
+  "2026-12-05T07:00:00.096009-05:00",
+  "2026-12-05T07:00:00.095222-05:00",
+  "2026-12-05T07:00:00.094652-05:00",
+  "2026-12-05T07:00:00.069902-05:00",
+  "2026-12-05T07:00:00.102429-05:00",
+  "2026-12-05T07:00:00.101579-05:00",
+  "2026-12-05T07:00:00.100698-05:00",
+  "2026-12-05T07:00:00.098051-05:00",
+  "2026-12-05T07:00:00.099031-05:00",
+  "2026-12-05T07:00:00.097154-05:00",
+  "2026-12-05T07:00:00.093502-05:00",
+  "2026-12-05T07:00:00.062501-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "0be814ee57db209f",
+    [
+     "2026-12-05T07:00:00.08448-05:00",
+     "2026-12-05T07:00:00.08448-05:00"
+    ]
+   ],
+   [
+    "17912efd8532efdb",
+    [
+     "2026-12-05T07:00:00.08448-05:00",
+     "2026-12-05T07:00:00.08448-05:00"
+    ]
+   ],
+   [
+    "4604ceac5f62b4c5",
+    [
+     "2026-12-05T07:00:00.08448-05:00",
+     "2026-12-05T07:00:00.08448-05:00"
+    ]
+   ],
+   [
+    "a1b71562907d3d06",
+    [
+     "2026-12-05T07:00:00.088657-05:00",
+     "2026-12-05T07:00:00.088657-05:00"
+    ]
+   ],
+   [
+    "a3a5b9d7a0403e31",
+    [
+     "2026-12-05T07:00:00.088657-05:00",
+     "2026-12-05T07:00:00.088657-05:00"
+    ]
+   ],
+   [
+    "b9392621e085054f",
+    [
+     "2026-12-05T07:00:00.088657-05:00",
+     "2026-12-05T07:00:00.088657-05:00"
+    ]
+   ]
+  ],
+  "fridge_items": [
+   [
+    "787a9a02dd33b10d",
+    [
+     "2026-12-05T07:00:00.092545-05:00",
+     "2026-12-05T07:00:00.092545-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "3fb0e13477a3e9f9",
+    [
+     "2026-12-05T07:00:00.091722-05:00"
+    ]
+   ]
+  ],
+  "grocery_lines": [
+   [
+    "276c6f08609c8cfe",
+    [
+     "2026-12-05T07:00:00.096009-05:00",
+     "2026-12-05T07:00:00.096009-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "93e06edcbe51be5d",
+    [
+     "2026-12-05T07:00:00.095222-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "e29d6291d57a5990",
+    [
+     "2026-12-05T07:00:00.094652-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "b26a98dd4bc8f013",
+    [
+     "2026-12-05T07:00:00.069902-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.069902-05:00"
+    ]
+   ]
+  ],
+  "meal_items": [
+   [
+    "fca4f16da4450cde",
+    [
+     "2026-12-05T07:00:00.102429-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "351747a9ef287c8d",
+    [
+     "2026-12-05T07:00:00.101579-05:00"
+    ]
+   ]
+  ],
+  "member_dislikes": [
+   [
+    "ec877d3f7aaba3ec",
+    [
+     "2026-12-05T07:00:00.100698-05:00"
+    ]
+   ]
+  ],
+  "recipe_ingredients": [
+   [
+    "d420b390c8fc8372",
+    [
+     "2026-12-05T07:00:00.098051-05:00"
+    ]
+   ]
+  ],
+  "recipe_variant_overrides": [
+   [
+    "6af17dfa89377e2c",
+    [
+     "2026-12-05T07:00:00.099031-05:00",
+     "2026-12-05T07:00:00.099031-05:00"
+    ]
+   ]
+  ],
+  "recipes": [
+   [
+    "745fe6a8f1dcf771",
+    [
+     "2026-12-05T07:00:00.097154-05:00",
+     "2026-12-05T07:00:00.097154-05:00"
+    ]
+   ]
+  ],
+  "stock_movements": [
+   [
+    "4a54facc16f60a4d",
+    [
+     "2026-12-05T07:00:00.093502-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "7b776ec45c1b8cd9",
+    [
+     "2026-12-05T07:00:00.062501-05:00",
+     "2026-12-05T07:00:00.062501-05:00"
+    ]
+   ],
+   [
+    "c3ea86ed914b20d3",
+    [
+     "2026-12-05T07:00:00.062501-05:00",
+     "2026-12-05T07:00:00.062501-05:00"
+    ]
+   ],
+   [
+    "d88255d576a1afc2",
+    [
+     "2026-12-05T07:00:00.062501-05:00",
+     "2026-12-05T07:00:00.062501-05:00"
+    ]
+   ],
+   [
+    "ddf98c15515b413b",
+    [
+     "2026-12-05T07:00:00.062501-05:00",
+     "2026-12-05T07:00:00.062501-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.062501-05:00",
+     "2026-12-05T07:00:00.062501-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "food_aliases": {
+   "deleted": [
+    "{\"alias\": \"jumbo eggs\", \"food_id\": \"@@u3@@\", \"household_id\": \"@@u0@@\"}"
+   ],
+   "inserted": [
+    "{\"alias\": \"jumbo eggs\", \"food_id\": \"@@u2@@\", \"household_id\": \"@@u0@@\"}",
+    "{\"alias\": \"large eggs\", \"food_id\": \"@@u2@@\", \"household_id\": \"@@u0@@\"}",
+    "{\"alias\": \"quaker rolled oats\", \"food_id\": \"@@u4@@\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "food_barcodes": {
+   "deleted": [
+    "{\"barcode\": \"12345678\", \"food_id\": \"@@u3@@\", \"household_id\": \"@@u0@@\"}",
+    "{\"barcode\": \"87654321\", \"food_id\": \"@@u5@@\", \"household_id\": \"@@u0@@\"}"
+   ],
+   "inserted": [
+    "{\"barcode\": \"12345678\", \"food_id\": \"@@u2@@\", \"household_id\": \"@@u0@@\"}",
+    "{\"barcode\": \"87654321\", \"food_id\": \"@@u4@@\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "foods": {
+   "deleted": [
+    "{\"id\": \"@@u2@@\", \"kind\": \"food\", \"name\": \"Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": 143, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.08448-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.08448-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": \"manual\", \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u3@@\", \"kind\": \"food\", \"name\": \"Large Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": 150, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": 12.5, \"created_at\": \"2026-12-05T07:00:00.08448-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.08448-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"large eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": \"manual\", \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u7@@\", \"kind\": \"food\", \"name\": \"Farm Large Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.088657-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.088657-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": 55, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": \"@@u3@@\", \"normalized_name\": \"farm large eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u6@@\", \"kind\": \"food\", \"name\": \"Oats\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.08448-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.08448-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"oats\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": \"@@u5@@\", \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u4@@\", \"kind\": \"food\", \"name\": \"Quaker Oats\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.088657-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.088657-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"quaker oats\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u5@@\", \"kind\": \"food\", \"name\": \"Quaker Rolled Oats\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.088657-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.088657-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": \"@@u6@@\", \"normalized_name\": \"quaker rolled oats\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u2@@\", \"kind\": \"food\", \"name\": \"Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": 143, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.08448-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.453-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": \"manual\", \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u3@@\", \"kind\": \"food\", \"name\": \"Large Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": 150, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": 12.5, \"created_at\": \"2026-12-05T07:00:00.08448-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.512-05:00\", \"usual_unit\": null, \"archived_at\": \"2026-12-05T07:00:00.512-05:00\", \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"large eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": \"manual\", \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u7@@\", \"kind\": \"food\", \"name\": \"Farm Large Eggs\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.088657-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.507-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": 55, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": \"@@u2@@\", \"normalized_name\": \"farm large eggs\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u6@@\", \"kind\": \"food\", \"name\": \"Oats\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.08448-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.553-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"oats\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": \"@@u4@@\", \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u4@@\", \"kind\": \"food\", \"name\": \"Quaker Oats\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.088657-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.529-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": \"@@u6@@\", \"normalized_name\": \"quaker oats\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"@@u5@@\", \"kind\": \"food\", \"name\": \"Quaker Rolled Oats\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:00.088657-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.555-05:00\", \"usual_unit\": null, \"archived_at\": \"2026-12-05T07:00:00.555-05:00\", \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"quaker rolled oats\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ]
+  },
+  "fridge_items": {
+   "deleted": [
+    "{\"id\": \"@@u8@@\", \"kind\": \"food\", \"unit\": \"each\", \"amount\": 6, \"food_id\": \"@@u3@@\", \"opened_on\": null, \"created_at\": \"2026-12-05T07:00:00.092545-05:00\", \"expires_on\": null, \"updated_at\": \"2026-12-05T07:00:00.092545-05:00\", \"location_id\": \"@@u9@@\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\", \"purchased_on\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u8@@\", \"kind\": \"food\", \"unit\": \"each\", \"amount\": 6, \"food_id\": \"@@u2@@\", \"opened_on\": null, \"created_at\": \"2026-12-05T07:00:00.092545-05:00\", \"expires_on\": null, \"updated_at\": \"2026-12-05T07:00:00.092545-05:00\", \"location_id\": \"@@u9@@\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\", \"purchased_on\": null}"
+   ]
+  },
+  "grocery_lines": {
+   "deleted": [
+    "{\"id\": \"@@u10@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 12, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u3@@\", \"store_id\": \"@@u11@@\", \"created_at\": \"2026-12-05T07:00:00.096009-05:00\", \"section_id\": \"@@u12@@\", \"updated_at\": \"2026-12-05T07:00:00.096009-05:00\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u10@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 12, \"source\": \"manual\", \"checked\": false, \"food_id\": \"@@u2@@\", \"store_id\": \"@@u11@@\", \"created_at\": \"2026-12-05T07:00:00.096009-05:00\", \"section_id\": \"@@u12@@\", \"updated_at\": \"2026-12-05T07:00:00.096009-05:00\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\", \"source_fridge_item_id\": null}"
+   ]
+  },
+  "meal_items": {
+   "deleted": [
+    "{\"id\": \"@@u17@@\", \"unit\": null, \"fat_g\": null, \"grams\": null, \"label\": \"Large eggs\", \"amount\": null, \"carbs_g\": null, \"fiber_g\": null, \"food_id\": \"@@u3@@\", \"meal_id\": \"@@u18@@\", \"sugar_g\": null, \"user_id\": \"@@u14@@\", \"calories\": null, \"portions\": null, \"alcohol_g\": null, \"protein_g\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.102429-05:00\", \"sort_order\": 0, \"caffeine_mg\": null, \"household_id\": \"@@u0@@\"}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u17@@\", \"unit\": null, \"fat_g\": null, \"grams\": null, \"label\": \"Large eggs\", \"amount\": null, \"carbs_g\": null, \"fiber_g\": null, \"food_id\": \"@@u2@@\", \"meal_id\": \"@@u18@@\", \"sugar_g\": null, \"user_id\": \"@@u14@@\", \"calories\": null, \"portions\": null, \"alcohol_g\": null, \"protein_g\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.102429-05:00\", \"sort_order\": 0, \"caffeine_mg\": null, \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "member_dislikes": {
+   "deleted": [
+    "{\"id\": \"@@u19@@\", \"food_id\": \"@@u3@@\", \"user_id\": \"@@u14@@\", \"created_at\": \"2026-12-05T07:00:00.100698-05:00\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\"}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u19@@\", \"food_id\": \"@@u2@@\", \"user_id\": \"@@u14@@\", \"created_at\": \"2026-12-05T07:00:00.100698-05:00\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipe_ingredients": {
+   "deleted": [
+    "{\"id\": \"@@u20@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 3, \"food_id\": \"@@u3@@\", \"recipe_id\": \"@@u21@@\", \"created_at\": \"2026-12-05T07:00:00.098051-05:00\", \"sort_order\": 0, \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\"}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u20@@\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 3, \"food_id\": \"@@u2@@\", \"recipe_id\": \"@@u21@@\", \"created_at\": \"2026-12-05T07:00:00.098051-05:00\", \"sort_order\": 0, \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipe_variant_overrides": {
+   "deleted": [
+    "{\"id\": \"@@u22@@\", \"unit\": null, \"action\": \"add\", \"amount\": null, \"food_id\": \"@@u3@@\", \"user_id\": \"@@u14@@\", \"recipe_id\": \"@@u21@@\", \"created_at\": \"2026-12-05T07:00:00.099031-05:00\", \"updated_at\": \"2026-12-05T07:00:00.099031-05:00\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\", \"ingredient_id\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u22@@\", \"unit\": null, \"action\": \"add\", \"amount\": null, \"food_id\": \"@@u2@@\", \"user_id\": \"@@u14@@\", \"recipe_id\": \"@@u21@@\", \"created_at\": \"2026-12-05T07:00:00.099031-05:00\", \"updated_at\": \"2026-12-05T07:00:00.099031-05:00\", \"display_name\": \"Large eggs\", \"household_id\": \"@@u0@@\", \"ingredient_id\": null}"
+   ]
+  },
+  "stock_movements": {
+   "deleted": [
+    "{\"id\": \"@@u23@@\", \"unit\": \"each\", \"delta\": 6, \"reason\": \"purchase\", \"food_id\": \"@@u3@@\", \"meal_id\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.093502-05:00\", \"household_id\": \"@@u0@@\", \"actor_user_id\": null, \"fridge_item_id\": \"@@u8@@\", \"grocery_line_id\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u23@@\", \"unit\": \"each\", \"delta\": 6, \"reason\": \"purchase\", \"food_id\": \"@@u2@@\", \"meal_id\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.093502-05:00\", \"household_id\": \"@@u0@@\", \"actor_user_id\": null, \"fridge_item_id\": \"@@u8@@\", \"grocery_line_id\": null}"
+   ]
+  }
+ }
+}

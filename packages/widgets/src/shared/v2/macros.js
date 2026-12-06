@@ -6,7 +6,7 @@
 // units, ceilings), macroBits, macroCtxOf, limitShown, macroHasDetail,
 // tileLabel, MACRO_COPY and DRINK_GRAMS from shared/macros.js, and the
 // tested geometry (calorieGauge, macroRings, barFill) that file inlines from
-// src/domain/geometry.ts. shared/v2/base.css maps MACROS' v1 colour names to
+// src/view/lib/geometry.ts. shared/v2/base.css maps MACROS' v1 colour names to
 // v2 tokens, so `m.color` paints in the Theme palette.
 //
 // Include order in a template's <script>: shared/bridge.js, shared/util.js,

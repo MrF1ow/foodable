@@ -863,3 +863,18 @@ async def goals_row(tx: Tx, user_id: str) -> Row | None:
 async def all_day_rows(tx: Tx, user_id: str) -> list[Row]:
     """Every per-day override as ``goalDayFromRow`` maps it, oldest first."""
     return [goal_day_from_row(r) for r in await repository.all_days(tx, user_id)]
+
+
+# ---- the composite views' reads, in the caller's transaction
+
+
+async def day_override_rows(
+    tx: Tx, user_id: str, start: str, end: str
+) -> list[dict[str, Any]]:
+    """The person's per-day overrides from ``start`` to ``end``, as stored."""
+    return await repository.day_overrides_between(tx, user_id, start, end)
+
+
+async def latest_weight_row(tx: Tx, user_id: str) -> Row | None:
+    """The person's newest weigh-in (``getLatestWeight``)."""
+    return await repository.latest_weight(tx, user_id)

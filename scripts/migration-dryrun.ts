@@ -27,12 +27,8 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startTempPostgres } from "../apps/server/src/db/testing/pg-temp.js";
-import {
-    findUv,
-    runPythonMigrate,
-    UV_HINT,
-} from "../apps/server/src/db/testing/python-migrate.js";
+import { startTempPostgres } from "./lib/pg/pg-temp.js";
+import { findUv, runPythonMigrate, UV_HINT } from "./lib/pg/python-migrate.js";
 
 // The fixture (seed.sql) is written against the schema before this version,
 // and everything from here on, including future migrations, runs on top of it.

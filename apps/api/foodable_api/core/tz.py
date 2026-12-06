@@ -23,13 +23,14 @@ time value raises what ``Intl`` raises.
 import math
 import re
 import zoneinfo
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from functools import cache
 from zoneinfo import ZoneInfo
 
 import tzdata
 
 from foodable_api.core import js_date
+from foodable_api.core.js_text import js_trim
 
 # The tz release of Bun's ICU, and of the tzdata package the api reads.
 TZ_VERSION = "2026a"
@@ -137,3 +138,22 @@ def local_date(ms: float, tz: str, method: str = "format") -> str:
     with the year unpadded (``897-12-03``)."""
     y, mo, d, *_ = wall_fields(ms, tz, method)
     return f"{y}-{mo:02d}-{d:02d}"
+
+
+_DATE_PARAM = re.compile(r"^\d{4}-\d{2}-\d{2}$", re.ASCII)
+
+
+def today_date_param(raw: str | None, today: str) -> str:
+    """``parseTodayDateParam``: the day asked for, else ``today`` (no date, not a
+    real one, or one outside 1970-2999)."""
+    s = js_trim(raw or "")
+    if not s or not _DATE_PARAM.match(s):
+        return today
+    y, m, d = (int(p) for p in s.split("-"))
+    if y < 1970 or y > 2999:
+        return today
+    try:
+        date(y, m, d)
+    except ValueError:
+        return today
+    return s

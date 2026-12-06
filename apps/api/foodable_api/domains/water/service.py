@@ -240,3 +240,20 @@ async def delete_water_as_agent(
 async def all_entries(tx: Tx, user_id: str) -> list[Entry]:
     """Every entry the person logged, oldest first, for the export."""
     return await repository.all_entries(tx, user_id)
+
+
+# ---- the composite views' reads, in the caller's transaction
+
+
+async def entries_in_window(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[dict[str, Any]]:
+    """Entries with ``start <= logged_at < end``, oldest first."""
+    return await repository.in_window(tx, user_id, start_iso, end_iso)
+
+
+async def entry_times_between(
+    tx: Tx, user_id: str, start_iso: str, end_iso: str
+) -> list[str]:
+    """When each of a person's water entries in ``[start, end)`` was logged."""
+    return await repository.logged_at_between(tx, user_id, start_iso, end_iso)

@@ -3,7 +3,7 @@
 // PAGE_ROUTES lists every GET route that answers with a page, with the seed
 // values its parameters take; NOT_PAGES lists the rest with a reason. The
 // composed app's routes are enumerated and every GET route must be in exactly
-// one of the two (apps/server/tests/parity/pages.test.ts), so a new page route
+// one of the two (apps/web/tests/parity/pages.test.ts), so a new page route
 // cannot ship without a golden.
 //
 // A parameter value is a seed id `["recipe", 1]` or a plain string. A query
@@ -657,8 +657,42 @@ export const NOT_PAGES: { pattern: string; why: string }[] = [
     { pattern: "/*", why: "middleware for every request" },
     { pattern: "/s", why: "share-link rate limit (middleware)" },
     { pattern: "/s/*", why: "share-link rate limit (middleware)" },
+    // Files the app serves; their bytes are hashed in pages/assets.json.
+    { pattern: "/app-v2-scanner.js", why: "asset" },
+    { pattern: "/app-v2-scanner.wasm", why: "asset" },
+    { pattern: "/app-v2.css", why: "asset" },
+    { pattern: "/app-v2.js", why: "asset" },
+    { pattern: "/app.css", why: "asset" },
+    { pattern: "/app.js", why: "asset" },
+    { pattern: "/apple-touch-icon.png", why: "asset" },
+    { pattern: "/icon-192.png", why: "asset" },
+    { pattern: "/icon-512.png", why: "asset" },
+    { pattern: "/icon-maskable-512.png", why: "asset" },
+    { pattern: "/favicon.ico", why: "asset" },
+    { pattern: "/brand/:file", why: "asset" },
+    { pattern: "/fonts/:file", why: "asset" },
+    { pattern: "/manifest.webmanifest", why: "asset" },
+    { pattern: "/robots.txt", why: "asset" },
+    { pattern: "/sw.js", why: "asset" },
+    // Not HTML for a person.
+    { pattern: "/health", why: "health check" },
+    {
+        pattern: "/exports/:token",
+        why: "the export download, handed to the api (web/api-handoff.ts)",
+    },
+    {
+        pattern: "/dev/gallery-v2",
+        why: "dev gallery, mounted only in local dev",
+    },
+];
+
+/**
+ * What the web served before P18 and the api serves now: the deploy routes
+ * these paths to the api, so the web has no route for any of them.
+ */
+export const API_ROUTES: { pattern: string; why: string }[] = [
     { pattern: "/mcp", why: "the MCP endpoint, recorded with the tools" },
-    // JSON, not pages: the discovery documents are recorded with the tools
+    // The discovery documents are recorded with the tools
     // (goldens/oauth/discovery.json).
     {
         pattern: "/.well-known/oauth-authorization-server",
@@ -680,29 +714,5 @@ export const NOT_PAGES: { pattern: string; why: string }[] = [
     {
         pattern: "/mcp/.well-known/oauth-protected-resource",
         why: "discovery JSON",
-    },
-    // Files the app serves; their bytes are hashed in pages/assets.json.
-    { pattern: "/app-v2-scanner.js", why: "asset" },
-    { pattern: "/app-v2-scanner.wasm", why: "asset" },
-    { pattern: "/app-v2.css", why: "asset" },
-    { pattern: "/app-v2.js", why: "asset" },
-    { pattern: "/app.css", why: "asset" },
-    { pattern: "/app.js", why: "asset" },
-    { pattern: "/apple-touch-icon.png", why: "asset" },
-    { pattern: "/icon-192.png", why: "asset" },
-    { pattern: "/icon-512.png", why: "asset" },
-    { pattern: "/icon-maskable-512.png", why: "asset" },
-    { pattern: "/favicon.ico", why: "asset" },
-    { pattern: "/brand/:file", why: "asset" },
-    { pattern: "/fonts/:file", why: "asset" },
-    { pattern: "/manifest.webmanifest", why: "asset" },
-    { pattern: "/robots.txt", why: "asset" },
-    { pattern: "/sw.js", why: "asset" },
-    // Not HTML for a person.
-    { pattern: "/exports/:token", why: "download" },
-    { pattern: "/health", why: "health check" },
-    {
-        pattern: "/dev/gallery-v2",
-        why: "dev gallery, mounted only in local dev",
     },
 ];

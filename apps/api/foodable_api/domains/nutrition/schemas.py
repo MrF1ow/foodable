@@ -7,7 +7,7 @@ The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from foodable_api.core.js_text import PostgresText
@@ -223,10 +223,11 @@ class MealItemIn(BaseModel):
 
 class MealCreate(BaseModel):
     """A meal to log: free text with its figures, or ``items`` (foods and recipe
-    portions) whose snapshot totals replace any figures sent."""
+    portions) whose snapshot totals replace any figures sent. A meal of items may
+    leave out its description: it is then written from the items ("2 each Eggs")."""
 
     meal_type: MealType
-    description: PostgresText = Field(min_length=1)
+    description: PostgresText | None = Field(default=None, min_length=1)
     calories: Calories | None = None
     protein_g: MacroG | None = None
     carbs_g: MacroG | None = None
@@ -241,6 +242,20 @@ class MealCreate(BaseModel):
         default=None, min_length=1, max_length=255
     )
     items: list[MealItemIn] | None = None
+    recipe_version: Literal["viewer", "base"] = Field(
+        default="viewer",
+        description=(
+            "Whose version of a recipe item to log: the signed-in person's own "
+            "(``viewer``, the default) or the household's base recipe (``base``, "
+            "what the web's log sheet logs)."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _described(self) -> MealCreate:
+        if self.description is None and not self.items:
+            raise ValueError("Give a description, or items to describe the meal.")
+        return self
 
 
 class MealUpdate(BaseModel):
@@ -3168,3 +3183,35 @@ EXPORT_ALL_DATA_SPEC = tool_spec(
     household=_EXPORT_ALL_DATA_HOUSEHOLD_SCHEMAS,
     user=_EXPORT_ALL_DATA_USER_SCHEMAS,
 )
+
+
+# ---- The Today page's meal writes (P18)
+
+
+class MealAgain(BaseModel):
+    """Again on the Today page: ``date`` is the page's day (as its ``?date``
+    reads), ``submit_key`` names the rendered form so a second tap logs nothing."""
+
+    date: PostgresText | None = None
+    submit_key: PostgresText | None = None
+
+
+class MealCopyYesterday(BaseModel):
+    """Copy yesterday's ``slot`` (in the person's zone) into one meal now."""
+
+    slot: PostgresText
+
+
+type FormNumber = PostgresText | float | None
+
+
+class MealSheetEdit(BaseModel):
+    """The Today edit sheet as typed. Numbers may come as the form's text: a blank
+    or missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its
+    own words."""
+
+    meal_type: PostgresText = ""
+    date: PostgresText = ""
+    logged_time: PostgresText = ""
+    item_amounts: dict[str, FormNumber] = Field(default_factory=dict[str, FormNumber])
+    servings: FormNumber = None

@@ -7,9 +7,12 @@ import pytest
 
 from foodable_api.core.actor import UserActor
 from foodable_api.core.db import DatabaseError
+from foodable_api.core.errors import ApiError
 from foodable_api.domains.rules import service
+from foodable_api.domains.rules.schemas import PersonRowKind
 from tests.core.conftest import (
     HOUSEHOLD_ID,
+    MEMBER_ID,
     OWNER_ID,
     RealDb,
     seed_household,
@@ -154,3 +157,70 @@ async def test_a_malformed_row_id_fails_in_the_bun_adapters_words(
     assert str(caught.value) == (
         'Failed to remove dislike: invalid input syntax for type uuid: "x"'
     )
+
+
+# ---- d3bb0311's ``domain/rules.test.ts``: what each add keeps, and a removal
+# reaching only its own person
+
+
+def _bodies(real: RealDb, table: str, column: str) -> list[Any]:
+    query = f"select {column} from public.{table} order by sort_order"  # noqa: S608
+    return [r[0] for r in real.rows(query)]
+
+
+async def test_a_store_rule_is_saved_trimmed_and_listed(seeded: RealDb) -> None:
+    saved = await service.add_store_rule(
+        OWNER, HOUSEHOLD_ID, STORE_ID, "  dairy is on the back wall  "
+    )
+    assert saved["body"] == "dairy is on the back wall"
+    assert _bodies(seeded, "store_rules", "body") == ["dairy is on the back wall"]
+
+
+async def test_an_empty_store_rule_is_refused(seeded: RealDb) -> None:
+    with pytest.raises(ApiError, match=r"^Enter a store rule\.$"):
+        await service.add_store_rule(OWNER, HOUSEHOLD_ID, STORE_ID, " ")
+
+
+async def test_the_allergen_list_takes_peanut_once_and_refuses_an_unknown_code(
+    seeded: RealDb,
+) -> None:
+    peanut = await service.add_allergen(OWNER, HOUSEHOLD_ID, OWNER_ID, "peanut", None)
+    assert (peanut["allergen"], peanut["other_label"]) == ("peanut", None)
+    with pytest.raises(ApiError, match=r"^Unknown allergen\.$"):
+        await service.add_allergen(OWNER, HOUSEHOLD_ID, OWNER_ID, "gluten", None)
+    with pytest.raises(ApiError, match="already listed"):
+        await service.add_allergen(OWNER, HOUSEHOLD_ID, OWNER_ID, "peanut", None)
+    assert [
+        r[0] for r in seeded.rows("select allergen from public.member_allergens")
+    ] == ["peanut"]
+
+
+async def test_a_dislike_is_listed_for_the_member_trimmed(seeded: RealDb) -> None:
+    saved = await service.add_dislike(OWNER, HOUSEHOLD_ID, OWNER_ID, " cilantro ")
+    assert saved["display_name"] == "cilantro"
+
+
+async def test_removing_a_person_s_rule_allergen_or_dislike_touches_only_that_person(
+    seeded: RealDb,
+) -> None:
+    rule = await service.add_person_rule(OWNER, HOUSEHOLD_ID, OWNER_ID, "No pork")
+    allergen = await service.add_allergen(OWNER, HOUSEHOLD_ID, OWNER_ID, "peanut", None)
+    dislike = await service.add_dislike(OWNER, HOUSEHOLD_ID, OWNER_ID, "Olives")
+    # Someone else's id cannot reach this person's rows.
+    with pytest.raises(ApiError, match="already gone"):
+        await service.remove_person_row(
+            OWNER, "rules", HOUSEHOLD_ID, MEMBER_ID, str(rule["id"])
+        )
+    rows: tuple[tuple[PersonRowKind, dict[str, Any]], ...] = (
+        ("rules", rule), ("allergens", allergen), ("dislikes", dislike),
+    )  # fmt: skip
+    for kind, row in rows:
+        await service.remove_person_row(
+            OWNER, kind, HOUSEHOLD_ID, OWNER_ID, str(row["id"])
+        )
+    for table in ("person_rules", "member_allergens", "member_dislikes"):
+        assert seeded.scalar(f"select count(*) from public.{table}") == 0  # noqa: S608
+    with pytest.raises(ApiError, match="already gone"):
+        await service.remove_person_row(
+            OWNER, "rules", HOUSEHOLD_ID, OWNER_ID, str(rule["id"])
+        )

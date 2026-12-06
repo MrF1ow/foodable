@@ -8,8 +8,8 @@
 // all call this script, never `bun test`.
 //
 //   bun run test                         every workspace, in full
-//   bun run test apps/server/src/x.test.ts a.test.ts…   only those files (repo-relative)
-//   bun run test -t "/mcp" apps/server/src/mcp.test.ts  flags go to every `bun test`
+//   bun run test apps/web/src/x.test.ts a.test.ts…   only those files (repo-relative)
+//   bun run test -t "/mcp" apps/web/src/mcp.test.ts  flags go to every `bun test`
 //
 // Tests do not read the root .env: a real one can hold production secrets. The
 // root `test` script starts this file with `bun --no-env-file`, because `bun`
@@ -36,7 +36,7 @@ export const WORKSPACES: readonly Workspace[] = [
     { dir: "packages/widgets" },
     // The repo-level tooling: root scripts/ (apps/*/scripts belong to the apps).
     { dir: ".", scope: "scripts" },
-    { dir: "apps/server" },
+    { dir: "apps/web" },
 ];
 
 export type Run = {
@@ -82,7 +82,7 @@ export function planRuns(paths: readonly string[]): {
     for (const raw of paths) {
         const path = raw.replace(/^\.\//, "");
         const owner = WORKSPACES.filter((w) => owns(w, path))
-            // Longest directory wins: apps/server/scripts is not root scripts/.
+            // Longest directory wins: apps/web/scripts is not root scripts/.
             .sort((a, b) => b.dir.length - a.dir.length)[0];
         if (!owner) {
             unowned.push(raw);

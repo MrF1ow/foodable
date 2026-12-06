@@ -9,8 +9,10 @@ database.
 
 import asyncio
 import contextvars
+import dataclasses
 import random
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, LiteralString, cast
 
@@ -41,6 +43,7 @@ from tests.domains.kitchen.conftest import (
     DAIRY,
     EGGS,
     FLOUR,
+    FOREIGN_FOOD,
     FRIDGE,
     MILK,
     PANTRY,
@@ -727,17 +730,7 @@ return { items: items.map((i) => [i.foodId, i.quantity.amount, i.quantity.unit,
 # ---- concurrency: two writes on the same item at once
 #
 # The api takes FOR UPDATE row locks on the items before it reads their amounts, so
-# an api write waits for any other api write, and for a TypeScript write that took
-# the row first. TypeScript reads amounts without a lock and writes an absolute
-# amount, so a TypeScript write that read before an api write committed overwrites
-# it: a known limit (and a TS-vs-TS race in production today) until P19 makes the
-# api the only writer.
-
-_P19_RACE = (
-    "Known limit until P19 (plan amendment 2026-12-03 P19, from QA P11 F2): "
-    "TypeScript reads fridge amounts without a row lock and writes absolute amounts, "
-    "so a TS decrement that read before an api decrement committed overwrites it"
-)
+# an api write waits for any other api write.
 
 
 def _take_milk(amount: float) -> service.MovementInput:
@@ -784,33 +777,6 @@ async def test_two_api_eats_at_once_lose_no_movement(kitchen: RealDb) -> None:
         # The second eat is blocked on the first one's row lock, its amounts unread.
         await _waiting_on_a_lock(kitchen, 1)
     await asyncio.wait_for(second, 30)
-    assert _milk_after_two_takes_of_50(kitchen) == (900, 2)
-    assert await ledger_holds() == []
-
-
-_HOLD = "select 1 from public.fridge_items where food_id = %s for update"
-
-
-async def test_an_api_eat_waits_for_a_typescript_eat_that_took_the_row_first(
-    kitchen: RealDb, tmp_path: Path
-) -> None:
-    await _api_step({"op": "add", "food": MILK, "amount": 1000, "unit": "ml"})
-    step = {"op": "take", "food": MILK, "amount": 50, "unit": "ml"}
-    with psycopg.connect(kitchen.owner_url) as blocker:
-        # A third session holds the row, so both eats overlap: TypeScript reads,
-        # then queues for the row first; the api's row lock queues behind it.
-        blocker.execute(_HOLD, (MILK,))
-        by_ts = asyncio.create_task(
-            asyncio.to_thread(
-                _ts_steps, (kitchen.owner_url, kitchen.app_url), tmp_path, [step]
-            )
-        )
-        await _waiting_on_a_lock(kitchen, 1)
-        by_api = asyncio.create_task(_api_step(step))
-        await _waiting_on_a_lock(kitchen, 2)
-        blocker.commit()
-    assert await asyncio.wait_for(by_ts, 120) == ["ok"]
-    assert await asyncio.wait_for(by_api, 30) == "ok"
     assert _milk_after_two_takes_of_50(kitchen) == (900, 2)
     assert await ledger_holds() == []
 
@@ -1236,27 +1202,6 @@ async def test_an_id_that_is_not_a_uuid_is_refused_as_typescript_refuses_it(
     assert text(urn) == "Error: Unknown location."
 
 
-@pytest.mark.xfail(strict=True, reason=_P19_RACE)
-async def test_a_typescript_eat_racing_an_api_eat_loses_no_movement(
-    kitchen: RealDb, tmp_path: Path
-) -> None:
-    await _api_step({"op": "add", "food": MILK, "amount": 1000, "unit": "ml"})
-    step = {"op": "take", "food": MILK, "amount": 50, "unit": "ml"}
-    async with run(OWNER) as tx:
-        await service.apply_movement_in(tx, _take_milk(50))
-        # TypeScript reads 1000 ml (the api has not committed), then waits for the
-        # row the api holds, and writes its stale 950 ml after the api commits.
-        by_ts = asyncio.create_task(
-            asyncio.to_thread(
-                _ts_steps, (kitchen.owner_url, kitchen.app_url), tmp_path, [step]
-            )
-        )
-        await _waiting_on_a_lock(kitchen, 1)
-    assert await asyncio.wait_for(by_ts, 120) == ["ok"]
-    assert _milk_after_two_takes_of_50(kitchen) == (900, 2)
-    assert await ledger_holds() == []
-
-
 # ---- an add into a place or store deleted meanwhile
 
 
@@ -1475,3 +1420,963 @@ async def _blocked_by(
             return
         await asyncio.sleep(0.05)
     raise AssertionError(f"fewer than {count} sessions waited on {pid}")
+
+
+# ---- d3bb0311's ``domain/settings.test.ts``: a new store's sections, and a name
+# taken in any case
+
+
+async def test_creating_a_store_seeds_the_default_sections_with_other_last(
+    kitchen: RealDb,
+) -> None:
+    store, sections = await service.create_store(OWNER, HOUSEHOLD_ID, "Safeway", None)
+    assert store.name == "Safeway"
+    assert [s.name for s in sections] == list(service.DEFAULT_STORE_SECTIONS)
+    assert [s.name for s in sections if s.is_other] == ["Other"]
+
+
+async def test_creating_a_store_refuses_a_name_another_store_has_in_any_case(
+    kitchen: RealDb,
+) -> None:
+    await service.create_store(OWNER, HOUSEHOLD_ID, "Costco", None)
+    for taken in ("Costco", "costco", "  COSTCO "):
+        with pytest.raises(
+            service.KitchenInputError, match=r"^That store already exists\.$"
+        ):
+            await service.create_store(OWNER, HOUSEHOLD_ID, taken, None)
+    assert (
+        kitchen.scalar(
+            "select count(*) from public.grocery_stores where lower(name) = 'costco'"
+        )
+        == 1
+    )
+
+
+async def test_a_section_rename_is_stored_and_never_onto_another_section(
+    kitchen: RealDb,
+) -> None:
+    store, sections = await service.create_store(OWNER, HOUSEHOLD_ID, "Safeway", None)
+    produce = next(s for s in sections if s.name == "Produce")
+    renamed = await service.edit_store_section(
+        OWNER, HOUSEHOLD_ID, store.id, produce.id, name="Household goods", hidden=None
+    )
+    assert renamed.name == "Household goods"
+    names = [
+        r[0]
+        for r in kitchen.rows(
+            "select name from public.grocery_sections where store_id = %s", (store.id,)
+        )
+    ]
+    assert "Household goods" in names
+    assert "Household" in names
+    with pytest.raises(service.KitchenInputError, match="already exists"):
+        await service.edit_store_section(
+            OWNER, HOUSEHOLD_ID, store.id, produce.id, name="Household", hidden=None
+        )
+
+
+# ---- d3bb0311's ``domain/row-mappers.test.ts``: rows name their food by food_id alone
+# and a write sends back only the columns the table has
+
+_FOOD_ID = "11111111-1111-4111-8111-111111111111"
+_ROW_COLUMNS = {
+    "id",
+    "household_id",
+    "kind",
+    "display_name",
+    "amount",
+    "unit",
+    "food_id",
+}
+
+
+def test_a_fridge_row_round_trips_through_food_id_alone() -> None:
+    item = service.item_from_row(
+        {
+            "id": "i1",
+            "household_id": "h1",
+            "location_id": "l1",
+            "kind": "supply",
+            "display_name": "Foil",
+            "amount": 2,
+            "unit": "each",
+            "food_id": _FOOD_ID,
+        }
+    )
+    assert (item.food_id, item.kind) == (_FOOD_ID, "supply")
+    row = service.item_to_row(item)
+    assert row["food_id"] == _FOOD_ID
+    assert set(row) == _ROW_COLUMNS | {
+        "location_id",
+        "purchased_on",
+        "opened_on",
+        "expires_on",
+    }
+
+
+def _grocery_row(**over: Any) -> dict[str, Any]:
+    return {
+        "id": "g1",
+        "household_id": "h1",
+        "store_id": "s1",
+        "section_id": "sec1",
+        "kind": "food",
+        "display_name": "Lentils",
+        "amount": 300,
+        "unit": "g",
+        "checked": False,
+        "food_id": _FOOD_ID,
+        **over,
+    }
+
+
+def test_a_grocery_row_round_trips_through_food_id_alone() -> None:
+    line = service.line_from_row(
+        _grocery_row(source="recipe", source_fridge_item_id="fridge-1", note=None)
+    )
+    assert (line.food_id, line.source, line.source_fridge_item_id, line.note) == (
+        _FOOD_ID,
+        "recipe",
+        "fridge-1",
+        None,
+    )
+    row = service.line_to_row(line)
+    assert (row["food_id"], row["source"], row["source_fridge_item_id"]) == (
+        _FOOD_ID,
+        "recipe",
+        "fridge-1",
+    )
+    assert set(row) == _ROW_COLUMNS | {
+        "store_id",
+        "section_id",
+        "checked",
+        "source",
+        "source_fridge_item_id",
+        "note",
+    }
+
+
+def test_a_grocery_row_with_no_source_is_manual() -> None:
+    line = service.line_from_row(_grocery_row())
+    assert (line.source, line.source_fridge_item_id) == ("manual", None)
+
+
+@pytest.mark.parametrize("source", ["imported", ""])
+def test_a_grocery_row_with_an_unknown_or_empty_source_is_refused(source: str) -> None:
+    with pytest.raises(ValueError, match="Invalid grocery line source"):
+        service.line_from_row(_grocery_row(source=source))
+
+
+# ----------------------------------------------------------------------------
+# d3bb0311's ``domain/grocery.test.ts`` (which ran on the memory stores): where
+# a line goes (store, amount, section), its source, the tick, the clear, the add
+# from the fridge and the restock reuse. ``shop`` is a household whose one store,
+# Safeway, has the default aisles.
+# ----------------------------------------------------------------------------
+
+
+@dataclass
+class Shop:
+    real: RealDb
+    store: service.Store
+    sections: list[service.Section]
+
+    def section(self, name: str) -> str:
+        return next(s.id for s in self.sections if s.name == name)
+
+    def other(self) -> str:
+        return next(s.id for s in self.sections if s.is_other)
+
+    def section_name(self, section_id: str) -> str:
+        return next(s.name for s in self.sections if s.id == section_id)
+
+
+@pytest.fixture
+async def shop(real_db: RealDb) -> Shop:
+    from tests.core.conftest import seed_household
+
+    seed_household(real_db)
+    store, sections = await service.create_store(OWNER, HOUSEHOLD_ID, "Safeway", None)
+    return Shop(real_db, store, sections)
+
+
+async def _food(name: str, kind: str = "food", **over: Any) -> Food:
+    from foodable_api.domains.foods import service as foods
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    async with run(OWNER) as tx:
+        return await foods.insert_food(
+            FoodsStore(tx), foods.new_food(HOUSEHOLD_ID, cast(Any, kind), name, **over)
+        )
+
+
+async def _set_food(food_id: str, **cols: Any) -> None:
+    sets = ", ".join(f"{k} = %s" for k in cols)
+    async with run(OWNER) as tx:
+        await tx.execute(
+            cast(LiteralString, f"update public.foods set {sets} where id = %s"),  # noqa: S608
+            (*cols.values(), food_id),
+        )
+
+
+async def _add(**kw: Any) -> service.Added:
+    kw.setdefault("kind", "food")
+    return await service.add_line(OWNER, HOUSEHOLD_ID, **kw)
+
+
+def _food_names(real: RealDb) -> list[str]:
+    return [str(r[0]) for r in real.rows("select name from public.foods order by name")]
+
+
+def _line_count(real: RealDb) -> int:
+    return int(real.scalar("select count(*) from public.grocery_lines"))
+
+
+def _pick_line(line_id: str, store_id: str, food_id: str) -> service.Line:
+    return service.line_from_row(
+        {
+            "id": line_id,
+            "household_id": HOUSEHOLD_ID,
+            "store_id": store_id,
+            "section_id": "s",
+            "kind": "food",
+            "display_name": "Milk",
+            "amount": 1,
+            "unit": "each",
+            "food_id": food_id,
+            "checked": False,
+        }
+    )
+
+
+_AB = [
+    service.Store("a", HOUSEHOLD_ID, "A", 0),
+    service.Store("b", HOUSEHOLD_ID, "B", 1),
+]
+
+
+def _pick_store(**kw: Any) -> tuple[str, str]:
+    args: dict[str, Any] = {
+        "usual_store_id": None,
+        "stores": _AB,
+        "lines": [],
+        "food_id": None,
+        "family_by_id": {},
+        "prefs": service.Prefs(),
+        **kw,
+    }
+    return service.pick_store(**args)
+
+
+def test_the_store_is_the_usual_then_one_listing_the_food_then_the_first() -> None:
+    assert _pick_store(usual_store_id="b") == ("b", "usual")
+    listed = [_pick_line("l1", "a", "food-plain")]
+    assert _pick_store(usual_store_id="costco", lines=listed, food_id="food-plain") == (
+        "a",
+        "list",
+    )
+    assert _pick_store() == ("a", "default")
+    # A usual store that is gone falls through.
+    assert _pick_store(usual_store_id="gone") == ("a", "default")
+
+
+async def test_a_chosen_store_beats_the_food_s_usual_store(shop: Shop) -> None:
+    costco, _ = await service.create_store(OWNER, HOUSEHOLD_ID, "Costco", None)
+    eggs = await _food("Eggs", usual_store_id=costco.id)
+    added = await _add(food_id=eggs.id, store_id=shop.store.id)
+    assert (added.line.store_id, added.store_reason) == (shop.store.id, "chosen")
+
+
+def test_the_store_listing_a_product_is_picked_for_its_plain_food() -> None:
+    family = {"food-kirkland": "food-eggs", "food-eggs": "food-eggs"}
+    listed = [_pick_line("l1", "b", "food-kirkland")]
+    assert _pick_store(lines=listed, food_id="food-eggs", family_by_id=family) == (
+        "b",
+        "list",
+    )
+
+
+def test_with_no_stores_the_pick_asks_for_a_store_first() -> None:
+    with pytest.raises(service.KitchenInputError, match=r"^Add a store first\.$"):
+        _pick_store(stores=[])
+
+
+def _pick_amount(default_unit: str = "g", **kw: Any) -> tuple[float, str, str]:
+    args: dict[str, Any] = {"amount": None, "unit": None, "usual": None, **kw}
+    return service.pick_amount(default_unit=default_unit, **args)
+
+
+def test_the_amount_is_the_chosen_one_then_the_usual_then_one() -> None:
+    from foodable_api.domains.foods.service import UsualAmount
+
+    twelve, six = UsualAmount(12, "each"), UsualAmount(6, "each")
+    assert _pick_amount(amount=3, unit="lb", usual=twelve) == (3, "lb", "chosen")
+    assert _pick_amount(usual=six) == (6, "each", "usual")
+    assert _pick_amount(usual=six, unit="each") == (6, "each", "usual")
+    assert _pick_amount(usual=six, unit="g") == (1, "g", "default")
+
+
+@pytest.mark.parametrize(
+    ("default_unit", "unit", "amount", "picked"),
+    [
+        ("g", None, None, (1, "each")),
+        ("ml", None, None, (1, "each")),
+        ("", None, None, (1, "each")),
+        ("each", None, None, (1, "each")),
+        ("lb", None, None, (1, "lb")),
+        ("cup", None, None, (1, "cup")),
+        ("each", "g", None, (1, "g")),
+        ("g", None, 3, (3, "g")),
+    ],
+)
+def test_an_amount_nobody_gave_is_never_1_g_or_1_ml(
+    default_unit: str, unit: str | None, amount: float | None, picked: tuple[float, str]
+) -> None:
+    got = _pick_amount(default_unit, unit=unit, amount=amount)
+    assert (got[0], got[1]) == picked
+
+
+async def test_a_restock_add_for_a_food_with_no_usual_amount_lists_1_each(
+    shop: Shop,
+) -> None:
+    spinach = await _food("Spinach")
+    assert spinach.default_unit == "g"
+    added = await _add(food_id=spinach.id, store_id=shop.store.id, source="restock")
+    assert (added.line.amount, added.line.unit) == (1, "each")
+
+
+async def test_an_add_by_id_picks_the_usual_store_and_amount_through_the_usual_product(
+    shop: Shop,
+) -> None:
+    costco, costco_sections = await service.create_store(
+        OWNER, HOUSEHOLD_ID, "Costco", None
+    )
+    plain = await _food("Eggs", usual_store_id=costco.id)
+    await _set_food(plain.id, usual_amount=12, usual_unit="each")
+    product = await _food("Kirkland Eggs", generic_food_id=plain.id)
+    await _set_food(plain.id, usual_product_id=product.id)
+    added = await _add(food_id=plain.id)
+    assert added.line.store_id == costco.id
+    assert (added.line.amount, added.line.unit) == (12, "each")
+    assert (added.store_reason, added.amount_reason) == ("usual", "usual")
+    assert added.line.section_id in {s.id for s in costco_sections}
+
+
+async def test_lines_with_no_source_are_manual_with_no_fridge_item(shop: Shop) -> None:
+    rye = await _food("Rye")
+    by_id = await _add(
+        food_id=rye.id, store_id=shop.store.id, section_id=shop.section("Dairy"),
+        amount=1, unit="loaf",
+    )  # fmt: skip
+    manual = await _add(
+        name="Quinoa", store_id=shop.store.id, section_id=shop.section("Dairy"),
+        amount=500, unit="g",
+    )  # fmt: skip
+    for line in (by_id.line, manual.line):
+        assert (line.source, line.source_fridge_item_id) == ("manual", None)
+
+
+async def _shelf_item(real: RealDb, name: str, household_id: str = HOUSEHOLD_ID) -> str:
+    place = str(uuid.uuid4())
+    item = str(uuid.uuid4())
+    food = await _food(name) if household_id == HOUSEHOLD_ID else None
+    real.execute(
+        "insert into public.fridge_locations (id, household_id, name, sort_order) "
+        "values (%s, %s, %s, 0)",
+        (place, household_id, f"Shelf {place[:4]}"),
+    )
+    food_id = food.id if food else FOREIGN_FOOD
+    real.execute(
+        "insert into public.fridge_items (id, household_id, location_id, kind, "
+        "display_name, amount, unit, food_id) values (%s, %s, %s, 'food', %s, 2, 'kg', %s)",
+        (item, household_id, place, name, food_id),
+    )
+    return item
+
+
+async def test_a_fridge_item_is_named_only_on_a_restock_or_notice_line_of_this_household(
+    shop: Shop,
+) -> None:
+    item = await _shelf_item(shop.real, "Probe Food")
+    dairy = shop.section("Dairy")
+    for source in ("manual", "recipe"):
+        with pytest.raises(service.KitchenInputError, match="restock or notice line"):
+            await _add(
+                name="Reject Name B", store_id=shop.store.id, section_id=dairy,
+                source=source, source_fridge_item_id=item,
+            )  # fmt: skip
+    with pytest.raises(service.KitchenInputError, match=r"^Unknown fridge item\.$"):
+        await _add(
+            name="Reject Name A", store_id=shop.store.id, section_id=dairy,
+            source="restock", source_fridge_item_id="00000000-0000-0000-0000-00000000dead",
+        )  # fmt: skip
+    assert "Reject Name A" not in _food_names(shop.real)
+    assert "Reject Name B" not in _food_names(shop.real)
+    ok = await _add(
+        name="Probe Food", store_id=shop.store.id, section_id=dairy, amount=1,
+        unit="kg", source="restock", source_fridge_item_id=item,
+    )  # fmt: skip
+    assert (ok.line.source, ok.line.source_fridge_item_id) == ("restock", item)
+
+
+async def test_another_household_s_fridge_item_is_unknown(shop: Shop) -> None:
+    from tests.core.conftest import OTHER_HOUSEHOLD_ID
+
+    shop.real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name) "
+        "values (%s, %s, 'food', 'X', 'x')",
+        (FOREIGN_FOOD, OTHER_HOUSEHOLD_ID),
+    )
+    theirs = await _shelf_item(shop.real, "Other", OTHER_HOUSEHOLD_ID)
+    with pytest.raises(service.KitchenInputError, match=r"^Unknown fridge item\.$"):
+        await _add(
+            name="Reject Name C", store_id=shop.store.id, source="restock",
+            source_fridge_item_id=theirs,
+        )  # fmt: skip
+    assert "Reject Name C" not in _food_names(shop.real)
+
+
+async def test_restock_and_notice_lines_keep_their_fridge_item(shop: Shop) -> None:
+    item = await _shelf_item(shop.real, "Stocked")
+    stocked = next(
+        str(r[0])
+        for r in shop.real.rows("select id from public.foods where name = 'Stocked'")
+    )
+    dairy = shop.section("Dairy")
+    restock = await _add(
+        food_id=stocked, store_id=shop.store.id, section_id=dairy, amount=1,
+        unit="kg", source="restock", source_fridge_item_id=item,
+    )  # fmt: skip
+    notice = await _add(
+        name="Stocked", store_id=shop.store.id, section_id=dairy, amount=0.5,
+        unit="kg", source="notice", source_fridge_item_id=item,
+    )  # fmt: skip
+    assert (restock.line.source, restock.line.source_fridge_item_id) == (
+        "restock",
+        item,
+    )
+    assert (notice.line.source, notice.line.source_fridge_item_id) == ("notice", item)
+
+
+async def test_a_scanned_line_is_listed_unticked_under_the_chosen_section(
+    shop: Shop,
+) -> None:
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    cheese = await _food("Good Culture Cottage Cheese", default_unit="g")
+    async with run(OWNER) as tx:
+        await FoodsStore(tx).set_barcode(HOUSEHOLD_ID, "070852010016", cheese.id)
+    added = await _add(
+        barcode="070852010016", store_id=shop.store.id, section_id=shop.section("Dairy"),
+        amount=1360.8,
+    )  # fmt: skip
+    line = added.line
+    assert (line.display_name, line.checked, line.food_id) == (
+        "Good Culture Cottage Cheese",
+        False,
+        cheese.id,
+    )
+    assert (line.amount, line.unit) == (1360.8, "g")
+    rows = shop.real.rows("select section_id::text from public.grocery_lines")
+    assert rows == [(shop.section("Dairy"),)]
+
+
+async def test_a_ticked_line_stays_on_the_list_and_nothing_goes_in_the_fridge(
+    shop: Shop,
+) -> None:
+    foil = await _add(
+        kind="supply", name="Foil", store_id=shop.store.id, amount=1, unit="roll"
+    )
+    ticked = await service.check_line(OWNER, HOUSEHOLD_ID, foil.line.id, True)
+    assert ticked is not None
+    assert ticked.checked
+    assert shop.real.rows("select checked from public.grocery_lines") == [(True,)]
+    assert shop.real.scalar("select count(*) from public.fridge_items") == 0
+
+
+async def test_clearing_takes_off_only_the_ticked_lines(shop: Shop) -> None:
+    keep = await _add(
+        kind="supply", name="Wipes", store_id=shop.store.id, amount=1, unit="pack"
+    )
+    drop = await _add(
+        kind="supply", name="Foil", store_id=shop.store.id, amount=1, unit="roll"
+    )
+    await service.check_line(OWNER, HOUSEHOLD_ID, drop.line.id, True)
+    assert await service.clear_checked(OWNER, HOUSEHOLD_ID) == 1
+    left = shop.real.rows("select id::text from public.grocery_lines")
+    assert left == [(keep.line.id,)]
+
+
+async def test_an_unknown_section_files_the_line_under_other(shop: Shop) -> None:
+    async with run(OWNER) as tx:
+        assert await service.resolve_section_id(tx, shop.store.id, "") == shop.other()
+    added = await _add(name="Zorblax", store_id=shop.store.id, amount=1)
+    assert added.line.section_id == shop.other()
+
+
+@pytest.mark.parametrize(
+    ("name", "aisle"),
+    [
+        ("Butter", "Dairy"),
+        ("Eggs", "Dairy"),
+        ("All-purpose flour", "Pantry"),
+        ("Peanut butter", "Pantry"),
+        ("Ripe bananas", "Produce"),
+        ("Chicken broth", "Pantry"),
+        ("Chicken thighs", "Meat & seafood"),
+        ("Frozen peas", "Frozen"),
+        ("Ice cream", "Frozen"),
+    ],
+)
+async def test_a_line_with_no_section_lands_in_the_aisle_its_name_suggests(
+    shop: Shop, name: str, aisle: str
+) -> None:
+    added = await _add(name=name, store_id=shop.store.id, amount=1)
+    assert shop.section_name(added.line.section_id) == aisle
+
+
+async def test_a_supply_with_no_section_lands_in_household(shop: Shop) -> None:
+    added = await _add(
+        kind="supply", name="Batteries", store_id=shop.store.id, amount=4, unit="each"
+    )
+    assert shop.section_name(added.line.section_id) == "Household"
+
+
+async def test_a_food_already_listed_keeps_its_aisle_here_and_at_another_store(
+    shop: Shop,
+) -> None:
+    bakery = shop.section("Bakery")
+    first = await _add(
+        name="Zorblax", store_id=shop.store.id, section_id=bakery, amount=1
+    )
+    assert first.line.section_id == bakery
+    again = await _add(name="zorblax", store_id=shop.store.id, amount=2)
+    assert again.line.section_id == bakery
+    costco, sections = await service.create_store(OWNER, HOUSEHOLD_ID, "Costco", None)
+    there = await _add(name="Zorblax", store_id=costco.id, amount=1)
+    assert there.line.section_id == next(s.id for s in sections if s.name == "Bakery")
+
+
+async def test_a_hidden_section_is_never_suggested(shop: Shop) -> None:
+    shop.real.execute(
+        "update public.grocery_sections set hidden = true where id = %s",
+        (shop.section("Dairy"),),
+    )
+    added = await _add(name="Butter", store_id=shop.store.id, amount=1)
+    assert added.line.section_id == shop.other()
+
+
+def test_matching_fridge_stock_tags_the_line_already_have() -> None:
+    from foodable_api.domains.recipes import service as recipes
+
+    item = service.Item(
+        id="i1",
+        household_id=HOUSEHOLD_ID,
+        location_id="l",
+        kind="food",
+        display_name="Good Culture Cottage Cheese",
+        amount=1360.8,
+        unit="g",
+        food_id="cheese",
+    )
+    tag = recipes.already_have_tag(recipes.Quantity(1360.8, "g"), "cheese", [item], {})
+    assert tag is not None
+    assert tag.cover == "full"
+
+
+def _peanut(name: str, user_id: str | None = None) -> service.AllergenMember:
+    return service.AllergenMember(name, user_id, [("peanut", None)])
+
+
+def test_the_allergen_warning_names_every_member_it_blocks_for() -> None:
+    members = [_peanut("Bob", "bob"), _peanut("Ann", "ann")]
+    assert service.allergen_warning("Peanut Snack", members, ["peanut"]) == (
+        "Contains peanut — Bob, Ann."
+    )
+
+
+def test_the_allergen_warning_reads_the_catalog_s_allergens_before_the_name() -> None:
+    bob = [_peanut("Bob")]
+    by_name = service.allergen_warning("Peanut Butter", bob, None)
+    assert by_name is not None
+    assert "peanut" in by_name.lower()
+    assert service.match_allergens("Skippy", bob, ["peanut"]) not in (None, "unknown")
+    assert service.allergen_warning("Peanut Butter", bob, []) is None
+    assert service.allergen_warning("Apples", bob, None) == "unknown allergen data"
+
+
+async def test_an_add_by_id_with_a_store_and_amount_keeps_them(shop: Shop) -> None:
+    eggs = await _food("Eggs", default_unit="each")
+    dairy = shop.section("Dairy")
+    added = await _add(
+        food_id=eggs.id,
+        store_id=shop.store.id,
+        section_id=dairy,
+        amount=12,
+        unit="each",
+    )
+    line = added.line
+    assert (line.store_id, line.section_id, line.amount, line.unit) == (
+        shop.store.id,
+        dairy,
+        12,
+        "each",
+    )
+    assert (line.food_id, line.display_name) == (eggs.id, "Eggs")
+
+
+@pytest.mark.parametrize("amount", [0, float("nan")])
+async def test_a_bad_amount_creates_no_food(shop: Shop, amount: float) -> None:
+    before = _food_names(shop.real)
+    with pytest.raises(
+        service.KitchenInputError, match=r"^Enter an amount greater than zero\.$"
+    ):
+        await _add(name="Soap", store_id=shop.store.id, amount=amount)
+    assert _food_names(shop.real) == before
+
+
+async def test_a_blank_store_id_is_an_unknown_store(shop: Shop) -> None:
+    with pytest.raises(service.KitchenInputError, match=r"^Unknown store\.$"):
+        await _add(kind="supply", name="Foil", store_id="   ", amount=1, unit="roll")
+
+
+async def test_a_supply_with_no_amount_or_unit_and_no_usual_asks_for_a_unit(
+    shop: Shop,
+) -> None:
+    with pytest.raises(service.KitchenInputError, match=r"^Enter a unit\.$"):
+        await _add(kind="supply", name="Sponges", store_id=shop.store.id)
+    assert _food_names(shop.real) == []
+    assert _line_count(shop.real) == 0
+
+
+async def test_a_supply_with_no_amount_or_unit_takes_its_usual_pair(shop: Shop) -> None:
+    foil = await _food("Foil", "supply")
+    await _set_food(foil.id, usual_amount=2, usual_unit="each")
+    added = await _add(kind="supply", name="foil", store_id=shop.store.id)
+    assert added.line.food_id == foil.id
+    assert (added.line.amount, added.line.unit) == (2, "each")
+    assert _food_names(shop.real) == ["Foil"]
+
+
+async def test_a_household_with_no_stores_creates_no_food_for_a_line(
+    real_db: RealDb,
+) -> None:
+    from tests.core.conftest import seed_household
+
+    seed_household(real_db)
+    with pytest.raises(service.KitchenInputError, match=r"^Add a store first\.$"):
+        await _add(name="Sourdough", amount=1)
+    with pytest.raises(service.KitchenInputError, match=r"^Add a store first\.$"):
+        await _add(kind="supply", name="Sponges", amount=1, unit="each")
+    assert _food_names(real_db) == []
+
+
+async def test_an_add_by_id_with_nothing_else_takes_the_usual_store_and_the_name_s_aisle(
+    shop: Shop,
+) -> None:
+    eggs = await _food("Eggs", usual_store_id=shop.store.id)
+    await _set_food(eggs.id, usual_amount=12, usual_unit="each")
+    added = await _add(food_id=eggs.id)
+    line = added.line
+    assert (line.store_id, line.section_id, line.amount, line.unit) == (
+        shop.store.id,
+        shop.section("Dairy"),
+        12,
+        "each",
+    )
+
+
+def test_on_the_list_means_an_unticked_line_of_the_food_s_family() -> None:
+    by_id = {
+        "eggs": service.FoodRef("eggs", None),
+        "kirkland": service.FoodRef("kirkland", "eggs"),
+        "milk": service.FoodRef("milk", None),
+    }
+    assert service.on_grocery_list("kirkland", [("eggs", False)], by_id)
+    assert not service.on_grocery_list("kirkland", [("eggs", True)], by_id)
+    assert not service.on_grocery_list("kirkland", [("milk", False)], by_id)
+    assert not service.on_grocery_list("eggs", [(None, False)], by_id)
+    assert service.on_grocery_list("ghost", [("ghost", False)], {})
+    assert not service.on_grocery_list("ghost", [("other-ghost", False)], {})
+
+
+async def _in_fridge(food: Food, amount: float, unit: str, kind: str = "food") -> str:
+    item = str(uuid.uuid4())
+    async with run(OWNER) as tx:
+        place = str(uuid.uuid4())
+        await tx.execute(
+            "insert into public.fridge_locations (id, household_id, name, sort_order) "
+            "values (%s, %s, %s, 0)",
+            (place, HOUSEHOLD_ID, f"Fridge {place[:4]}"),
+        )
+        await tx.execute(
+            "insert into public.fridge_items (id, household_id, location_id, kind, "
+            "display_name, amount, unit, food_id) values (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (item, HOUSEHOLD_ID, place, kind, food.name, amount, unit, food.id),
+        )
+    return item
+
+
+async def test_an_item_goes_on_the_list_at_its_own_amount_with_no_usual_amount(
+    shop: Shop,
+) -> None:
+    bananas = await _food("Bananas")
+    done = await service.add_item_to_grocery(
+        OWNER, HOUSEHOLD_ID, await _in_fridge(bananas, 6, "each")
+    )
+    assert (done.line.amount, done.line.unit) == (6, "each")
+
+
+async def test_an_item_of_the_usual_product_takes_the_product_s_usual_store_and_amount(
+    shop: Shop,
+) -> None:
+    costco, _ = await service.create_store(OWNER, HOUSEHOLD_ID, "Costco", None)
+    plain = await _food("Eggs")
+    kirkland = await _food(
+        "Kirkland Eggs", generic_food_id=plain.id, usual_store_id=costco.id
+    )
+    await _set_food(kirkland.id, usual_amount=24, usual_unit="each")
+    await _set_food(plain.id, usual_product_id=kirkland.id)
+    done = await service.add_item_to_grocery(
+        OWNER, HOUSEHOLD_ID, await _in_fridge(kirkland, 6, "each")
+    )
+    line = done.line
+    assert (line.food_id, line.store_id, line.amount, line.unit) == (
+        plain.id,
+        costco.id,
+        24,
+        "each",
+    )
+
+
+async def test_an_item_of_a_standalone_food_takes_its_usual_store_and_amount(
+    shop: Shop,
+) -> None:
+    market, _ = await service.create_store(OWNER, HOUSEHOLD_ID, "Market", None)
+    butter = await _food("Butter", usual_store_id=market.id)
+    await _set_food(butter.id, usual_amount=2, usual_unit="each")
+    done = await service.add_item_to_grocery(
+        OWNER, HOUSEHOLD_ID, await _in_fridge(butter, 1, "each")
+    )
+    assert (done.line.store_id, done.line.amount, done.line.unit) == (
+        market.id,
+        2,
+        "each",
+    )
+
+
+async def test_an_item_in_a_unit_that_is_no_food_quantity_goes_on_as_one(
+    shop: Shop,
+) -> None:
+    wraps = await _food("Wraps", default_unit="each")
+    done = await service.add_item_to_grocery(
+        OWNER, HOUSEHOLD_ID, await _in_fridge(wraps, 3, "roll")
+    )
+    assert (done.line.amount, done.line.unit) == (1, "each")
+
+
+async def test_an_item_goes_on_once_as_a_notice_line_at_the_usual_store_and_amount(
+    shop: Shop,
+) -> None:
+    costco, _ = await service.create_store(OWNER, HOUSEHOLD_ID, "Costco", None)
+    plain = await _food("Eggs", usual_store_id=costco.id)
+    await _set_food(plain.id, usual_amount=12, usual_unit="each")
+    product = await _food("Kirkland Eggs", generic_food_id=plain.id)
+    await _set_food(plain.id, usual_product_id=product.id)
+    item = await _in_fridge(product, 6, "each")
+    first = await service.add_item_to_grocery(OWNER, HOUSEHOLD_ID, item)
+    assert first.added is True
+    line = first.line
+    assert (line.food_id, line.store_id, line.amount, line.unit) == (
+        plain.id,
+        costco.id,
+        12,
+        "each",
+    )
+    assert (line.source, line.source_fridge_item_id) == ("notice", item)
+    second = await service.add_item_to_grocery(OWNER, HOUSEHOLD_ID, item)
+    assert second.added is False
+    assert _line_count(shop.real) == 1
+
+
+async def test_another_household_s_item_or_a_supply_is_not_added_from_the_fridge(
+    shop: Shop,
+) -> None:
+    from tests.core.conftest import OTHER_HOUSEHOLD_ID
+
+    shop.real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name) "
+        "values (%s, %s, 'food', 'X', 'x')",
+        (FOREIGN_FOOD, OTHER_HOUSEHOLD_ID),
+    )
+    theirs = await _shelf_item(shop.real, "X", OTHER_HOUSEHOLD_ID)
+    with pytest.raises(service.KitchenInputError, match="no longer in the fridge"):
+        await service.add_item_to_grocery(OWNER, HOUSEHOLD_ID, theirs)
+    foil = await _food("Foil", "supply")
+    supply = await _in_fridge(foil, 1, "roll", "supply")
+    with pytest.raises(service.KitchenInputError, match="Only food can be added"):
+        await service.add_item_to_grocery(OWNER, HOUSEHOLD_ID, supply)
+
+
+async def test_a_line_s_note_round_trips_the_row_and_the_table(shop: Shop) -> None:
+    row = {
+        "id": "g1",
+        "household_id": HOUSEHOLD_ID,
+        "store_id": "s1",
+        "section_id": "sec1",
+        "kind": "food",
+        "display_name": "Salt",
+        "amount": 1,
+        "unit": "g",
+        "checked": False,
+        "food_id": "food-salt",
+        "note": "to taste",
+    }
+    line = service.line_from_row(row)
+    assert line.note == "to taste"
+    assert service.line_to_row(line)["note"] == "to taste"
+    salt = await _food("Salt")
+    async with run(OWNER) as tx:
+        saved = await service.insert_line(
+            tx,
+            dataclasses.replace(
+                line,
+                id=str(uuid.uuid4()),
+                store_id=shop.store.id,
+                section_id=shop.other(),
+                food_id=salt.id,
+            ),
+        )
+        listed = await service.list_lines(tx, HOUSEHOLD_ID)
+    assert [x.note for x in listed] == [saved.note] == ["to taste"]
+
+
+async def _tick_on(
+    monkeypatch: pytest.MonkeyPatch, line_id: str, day: str, checked: bool = True
+) -> None:
+    from foodable_api.core.clock import PARITY_NOW_ENV
+
+    monkeypatch.setenv(PARITY_NOW_ENV, f"{day}T12:00:00.000Z")
+    await service.check_line(OWNER, HOUSEHOLD_ID, line_id, checked)
+    monkeypatch.delenv(PARITY_NOW_ENV)
+
+
+def _restocked(real: RealDb, food_id: str) -> object:
+    return real.scalar(
+        "select last_restocked_on::text from public.foods where id = %s", (food_id,)
+    )
+
+
+async def test_a_tick_stamps_the_usual_s_last_restocked_day_never_backwards(
+    shop: Shop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plain = await _food("Milk")
+    product = await _food("Oatly Milk", generic_food_id=plain.id)
+    dairy = shop.section("Dairy")
+    line = await _add(
+        name="Milk", store_id=shop.store.id, section_id=dairy, amount=1, unit="l"
+    )
+    await _tick_on(monkeypatch, line.line.id, "2026-06-06", checked=False)
+    assert _restocked(shop.real, plain.id) is None
+    await _tick_on(monkeypatch, line.line.id, "2026-06-06")
+    assert _restocked(shop.real, plain.id) == "2026-06-06"
+    await _tick_on(monkeypatch, line.line.id, "2026-06-01")
+    assert _restocked(shop.real, plain.id) == "2026-06-06"
+    # A line naming a product stamps its plain food, not the product.
+    product_line = await _add(
+        food_id=product.id, store_id=shop.store.id, section_id=dairy, amount=1, unit="l"
+    )
+    await _tick_on(monkeypatch, product_line.line.id, "2026-06-13")
+    assert _restocked(shop.real, plain.id) == "2026-06-13"
+    assert _restocked(shop.real, product.id) is None
+
+
+async def test_a_failing_stamp_does_not_fail_a_tick_that_already_saved(
+    shop: Shop, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from foodable_api.domains.foods import service as foods
+
+    await _food("Milk")
+    line = await _add(
+        name="Milk", store_id=shop.store.id, section_id=shop.section("Dairy"),
+        amount=1, unit="l",
+    )  # fmt: skip
+
+    async def down(*_args: object) -> None:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(foods, "mark_usual_restocked", down)
+    with caplog.at_level("ERROR"):
+        ticked = await service.check_line(OWNER, HOUSEHOLD_ID, line.line.id, True)
+    assert ticked is not None
+    assert ticked.checked
+    assert shop.real.rows("select checked from public.grocery_lines") == [(True,)]
+    assert len([r for r in caplog.records if "stamp failed" in r.getMessage()]) == 1
+
+
+async def test_a_restock_add_folds_into_the_unticked_line_the_store_has(
+    shop: Shop,
+) -> None:
+    milk = await _food("Milk")
+    first = await _add(food_id=milk.id, store_id=shop.store.id, source="restock")
+    second = await _add(food_id=milk.id, store_id=shop.store.id, source="restock")
+    assert second.line.id == first.line.id
+    assert (first.already_on_list, second.already_on_list) == (False, True)
+    assert _line_count(shop.real) == 1
+
+
+async def test_reuse_finds_a_line_of_the_food_s_family_not_only_the_food(
+    shop: Shop,
+) -> None:
+    oats = await _food("Oats")
+    quaker = await _food("Quaker Oats", generic_food_id=oats.id)
+    product = await _add(food_id=quaker.id, store_id=shop.store.id)
+    via_plain = await _add(food_id=oats.id, store_id=shop.store.id, reuse_listed=True)
+    assert via_plain.line.id == product.line.id
+    assert _line_count(shop.real) == 1
+
+
+async def test_a_ticked_line_another_store_or_no_reuse_flag_adds_a_new_line(
+    shop: Shop,
+) -> None:
+    costco, _ = await service.create_store(OWNER, HOUSEHOLD_ID, "Costco", None)
+    milk = await _food("Milk")
+    first = await _add(food_id=milk.id, store_id=shop.store.id)
+    plain = await _add(food_id=milk.id, store_id=shop.store.id)
+    assert plain.line.id != first.line.id
+    elsewhere = await _add(food_id=milk.id, store_id=costco.id, reuse_listed=True)
+    assert elsewhere.line.store_id == costco.id
+    await service.check_line(OWNER, HOUSEHOLD_ID, first.line.id, True)
+    await service.check_line(OWNER, HOUSEHOLD_ID, plain.line.id, True)
+    again = await _add(food_id=milk.id, store_id=shop.store.id, reuse_listed=True)
+    assert again.line.id not in (first.line.id, plain.line.id)
+    assert _line_count(shop.real) == 4
+
+
+async def test_a_supply_restock_add_folds_into_the_line_already_listed(
+    shop: Shop,
+) -> None:
+    args = {
+        "kind": "supply",
+        "name": "Paper towels",
+        "store_id": shop.store.id,
+        "amount": 2,
+        "unit": "roll",
+        "source": "restock",
+    }
+    first = await _add(**args)
+    second = await _add(**args)
+    assert second.line.id == first.line.id
+    assert _line_count(shop.real) == 1
+
+
+async def test_two_restock_adds_started_together_leave_one_line(shop: Shop) -> None:
+    milk = await _food("Milk")
+    lines = await asyncio.gather(
+        *(
+            _add(food_id=milk.id, store_id=shop.store.id, source="restock")
+            for _ in range(2)
+        )
+    )
+    assert lines[0].line.id == lines[1].line.id
+    assert _line_count(shop.real) == 1

@@ -161,3 +161,28 @@ describe("isInside", () => {
         expect(isInside("/repo-other", "/repo")).toBe(false);
     });
 });
+
+describe("--help", () => {
+    test("prints the usage and exits 0, touching nothing", () => {
+        for (const flag of ["--help", "-h"]) {
+            const proc = Bun.spawnSync(
+                [
+                    process.execPath,
+                    "--no-env-file",
+                    "scripts/db-rehearse.ts",
+                    flag,
+                ],
+                {
+                    cwd: `${import.meta.dir}/..`,
+                    env: { PATH: "/nonexistent" },
+                    stdout: "pipe",
+                    stderr: "pipe",
+                },
+            );
+            expect([flag, proc.exitCode]).toEqual([flag, 0]);
+            expect(proc.stdout.toString()).toContain(
+                "usage: bun run db:rehearse",
+            );
+        }
+    });
+});

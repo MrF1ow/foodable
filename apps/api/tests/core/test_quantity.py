@@ -6,10 +6,16 @@ from typing import Any
 
 from foodable_api.core.quantity import (
     _TO_CANONICAL,  # pyright: ignore[reportPrivateUsage]
+    ConversionRow,
+    Converted,
     Factors,
+    Refused,
+    ResolvedFactors,
+    convert_amount,
     convert_quantity,
     dimension_of,
     from_grams,
+    resolve_factors,
     to_grams,
 )
 from tests.support.bun_eval import bun_eval
@@ -77,3 +83,66 @@ return input.map((c) => {
             ]
         )
     assert ours == got
+
+
+# ---- converting an amount for a food (d3bb0311 unit-conversion.test.ts
+#      "convertAmount"): the unit table within a dimension, a factor across one,
+#      and a missing factor or an unknown unit refused by name
+
+
+def _row(**over: Any) -> ConversionRow:
+    base: dict[str, Any] = {
+        "id": "plain",
+        "name": "Heavy cream",
+        "grams_per_ml": None,
+        "grams_per_each": None,
+        "serving": None,
+    }
+    base.update(over)
+    return ConversionRow(**base)
+
+
+_NONE = ResolvedFactors(grams_per_ml=None, grams_per_each=None)
+_CREAM = resolve_factors(_row(grams_per_ml=1.01), None)
+
+
+def test_within_a_dimension_the_unit_table_is_enough() -> None:
+    pint = convert_amount(1, "pint", "cup", _NONE)
+    assert isinstance(pint, Converted)
+    assert (pint.unit, pint.amount) == ("cup", 1.97)
+    pounds = convert_amount(2, "lbs", "g", _NONE)
+    assert isinstance(pounds, Converted)
+    assert pounds.amount == 907
+
+
+def test_volume_to_weight_uses_grams_per_ml_and_records_where_it_came_from() -> None:
+    r = convert_amount(1, "pint", "g", _CREAM, "Heavy cream")
+    assert isinstance(r, Converted)
+    assert r.amount == 478
+    assert [s.kind for s in r.steps] == ["table", "grams_per_ml"]
+
+
+def test_volume_to_weight_without_a_factor_is_refused_naming_it() -> None:
+    r = convert_amount(1, "cup", "g", _NONE, "Flour")
+    assert isinstance(r, Refused)
+    assert r.reason == "missing_grams_per_ml"
+    assert "Flour has no grams per ml" in r.message
+
+
+def test_a_count_needs_grams_per_item_and_count_to_volume_needs_both() -> None:
+    garlic = resolve_factors(_row(name="Garlic", grams_per_each=5), None)
+    each = convert_amount(3, "each", "g", garlic)
+    assert isinstance(each, Converted)
+    assert each.amount == 15
+    tbsp = convert_amount(3, "each", "tbsp", garlic, "Garlic")
+    assert isinstance(tbsp, Refused)
+    assert tbsp.reason == "missing_grams_per_ml"
+    grams = convert_amount(100, "g", "each", _NONE, "Garlic")
+    assert isinstance(grams, Refused)
+    assert grams.reason == "missing_grams_per_each"
+
+
+def test_an_unknown_unit_is_refused_never_read_as_grams() -> None:
+    r = convert_amount(1, "bunch", "g", _CREAM)
+    assert isinstance(r, Refused)
+    assert (r.reason, r.unknown_unit) == ("unknown_unit", "bunch")

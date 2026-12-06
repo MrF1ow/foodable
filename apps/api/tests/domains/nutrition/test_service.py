@@ -6,8 +6,9 @@ re-imported through either server and exported again, byte for byte."""
 import io
 import itertools
 import json
-import time
 import zipfile
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ import pytest
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.db import run
+from foodable_api.domains.foods import service as foods
 from foodable_api.domains.nutrition import service
 from foodable_api.registry import DOMAINS
 from tests.core.conftest import (
@@ -31,7 +33,7 @@ from tests.core.conftest import (
 )
 from tests.domains.nutrition.conftest import EGGS, MILK, MYSTERY, ts
 from tests.domains.nutrition.test_tools import call_tool, text
-from tests.support.bun_eval import bun_eval
+from tests.support.bun_eval import bun_eval, bun_live
 
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
 
@@ -511,6 +513,7 @@ def test_import_text_is_storable_exactly_when_typescript_says_so() -> None:
 # shape ``docs/agents/data-export.md`` sets, and ``meals.csv`` re-imports as no-op.
 
 NOW = "2026-11-30T14:05:07.123Z"
+LIVE_UNTIL_MS = 4_102_444_800_000  # 2100-01-01
 MEAL_1 = "00000000-0000-4000-8000-0e0000000101"
 MEAL_2 = "00000000-0000-4000-8000-0e0000000102"
 
@@ -602,6 +605,8 @@ async def test_the_same_rows_give_the_same_archive_and_link_as_typescript(
     seeded: RealDb, tmp_path: Path, frozen: None
 ) -> None:
     seed_history(seeded)
+    # The goals' own clock stamp, fixed: TS's archive is recorded (``ts_recorded``).
+    seeded.execute("update public.nutrition_goals set updated_at = %s", (NOW,))
     from_ts = ts(seeded, tmp_path, TS_EXPORT, now=NOW, secret=SECRET)
     ts_archive = archive_of(seeded, OWNER_ID)
     seeded.execute("delete from public.export_archives")
@@ -673,9 +678,11 @@ async def test_a_lone_profile_row_still_ships_every_file(
     assert "expressed in UTC" in files["README.txt"]
 
 
+# The parser the import widget inlines (packages/widgets import-meals.html), as the
+# web ships it now, and the widget's column mapping.
 WIDGET_PARSE = """
 const { parseCsv, findColumn, parseNumber, isBlankCell } = await import(
-    server + "/src/domain/csv.ts"
+    web + "/src/view/lib/csv.ts"
 );
 const t = parseCsv(input.csv);
 const col = (name) => findColumn(t.headers, [name]);
@@ -705,7 +712,7 @@ async def test_meals_csv_re_imports_as_a_no_op(seeded: RealDb, frozen: None) -> 
     seed_history(seeded)
     await service.export_all_data(UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET)
     meals_csv = files_of(archive_of(seeded, OWNER_ID))["meals.csv"]
-    rows = bun_eval(WIDGET_PARSE, {"csv": meals_csv})
+    rows = bun_live(WIDGET_PARSE, {"csv": meals_csv})
     assert [r["source_id"] for r in rows] == [MEAL_1, MEAL_2]
     assert rows[0]["notes"] == "line one\nline two"
     before = seeded.rows("select * from public.meals order by id")
@@ -720,6 +727,37 @@ async def test_meals_csv_re_imports_as_a_no_op(seeded: RealDb, frozen: None) -> 
     assert isinstance(result, service.ImportResult)
     assert result.summary["created"] == 0
     assert result.summary["deduplicated"] == 2
+    assert seeded.rows("select * from public.meals order by id") == before
+
+
+async def test_a_bare_carriage_return_is_quoted_and_re_imports_whole(
+    seeded: RealDb, frozen: None
+) -> None:
+    """C267: TS's ``csvEscape`` quoted a field holding ``/[",\\r\\n]/``, so a note with
+    a bare CR stays one field: the widget's parse reads it back whole and the
+    re-import finds the meal already there."""
+    seed_history(seeded)
+    seeded.execute(
+        "update public.meals set notes = %s where id = %s", ("one\rtwo", MEAL_1)
+    )
+    await service.export_all_data(UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET)
+    meals_csv = files_of(archive_of(seeded, OWNER_ID))["meals.csv"]
+    assert ',"one\rtwo"' in meals_csv
+    assert service.csv_escape("a\rb") == '"a\rb"'
+    rows = bun_live(WIDGET_PARSE, {"csv": meals_csv})
+    assert [r["source_id"] for r in rows] == [MEAL_1, MEAL_2]
+    assert rows[0]["notes"] == "one\rtwo"
+    before = seeded.rows("select * from public.meals order by id")
+    result = await service.import_meals(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.BulkImport(
+            meals=[service.ImportRow(**r) for r in rows],
+            expected_row_count=len(rows),
+        ),
+    )
+    assert isinstance(result, service.ImportResult)
+    assert result.summary["created"] == 0
     assert seeded.rows("select * from public.meals order by id") == before
 
 
@@ -770,16 +808,16 @@ async def test_a_link_typescript_signed_downloads_from_the_api(
     for user in (OWNER_ID, OTHER_OWNER_ID):
         await service.export_all_data(UserActor(user, None), user, SECRET)
     owner_archive = archive_of(seeded, OWNER_ID)
-    now = time.time() * 1000
+    # Fixed expiries, so TS's recorded links (``ts_recorded``) stay live and dead.
     live, expired, nobody = ts(
         seeded,
         tmp_path,
         TS_SIGN,
         secret=SECRET,
         users=[
-            {"id": OWNER_ID, "expires": now + 3_600_000},
-            {"id": OWNER_ID, "expires": now - 1000},
-            {"id": MEMBER_ID, "expires": now + 3_600_000},
+            {"id": OWNER_ID, "expires": LIVE_UNTIL_MS},
+            {"id": OWNER_ID, "expires": 1_700_000_000_000},
+            {"id": MEMBER_ID, "expires": LIVE_UNTIL_MS},
         ],
     )
     tampered = live.replace(OWNER_ID, OTHER_OWNER_ID)
@@ -922,3 +960,162 @@ def test_a_link_verifies_exactly_when_typescript_s_does() -> None:
         except ValueError:
             signed = None
         assert signed == w["signed"], user
+
+
+# ---- d3bb0311's foods-serving.test.ts, "the basis labels the per-100 columns and
+# does not change logging": a per-100 ml food scales by ml, and grams turn into ml
+# only through the food's own density.
+
+
+def _logged(food: foods.Food, amount: float, unit: str) -> dict[str, Any]:
+    return service.snapshot_food_item(
+        service.MealItemSpec(food_id=food.id, amount=amount, unit=unit), food, 0
+    )
+
+
+def test_an_off_liquid_whose_basis_becomes_100_ml_logs_250_ml_like_250_g_before() -> (
+    None
+):
+    before = foods.new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Milk",
+        calories=42,
+        protein_g=3.4,
+        nutrition_source="openfoodfacts",
+    )
+    by_grams = _logged(before, 250, "g")
+    milk = {
+        "name": "Milk",
+        "serving": "100 g",
+        "serving_size": None,
+        "serving_quantity": None,
+        "serving_quantity_unit": None,
+        "calories": 42,
+        "nutrition_basis": "100ml",
+        "per_100": {
+            "calories": 42,
+            "protein_g": 3.4,
+            "carbs_g": None,
+            "fat_g": None,
+            "fiber_g": None,
+            "sugar_g": None,
+            "saturated_fat_g": None,
+            "alcohol_g": None,
+        },
+    }
+    patch = foods.off_nutrition_patch_from_hit(before, milk) or {}
+    assert patch.get("nutrition_basis") == "100ml"
+    after = replace(before, nutrition_basis=patch["nutrition_basis"])
+    by_ml = _logged(after, 250, "ml")
+    assert by_grams["calories"] == 105
+    assert service.sum_item_nutrients([by_ml]) == service.sum_item_nutrients([by_grams])
+    assert by_ml["calories"] == 105
+    # By weight, with no density, the ml are unknown rather than guessed.
+    by_weight = _logged(after, 250, "g")
+    assert by_weight["unknown"] is True
+    assert by_weight["calories"] is None
+
+
+def test_a_per_100_ml_food_logged_by_weight_scales_through_its_own_density() -> None:
+    oil = foods.new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Oil",
+        calories=800,
+        grams_per_ml=0.92,
+        nutrition_basis="100ml",
+    )
+    # 92 g at 0.92 g/ml is 100 ml, not 92.
+    assert _logged(oil, 92, "g")["calories"] == 800
+
+
+def test_a_new_off_liquid_logged_in_ml_has_nutrition_not_unknown() -> None:
+    half = foods.new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Half & Half",
+        calories=133.3,
+        nutrition_basis="100ml",
+        nutrition_source="openfoodfacts",
+    )
+    logged = _logged(half, 250, "ml")
+    assert logged["unknown"] is False
+    # 133.3 per 100 x 250 / 100.
+    assert service.sum_item_nutrients([logged])["calories"] == 333.3
+
+
+def test_a_food_with_no_basis_logs_unchanged() -> None:
+    oats = foods.new_food(HOUSEHOLD_ID, "food", "Oats", calories=380)
+    assert _logged(oats, 50, "g")["calories"] == 190
+
+
+async def test_a_logged_meal_keeps_its_figures_after_the_usual_product_switches(
+    seeded: RealDb,
+) -> None:
+    """d3bb0311 usual-products.test.ts: meal items are write-time snapshots."""
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    egg = {
+        "default_unit": "each",
+        "carbs_g": 1,
+        "fat_g": 10,
+        "nutrition_source": "manual",
+    }
+
+    async def in_foods[T](fn: Callable[[FoodsStore], Awaitable[T]]) -> T:
+        async with run(OWNER) as tx:
+            return await fn(FoodsStore(tx))
+
+    plain = await in_foods(
+        lambda s: foods.insert_food(s, foods.new_food(HOUSEHOLD_ID, "food", "Hen eggs"))
+    )
+    kirkland = await in_foods(
+        lambda s: foods.create_product(
+            s, HOUSEHOLD_ID, plain.id, "Kirkland",
+            {**egg, "calories": 140, "protein_g": 12, "grams_per_each": 50},
+            make_usual=True,
+        )
+    )  # fmt: skip
+
+    async def household_id() -> str:
+        return HOUSEHOLD_ID
+
+    logged = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        service.MealWrite(description="Eggs"),
+        [service.MealItemSpec(food_id=plain.id, amount=2, unit="each")],
+        household_id,
+        "create",
+    )
+    great_value = await in_foods(
+        lambda s: foods.create_product(
+            s, HOUSEHOLD_ID, plain.id, "Great Value",
+            {**egg, "calories": 90, "protein_g": 8, "grams_per_each": 60},
+        )
+    )  # fmt: skip
+    await in_foods(
+        lambda s: foods.set_usual_product(s, HOUSEHOLD_ID, plain.id, great_value.id)
+    )
+    assert kirkland.id != great_value.id
+    meal_id = logged.meal["id"]
+    assert seeded.rows(
+        "select calories::float8, protein_g::float8 from public.meals where id = %s",
+        (meal_id,),
+    ) == [(140, 12)]
+    assert seeded.rows(
+        "select calories::float8, protein_g::float8 from public.meal_items "
+        "where meal_id = %s",
+        (meal_id,),
+    ) == [(140, 12)]
+
+
+def test_a_quick_meal_s_calories_scale_to_a_whole_number_and_the_rest_to_2_places() -> (
+    None
+):
+    # ``scaleMealTotals``: 333 kcal at 1 serving is 499.5 at 1.5, shown as 500.
+    meal = {"calories": 333, "protein_g": 10.01, "servings": 1, "fiber_g": None}
+    scaled = service.scale_meal_totals(meal, 1.5)
+    assert (scaled["calories"], scaled["protein_g"], scaled["fiber_g"]) == (
+        500, 15.02, None)  # fmt: skip

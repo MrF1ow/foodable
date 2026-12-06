@@ -1,4 +1,4 @@
-// The widget harness (apps/server/scripts/widget-harness.ts) on a fresh
+// The widget harness (apps/web/scripts/widget-harness.ts) on a fresh
 // checkout: it renders every widget with no packages/widgets/dist built, and
 // each one is the bytes `bun run widgets:build` writes, so it can never show a
 // stale build after a template edit.
@@ -26,12 +26,12 @@ let harness: Bun.Subprocess | undefined;
 beforeAll(async () => {
     checkout = await mkdtemp(join(tmpdir(), "harness-checkout-"));
     built = join(checkout, "built");
-    const server = join(REPO_ROOT, "apps/server");
+    const server = join(REPO_ROOT, "apps/web");
     await cp(
         join(server, "scripts/widget-harness.ts"),
-        join(checkout, "apps/server/scripts/widget-harness.ts"),
+        join(checkout, "apps/web/scripts/widget-harness.ts"),
     );
-    await cp(join(server, "src"), join(checkout, "apps/server/src"), {
+    await cp(join(server, "src"), join(checkout, "apps/web/src"), {
         recursive: true,
     });
     await cp(
@@ -47,12 +47,12 @@ beforeAll(async () => {
     );
     await symlink(
         join(server, "node_modules"),
-        join(checkout, "apps/server/node_modules"),
+        join(checkout, "apps/web/node_modules"),
     );
     // What `bun run widgets:build` would write, from the same sources.
     await buildWidgets(built);
     harness = Bun.spawn(["bun", "--no-env-file", "scripts/widget-harness.ts"], {
-        cwd: join(checkout, "apps/server"),
+        cwd: join(checkout, "apps/web"),
         env: { ...process.env, HARNESS_PORT: String(PORT) },
         stdout: "pipe",
         stderr: "pipe",

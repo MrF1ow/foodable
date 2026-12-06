@@ -9,12 +9,13 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Request
 
-from foodable_api.core.auth.routes import me
+from foodable_api.core.auth.routes import DEFAULT_LIMITER, me
 from foodable_api.core.auth.viewer import Viewer, viewer
 from foodable_api.core.db import MAX_PAGE_LIMIT
 from foodable_api.core.errors import ApiError, Code, problem_responses
+from foodable_api.core.rate_limit import RateLimiter
 from foodable_api.domains.agent import routes as agent
 from foodable_api.domains.foods import routes as foods
 from foodable_api.domains.foods.schemas import ProductPageOut
@@ -24,10 +25,12 @@ from foodable_api.domains.household.schemas import InviteList
 from foodable_api.domains.kitchen import routes as kitchen
 from foodable_api.domains.notices import routes as notices
 from foodable_api.domains.profile import routes as profile
+from foodable_api.domains.profile import service as profile_service
 from foodable_api.domains.recipes import routes as recipes
 from foodable_api.domains.recipes import service as recipes_service
 from foodable_api.domains.recipes.schemas import PlanRows, RecipeRows, ShareLinkList
 from foodable_api.domains.rules import routes as rules
+from foodable_api.domains.views import service
 from foodable_api.domains.views.schemas import (
     KitchenFridgePage,
     KitchenFridgeView,
@@ -37,6 +40,12 @@ from foodable_api.domains.views.schemas import (
     KitchenProductView,
     KitchenUsualsPage,
     KitchenUsualsView,
+    LogSearchOff,
+    LogSearchPage,
+    LogSearchView,
+    MealRow,
+    NotificationsPage,
+    NotificationsView,
     RecipeListPage,
     RecipeListView,
     RecipePagePage,
@@ -58,11 +67,19 @@ from foodable_api.domains.views.schemas import (
     SettingsPlacesView,
     SettingsSavedPage,
     SettingsSavedView,
+    SettingsScorePage,
+    SettingsScoreView,
     SettingsSharedLinksPage,
     SettingsSharedLinksView,
     SettingsStoresPage,
     SettingsStoresView,
     SettingsView,
+    ShellPage,
+    ShellView,
+    TodayPage,
+    TodayView,
+    TrendsPage,
+    TrendsView,
 )
 
 router = APIRouter(prefix="/api/v1/views", tags=["views"])
@@ -252,18 +269,25 @@ async def get_kitchen_fridge(
 ) -> KitchenFridgeView:
     if found.household_id is None:
         return KitchenFridgeView(viewer=await me(found), page=None)
-    who, mine, fridge, catalog, grocery, score = await asyncio.gather(
+    who, mine, fridge, grocery, score, recipe_rows = await asyncio.gather(
         me(found),
         profile.get_profile(found),
         kitchen.list_fridge_rows(found),
-        foods.list_food_rows([], found),
         kitchen.list_grocery_rows(found),
         foods.get_own_score_settings(found),
+        recipes.list_recipe_rows(None, found=found),
     )
+    # ``extra``: the archived foods a recipe still names, for "use soon".
+    catalog = await foods.list_food_rows(_named_foods(recipe_rows, None), found)
     return KitchenFridgeView(
         viewer=who,
         page=KitchenFridgePage(
-            profile=mine, fridge=fridge, foods=catalog, grocery=grocery, score=score
+            profile=mine,
+            fridge=fridge,
+            foods=catalog,
+            grocery=grocery,
+            score=score,
+            recipes=recipe_rows,
         ),
     )
 
@@ -624,3 +648,184 @@ async def get_settings_shared_links(
             timezone=timezone,
         ),
     )
+
+
+@router.get(
+    "/app-pages/shell",
+    operation_id="views_get_shell",
+    summary="The shell around every page: household, pictures, bell and open notices",
+    responses=problem_responses(*_ERRORS),
+)
+async def get_shell(found: Viewer = Depends(viewer)) -> ShellView:  # noqa: B008
+    """Reading it brings the household's stored notifications up to date, as every
+    page load did."""
+    if found.household_id is None:
+        return ShellView(viewer=await me(found), page=None)
+    who = await me(found)
+    page = await service.shell(found, found.household_id)
+    return ShellView(viewer=who, page=ShellPage.model_validate(page))
+
+
+@router.get(
+    "/log-pages/today",
+    operation_id="views_get_today",
+    summary="Today: a member's day and week, their goals and streak, the viewer's last weigh-in",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def get_today(
+    member: str | None = None,
+    date: str | None = None,
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> TodayView:
+    """``member`` reads a peer's day (read-only); one outside the viewer's
+    household is refused (403). ``date`` is any text: one that is not a real day
+    reads as the member's today."""
+    if found.household_id is None:
+        return TodayView(viewer=await me(found), page=None)
+    who, page = await asyncio.gather(
+        me(found), service.today(found, found.household_id, member, date)
+    )
+    return TodayView(viewer=who, page=TodayPage.model_validate(page))
+
+
+@router.get(
+    "/settings/score",
+    operation_id="views_get_settings_score",
+    summary="Settings > Product score: the viewer, their score settings and allergens",
+    responses=problem_responses(*_ERRORS),
+)
+async def get_settings_score(
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> SettingsScoreView:
+    if found.household_id is None:
+        return SettingsScoreView(viewer=await me(found), page=None)
+    who, mine, score, household_rules = await asyncio.gather(
+        me(found),
+        profile.get_profile(found),
+        foods.get_own_score_settings(found),
+        rules.get_household_rules(found),
+    )
+    own = next((p for p in household_rules.person if p.user_id == found.user_id), None)
+    return SettingsScoreView(
+        viewer=who,
+        page=SettingsScorePage(
+            profile=mine, score=score, allergens=own.allergens if own else []
+        ),
+    )
+
+
+@router.get(
+    "/trends",
+    operation_id="views_get_trends",
+    summary="Trends: a member's last year of meals, water, goals and weigh-ins",
+    responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
+)
+async def get_trends(
+    member: str | None = None,
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> TrendsView:
+    """``member`` reads a peer's trends; one outside the viewer's household is
+    refused (403)."""
+    if found.household_id is None:
+        return TrendsView(viewer=await me(found), page=None)
+    who, page = await asyncio.gather(
+        me(found), service.trends(found, found.household_id, member)
+    )
+    return TrendsView(viewer=who, page=TrendsPage.model_validate(page))
+
+
+@router.get(
+    "/notifications",
+    operation_id="views_get_notifications",
+    summary="Notifications: the viewer's stored rows, choices and the household's names",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def get_notifications(
+    found: Viewer = Depends(viewer),  # noqa: B008
+    shell: bool = False,
+) -> NotificationsView:
+    """As stored; with ``shell=true`` the shell too, read first, whose sync brings
+    them up to date: the inbox page's one call."""
+    if found.household_id is None:
+        return NotificationsView(viewer=await me(found), page=None)
+    who, page = await asyncio.gather(
+        me(found),
+        service.notifications(found, found.household_id, with_shell=shell),
+    )
+    return NotificationsView(viewer=who, page=NotificationsPage.model_validate(page))
+
+
+# ---- the log sheet's search (P18)
+
+
+def _limiter(request: Request) -> RateLimiter:
+    found = getattr(request.app.state, "rate_limiter", None)
+    return found if isinstance(found, RateLimiter) else DEFAULT_LIMITER
+
+
+@router.get(
+    "/log-pages/search",
+    operation_id="views_get_log_search",
+    summary="The log sheet's search: history, catalog, recipes and fridge rows",
+    responses=problem_responses(*_ERRORS, Code.rate_limited, Code.invalid_input),
+)
+async def get_log_search(
+    request: Request,
+    q: str = "",
+    limit: int = Query(default=20, ge=1, le=50),
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> LogSearchView:
+    """Each search spends one of the person's ``web-search:<id>`` slots (the bucket
+    TS's ``checkWebSearchRateLimit`` spends); over it is a 429 with Retry-After."""
+    if found.household_id is None:
+        return LogSearchView(viewer=await me(found), page=None)
+    rate = await _limiter(request).check_web_search(found.user_id)
+    if not rate.allowed:
+        raise ApiError(
+            Code.rate_limited,
+            f"Rate limit exceeded ({rate.limit} requests per minute). "
+            f"Retry after {rate.retry_after_seconds}s.",
+            headers=(("Retry-After", str(rate.retry_after_seconds or 60)),),
+        )
+    query = q.replace("\x00", "")
+    who, (recent, history), recipe_rows, fridge, score = await asyncio.gather(
+        me(found),
+        service.log_history(found, query, limit),
+        recipes.list_recipe_rows(None, found=found),
+        kitchen.list_fridge_rows(found),
+        foods.get_own_score_settings(found),
+    )
+    catalog = await foods.list_food_rows([], found)
+    tz = await profile_service.user_timezone(found.actor, found.user_id)
+    return LogSearchView(
+        viewer=who,
+        page=LogSearchPage(
+            rate_limit=rate.limit,
+            rate_remaining=rate.remaining,
+            timezone=tz,
+            recent=recent,
+            history=[MealRow.model_validate(m) for m in history],
+            foods=catalog,
+            recipes=recipe_rows,
+            fridge=fridge,
+            score=score,
+        ),
+    )
+
+
+@router.get(
+    "/log-pages/search/off",
+    operation_id="views_get_log_search_off",
+    summary="The log sheet's search: Open Food Facts' products for the words",
+    responses=problem_responses(*_ERRORS, Code.no_household, Code.invalid_input),
+)
+async def get_log_search_off(
+    q: str = "",
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> LogSearchOff:
+    if found.household_id is None:
+        raise ApiError(Code.no_household, "No household.")
+    hits, owners = await service.log_search_off(
+        found, found.household_id, q.replace("\x00", "")
+    )
+    return LogSearchOff(hits=hits, barcode_food_ids=owners)

@@ -1,0 +1,114 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { handleMcp } = await import(src + \"/mcp/server.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:59:32.095125+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:59:32.187106+00:00",
+   "2026-12-06T01:59:32.619099+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.091000+00:00",
+   "2026-12-05T12:00:00.523000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[analytics] get_meals success 16ms user=@@u2@@\n[analytics] get_meals success 7ms user=@@u2@@\n[analytics] get_meals success 6ms user=@@u2@@\n[analytics] search_meals success 7ms user=@@u2@@\n[analytics] get_nutrition_summary success 6ms user=@@u2@@\n[analytics] get_trends success 9ms user=@@u2@@\n[analytics] get_meal_patterns success 5ms user=@@u2@@\n[analytics] get_weight_trends success 4ms user=@@u2@@\n[analytics] get_goal_progress success 7ms user=@@u2@@\n[{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool log_meal: calories: Too big: expected number to be <=20000\"},{\"isError\":true,\"text\":\"Error: user_id must match the signed-in user\"},{\"isError\":true,\"text\":\"Error: user_id must match the signed-in user\"},{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool set_nutrition_goals: daily_calories: Too small: expected number to be >=0\"}]\n",
+ "database": {
+  "foods": "3:a7cbffa51133d653",
+  "household_members": "4:c77b3d9ed7f8df9b",
+  "households": "2:24f52648dd6a3a1b",
+  "meals": "1:77ed171c44fe28c0",
+  "users": "5:b5a10d4127a0f9fb"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.053730-05:00",
+  "2026-12-05T07:00:00.044700-05:00",
+  "2026-11-30T07:00:00-05:00",
+  "2026-12-05T07:00:00.040884-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "028e93b5fdfcf41c",
+    [
+     "2026-12-05T07:00:00.05373-05:00",
+     "2026-12-05T07:00:00.05373-05:00"
+    ]
+   ],
+   [
+    "27f7f5b127489c4e",
+    [
+     "2026-12-05T07:00:00.05373-05:00",
+     "2026-12-05T07:00:00.05373-05:00"
+    ]
+   ],
+   [
+    "49a32e9ca9caff4c",
+    [
+     "2026-12-05T07:00:00.05373-05:00",
+     "2026-12-05T07:00:00.05373-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "d78e3cb2557f1874",
+    [
+     "2026-12-05T07:00:00.0447-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.0447-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "cc4c3bbe6143817b",
+    [
+     "2026-11-30T07:00:00-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "04aa8b3b3ce694ad",
+    [
+     "2026-12-05T07:00:00.040884-05:00",
+     "2026-12-05T07:00:00.040884-05:00"
+    ]
+   ],
+   [
+    "36dd901259c8dd4a",
+    [
+     "2026-12-05T07:00:00.040884-05:00",
+     "2026-12-05T07:00:00.040884-05:00"
+    ]
+   ],
+   [
+    "4bee116e2f12611f",
+    [
+     "2026-12-05T07:00:00.040884-05:00",
+     "2026-12-05T07:00:00.040884-05:00"
+    ]
+   ],
+   [
+    "60816c5892b55a09",
+    [
+     "2026-12-05T07:00:00.040884-05:00",
+     "2026-12-05T07:00:00.040884-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.040884-05:00",
+     "2026-12-05T07:00:00.040884-05:00"
+    ]
+   ]
+  ]
+ }
+}

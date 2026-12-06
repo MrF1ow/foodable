@@ -37,6 +37,21 @@ def set_parity_call(index: int) -> None:
     _call_index, _issued, _secrets = index, 0, 0
 
 
+def parity_call_follows_db() -> bool:
+    """Whether a transaction should read the harness's call index (``parity_ids``).
+
+    A recorder that drives the api from another process (the page recorder) moves
+    ``parity_ids.call`` but cannot call ``set_parity_call`` here, so in a parity run
+    each transaction follows the table instead (``follow_parity_call``)."""
+    return _repeatable()
+
+
+def follow_parity_call(index: int) -> None:
+    """Start call ``index`` unless it is already the current one."""
+    if index != _call_index:
+        set_parity_call(index)
+
+
 def new_id() -> str:
     """A new row id."""
     global _issued

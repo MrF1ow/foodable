@@ -11,12 +11,19 @@ only in a test or a parity run, never in the deploy: ``parity_allowed`` is the r
 ``create_app`` calls ``assert_parity_seams_allowed`` so a stray variable in the running
 service stops the boot instead of being quietly ignored.
 
+Two more seams are for the api's own tests only (the same ``parity_allowed`` rule):
+``FOODABLE_TEST_CLOCK_SHIFT`` moves the wall clock by whole days (``+400``), to run the
+tests as if on another day, and ``pin_for_tests(at)`` starts the clock at ``at`` and
+lets it tick from there, so a test that compares with an answer recorded on one day
+sees that day whenever it runs.
+
 Not for timers: a deadline, a TTL cache, a rate-limit window or a duration measures
 the real passage of time and keeps ``time.monotonic()``.
 """
 
 import os
 import re
+import time
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
@@ -24,6 +31,8 @@ PARITY_NOW_ENV = "FOODABLE_PARITY_NOW"
 PARITY_IDS_ENV = "FOODABLE_PARITY_IDS"
 # Set to 1 by ``bun run parity:record`` and the api's parity replay.
 PARITY_RUN_ENV = "FOODABLE_PARITY_RUN"
+# Tests only: whole days added to the wall clock ("+7", "-1"), as if run on that day.
+TEST_SHIFT_ENV = "FOODABLE_TEST_CLOCK_SHIFT"
 
 
 class ParitySeamError(RuntimeError):
@@ -66,7 +75,11 @@ def assert_parity_seams_allowed(env: Mapping[str, str] | None = None) -> None:
     env = os.environ if env is None else env
     if parity_allowed(env):
         return
-    found = [n for n in (PARITY_NOW_ENV, PARITY_IDS_ENV, PARITY_RUN_ENV) if env.get(n)]
+    found = [
+        n
+        for n in (PARITY_NOW_ENV, PARITY_IDS_ENV, PARITY_RUN_ENV, TEST_SHIFT_ENV)
+        if env.get(n)
+    ]
     if not found:
         return
     one = len(found) == 1
@@ -123,10 +136,48 @@ def frozen_now() -> datetime | None:
     return _frozen()
 
 
+def wall() -> datetime:
+    """The wall clock, moved by ``FOODABLE_TEST_CLOCK_SHIFT`` days in a test."""
+    at = datetime.now(UTC)
+    raw = os.environ.get(TEST_SHIFT_ENV, "").strip()
+    if raw and parity_allowed():
+        try:
+            days = int(raw)
+        except ValueError:
+            raise ValueError(
+                f'{TEST_SHIFT_ENV} must be a whole number of days, got "{raw}"'
+            ) from None
+        at += timedelta(days=days)
+    return at
+
+
+# (the instant the clock was pinned to, time.monotonic() then)
+_pinned: tuple[datetime, float] | None = None
+
+
+def pin_for_tests(at: datetime | None) -> None:
+    """Tests only: ``now()`` answers ``at`` from here on, ticking with real time
+    (``None`` unpins). Refused where the seams may not take effect."""
+    global _pinned
+    if at is not None and not parity_allowed():
+        raise ParitySeamError("the clock can be pinned in a test only")
+    _pinned = None if at is None else (at.astimezone(UTC), time.monotonic())
+
+
+def pinned() -> datetime | None:
+    """The instant the clock was pinned to, or None."""
+    return None if _pinned is None else _pinned[0]
+
+
 def now() -> datetime:
     """The current instant: UTC, whole milliseconds."""
     frozen = _frozen()
-    return frozen if frozen is not None else _ms_precision(datetime.now(UTC))
+    if frozen is not None:
+        return frozen
+    if _pinned is not None:
+        at, since = _pinned
+        return _ms_precision(at + timedelta(seconds=time.monotonic() - since))
+    return _ms_precision(wall())
 
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)

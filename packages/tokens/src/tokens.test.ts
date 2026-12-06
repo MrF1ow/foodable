@@ -26,7 +26,7 @@ test("the committed tokens.css matches packages/tokens/src/tokens.ts", async () 
 test("the committed brand.css matches packages/tokens/src/tokens.ts", async () => {
     expect(
         await Bun.file(`${APP_PUBLIC}/app/brand.css`).text(),
-        "apps/server/public/app/brand.css: run bun run gen:tokens",
+        "apps/web/public/app/brand.css: run bun run gen:tokens",
     ).toBe(renderBrandCss());
 });
 

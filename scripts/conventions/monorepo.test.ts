@@ -2,7 +2,7 @@
 // without failing a test, because a path they name now matches nothing.
 //
 // Each test below goes red when its break is put back (the app's paths are
-// `apps/server/…` until the web app is renamed, so the plan's final rename only
+// `apps/web/…` until the web app is renamed, so the plan's final rename only
 // changes the constants at the top).
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
@@ -26,7 +26,7 @@ import { PROJECTS } from "../typecheck.ts";
 import { classifyPath, MCP_SNAPSHOT } from "./conventions.ts";
 
 /** The app's folder. */
-const APP = "apps/server";
+const APP = "apps/web";
 const root = join(import.meta.dir, "../..");
 
 function git(...args: string[]): string[] {
@@ -57,10 +57,9 @@ describe(".oxlintrc.json", () => {
         const globs: string[] = config.overrides.flatMap(
             (o: { files: string[] }) => o.files,
         );
-        // The overrides that scope the repo's own rules to the app: without
-        // them no-raw-role-check, mcp-schema-object and gated-tool run on nothing.
+        // The override that scopes the repo's own rules to the app: without
+        // it no-raw-role-check runs on nothing.
         expect(globs).toContain(`${APP}/src/**/*.ts`);
-        expect(globs).toContain(`${APP}/src/mcp/**/*.ts`);
         for (const glob of globs) {
             const re = new Bun.Glob(glob);
             expect(
@@ -90,7 +89,7 @@ describe(".oxlintrc.json", () => {
 });
 
 describe("the version", () => {
-    test("the app reads it from the root package.json, the only version", async () => {
+    test("the api reads it from the root package.json, the only version", async () => {
         const rootPkg = await readJson("package.json");
         expect(rootPkg.version).toMatch(/^\d+\.\d+\.\d+$/);
         for (const path of [
@@ -99,16 +98,28 @@ describe("the version", () => {
         ]) {
             expect((await readJson(path)).version, path).toBeUndefined();
         }
-        const { VERSION } = await import(`../../${APP}/src/version.ts`);
-        expect(VERSION).toBe(rootPkg.version);
+        const proc = Bun.spawnSync(
+            [
+                "uv",
+                "run",
+                "--frozen",
+                "--directory",
+                "apps/api",
+                "python",
+                "-c",
+                "from foodable_api.version import version; print(version())",
+            ],
+            { cwd: root, stdout: "pipe", stderr: "pipe" },
+        );
+        expect(proc.exitCode, proc.stderr.toString()).toBe(0);
+        expect(proc.stdout.toString().trim()).toBe(rootPkg.version);
     });
 });
 
 describe("check-changed", () => {
-    test("a change under the app's db/ folder selects the full suite, through the root runner", () => {
+    test("a change to the schema or a manifest selects the full suite, through the root runner", () => {
         for (const path of [
-            `${APP}/src/db/foods.ts`,
-            `${APP}/src/mcp/tools-list.snapshot.json`,
+            "db/bootstrap.sql",
             `${APP}/package.json`,
             `${APP}/bunfig.toml`,
             "scripts/test.ts",
@@ -120,12 +131,12 @@ describe("check-changed", () => {
     });
 
     test("a changed test runs through the root runner, never a bare bun test", () => {
-        const checks = changedChecks([`${APP}/src/domain/fridge.test.ts`], {
+        const checks = changedChecks([`${APP}/src/view/lib/geometry.test.ts`], {
             files: tracked(),
         });
         const cmd = checks.find((c) => c.id === "test")?.cmd ?? [];
         expect(cmd.slice(0, 3)).toEqual(["bun", "run", "test"]);
-        expect(cmd).toContain(`${APP}/src/domain/fridge.test.ts`);
+        expect(cmd).toContain(`${APP}/src/view/lib/geometry.test.ts`);
     });
 
     test("the import graph follows a workspace package into the app's tests", async () => {
@@ -155,7 +166,7 @@ describe("check-changed", () => {
 
     test("every tracked test file is run by a workspace of bun run test", () => {
         const tests = tracked().filter((f) => f.endsWith(".test.ts"));
-        expect(tests.length).toBeGreaterThan(400);
+        expect(tests.length).toBeGreaterThan(300);
         const orphans = tests.filter((f) => planRuns([f]).unowned.length > 0);
         expect(orphans).toEqual([]);
         for (const w of WORKSPACES) {
@@ -410,7 +421,7 @@ describe("package scripts", () => {
 
 describe("the root .env", () => {
     // Bun loads .env from the working directory only, and the app's scripts run
-    // from apps/server. Every script that starts the app or reads the database
+    // from apps/web. Every script that starts the app or reads the database
     // passes the root file explicitly (a missing file is ignored, so the image,
     // which has none, still starts).
     const sandbox = (
@@ -849,13 +860,26 @@ describe("the image and the compose file", () => {
         }
     });
 
+    test("the reference deploy hands the web no database URL (it opens none)", async () => {
+        const compose = Bun.YAML.parse(
+            await Bun.file(join(root, "deploy/compose.yml")).text(),
+        ) as {
+            services: Record<string, { environment?: Record<string, unknown> }>;
+        };
+        const holders = Object.entries(compose.services)
+            .filter(([, s]) => "DATABASE_URL" in (s.environment ?? {}))
+            .map(([name]) => name)
+            .sort();
+        expect(holders).toEqual(["api", "migrate"]);
+    });
+
     test(".dockerignore keeps every workspace's node_modules and the secrets out of the build context", async () => {
         const lines = (await Bun.file(join(root, ".dockerignore")).text())
             .split("\n")
             .map((l) => l.trim());
         // `node_modules` alone would match only the root's; the workspaces'
         // sit one and two levels down. The same goes for `.env`: the app runs
-        // in /app/apps/server, where Bun auto-loads one.
+        // in /app/apps/web, where Bun auto-loads one.
         for (const entry of [
             "**/node_modules",
             "**/.env",
@@ -887,7 +911,7 @@ describe("docs the move touched", () => {
             (await Bun.file(join(root, f)).text()).split("\n\n")[0]!;
         const generator = await head("packages/tokens/gen-tokens.ts");
         expect(generator).toContain("packages/tokens/src/tokens.ts");
-        expect(generator).toContain("apps/server/public/");
+        expect(generator).toContain("apps/web/public/");
         const tokens = await head("packages/tokens/src/tokens.ts");
         expect(tokens).toContain("packages/tokens/gen-tokens.ts");
         expect(tokens).not.toContain("scripts/gen-tokens.ts");

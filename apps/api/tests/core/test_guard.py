@@ -8,9 +8,6 @@ and refuses, run as the member the agent acted as.
 """
 
 import json
-import os
-import shutil
-import subprocess
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -19,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from foodable_api.core import db, guard
+from foodable_api.core import clock, db, guard
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.clock import PARITY_IDS_ENV, PARITY_NOW_ENV
 from foodable_api.core.guard import (
@@ -64,6 +61,7 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
+from tests.support import ts_recorded
 
 STORE_ID = "00000000-0000-4000-8000-030000000001"
 SECTION_ID = "00000000-0000-4000-8000-030000000002"
@@ -991,6 +989,46 @@ async def test_an_updated_row_deleted_since_cannot_be_put_back(kitchen: RealDb) 
     )
 
 
+async def test_an_inserted_row_a_person_edited_since_stays_and_an_untouched_one_goes(
+    kitchen: RealDb,
+) -> None:
+    """d3bb0311's "an inserted row a person edited since stays, and only an
+    untouched one goes"."""
+    line = str(uuid.uuid4())
+
+    async def write(rec: SnapshotRecorder) -> None:
+        await rec.tx.execute(
+            "insert into public.grocery_lines (id, household_id, store_id, section_id, "
+            "kind, display_name, amount, unit, food_id) "
+            "values (%s, %s, %s, %s, 'food', 'Olives', 1, 'L', %s)",
+            (line, HOUSEHOLD_ID, STORE_ID, SECTION_ID, FOOD_ID),
+        )
+        rec.inserted("grocery_lines", [line])
+
+    _, entry = await with_agent_action(MEMBER, "update_grocery_line", "x", write)
+    kitchen.execute(
+        "update public.grocery_lines set display_name = 'Olives and pickles', "
+        "checked = true where id = %s",
+        (line,),
+    )
+    out = await undo_now(entry.id)
+    assert out == guard.UndoResult(
+        "conflict",
+        "The grocery line Olives and pickles was changed since, so its earlier "
+        "values can't be put back.",
+    )
+    assert lines(kitchen) == ["Olives and pickles"]
+    assert stored_action(kitchen, entry.id)["undone_at"] is None
+    # An edit that only moves updated_at says nothing about the data.
+    kitchen.execute(
+        "update public.grocery_lines set display_name = 'Olives', checked = false, "
+        "updated_at = now() + interval '1 day' where id = %s",
+        (line,),
+    )
+    assert (await undo_now(entry.id)).status == "undone"
+    assert lines(kitchen) == []
+
+
 async def test_an_insert_is_not_removed_while_something_added_since_points_at_it(
     kitchen: RealDb,
 ) -> None:
@@ -1032,7 +1070,7 @@ async def test_an_insert_is_not_removed_while_something_added_since_points_at_it
 
 async def test_undoing_twice_and_the_24_hour_window(kitchen: RealDb) -> None:
     line = add_line(kitchen)
-    start = datetime.now(UTC)
+    start = clock.now()
     _, entry = await with_agent_action(
         MEMBER, "delete_grocery_line", "x", delete_line_write(line), now=start
     )
@@ -1185,7 +1223,7 @@ async def test_a_fridge_item_used_since_is_not_put_back(kitchen: RealDb) -> None
             "update public.fridge_items set amount = 1 where id = %s", (item,)
         )
 
-    start = datetime.now(UTC) - timedelta(minutes=1)
+    start = clock.now() - timedelta(minutes=1)
     _, entry = await with_agent_action(
         MEMBER, "discard_fridge_item", "x", write, now=start
     )
@@ -1232,7 +1270,7 @@ async def test_a_movement_another_transaction_wrote_is_not_the_action_s(
 
 async def test_a_food_merged_away_since_refuses_the_undo(kitchen: RealDb) -> None:
     line = add_line(kitchen)
-    start = datetime.now(UTC) - timedelta(minutes=1)
+    start = clock.now() - timedelta(minutes=1)
     _, entry = await with_agent_action(
         MEMBER, "delete_grocery_line", "x", delete_line_write(line), now=start
     )
@@ -1448,7 +1486,7 @@ async def test_an_undo_that_touches_a_recipe_needs_the_recipe_check(
 
 
 async def test_the_list_is_newest_first_with_can_undo_derived(kitchen: RealDb) -> None:
-    start = datetime.now(UTC)
+    start = clock.now()
     first = add_line(kitchen, "Milk")
     second = add_line(kitchen, "Eggs")
     _, older = await with_agent_action(
@@ -1472,7 +1510,7 @@ async def test_the_list_is_newest_first_with_can_undo_derived(kitchen: RealDb) -
 async def test_the_purge_nulls_snapshots_past_24_hours_and_keeps_the_entries(
     kitchen: RealDb,
 ) -> None:
-    start = datetime.now(UTC)
+    start = clock.now()
     old = add_line(kitchen, "Milk")
     fresh = add_line(kitchen, "Eggs")
     _, expired = await with_agent_action(
@@ -1631,11 +1669,9 @@ def test_texts_match_the_typescript_server() -> None:
 # ---------------------------------------------------------------------------
 # Across the two servers: one agent_actions table, one snapshot shape.
 #
-# The TypeScript guard runs in a ``bun`` child against the same throwaway database:
+# The TypeScript guard ran in a ``bun`` child against the same throwaway database:
 # what it records the api undoes, and what the api records it undoes, and the two
 # record the same delete in the same stored shape.
-
-SERVER_SRC = Path(__file__).resolve().parents[3] / "server" / "src"
 
 TS_GUARD = """
 const input = JSON.parse(process.env.FOODABLE_CROSS_INPUT);
@@ -1684,39 +1720,30 @@ console.log(JSON.stringify(out));
 """
 
 
-def bun_or_skip() -> str:
-    found = shutil.which("bun")
-    if found is None:
-        if os.environ.get("CI"):
-            pytest.fail("bun is needed for the cross-server guard tests")
-        pytest.skip("bun is not installed")
-    return found
-
-
 def ts_guard(real: RealDb, tmp_path: Path, **input_: str) -> dict[str, Any]:
-    """Runs the TypeScript guard once, as the given member, in a clean directory (no
-    ``.env`` to load) with only the throwaway database's URLs."""
-    bun = bun_or_skip()
-    env = {
-        "PATH": os.environ.get("PATH", ""),
-        "HOME": os.environ.get("HOME", str(tmp_path)),
-        "DATABASE_URL": real.owner_url,
-        "DATABASE_APP_URL": real.app_url,
-        "FOODABLE_CROSS_INPUT": json.dumps(
-            {"src": str(SERVER_SRC), "householdId": HOUSEHOLD_ID, **input_}
-        ),
-    }
-    done = subprocess.run(
-        [bun, "--no-env-file", "-e", TS_GUARD],
-        cwd=tmp_path,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
+    """What the TypeScript guard returned once, as the given member, in a clean
+    directory (no ``.env`` to load) with only the throwaway database's URLs: recorded
+    at d3bb0311 (``ts_recorded``), so what it wrote is not written now."""
+
+    def live(folder: Path) -> str:
+        return ts_recorded.run_bun(
+            TS_GUARD,
+            cwd=tmp_path,
+            env={
+                "HOME": str(tmp_path),
+                "DATABASE_URL": real.owner_url,
+                "DATABASE_APP_URL": real.app_url,
+                "FOODABLE_CROSS_INPUT": json.dumps(
+                    {"src": str(folder / "src"), "householdId": HOUSEHOLD_ID, **input_}
+                ),
+            },
+            timeout=120,
+        )
+
+    stdout = ts_recorded.answered(
+        "guard", [TS_GUARD, input_], "the TypeScript guard", live, db_url=real.owner_url
     )
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout.strip().splitlines()[-1])
+    return json.loads(stdout.strip().splitlines()[-1])
 
 
 def line_exists(real: RealDb, line_id: str) -> bool:
@@ -1957,25 +1984,26 @@ console.log(JSON.stringify({
 
 
 def ts_guard_values(tmp_path: Path, names: list[str | None]) -> dict[str, Any]:
-    """The TypeScript guard's tables and texts, in a clean directory (no ``.env``)."""
-    bun = bun_or_skip()
-    env = {
-        "PATH": os.environ.get("PATH", ""),
-        "HOME": os.environ.get("HOME", str(tmp_path)),
-        "FOODABLE_CROSS_INPUT": json.dumps({"src": str(SERVER_SRC), "names": names}),
-    }
-    done = subprocess.run(
-        [bun, "--no-env-file", "-e", TS_GUARD_VALUES],
-        cwd=tmp_path,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
+    """The TypeScript guard's tables and texts, as recorded at d3bb0311."""
+
+    def live(folder: Path) -> str:
+        return ts_recorded.run_bun(
+            TS_GUARD_VALUES,
+            cwd=tmp_path,
+            env={
+                "HOME": str(tmp_path),
+                "FOODABLE_CROSS_INPUT": json.dumps(
+                    {"src": str(folder / "src"), "names": names}
+                ),
+            },
+            timeout=120,
+        )
+
+    stdout = ts_recorded.answered(
+        "guard", [TS_GUARD_VALUES, names], "the TypeScript guard's tables", live
     )
-    assert done.returncode == 0, done.stderr
     # Only "\n" ends a line: the names hold characters splitlines() also splits on.
-    return json.loads(done.stdout.strip().split("\n")[-1])
+    return json.loads(stdout.strip().split("\n")[-1])
 
 
 def test_the_tables_and_texts_are_the_typescript_guard_s(tmp_path: Path) -> None:

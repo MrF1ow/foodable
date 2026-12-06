@@ -1,0 +1,140 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { handleMcp } = await import(src + \"/mcp/server.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:59:30.852004+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:59:30.939942+00:00",
+   "2026-12-06T01:59:31.434831+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.087000+00:00",
+   "2026-12-05T12:00:00.582000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[analytics] get_meals success 19ms user=@@u1@@\n[analytics] get_meals success 6ms user=@@u1@@\n[analytics] get_meals success 6ms user=@@u1@@\n[analytics] search_meals success 7ms user=@@u1@@\n[analytics] get_nutrition_summary success 7ms user=@@u1@@\n[analytics] get_trends success 8ms user=@@u1@@\n[analytics] get_meal_patterns success 7ms user=@@u1@@\n[analytics] get_weight_trends success 5ms user=@@u1@@\n[analytics] get_goal_progress success 9ms user=@@u1@@\n[analytics] update_meal success 11ms user=@@u1@@\n[{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool log_meal: calories: Too big: expected number to be <=20000\"},{\"isError\":false,\"text\":null},{\"isError\":true,\"text\":\"Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.\"},{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool set_nutrition_goals: daily_calories: Too small: expected number to be >=0\"}]\n",
+ "database": {
+  "foods": "3:c25624db3cd5626a",
+  "household_members": "4:79dd7637fcc229d1",
+  "households": "2:24f52648dd6a3a1b",
+  "meals": "1:57869bb872b8a64c",
+  "users": "5:da0b14951b4ba8fa"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.055758-05:00",
+  "2026-12-05T07:00:00.047012-05:00",
+  "2026-11-30T07:00:00-05:00",
+  "2026-12-05T07:00:00.042604-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "465f5a12bc625731",
+    [
+     "2026-12-05T07:00:00.055758-05:00",
+     "2026-12-05T07:00:00.055758-05:00"
+    ]
+   ],
+   [
+    "46c1d84d715ea853",
+    [
+     "2026-12-05T07:00:00.055758-05:00",
+     "2026-12-05T07:00:00.055758-05:00"
+    ]
+   ],
+   [
+    "f57b39914ecf7877",
+    [
+     "2026-12-05T07:00:00.055758-05:00",
+     "2026-12-05T07:00:00.055758-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "d78e3cb2557f1874",
+    [
+     "2026-12-05T07:00:00.047012-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.047012-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "f019b71f56a11d93",
+    [
+     "2026-11-30T07:00:00-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "36dd901259c8dd4a",
+    [
+     "2026-12-05T07:00:00.042604-05:00",
+     "2026-12-05T07:00:00.042604-05:00"
+    ]
+   ],
+   [
+    "60816c5892b55a09",
+    [
+     "2026-12-05T07:00:00.042604-05:00",
+     "2026-12-05T07:00:00.042604-05:00"
+    ]
+   ],
+   [
+    "6510fa255d371d73",
+    [
+     "2026-12-05T07:00:00.042604-05:00",
+     "2026-12-05T07:00:00.042604-05:00"
+    ]
+   ],
+   [
+    "eb3f2d87bf3a3c98",
+    [
+     "2026-12-05T07:00:00.042604-05:00",
+     "2026-12-05T07:00:00.042604-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.042604-05:00",
+     "2026-12-05T07:00:00.042604-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "meals": {
+   "deleted": [
+    "{\"id\": \"@@u3@@\", \"fat_g\": null, \"notes\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 300, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-30T07:00:00-05:00\", \"meal_type\": null, \"protein_g\": null, \"caffeine_mg\": null, \"description\": \"Soup\", \"idempotency_key\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u3@@\", \"fat_g\": null, \"notes\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 300, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-30T07:00:00-05:00\", \"meal_type\": null, \"protein_g\": null, \"caffeine_mg\": null, \"description\": \"Stew\", \"idempotency_key\": null}"
+   ]
+  },
+  "tool_analytics": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"072635d0-ba45-4a7e-8b9b-c17fc02d9f60\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_meals\", \"created_at\": \"2026-12-05T07:00:00.384388-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.32-05:00\", \"duration_ms\": 19, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"3c189bba-4580-41ff-930f-9674b253c78c\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_weight_trends\", \"created_at\": \"2026-12-05T07:00:00.492198-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.445-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"5e7beaa4-f567-4dbd-933c-d08df3541776\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_meal_patterns\", \"created_at\": \"2026-12-05T07:00:00.479923-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.432-05:00\", \"duration_ms\": 7, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"89ecc7ae-cb23-4754-ac48-122a1337a4c7\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_goal_progress\", \"created_at\": \"2026-12-05T07:00:00.516239-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.464-05:00\", \"duration_ms\": 9, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a85c15f7-c1d7-4ec7-ba97-85aab23e2cf8\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_nutrition_summary\", \"created_at\": \"2026-12-05T07:00:00.450761-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.399-05:00\", \"duration_ms\": 7, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": 0}",
+    "{\"id\": \"ba902c97-d608-4cf7-9c3f-fc443c1ea04a\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_trends\", \"created_at\": \"2026-12-05T07:00:00.466987-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.416-05:00\", \"duration_ms\": 8, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ce4cdab9-40ad-44f5-a39d-7475b94ccbe6\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_meals\", \"created_at\": \"2026-12-05T07:00:00.40449-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.356-05:00\", \"duration_ms\": 6, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"d5dd8803-3bc3-4a3d-a21f-05b1e485b0b7\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"get_meals\", \"created_at\": \"2026-12-05T07:00:00.418098-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.371-05:00\", \"duration_ms\": 6, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"da79f8c1-d218-4ae5-936e-c24af6069c01\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"delete_meal\", \"created_at\": \"2026-12-05T07:00:00.557342-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.512-05:00\", \"duration_ms\": 4, \"error_category\": \"agent_actions_disabled\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e3403893-0580-4f9f-ba7a-1988e1a529b1\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"search_meals\", \"created_at\": \"2026-12-05T07:00:00.432898-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.385-05:00\", \"duration_ms\": 7, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e867e566-4d6a-45bd-b040-d1fd2b1243c7\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"update_meal\", \"created_at\": \"2026-12-05T07:00:00.546902-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.491-05:00\", \"duration_ms\": 11, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}"
+   ]
+  }
+ }
+}

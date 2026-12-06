@@ -19,7 +19,7 @@ ignorePatterns = [
     # Formatting them would make a recording look like a change in behavior.
     "apps/api/tests/parity/goldens/",
     "apps/api/tests/fixtures/",
-    "apps/server/tests/parity/pages/",
-    "apps/server/tests/parity/assets.json",
-    "apps/server/tests/parity/signed-out.json",
+    "apps/web/tests/parity/pages/",
+    "apps/web/tests/parity/assets.json",
+    "apps/web/tests/parity/signed-out.json",
 ]

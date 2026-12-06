@@ -1,0 +1,109 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const h = await import(src + \"/db/household.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:52.220996+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:52.853433+00:00",
+   "2026-12-06T01:56:53.073768+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.632000+00:00",
+   "2026-12-05T12:00:00.852000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\nnull\n",
+ "database": {
+  "household_members": "5:29a509cadf2e6565",
+  "households": "2:22cc62ec08e031fd",
+  "users": "6:da8052e292a824ee"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.076252-05:00",
+  "2026-12-05T07:00:00.069813-05:00",
+  "2026-12-05T07:00:00.263252-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.076252-05:00"
+    ]
+   ],
+   [
+    "f0d506787616c8e0",
+    [
+     "2026-12-05T07:00:00.076252-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "0029dca79fd57334",
+    [
+     "2026-12-05T07:00:00.263252-05:00",
+     "2026-12-05T07:00:00.263252-05:00"
+    ]
+   ],
+   [
+    "04aa8b3b3ce694ad",
+    [
+     "2026-12-05T07:00:00.069813-05:00",
+     "2026-12-05T07:00:00.069813-05:00"
+    ]
+   ],
+   [
+    "4bee116e2f12611f",
+    [
+     "2026-12-05T07:00:00.069813-05:00",
+     "2026-12-05T07:00:00.069813-05:00"
+    ]
+   ],
+   [
+    "9471d120a51e9050",
+    [
+     "2026-12-05T07:00:00.069813-05:00",
+     "2026-12-05T07:00:00.069813-05:00"
+    ]
+   ],
+   [
+    "cd7de3a26a6fe0f7",
+    [
+     "2026-12-05T07:00:00.069813-05:00",
+     "2026-12-05T07:00:00.069813-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.069813-05:00",
+     "2026-12-05T07:00:00.069813-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "household_members": {
+   "deleted": [
+    "{\"role\": \"admin\", \"user_id\": \"@@u2@@\", \"display_name\": \"Ada\", \"household_id\": \"@@u0@@\", \"agents_can_delete\": false}",
+    "{\"role\": \"admin\", \"user_id\": \"@@u3@@\", \"display_name\": \"Maxi\", \"household_id\": \"@@u0@@\", \"agents_can_delete\": true}",
+    "{\"role\": \"owner\", \"user_id\": \"@@u1@@\", \"display_name\": \"Olive\", \"household_id\": \"@@u0@@\", \"agents_can_delete\": false}"
+   ],
+   "inserted": [
+    "{\"role\": \"admin\", \"user_id\": \"@@u1@@\", \"display_name\": \"Olive\", \"household_id\": \"@@u0@@\", \"agents_can_delete\": false}",
+    "{\"role\": \"admin\", \"user_id\": \"@@u2@@\", \"display_name\": \"Adele\", \"household_id\": \"@@u0@@\", \"agents_can_delete\": false}",
+    "{\"role\": \"owner\", \"user_id\": \"@@u3@@\", \"display_name\": \"Maxi\", \"household_id\": \"@@u0@@\", \"agents_can_delete\": true}"
+   ]
+  },
+  "households": {
+   "deleted": [
+    "{\"id\": \"@@u0@@\", \"name\": \"Home\", \"location\": null, \"created_at\": \"2026-12-05T07:00:00.076252-05:00\", \"plurals_same_food\": false, \"recipe_search_places\": [], \"household_preferences\": {}}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u0@@\", \"name\": \"Home\", \"location\": null, \"created_at\": \"2026-12-05T07:00:00.076252-05:00\", \"plurals_same_food\": false, \"recipe_search_places\": [], \"household_preferences\": {\"agents.destructive_allowed\": false}}"
+   ]
+  }
+ }
+}

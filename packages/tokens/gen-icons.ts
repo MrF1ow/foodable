@@ -1,6 +1,6 @@
 /**
  * Generates every icon file from src/brand.ts, into the app's public/ folder
- * (apps/server/public):
+ * (apps/web/public):
  *
  *   public/brand/*.svg         the mark, the light/dark tiles, the favicon
  *   public/favicon.ico         16/32/48px light tile, for browsers without SVG favicons
@@ -61,5 +61,5 @@ try {
 }
 
 console.log(
-    "Wrote apps/server/public/brand/*.svg, favicon.ico, apple-touch-icon.png, icon-*.png",
+    "Wrote apps/web/public/brand/*.svg, favicon.ico, apple-touch-icon.png, icon-*.png",
 );

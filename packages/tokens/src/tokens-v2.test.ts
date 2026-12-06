@@ -50,7 +50,7 @@ function v2CssVar(designName: string): string {
 test("the committed v2 tokens.css matches packages/tokens/src/tokens.ts", async () => {
     expect(
         await Bun.file(`${APP_PUBLIC}/app/v2/tokens.css`).text(),
-        "apps/server/public/app/v2/tokens.css: run bun run gen:tokens",
+        "apps/web/public/app/v2/tokens.css: run bun run gen:tokens",
     ).toBe(renderV2TokensCss());
 });
 
