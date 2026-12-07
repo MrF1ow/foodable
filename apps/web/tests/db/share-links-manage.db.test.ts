@@ -173,6 +173,12 @@ describeDb(realApiAvailable, "share links from the app", (getCtx) => {
             createdBy: ownerId,
         });
         expect(await publicStatus(token)).toBe(200);
+        // An expiry the form never offered makes no second link.
+        const refused = await post(ownerId, "/kitchen/groceries/share", {
+            expires: "1",
+        });
+        expect(refused.status).toBe(400);
+        expect(await allStoredCount()).toBe(1);
     });
 
     test("the expiry choices are honoured", async () => {

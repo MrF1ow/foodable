@@ -332,37 +332,6 @@ describeDb(
                 expect(await ingredientIds(id)).toHaveLength(2);
             });
 
-            test("an ingredient is removed; one already gone goes back to the page", async () => {
-                const id = await draft();
-                const onion = await seedFood(getCtx().sql, householdId, {
-                    name: "Onion",
-                });
-                await post(owner, `/recipes/${id}/ingredients`, {
-                    food_id: onion,
-                    amount: "1",
-                    unit: "each",
-                });
-                const [, second] = await ingredientIds(id);
-                const res = await post(
-                    owner,
-                    `/recipes/${id}/ingredients/${second}/remove`,
-                );
-                expect(res.status).toBe(303);
-                expect(await ingredientIds(id)).toHaveLength(1);
-                const again = await post(
-                    owner,
-                    `/recipes/${id}/ingredients/${second}/remove`,
-                );
-                expect(again.status).toBe(303);
-                expect(again.location).toContain(`/recipes/${id}`);
-                // A recipe that is not the household's is its page's 404.
-                const gone = await post(
-                    owner,
-                    `/recipes/${GONE}/ingredients/${second}/remove`,
-                );
-                expect(gone.status).toBe(404);
-            });
-
             test("an unreadable line becomes an ingredient, or is dropped; a blank food is refused", async () => {
                 const id = await draft();
                 await getCtx()
@@ -579,34 +548,6 @@ describeDb(
         });
 
         describe("drafts and deleting", () => {
-            test("a draft is saved; a recipe that is not the household's is not found", async () => {
-                const id = await draft();
-                const res = await post(owner, `/recipes/${id}/save`);
-                expect(res.status).toBe(303);
-                expect(res.location).toBe(`/recipes/${id}`);
-                expect(
-                    await rows("select verification from public.recipes"),
-                ).toEqual([{ verification: "verified" }]);
-                const gone = await post(owner, `/recipes/${GONE}/save`);
-                expect(gone.status).toBe(404);
-            });
-
-            test("a draft is discarded; a saved recipe is not", async () => {
-                const id = await draft();
-                const res = await post(owner, `/recipes/${id}/discard`);
-                expect(res.status).toBe(303);
-                expect(res.location).toBe("/recipes");
-                const kept = await saved("Kept");
-                const refused = await post(owner, `/recipes/${kept}/discard`);
-                expect(refused.status).toBe(409);
-                expect(refused.html).toContain(
-                    "Kept was already saved, so it was not discarded.",
-                );
-                expect(await rows("select name from public.recipes")).toEqual([
-                    { name: "Kept" },
-                ]);
-            });
-
             test("the creator deletes a recipe; a member may not delete the owner's", async () => {
                 const mine = await saved("Bob's soup", member);
                 const res = await post(member, `/recipes/${mine}/delete`);
@@ -676,82 +617,9 @@ describeDb(
                 expect(refused.html).toContain("data-sheet-open-on-load");
                 await ledgerWhole();
             });
-
-            test("a draft is not cooked", async () => {
-                const id = await draft();
-                await stockLeek("500");
-                const res = await post(owner, `/recipes/${id}/cook/confirm`, {
-                    servings: "2",
-                });
-                expect(res.status).toBe(303);
-                expect(res.location).toBe(`/recipes/${id}`);
-                expect(
-                    await rows(
-                        "select amount::float8 as amount from public.fridge_items",
-                    ),
-                ).toEqual([{ amount: 500 }]);
-                await ledgerWhole();
-            });
         });
 
         describe("the week plan", () => {
-            test("a recipe is planned, moved and removed; a day in the past is refused", async () => {
-                const id = await saved();
-                const day = await today();
-                const res = await post(owner, `/recipes/${id}/plan`, {
-                    date: day,
-                    slot: "dinner",
-                    servings: "2",
-                });
-                expect(res.status).toBe(303);
-                const [plan] = await rows<{ id: string }>(
-                    "select id::text from public.recipe_plans",
-                );
-                const moved = await post(
-                    owner,
-                    `/recipes/plan/${plan!.id}/move`,
-                    {
-                        date: addDays(day, 1),
-                        slot: "lunch",
-                        back: "plan",
-                    },
-                );
-                expect(moved.status).toBe(303);
-                expect(
-                    await rows(
-                        "select to_char(date, 'YYYY-MM-DD') as date, slot from public.recipe_plans",
-                    ),
-                ).toEqual([{ date: addDays(day, 1), slot: "lunch" }]);
-                const past = await post(owner, `/recipes/${id}/plan`, {
-                    date: addDays(day, -3),
-                    slot: "dinner",
-                    servings: "2",
-                });
-                expect(past.status).toBe(400);
-                expect(past.html).toContain("data-sheet-open-on-load");
-                const removed = await post(
-                    owner,
-                    `/recipes/plan/${plan!.id}/remove`,
-                    { back: "plan" },
-                );
-                expect(removed.status).toBe(303);
-                expect(await rows("select 1 from public.recipe_plans")).toEqual(
-                    [],
-                );
-                const gone = await post(
-                    owner,
-                    `/recipes/plan/${plan!.id}/remove`,
-                    { back: "plan" },
-                );
-                expect(gone.status).toBe(303);
-                const movedGone = await post(
-                    owner,
-                    `/recipes/plan/${plan!.id}/move`,
-                    { date: day, slot: "dinner", back: "plan" },
-                );
-                expect(movedGone.status).toBe(303);
-            });
-
             test("what the week needs goes on the list; nothing missing says so", async () => {
                 const id = await saved();
                 await marketWithOther();
@@ -858,31 +726,6 @@ describeDb(
         });
 
         describe("share links (mcp-share-links)", () => {
-            test("off, every share form and the shared import are a 404", async () => {
-                const id = await saved();
-                expect(
-                    (
-                        await post(owner, "/recipes/import-shared", {
-                            shared: "{}",
-                        })
-                    ).status,
-                ).toBe(404);
-                expect(
-                    (
-                        await post(owner, `/recipes/${id}/share`, {
-                            expires: "7",
-                        })
-                    ).status,
-                ).toBe(404);
-                expect(
-                    (
-                        await post(owner, "/kitchen/groceries/share", {
-                            expires: "7",
-                        })
-                    ).status,
-                ).toBe(404);
-            });
-
             test("a recipe link is made, opens and is revoked; a draft has none", async () => {
                 await shareLinksOn();
                 const id = await saved();
@@ -920,24 +763,6 @@ describeDb(
                     `/settings/household/shared-links/${GONE}/revoke`,
                 );
                 expect(revokeGone.status).toBe(404);
-            });
-
-            test("a grocery-list link is made; an expiry the form never offered is refused", async () => {
-                await shareLinksOn();
-                const res = await post(owner, "/kitchen/groceries/share", {
-                    expires: "never",
-                });
-                expect(res.status).toBe(200);
-                expect(
-                    await rows("select kind from public.share_links"),
-                ).toEqual([{ kind: "grocery_list" }]);
-                const refused = await post(owner, "/kitchen/groceries/share", {
-                    expires: "1",
-                });
-                expect(refused.status).toBe(400);
-                expect(
-                    await rows("select 1 from public.share_links"),
-                ).toHaveLength(1);
             });
         });
 
@@ -1123,24 +948,6 @@ describeDb(
                     ),
                 ).toEqual([{ alias: "onyon", food_id: onion }]);
             });
-
-            test("an add of a name like a food already there asks which, and writes nothing", async () => {
-                const id = await draft();
-                const asked = await post(owner, `/recipes/${id}/ingredients`, {
-                    food_name: "Leeks",
-                    amount: "1",
-                    unit: "each",
-                });
-                expect(asked.status).toBe(409);
-                expect(asked.html).toContain("data-sheet-open-on-load");
-                expect(asked.html).toContain("Leeks");
-                expect(await ingredientIds(id)).toHaveLength(1);
-                expect(
-                    await rows(
-                        "select 1 from public.foods where name = 'Leeks'",
-                    ),
-                ).toEqual([]);
-            });
         });
 
         describe("cooking, in depth", () => {
@@ -1270,61 +1077,6 @@ describeDb(
                 );
             }
 
-            test("planned again with other servings says it is already planned, and the same servings says nothing", async () => {
-                const id = await saved();
-                const day = await today();
-                const form = { date: day, slot: "dinner", servings: "2" };
-                expect(
-                    (await post(owner, `/recipes/${id}/plan`, form)).status,
-                ).toBe(303);
-                const same = await post(owner, `/recipes/${id}/plan`, form);
-                expect(same.status).toBe(303);
-                expect(toastOf(same)).toBeNull();
-                const other = await post(owner, `/recipes/${id}/plan`, {
-                    ...form,
-                    servings: "3",
-                });
-                expect(other.status).toBe(303);
-                expect(other.location).toBe(`/recipes/${id}`);
-                expect(JSON.parse(toastOf(other)!)).toEqual({
-                    k: "plan.already",
-                    p: { when: expect.stringContaining("dinner") },
-                });
-                expect(await planRows()).toEqual([
-                    { servings: 2, member_ids: [], date: day, slot: "dinner" },
-                ]);
-            });
-
-            test("a plan for named people takes their portions, and its servings are theirs to change", async () => {
-                const id = await saved();
-                const day = await today();
-                const res = await post(owner, `/recipes/${id}/plan`, [
-                    ["date", day],
-                    ["slot", "lunch"],
-                    ["member_ids", member],
-                    ["member_ids", owner],
-                ]);
-                expect(res.status).toBe(303);
-                const [plan] = await rows<{ id: string; servings: number }>(
-                    "select id::text, servings::float8 as servings from public.recipe_plans",
-                );
-                // One portion each by default.
-                expect(plan!.servings).toBe(2);
-                expect((await planRows())[0]!.member_ids.toSorted()).toEqual(
-                    [member, owner].toSorted(),
-                );
-                const refused = await post(
-                    owner,
-                    `/recipes/plan/${plan!.id}/move`,
-                    { date: day, slot: "lunch", servings: "5", back: "plan" },
-                );
-                expect(refused.status).toBe(400);
-                expect(refused.html).toContain(
-                    "This plan is for named people; change their portions instead.",
-                );
-                expect((await planRows())[0]!.servings).toBe(2);
-            });
-
             test("a repeat is planned and its series removed, and an unknown repeat says which there are", async () => {
                 const id = await saved();
                 const day = await today();
@@ -1440,24 +1192,6 @@ describeDb(
                 expect(
                     await rows("select display_name from public.grocery_lines"),
                 ).toEqual([{ display_name: "Onion" }]);
-            });
-        });
-
-        describe("blocked links", () => {
-            test("clear with no host empties every refusal in force", async () => {
-                const { sql } = getCtx();
-                for (const host of ["a.example", "b.example"]) {
-                    await sql`insert into public.fetch_host_refusals (household_id, host, status, expires_at) values (${householdId}, ${host}, 403, now() + interval '1 day')`;
-                }
-                const res = await post(
-                    owner,
-                    "/settings/household/fetch-refusals/clear",
-                );
-                expect(res.status).toBe(303);
-                expect(res.location).toBe("/settings/household/readers");
-                expect(
-                    await rows("select 1 from public.fetch_host_refusals"),
-                ).toEqual([]);
             });
         });
 

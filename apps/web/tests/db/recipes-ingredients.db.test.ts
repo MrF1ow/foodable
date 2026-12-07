@@ -211,7 +211,11 @@ describeDb(
             expect(html).toContain('name="new_food" value="1"');
             expect(html).toContain(`id="fd-recipe-add-ingredient"`);
             expect(html).toContain("data-sheet-open-on-load");
+            expect(html).toContain("Onion");
             expect(await ingredientsOf(recipe.id)).toHaveLength(1);
+            expect(
+                await sql`select 1 from public.foods where name = 'Onion'`,
+            ).toEqual([]);
             // The pick adds that food.
             const picked = await post(`/recipes/${recipe.id}/ingredients`, {
                 food_id: red,
@@ -259,6 +263,9 @@ describeDb(
                 {},
             );
             expect(again.status).toBe(303);
+            expect(again.headers.get("location")).toContain(
+                `/recipes/${recipe.id}`,
+            );
         });
 
         test("an unreadable line is resolved: the ingredient is added, then the line is cleared", async () => {

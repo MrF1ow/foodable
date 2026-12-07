@@ -251,6 +251,8 @@ describeDb(realApiAvailable, "drafts in the app", (getCtx) => {
         });
         expect((await save(ready)).status).toBe(303);
         expect((await save("nope")).status).toBe(404);
+        // A uuid that is no recipe of the household's is the api's 404.
+        expect((await save(crypto.randomUUID())).status).toBe(404);
         const after = await page(ready);
         expect(after).not.toContain("fd-recipe-draft");
         expect(after).toContain(">Cook<");
@@ -293,6 +295,9 @@ describeDb(realApiAvailable, "drafts in the app", (getCtx) => {
         const [left] =
             await sql()`select sum(amount)::float8 as n from public.fridge_items`;
         expect(left.n).toBe(500);
+        expect(
+            await sql()`select id from public.stock_movements where reason = 'cook'`,
+        ).toHaveLength(0);
     });
 
     test("planning or starring a draft says it is a draft", async () => {

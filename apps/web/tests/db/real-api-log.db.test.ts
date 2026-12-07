@@ -1857,12 +1857,6 @@ describeDb(
                 ]);
             });
 
-            test("signed out, search answers the sign-in page, not results", async () => {
-                const res = await get(null, "/api/log/search?q=bana");
-                expect(res.status).toBe(200);
-                expect(res.html).toContain('name="session_id"');
-            });
-
             test("a past meal's row reads back for its owner, and is a 404 for anyone else", async () => {
                 const egg = await seedFood({ name: "Egg", calories: 160 });
                 const { meal } = await logMeal(owner, {
@@ -2024,18 +2018,6 @@ describeDb(
         });
 
         describe("Settings › export", () => {
-            test("with meals, the export goes to its download link", async () => {
-                await logMeal(owner, {
-                    meal_type: "lunch",
-                    logged_at: "2026-03-01T12:00:00.000Z",
-                    description: "Soup",
-                    calories: 300,
-                });
-                const res = await post(owner, "/settings/export");
-                expect(res.status).toBe(303);
-                expect(res.location).toMatch(/\/exports\/[^/]+$/);
-            });
-
             // With no proxy in front (the foodable-test local stack) the
             // export's link lands on the web, which hands it to the api, as
             // d3bb0311's web served it itself: the ZIP with its headers, HEAD

@@ -531,6 +531,17 @@ describeDb(realApiAvailable, "the week plan", (getCtx) => {
                 const removed = await remove(id);
                 expect([removed.status, removed.toast]).toEqual([303, null]);
             }
+            // A move that checks, of a plan that is gone, is as quiet.
+            const gone = await move(crypto.randomUUID(), {
+                date: today(),
+                slot: "dinner",
+                back: "recipes",
+            });
+            expect([gone.status, gone.location, gone.toast]).toEqual([
+                303,
+                "/recipes",
+                null,
+            ]);
             expect(await planned()).toHaveLength(1);
             expect(
                 await listPlans(sql(), otherHh, "2000-01-01", "2100-01-01"),

@@ -166,6 +166,7 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
             const res = await app.request("http://x/api/log/search?q=egg");
             expect(res.status).toBe(200);
             expect(res.headers.get("content-type")).toContain("text/html");
+            expect(await res.text()).toContain('name="session_id"');
         });
 
         test("the household's foods come first; plural, alias and word order still find them", async () => {

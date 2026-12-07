@@ -15,14 +15,7 @@ import {
     test,
 } from "bun:test";
 import { describeDb, realApiAvailable } from "../support/db.js";
-import { seedAgentDeletedLine } from "../support/agent.js";
-import {
-    seedFood,
-    seedGrocerySection,
-    seedGroceryStore,
-    seedHousehold,
-    seedMember,
-} from "../support/fixtures.js";
+import { seedHousehold, seedMember } from "../support/fixtures.js";
 import { hashToken, mintShareToken } from "../../src/view/lib/sharing.js";
 import { startRealApi, type RealApi } from "../support/real-api.js";
 import { setApiFetchForTests } from "../../src/web/api.js";
@@ -173,39 +166,6 @@ describeDb(
                 values (${id}, ${`loner-${id}@foodable.test`})
             `;
             return id;
-        }
-
-        /** An agent clearing one grocery line as `as`, recorded as the guard records it. */
-        async function agentClears(as: string): Promise<string> {
-            const { sql } = getCtx();
-            await sql`
-                update public.household_members set agents_can_delete = true where user_id = ${as}
-            `;
-            const storeId = await seedGroceryStore(sql, householdId, "Main");
-            const sectionId = await seedGrocerySection(
-                sql,
-                householdId,
-                storeId,
-            );
-            const foodId = await seedFood(sql, householdId);
-            const lineId = crypto.randomUUID();
-            await sql`
-                insert into public.grocery_lines (
-                    id, household_id, store_id, section_id, kind, display_name,
-                    amount, unit, food_id
-                )
-                values (
-                    ${lineId}, ${householdId}, ${storeId}, ${sectionId}, ${"food"},
-                    ${"Milk"}, ${1}, ${"each"}, ${foodId}
-                )
-            `;
-            return seedAgentDeletedLine(sql, {
-                householdId,
-                lineId,
-                memberId: as,
-                connection: "Claude",
-                summary: "Deleted grocery line Milk",
-            });
         }
 
         describe("profile", () => {
@@ -432,18 +392,6 @@ describeDb(
                 expect(res.html).toContain("That login is already in use.");
             });
 
-            test("role: the owner makes a member an admin: 303 to their page", async () => {
-                const res = await post(
-                    owner,
-                    `/settings/household/members/${member}/role`,
-                    { role: "admin" },
-                );
-                expect([res.status, res.location]).toEqual([
-                    303,
-                    `/settings/household/members/${member}`,
-                ]);
-            });
-
             test("role: the owner's own role is refused on their page", async () => {
                 const res = await post(
                     owner,
@@ -518,21 +466,6 @@ describeDb(
                 );
             });
 
-            test("hand-over: the owner hands the household to an admin: 303 to Household", async () => {
-                const res = await post(
-                    owner,
-                    `/settings/household/members/${admin}/make-owner`,
-                );
-                expect([res.status, res.location]).toEqual([
-                    303,
-                    "/settings/household",
-                ]);
-                const [row] = await getCtx().sql`
-                    select role from public.household_members where user_id = ${admin}
-                `;
-                expect(row.role).toBe("owner");
-            });
-
             test("hand-over: someone outside the household is refused with 767f9128's words", async () => {
                 const res = await post(
                     owner,
@@ -598,15 +531,6 @@ describeDb(
         });
 
         describe("invites", () => {
-            test("the owner makes a code: the invites page shows it once", async () => {
-                const res = await post(owner, "/settings/household/invites");
-                expect([res.status, res.location]).toEqual([200, null]);
-                const [row] = await getCtx().sql`
-                    select count(*)::int as n from public.household_invites
-                `;
-                expect(row.n).toBe(1);
-            });
-
             test("revoking an id that is not one is the plain 400", async () => {
                 const res = await post(
                     owner,
@@ -628,19 +552,6 @@ describeDb(
         });
 
         describe("rotate token", () => {
-            test("the owner gets a new token on a page that is never cached", async () => {
-                const res = await app.request(
-                    "http://x/settings/household/rotate-token",
-                    {
-                        method: "POST",
-                        headers: { cookie: await cookieOf(owner), ...FORM },
-                    },
-                );
-                expect(res.status).toBe(200);
-                expect(res.headers.get("cache-control")).toBe("no-store");
-                expect(await res.text()).toContain("nt_hh_");
-            });
-
             test("an admin is refused with the Not allowed gate", async () => {
                 const res = await post(
                     admin,
@@ -684,22 +595,6 @@ describeDb(
                 );
                 expect([res.status, res.location]).toEqual([400, null]);
                 expect(res.html).toContain("Choose an app to disconnect.");
-            });
-
-            test("undo: the owner undoes an agent's change: 303 back, and the row is back", async () => {
-                const actionId = await agentClears(member);
-                const res = await post(
-                    owner,
-                    `/settings/ai-connections/actions/${actionId}/undo`,
-                );
-                expect([res.status, res.location]).toEqual([
-                    303,
-                    "/settings/ai-connections",
-                ]);
-                const [row] = await getCtx().sql`
-                    select count(*)::int as n from public.grocery_lines
-                `;
-                expect(row.n).toBe(1);
             });
 
             test("undo: a change that is not there is a 404 in place with 767f9128's words", async () => {
