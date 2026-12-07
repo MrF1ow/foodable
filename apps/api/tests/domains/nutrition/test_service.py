@@ -3,6 +3,7 @@ what it writes (and the other way round); meal import's ``logged_at`` resolved a
 TypeScript resolves it over a generated corpus, and ``meals.csv`` exported,
 re-imported through either server and exported again, byte for byte."""
 
+import asyncio
 import io
 import itertools
 import json
@@ -18,7 +19,7 @@ from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.db import run
 from foodable_api.domains.foods import service as foods
-from foodable_api.domains.nutrition import service
+from foodable_api.domains.nutrition import repository, service
 from foodable_api.registry import DOMAINS
 from tests.core.conftest import (
     ADMIN_ID,
@@ -1119,3 +1120,42 @@ def test_a_quick_meal_s_calories_scale_to_a_whole_number_and_the_rest_to_2_place
     scaled = service.scale_meal_totals(meal, 1.5)
     assert (scaled["calories"], scaled["protein_g"], scaled["fiber_g"]) == (
         500, 15.02, None)  # fmt: skip
+
+
+# Appended last: the module's recorded calls keep their place on the pinned clock.
+async def test_two_concurrent_meals_with_one_key_store_one_row_and_both_answer_it(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A double submit (two tabs, a double click) of one meal. Both requests miss
+    each other's row on their first read and both insert; the unique index refuses
+    the loser, which answers with the winner's meal, as ``insertMeal`` did. One
+    row, one created answer and one deduplicated."""
+    real_by_key = repository.by_key
+    both_looked = asyncio.Barrier(2)
+
+    async def look_then_wait(
+        tx: Any, user_id: str, key: str, context: str = "look up meal"
+    ) -> Any:
+        found = await real_by_key(tx, user_id, key, context)
+        if context == "look up meal":
+            await both_looked.wait()
+        return found
+
+    monkeypatch.setattr(repository, "by_key", look_then_wait)
+    write = service.MealWrite(
+        description="Toast", meal_type="breakfast", calories=200,
+        logged_at="2026-11-30T08:00:00.000Z",
+    )  # fmt: skip
+    first, second = await asyncio.wait_for(
+        asyncio.gather(
+            service.insert_meal(OWNER, OWNER_ID, write),
+            service.insert_meal(OWNER, OWNER_ID, write),
+        ),
+        timeout=30,
+    )
+    assert sorted([first.deduplicated, second.deduplicated]) == [False, True]
+    assert first.meal["id"] == second.meal["id"]
+    assert seeded.rows(
+        "select description, calories from public.meals where user_id = %s",
+        (OWNER_ID,),
+    ) == [("Toast", 200)]
