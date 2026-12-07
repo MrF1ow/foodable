@@ -3,6 +3,7 @@ import { test, expect } from "bun:test";
 import { APP_JS_SOURCES, getAppJs } from "./widgets.js";
 import { TOASTS } from "./copy/toasts.js";
 import { THEME_COLOR } from "@foodable/tokens";
+import { warmAppAssets } from "./web/assets.js";
 import { ENTRANCE_FX_SCRIPT, renderAppShell } from "./web/shell.js";
 import {
     buildPreviewKitchenFridgeView,
@@ -157,7 +158,9 @@ test("getAppJs client IIFEs evaluate without ReferenceError when stubbed", async
     ).not.toThrow();
 });
 
-test("no app page HTML contains a script with a body but the one that sets html.fx", () => {
+test("no app page HTML contains a script with a body but the one that sets html.fx", async () => {
+    // The ?v= hash exists once the bundles are built, as the server does at boot.
+    await warmAppAssets();
     const today = renderTodayV2Page(
         buildPreviewTodayPageData(PAGE_CHROME as never, "2026-11-10"),
     );

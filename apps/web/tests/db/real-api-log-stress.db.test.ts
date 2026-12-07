@@ -340,11 +340,8 @@ describeDb(realApiAvailable, "Today and Log forms at once", (getCtx) => {
 
     const random = rng(SEED);
     const names = Object.keys(FORMS);
-    const statuses: Record<string, number[]> = {};
-    let fiveXx = 0;
-    let tryAgain = 0;
     for (let round = 0; round < ROUNDS; round++) {
-        test(`round ${round + 1}: a seeded mix of 2 to 6 forms at once, the ledger whole`, async () => {
+        test(`round ${round + 1}: a seeded mix of 2 to 6 forms at once, no 5xx, no Try again, the ledger whole`, async () => {
             const n = 2 + Math.floor(random() * 5);
             const picked = Array.from(
                 { length: n },
@@ -356,29 +353,20 @@ describeDb(realApiAvailable, "Today and Log forms at once", (getCtx) => {
                 ),
             );
             const answers = await Promise.all(prepared.map((p) => p.send()));
-            answers.forEach((res, i) => {
-                (statuses[picked[i]!] ??= []).push(res.status);
-                if (res.status >= 500) fiveXx++;
-                if (res.html.includes(TRY_AGAIN)) tryAgain++;
-            });
+            // Each answer is one the form gives on its own (a 5xx is a server
+            // fault, the "Try again" a lost lock race TS let through).
+            expect(
+                answers.map((res, i) =>
+                    [200, 303, 400, 429].includes(res.status) &&
+                    !res.html.includes(TRY_AGAIN)
+                        ? "ok"
+                        : `${picked[i]}:${res.status}`,
+                ),
+            ).toEqual(answers.map(() => "ok"));
             for (const p of prepared) await p.check?.();
             expect(await ledgerMismatches(getCtx().sql, householdId)).toEqual(
                 [],
             );
         });
     }
-
-    test("across every round: no 5xx, nothing lost, no Try again", () => {
-        expect({ fiveXx, tryAgain }).toEqual({ fiveXx: 0, tryAgain: 0 });
-        for (const [name, list] of Object.entries(statuses)) {
-            for (const status of list) {
-                expect(
-                    [200, 303, 400, 429].includes(status)
-                        ? "ok"
-                        : `${name}:${status}`,
-                ).toBe("ok");
-            }
-        }
-        expect(Object.values(statuses).flat().length).toBeGreaterThan(ROUNDS);
-    });
 });

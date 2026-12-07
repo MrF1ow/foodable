@@ -210,6 +210,9 @@ describe("runtime surfaces that stay", () => {
     });
 
     test("versioned v2 assets are immutable when the query matches", async () => {
+        // The ?v= hash exists once the bundles are built, as the server does at boot.
+        const { warmAppAssets } = await import("./web/assets.js");
+        await warmAppAssets();
         const { appV2StylesheetHref, appV2ScriptHref } =
             await import("./widgets.js");
         for (const href of [appV2StylesheetHref(), appV2ScriptHref()]) {
@@ -225,6 +228,9 @@ describe("runtime surfaces that stay", () => {
     });
 
     test("versioned app assets are immutable when the query matches", async () => {
+        // The ?v= hash exists once the bundles are built, as the server does at boot.
+        const { warmAppAssets } = await import("./web/assets.js");
+        await warmAppAssets();
         const { appStylesheetHref, appScriptHref } =
             await import("./widgets.js");
         const cssV = appStylesheetHref();

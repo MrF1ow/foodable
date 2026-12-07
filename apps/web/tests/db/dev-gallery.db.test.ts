@@ -14,12 +14,18 @@ const galleryUrl = "http://x/dev/gallery-v2";
 
 const savedNodeEnv = process.env.NODE_ENV;
 const savedAppEnv = process.env.APP_ENV;
+const savedIpSource = process.env.CLIENT_IP_SOURCE;
 
 afterEach(() => {
     if (savedAppEnv === undefined) {
         delete process.env.APP_ENV;
     } else {
         process.env.APP_ENV = savedAppEnv;
+    }
+    if (savedIpSource === undefined) {
+        delete process.env.CLIENT_IP_SOURCE;
+    } else {
+        process.env.CLIENT_IP_SOURCE = savedIpSource;
     }
     if (savedNodeEnv === undefined) {
         delete process.env.NODE_ENV;
@@ -41,6 +47,9 @@ describeDb(realApiAvailable, "GET /dev/gallery-v2", (getCtx) => {
 
     test("returns 404 when APP_ENV is production", async () => {
         process.env.APP_ENV = "production";
+        // Production refuses to answer without it (src/client-ip.ts); set as a
+        // deploy sets it, so the 404 is the gallery's and not that refusal's.
+        process.env.CLIENT_IP_SOURCE = "socket";
         const res = await app.request(galleryUrl, {
             headers: { cookie: await sessionCookie(ALICE) },
         });
