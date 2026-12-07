@@ -77,8 +77,13 @@ const KNOWN_CHAINS = [
     ".base.json",
 ];
 
+/** Every regex metacharacter escaped, so the text matches only itself. */
+export function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 const EXTENSION_CHAIN = new RegExp(
-    `^(?:[a-z0-9]+|${KNOWN_CHAINS.map((c) => c.slice(1).replace(/\./g, "\\.")).join("|")})$`,
+    `^(?:[a-z0-9]+|${KNOWN_CHAINS.map((c) => escapeRegExp(c.slice(1))).join("|")})$`,
 );
 
 /**

@@ -9815,7 +9815,7 @@ _DOC_FOOD_NAME = 100
 _DOC_UNIT = 16
 _DOC_QUANTITY = 10_000_000
 _DOC_NUTRITION = 1_000_000
-_CONTROL_CHARACTER = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _DOC_NUTRIENTS = (
     "calories",
     "protein_g",
@@ -11323,7 +11323,7 @@ def _pick_name(candidates: Sequence[str], fallback_name: str | None) -> str | No
         line = _PICTOGRAPH.sub("", line)
         line = re.sub(r"#\w+", "", line, flags=re.A)
         line = re.sub(r"@\w+", "", line, flags=re.A)
-        line = js_trim(re.sub(r"[.,!?;:]+\Z", "", line))
+        line = js_trim(line.rstrip(".,!?;:"))
         if not line or js_length(line) > _NAME_MAX:
             continue
         if _LETTER_OR_NUMBER.search(line):

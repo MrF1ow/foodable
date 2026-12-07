@@ -1447,7 +1447,7 @@ _UUID = re.compile(
 )
 # TS tests ``/[\uD800-\uDFFF]/`` (no ``u`` flag) on UTF-16 text, so it matches any
 # surrogate half: a lone one, and each half of an astral character (an emoji).
-_SURROGATE_HALF = re.compile("[\ud800-\udfff\U00010000-\U0010ffff]")
+_SURROGATE_HALF = re.compile(r"[\ud800-\udfff\U00010000-\U0010ffff]")
 
 type RowStatus = Literal[
     "created",

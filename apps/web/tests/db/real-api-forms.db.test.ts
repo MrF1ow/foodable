@@ -806,7 +806,11 @@ describeDb(
                     // The api asks Open Food Facts; the web asks the api's
                     // OFF search only while the switch is on. Answered here, so
                     // no test reaches Open Food Facts.
-                    if (url.includes("openfoodfacts.org")) {
+                    const host = URL.canParse(url) ? new URL(url).hostname : "";
+                    if (
+                        host === "openfoodfacts.org" ||
+                        host.endsWith(".openfoodfacts.org")
+                    ) {
                         throw new Error(
                             "the web never asks Open Food Facts itself",
                         );

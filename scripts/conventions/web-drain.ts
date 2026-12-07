@@ -11,6 +11,7 @@
 // is caught (web-drain.test.ts has a fixture per evasion).
 
 import ts from "typescript";
+import { escapeRegExp } from "./naming";
 
 export interface SourceFile {
     path: string;
@@ -312,7 +313,7 @@ function selfArmingTimers(text: string): string[] {
         }
         const body = bodyAt(text, m.index! + m[0].length - 1);
         const again = new RegExp(
-            `\\bsetTimeout\\s*\\(\\s*(?:(?:this\\s*\\.\\s*)?${name.replace(/\$/g, "\\$")}\\b|(?:async\\s*)?(?:function\\s*\\([^)]*\\)|\\([^)]*\\)\\s*=>)\\s*\\{?[^}]*?\\b${name.replace(/\$/g, "\\$")}\\s*\\()`,
+            `\\bsetTimeout\\s*\\(\\s*(?:(?:this\\s*\\.\\s*)?${escapeRegExp(name)}\\b|(?:async\\s*)?(?:function\\s*\\([^)]*\\)|\\([^)]*\\)\\s*=>)\\s*\\{?[^}]*?\\b${escapeRegExp(name)}\\s*\\()`,
         );
         if (again.test(body.slice(1))) found.add(name);
     }
