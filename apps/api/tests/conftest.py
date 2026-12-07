@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from foodable_api.core import food_source
+from tests.core.conftest import forget_built_app
 from tests.support import ts_recorded
 from tests.support.off_fixtures import fixture_source
 from tests.support.pg import (
@@ -28,6 +29,16 @@ def pg() -> Generator[TempPostgres]:
         )
     with temp_postgres(pg_bin) as cluster:
         yield cluster
+
+
+@pytest.fixture(autouse=True)
+def fresh_built_app() -> Generator[None]:
+    """No test reuses an app another test built (``tests/core/conftest.py``)."""
+    forget_built_app()
+    try:
+        yield
+    finally:
+        forget_built_app()
 
 
 @pytest.fixture(autouse=True)

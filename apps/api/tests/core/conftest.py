@@ -160,10 +160,39 @@ CLIENT_ID = "deploy-client"
 CLIENT_SECRET = "deploy-client-secret-0123456789abcdef"
 
 
+# The app ``auth_app`` built last, by what it was built from. A route test asks for
+# the app once per request; FastAPI resolves an app's routes and their models on its
+# first request (about 0.2 s), so building a new one each time made that most of a
+# route test's run. Only the same build twice in a row is reused, so ``create_app``'s
+# process-wide setup (the flag overlay, the person-removal hooks) is always the one
+# the returned app made; each test starts with none (``tests/conftest.py``).
+_LAST_APP: dict[str, tuple[Any, FastAPI]] = {}
+
+
+def forget_built_app() -> None:
+    _LAST_APP.clear()
+
+
 def auth_app(real: RealDb, *extra_domains: Domain, **env: str) -> FastAPI:
     """The api as ``main.create_app`` builds it (the registry's domains, the sign-in,
     OAuth and discovery routes, the bearer viewer for ``/mcp``), on ``real``, plus any
-    sample domains a test adds."""
+    sample domains a test adds. Each ``served`` still runs its own lifespan (pools,
+    jobs); the same build asked for twice in a row is the same app."""
+    key = (
+        real.owner_url,
+        real.app_url,
+        tuple(id(d) for d in extra_domains),
+        tuple(sorted(env.items())),
+    )
+    last = _LAST_APP.get("app")
+    if last is not None and last[0] == key:
+        return last[1]
+    app = _build_auth_app(real, *extra_domains, **env)
+    _LAST_APP["app"] = (key, app)
+    return app
+
+
+def _build_auth_app(real: RealDb, *extra_domains: Domain, **env: str) -> FastAPI:
     settings = Settings.from_env(
         {
             "DATABASE_URL": real.owner_url,
