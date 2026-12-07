@@ -464,10 +464,12 @@ async def test_health_checks_are_not_logged(
 
 
 async def test_a_secret_token_in_a_path_is_never_logged(
-    caplog: pytest.LogCaptureFixture,
+    pg: TempPostgres, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO, logger="foodable.http")
-    async with serving(app_with_routes()) as client:
+    # A live database: against the dead one the export lookup waits out the pool's
+    # connect timeout (15 s) before it answers, and the answer is not the point.
+    async with serving(app_with_routes(DATABASE_URL=pg.owner_url)) as client:
         await client.get("/exports/abc.def.secret")
         await client.get("/s/sharetoken123")
     text = "\n".join(caplog.messages)
