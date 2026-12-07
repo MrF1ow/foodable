@@ -31,6 +31,37 @@ def pg() -> Generator[TempPostgres]:
         yield cluster
 
 
+def _sendable(text: str) -> str:
+    """``text`` with any lone surrogate written as its ``\\udxxx`` escape."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def _encodable(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """A report whose captured output or failure holds a lone surrogate (the api logs
+    such text as it came, ``tests/core/test_logs.py``) has it escaped: pytest-xdist
+    sends each report to the controller as UTF-8, and one it cannot encode takes its
+    worker down."""
+    report = yield
+    report.sections = [
+        (title, content if _encodable(content) else _sendable(content))
+        for title, content in report.sections
+    ]
+    if report.longrepr is not None and not _encodable(str(report.longrepr)):
+        report.longrepr = _sendable(str(report.longrepr))
+    return report
+
+
 @pytest.fixture(autouse=True)
 def fresh_built_app() -> Generator[None]:
     """No test reuses an app another test built (``tests/core/conftest.py``)."""

@@ -49,7 +49,7 @@
         "lint": "bun scripts/lint-rules/lint.ts",
         "typecheck": "bun run scripts/typecheck.ts",
         "api:lint": "uv run --frozen --directory apps/api ruff check . && uv run --frozen --directory apps/api ruff format --check . && uv run --frozen --directory apps/api pyright",
-        "api:test": "uv run --frozen --directory apps/api pytest",
+        "api:test": "uv run --frozen --directory apps/api pytest -n auto --dist loadfile",
         "contract:gen": "uv run --frozen --directory apps/api python -m foodable_api.openapi --out ../../packages/contract/openapi.json && bun run --cwd packages/contract gen && bun fmt packages/contract/openapi.json packages/contract/src/schema.d.ts",
         "contract:check": "bun run contract:gen && git diff --exit-code packages/contract",
         "check:changed": "bun --no-env-file scripts/check-changed.ts",
