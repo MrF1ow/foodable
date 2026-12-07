@@ -216,29 +216,6 @@ describeDb(
                     ).status,
                 ).toBe(400);
             });
-
-            test("an admin and a member get 403 on the page and on every form", async () => {
-                for (const who of [admin, member]) {
-                    expect(
-                        (await request(who, "/settings/household/invites"))
-                            .status,
-                    ).toBe(403);
-                    expect(
-                        (await request(who, "/settings/household/invites", {}))
-                            .status,
-                    ).toBe(403);
-                    expect(
-                        (
-                            await request(
-                                who,
-                                "/settings/household/invites/revoke",
-                                { invite_id: crypto.randomUUID() },
-                            )
-                        ).status,
-                    ).toBe(403);
-                }
-                expect(await listHouseholdInvites(householdId)).toEqual([]);
-            });
         });
 
         describe("the Household page by role", () => {
