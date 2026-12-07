@@ -2014,11 +2014,20 @@ def _foods_rows(real: RealDb) -> list[tuple[Any, ...]]:
     )
 
 
-@pytest.mark.parametrize("writer", ["saved edit", "usual sheet"])
+# Both writers read the purchase through one parser (``parse_usual_purchase``): the
+# saved edit is held to every refusal and its order, the usual sheet to one amount
+# and one store refusal, which show it parses before it writes.
+_SHEET_REFUSALS = {"bad unit", "another household's store"}
+
+
 @pytest.mark.parametrize(
-    ("purchase", "message"),
-    [(p, m) for _, p, m in _PURCHASE_REFUSALS],
-    ids=[name for name, _, _ in _PURCHASE_REFUSALS],
+    ("writer", "purchase", "message"),
+    [
+        pytest.param(writer, p, m, id=f"{name}-{writer}")
+        for writer in ("saved edit", "usual sheet")
+        for name, p, m in _PURCHASE_REFUSALS
+        if writer == "saved edit" or name in _SHEET_REFUSALS
+    ],
 )
 async def test_a_refused_usual_purchase_says_why_and_writes_nothing(
     seeded: RealDb, writer: str, purchase: dict[str, Any], message: str
