@@ -2110,3 +2110,24 @@ async def test_run_destructive_joining_a_run_refuses_a_write_that_notifies(
             )
     assert kitchen.scalar("select count(*) from public.grocery_lines") == 1
     assert notification_count(kitchen) == 0
+
+
+# Appended last: the module's recorded calls keep their place on the pinned clock.
+async def test_a_row_whose_parent_was_deleted_since_is_a_conflict_in_plain_words(
+    kitchen: RealDb,
+) -> None:
+    """A deleted grocery line cannot go back once a person has deleted its store:
+    the foreign key refuses the put-back, which is a conflict naming what is gone,
+    and nothing is put back."""
+    line = add_line(kitchen)
+    _, entry = await with_agent_action(
+        MEMBER, "delete_grocery_line", "x", delete_line_write(line)
+    )
+    kitchen.execute("delete from public.grocery_stores where id = %s", (STORE_ID,))
+    out = await undo_now(entry.id)
+    assert out == guard.UndoResult(
+        "conflict",
+        "The grocery store this grocery line belonged to was deleted since.",
+    )
+    assert stored_action(kitchen, entry.id)["undone_at"] is None
+    assert lines(kitchen) == []
