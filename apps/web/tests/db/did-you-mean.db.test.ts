@@ -48,8 +48,9 @@ describeDb(realApiAvailable, "did you mean", (getCtx) => {
 
     const sql = () => getCtx().sql;
     const liveFoods = async () =>
+        // collate "C": byte order, whatever locale the test cluster has.
         (
-            await sql()`select name from public.foods where archived_at is null order by name`
+            await sql()`select name from public.foods where archived_at is null order by name collate "C"`
         ).map((r: { name: string }) => r.name);
     const aliases = async () =>
         (await sql()`select alias from public.food_aliases`).map(
@@ -105,7 +106,7 @@ describeDb(realApiAvailable, "did you mean", (getCtx) => {
         expect((await post(LINES, { ...base, new_food: "1" })).status).toBe(
             303,
         );
-        expect(await liveFoods()).toEqual(["chicken egg", "Eggs"]);
+        expect(await liveFoods()).toEqual(["Eggs", "chicken egg"]);
         await archive("chicken egg");
         await sql()`delete from public.grocery_lines`;
 
