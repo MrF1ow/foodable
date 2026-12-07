@@ -319,7 +319,7 @@ describe("tool_schemas.json per domain", () => {
         expect([...seen.keys()].sort()).toEqual([...SNAPSHOT].sort());
     });
 
-    test("30 tools advertise another input schema to a household token than to a person (Q69)", () => {
+    test("30 tools advertise another input schema to a household token than to a person", () => {
         let differing = 0;
         for (const dir of readdirSync(join(GOLDENS, "domains"))) {
             const file = json<{
@@ -343,7 +343,7 @@ describe("tool_schemas.json per domain", () => {
     });
 });
 
-describe("what an agent is shown keeps the server's own order (C12)", () => {
+describe("what an agent is shown keeps the server's own order", () => {
     type ToolEntry = {
         name: string;
         inputSchema: { properties: Record<string, unknown> };
@@ -444,7 +444,7 @@ describe("what an agent is shown keeps the server's own order (C12)", () => {
     });
 });
 
-describe("the protocol an agent speaks is recorded raw (C13)", () => {
+describe("the protocol an agent speaks is recorded raw", () => {
     const handshake = () =>
         json<
             Record<string, { method: string; result: Record<string, unknown> }>
@@ -568,7 +568,7 @@ describe("the protocol an agent speaks is recorded raw (C13)", () => {
     });
 });
 
-describe("every write is seen to write (C16)", () => {
+describe("every write is seen to write", () => {
     // A call that is recorded as ok but changes no row would let a port that
     // never writes pass. The ones listed here write nothing by contract.
     const BY_DESIGN = new Map([
@@ -678,7 +678,7 @@ describe("every write is seen to write (C16)", () => {
     });
 });
 
-describe("the person rule is recorded, not assumed (C20)", () => {
+describe("the person rule is recorded, not assumed", () => {
     const MIA = seedId("user", 3);
     const ALICE = seedId("user", 1);
     const NOBODY = seedId("user", 4);
@@ -856,7 +856,7 @@ describe("the person rule is recorded, not assumed (C20)", () => {
     });
 });
 
-describe("alcohol tracking is switched off and on (C23)", () => {
+describe("alcohol tracking is switched off and on", () => {
     test("the flag itself changes, then comes back, and the unit follows", () => {
         const golden = json<Golden>(join(GOLDENS, "set_alcohol_tracking.json"));
         const changes = golden.calls
@@ -886,7 +886,7 @@ describe("alcohol tracking is switched off and on (C23)", () => {
 });
 
 // What each call answered and wrote, read from the committed goldens.
-describe("the recorded calls say what they answered and wrote (C26, C27, C29)", () => {
+describe("the recorded calls say what they answered and wrote", () => {
     type Call = Golden["calls"][number];
     const callsOf = (tool: string) =>
         json<Golden>(join(GOLDENS, `${tool}.json`)).calls;
@@ -1016,7 +1016,7 @@ describe("the recorded calls say what they answered and wrote (C26, C27, C29)", 
         }
     });
 
-    // The household's switch (C27).
+    // The household's switch.
     test("every guarded tool, called with the household's switch Off, answers its own text and writes nothing: no agent_actions row either", () => {
         const off = allCalls().filter(
             (c) =>
@@ -1086,7 +1086,7 @@ describe("the recorded calls say what they answered and wrote (C26, C27, C29)", 
         expect(off[0]!.can).toEqual(off[0]!.can.map(() => 0));
     });
 
-    // A person's own state (C29).
+    // A person's own state.
     test("the admin has no goals, tracks no alcohol and hides caffeine: her meals, totals, goals and trends say so", () => {
         for (const tool of [
             "log_meal",
@@ -1161,7 +1161,7 @@ describe("the recorded calls say what they answered and wrote (C26, C27, C29)", 
 });
 
 describe("the OAuth documents", () => {
-    // Q37 asks for the same bytes, so each response is kept as the client got
+    // OAuth answers must stay the same bytes, so each response is kept as the client got
     // it: the body text unparsed, the status, and the headers a client acts on.
     type Doc = Record<
         string,
@@ -1345,7 +1345,7 @@ describe("clock values keep the form they were written in", () => {
 });
 
 describe("what is not recorded", () => {
-    test("no old-session cookie fixture: the api does not carry nm_site over (Q78)", () => {
+    test("no old-session cookie fixture: the api does not carry nm_site over", () => {
         const fixtures = join(GOLDENS, "..", "..", "fixtures");
         for (const path of walk(fixtures)) {
             const text = readFileSync(path, "utf8");

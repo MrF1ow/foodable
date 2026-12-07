@@ -1,9 +1,9 @@
-// The rewired forms against the real api (P15): each Settings, household,
+// The rewired forms against the real api: each Settings, household,
 // avatar and sign-in form, one success and one refusal, through the web's whole
 // route table with the api it runs beside in production (`startRealApi`, on
 // this test's database). Each asserts the status, the redirect and the words
 // the person sees, as 767f9128 (the TS app before the api) answered; where the
-// answer moved on purpose (Q42's sign-in redirects, the Flags page that did not
+// answer moved on purpose (the sign-in redirects, the Flags page that did not
 // exist), the comment says so. The FakeApi tests elsewhere prove the web's own
 // logic; these prove the web and the api agree.
 import {
@@ -454,7 +454,7 @@ describeDb(
                 expect(res.html).toContain('role="alert"');
             });
 
-            // Council C402: a forged role value gets 767f9128's words, which
+            // A forged role value gets 767f9128's words, which
             // judged the person before the value.
             test("role: a forged value for the owner's own role says what 767f9128 said", async () => {
                 const res = await post(
@@ -496,7 +496,7 @@ describeDb(
                 expect(row.role).toBe("member");
             });
 
-            // Council C440: a row removed twice (two tabs, a double click) says
+            // A row removed twice (two tabs, a double click) says
             // what 767f9128 said.
             test("rules: removing a dislike that is already gone says what 767f9128 said", async () => {
                 const added = await post(
@@ -664,7 +664,7 @@ describeDb(
                 ]);
             });
 
-            test("disconnect: QA's repro, an id with a slash, is the same 303 as 767f9128", async () => {
+            test("disconnect: an id with a slash is the same 303 as 767f9128", async () => {
                 const res = await post(
                     owner,
                     "/settings/ai-connections/disconnect",
@@ -739,7 +739,7 @@ describeDb(
             });
         });
 
-        describe("flags (new in P15: no 767f9128 answer)", () => {
+        describe("flags (new with the api: no 767f9128 answer)", () => {
             test("the owner switches a flag: 303 back to Flags, showing it on", async () => {
                 const res = await post(owner, "/settings/flags", {
                     name: "mcp-share-links",
@@ -825,7 +825,7 @@ describeDb(
         });
 
         describe("the session cookie through the web", () => {
-            test("QA's repro: a session slid for an https visitor keeps Secure, PUBLIC_ORIGIN unset", async () => {
+            test("a session slid for an https visitor keeps Secure, PUBLIC_ORIGIN unset", async () => {
                 const cookie = await cookieOf(member);
                 const slide = () => getCtx().sql`
                     update public.site_sessions set last_seen_at = now() - interval '2 days'
@@ -853,7 +853,7 @@ describeDb(
         });
 
         describe("the sign-in limiter, from one address", () => {
-            // Council's repro: 767f9128's beginSiteLogin had no limiter, so the
+            // 767f9128's beginSiteLogin had no limiter, so the
             // 121st view in a minute still draws a page whose Continue works.
             test("125 signed-out page views each draw a working sign-in page, and a sign-in after them costs one hit", async () => {
                 let last = "";
@@ -884,8 +884,8 @@ describeDb(
             });
         });
 
-        // Council C301: the kill switches Settings › Flags offers rule the
-        // web's own (still TS) paths too, not just the api's.
+        // The kill switches Settings › Flags offers rule what the
+        // web renders too, not just the api's answers.
         describe("the kill switches follow Settings › Flags in the web too", () => {
             async function flag(name: string, value: "0" | "1") {
                 const res = await post(owner, "/settings/flags", {
@@ -908,7 +908,7 @@ describeDb(
                     const url = String(
                         input instanceof Request ? input.url : input,
                     );
-                    // The api asks Open Food Facts (P18); the web asks the api's
+                    // The api asks Open Food Facts; the web asks the api's
                     // OFF search only while the switch is on. Answered here, so
                     // no test reaches Open Food Facts.
                     if (url.includes("openfoodfacts.org")) {
@@ -1014,7 +1014,7 @@ describeDb(
             });
         });
 
-        describe("sign-in and sign-up (Q42: 303s where 767f9128 answered 302 and a 400 in place)", () => {
+        describe("sign-in and sign-up (303s where 767f9128 answered 302 and a 400 in place)", () => {
             async function signInPage(): Promise<string> {
                 const page = await get(null, "/settings");
                 expect(page.status).toBe(200);
@@ -1077,7 +1077,7 @@ describeDb(
                 );
             });
 
-            // Council C421: 767f9128's rateLimitAuth stamped both headers on
+            // 767f9128's rateLimitAuth stamped both headers on
             // every /approve answer, a sign-in's redirect included; the web
             // relays the api's.
             test("every /approve answer through the web carries the limit headers", async () => {
@@ -1158,7 +1158,7 @@ describeDb(
                 ]);
             });
 
-            // Council C321: the Flags page shows what the overlay makes the
+            // The Flags page shows what the overlay makes the
             // flag for the owner, held, and keeps the owner's row.
             test("Settings › Flags shows the overlay's value, held, and the owner's row stays", async () => {
                 await getCtx().sql`

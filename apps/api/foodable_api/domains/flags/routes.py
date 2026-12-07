@@ -1,4 +1,4 @@
-"""``/api/v1/flags``: Settings > Flags (owner only; admin, so no MCP twin, Q17)."""
+"""``/api/v1/flags``: Settings > Flags (owner only; admin, so no MCP twin)."""
 
 from fastapi import APIRouter, Depends
 

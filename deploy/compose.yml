@@ -1,4 +1,4 @@
-# The reference deploy (I15, Q10, Q41): Postgres, migrate, the api, the web and
+# The reference deploy: Postgres, migrate, the api, the web and
 # Caddy on one origin. Production runs the same images as services of its host;
 # this file is how anyone else runs them, and how the repo proves they work
 # together.
@@ -10,14 +10,14 @@
 # OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
 # FOODABLE_PORT is where the one origin listens on this machine (default 8080).
 #
-# The web reads everything from the api (API_URL) and opens no database since
-# P18, so it is not handed DATABASE_URL: only migrate and the api are. Nor does
+# The web reads everything from the api (API_URL) and opens no database,
+# so it is not handed DATABASE_URL: only migrate and the api are. Nor does
 # it sign sessions or speak OAuth, so the secrets below go to the api alone;
 # the web gets only what it reads (x-origin). The
 # migrations run from the api image with the Python runner (with its advisory
 # lock), here as the migrate step and in production as the api's pre-deploy.
 #
-# CLIENT_IP_SOURCE and APP_ENV are set here, never inferred (I18): behind Caddy
+# CLIENT_IP_SOURCE and APP_ENV are set here, never inferred: behind Caddy
 # the api and the web read the visitor from the X-Real-IP header Caddy sets, so
 # rate limits, bans and the access log see the visitor, not Caddy.
 

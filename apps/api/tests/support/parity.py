@@ -1,4 +1,4 @@
-"""How a parity check compares what a tool answers with what P2 recorded.
+"""How a parity check compares what a tool answers with what the TS server recorded.
 
 Most of a recorded tool error is compared byte for byte: ``Error: <message>`` for a
 thrown domain error and any text a handler returns itself. One form cannot be: the text
@@ -8,7 +8,7 @@ server (``Too small: expected string to have >=1 characters``) and pydantic's on
 (``String should have at least 1 character``). The library words them, so core keeps
 pydantic's and the comparison drops them: two refusals match when they name the same
 tool and the same argument paths in the same order. ``validation_shape`` is that rule;
-the replay of the recorded goldens (P14) calls it and nothing else for these texts.
+the replay of the recorded goldens calls it and nothing else for these texts.
 """
 
 import json
@@ -36,7 +36,7 @@ def validation_shape(text: str) -> Shape | None:
 
 
 def recorded_tool_errors() -> list[tuple[str, str, dict[str, object]]]:
-    """Every ``isError`` result P2 recorded: ``(tool, call id, result)``."""
+    """Every ``isError`` result the TS server recorded: ``(tool, call id, result)``."""
     errors: list[tuple[str, str, dict[str, object]]] = []
     for path in sorted(GOLDENS.glob("*.json")):
         golden = json.loads(path.read_text(encoding="utf-8"))

@@ -42,7 +42,7 @@ const RERUNNABLE = [
     "20261101120100_users_backfill.sql",
 ];
 
-// The backfills above read columns the Phase 8 contract drops, so the re-run
+// The backfills above read columns the identity contract drops, so the re-run
 // happens just before that migration, on the schema they were written for.
 const RERUN_BEFORE = "20261031180000_phase8_contract.sql";
 

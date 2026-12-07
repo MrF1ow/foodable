@@ -1,6 +1,5 @@
 """A person leaving, on two copies of one seed: the TypeScript server's removal on one,
-the api's on the other, then every public table compared row for row (council r1,
-C111).
+the api's on the other, then every public table compared row for row.
 
 Remove-member is a web route, so no recorded golden checks it, and delete_account's
 golden seeds no invites, tokens or foods of the person. Here the person has a row in

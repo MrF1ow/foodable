@@ -109,7 +109,7 @@ def test_the_seams_are_ignored_outside_a_test_or_a_parity_run(
         ({"APP_ENV": "production", PARITY_RUN_ENV: "1"}, False),
         ({"NODE_ENV": "production", "APP_ENV": "test"}, False),
         ({"APP_ENV": "production", "PYTEST_VERSION": "9.2.0"}, False),
-        # Only APP_ENV says where the process runs (I18): no platform variable.
+        # Only APP_ENV says where the process runs: no platform variable.
         ({"APP_ENV": "test", "PLATFORM_ENVIRONMENT": "production"}, True),
     ],
 )

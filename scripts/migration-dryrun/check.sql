@@ -69,7 +69,7 @@ begin
         );
     end if;
 
-    -- Phase 8 contract: the legacy identity shape is gone and every item
+    -- After the identity contract: the legacy identity shape is gone and every item
     -- row names its food.
     if exists (
         select 1
@@ -1152,11 +1152,11 @@ begin
         end if;
     end;
 
-    -- The api's sign-in sessions and flag values (I6, I7): both tables exist
+    -- The api's sign-in sessions and flag values: both tables exist
     -- with row level security on; sessions are the system's alone, flag values
     -- are reached by foodable_app only in its own household. Both start empty:
     -- nothing is backfilled, so everyone signs in once and every flag keeps
-    -- its fallback until the owner sets it (Q78, Q17).
+    -- its fallback until the owner sets it.
     if exists (
         select 1 from unnest(array['site_sessions', 'feature_flag_values']) as t
         where not exists (

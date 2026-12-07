@@ -1,6 +1,5 @@
-"""The chat widgets as ``ui://`` resources: TS's ``registerWidgetResource`` calls
-(``apps/server/src/mcp/tools/*.ts``), each read from the file ``bun run widgets:build``
-writes to ``packages/widgets/dist/``."""
+"""The chat widgets as ``ui://`` resources, each read from the file
+``bun run widgets:build`` writes to ``packages/widgets/dist/``."""
 
 from dataclasses import dataclass
 

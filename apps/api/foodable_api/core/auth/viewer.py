@@ -1,9 +1,9 @@
-"""Who is asking: ``viewer()``, ``member_viewer()`` and ``require_action`` (I5, Q68).
+"""Who is asking: ``viewer()``, ``member_viewer()`` and ``require_action``.
 
 A request is signed in by its ``nm_session`` cookie (``core/auth/site_sessions.py``).
 No live session is 401 ``unauthenticated``. A leftover ``nm_site`` cookie from the
-Bun app is cleared on any answer to a request that carries it (Q78,
-``SessionCookieMiddleware``). A session whose person belongs to no
+Bun app is cleared on any answer to a request that carries it
+(``SessionCookieMiddleware``). A session whose person belongs to no
 household is still a viewer, with no household, no role and only
 ``household.create`` allowed; member-only routes answer 403 ``no_household``, which
 the web maps to today's create-household page.
@@ -161,10 +161,10 @@ class SessionCookieMiddleware:
     """The session cookie's housekeeping on every answer.
 
     - Sends ``nm_session`` again with a fresh Max-Age when ``viewer()`` slid the
-      session's expiry (I6, the P15 amendment): the browser then keeps the cookie as
+      session's expiry: the browser then keeps the cookie as
       long as the row lives, not 30 days from sign-in.
     - Clears a leftover ``nm_site`` (the Bun app's cookie) whenever the request
-      carries one, signed in or not (Q43, Q78), unless the answer already does.
+      carries one, signed in or not, unless the answer already does.
     """
 
     def __init__(self, app: ASGIApp, settings: Settings) -> None:

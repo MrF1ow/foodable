@@ -135,7 +135,7 @@ const HIGH_EXACT = new Set([
     "apps/web/src/view/lib/auth-context.ts",
     "apps/web/src/view/lib/auth.ts",
     "apps/web/src/web/middleware.ts",
-    // The web's api client and the test fakes every test runs through (P15).
+    // The web's api client and the test fakes every test runs through.
     "apps/web/src/web/api.ts",
     // Every route's unanswered api failure, and the OAuth paths handed to the api.
     "apps/web/src/web/api-failure.ts",
@@ -163,7 +163,7 @@ const HIGH_PREFIXES = [
     "scripts/migration-safety/",
     "scripts/migration-dryrun",
     "scripts/db-rehearse",
-    // The cutover's proof that no household data changed (Q79).
+    // The cutover's proof that no household data changed.
     "scripts/db-check-data",
     "scripts/lint-rules/",
     "packages/widgets/src/shared/",
@@ -220,11 +220,11 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/web/src/web/settings-api.ts": "settings",
     "apps/web/src/web/views-api.ts": "settings",
     "apps/web/src/view/profile.ts": "settings",
-    // The Kitchen pages' api helpers and row mappers (P16): fridge, groceries,
+    // The Kitchen pages' api helpers and row mappers: fridge, groceries,
     // stores, places, usuals and Saved all read through them.
     "apps/web/src/web/kitchen-api.ts": "web",
     "apps/web/src/view/kitchen.ts": "web",
-    // The recipe pages' row mappers and loaders (P17).
+    // The recipe pages' row mappers and loaders.
     "apps/web/src/view/recipes.ts": "web",
     "apps/web/src/web/loaders-recipes.ts": "web",
     "apps/web/src/web/pages/v2/settings-flags.ts": "settings",
@@ -404,7 +404,7 @@ const MEDIUM_PREFIXES: Readonly<Array<{ prefix: string; area: string }>> = [
     { prefix: "apps/web/src/view/lib/fixtures/", area: "recipes" },
     { prefix: "apps/web/src/view/lib/__fixtures__/off/", area: "foods" },
     { prefix: "apps/web/src/view/lib/__snapshots__/", area: "foods" },
-    // The pure helpers the pages render with (P18 moved them out of the TS server).
+    // The pure helpers the pages render with (moved out of the TS server).
     { prefix: "apps/web/src/view/lib/", area: "web" },
     // The web's db tests' harness: a real api on a throwaway database.
     { prefix: "apps/web/tests/support/", area: "web" },

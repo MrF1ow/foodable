@@ -1,4 +1,4 @@
-"""core/errors.py: one registry of error codes, one problem+json shape (I3, Q21)."""
+"""core/errors.py: one registry of error codes, one problem+json shape."""
 
 import ast
 import json
@@ -75,7 +75,7 @@ def _codes_used_by_the_package() -> set[str]:
 
 
 def test_every_code_is_raised_or_mapped_by_some_code_path() -> None:
-    # I3: a spec nothing uses is dead weight in the contract (it is listed in the
+    # A spec nothing uses is dead weight in the contract (it is listed in the
     # `Problem.code` enum), so a code lives only as long as a path raises or maps it.
     unused = {code.name for code in Code} - _codes_used_by_the_package()
     assert unused == set(), f"no code path uses {sorted(unused)}: use or remove them"
@@ -90,7 +90,7 @@ def test_the_use_scan_sees_a_use_and_ignores_the_registry_table() -> None:
 
 
 def test_codes_are_snake_case_and_equal_their_names() -> None:
-    # I19: error codes are snake_case; the wire value is the enum's name.
+    # Error codes are snake_case; the wire value is the enum's name.
     for code in Code:
         assert code.value == code.name
         assert code.value == code.value.lower()
@@ -278,7 +278,7 @@ def test_the_rest_validation_detail_keeps_its_semicolons() -> None:
     assert error.detail == "name: Field required; days: Too small"
 
 
-# ---- the framework's own HTTP errors keep their status (F27) ----
+# ---- the framework's own HTTP errors keep their status ----
 
 # What a route or a framework helper (fastapi.security, Starlette) raises, and what
 # the api answers: the same status, under the registry code that names it.
@@ -359,7 +359,7 @@ async def test_a_framework_server_error_is_internal_and_says_nothing_more(
 
 
 async def test_security_helpers_answer_unauthenticated_not_invalid_input() -> None:
-    # What P5's session and bearer checks will do: fastapi.security raises the
+    # What the session and bearer checks do: fastapi.security raises the
     # HTTPException, the app's handlers decide what the client sees.
     router = APIRouter()
 

@@ -1,13 +1,13 @@
-# One origin in front of the api and the web (I15, Q10, Q26, Q35).
+# One origin in front of the api and the web.
 #
 # The api serves /mcp, /api/v1, sign-in (/auth/*), OAuth registration and tokens
 # (/register, /token) and discovery (/.well-known/*; /mcp/.well-known/* rides on
-# /mcp/*) since P5, the export downloads (/exports/*) since P13, and since P15 the
+# /mcp/*), the export downloads (/exports/*), and the
 # OAuth consent (/authorize, which sends a person to the web's /login page) and
 # the sign-in form's post (/approve). Every other path is the web's, including
 # its /login page, its own /api/foods/search, /api/log/search and
-# /api/log/meal/:id (only /api/v1/* goes to the api). A path moves to the api in
-# the phase that ports it, and not before.
+# /api/log/meal/:id (only /api/v1/* goes to the api). A path moves to the api
+# with the change that ports it, and not before.
 # apps/api/tests/test_main.py fails when this file sends the api a path it has no
 # route for. Caddy has no health path of its own: /readyz falls through to the
 # web's, which answers 200 only when the api's /readyz does, and that is the path
@@ -79,7 +79,7 @@
 			# the visitor Caddy worked out, never a header the visitor sent.
 			header_up X-Real-IP {client_ip}
 			# Only the web may name the visitor this way (it resolved the address
-			# itself, Q67), or say they came over https (so a cookie the api sets
+			# itself), or say they came over https (so a cookie the api sets
 			# back through the web keeps Secure); the api trusts both from a peer
 			# inside TRUSTED_PROXY_CIDRS (default: the private ranges), and Caddy is
 			# one, so a visitor's own copy never gets through.

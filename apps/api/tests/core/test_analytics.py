@@ -398,8 +398,8 @@ async def test_with_analytics_inside_an_open_run_is_refused_and_leaves_the_run_w
     assert real_db.scalar("select count(*) from public.tool_analytics") == 0
 
 
-# What ``new Date(s)`` reads, asked of bun at test time. QA's cases come first; the
-# rest are what an agent might send, and edge cases of both of JavaScriptCore's parsers.
+# What ``new Date(s)`` reads, asked of bun at test time. The forms once misread come
+# first; the rest are what an agent might send, and edge cases of both of JavaScriptCore's parsers.
 QA_READ_AS_A_DATE = ["2026/11/01", "Nov 1, 2026", "2026-11", "2026", "+002026-11-01"]
 QA_READ_AS_NAN = ["20261101", "2026-W45-1"]
 MORE_DATE_STRINGS = [

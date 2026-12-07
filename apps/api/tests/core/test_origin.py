@@ -1,4 +1,4 @@
-"""core/origin.py: the public origin and the cookie's ``Secure`` rule (Q66)."""
+"""core/origin.py: the public origin and the cookie's ``Secure`` rule."""
 
 from starlette.requests import Request
 

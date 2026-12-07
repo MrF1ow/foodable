@@ -1,4 +1,4 @@
-// F22: the tables a tool really writes (the call's analytics row, a person's
+// The tables a tool really writes (the call's analytics row, a person's
 // rows deleted with their account, a token's last use) are part of what a call
 // changed, with the real-clock columns and the token's secret masked.
 import { expect, test } from "bun:test";

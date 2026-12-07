@@ -1,4 +1,4 @@
-"""``packages/widgets/dist``, built once per test session (P14).
+"""``packages/widgets/dist``, built once per test session.
 
 The api serves each ``ui://`` resource from the file ``bun run widgets:build``
 writes; the tests that read one build it first with ``built_widgets()``.

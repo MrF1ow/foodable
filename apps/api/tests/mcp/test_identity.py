@@ -1,4 +1,4 @@
-"""The server's identity and capabilities, as TS's ``newMcpServer`` gives them (P14).
+"""The server's identity and capabilities, as TS's ``newMcpServer`` gives them.
 
 The handshake of each era is held to ``protocol/handshake.json``: capabilities are
 exactly ``tools`` and ``resources`` with ``listChanged: false``, the instructions are

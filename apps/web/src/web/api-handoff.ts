@@ -1,5 +1,5 @@
-// The OAuth and sign-in paths the api owns (I15, Q42, Q43), and the export
-// downloads (P13), when a request for one reaches the web.
+// The OAuth and sign-in paths the api owns, and the export
+// downloads, when a request for one reaches the web.
 //
 // Caddy sends `/register`, `/authorize`, `/approve`, `/token` and `/exports/*`
 // to the api, so on the reference deploy the web never sees them. A setup

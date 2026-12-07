@@ -13,7 +13,7 @@
 // object cannot be loaded, and a deploy where the pages are not switched on.
 // A visitor cannot tell them apart, so they cannot probe which tokens exist.
 //
-// The api answers for the link (Q16, Q17, I7, F154): its share view holds the
+// The api answers for the link: its share view holds the
 // per-IP budget, the token's life, `mcp-share-links` as Settings › Flags set it
 // (the one flag value the agent's sharing tools also follow) and the object,
 // read as the link's household. The web asks it with the visitor's address and

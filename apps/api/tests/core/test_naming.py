@@ -1,7 +1,7 @@
-"""core/naming.py: the I19 names inside the api fail a test when they break the rule.
+"""core/naming.py: the names inside the api fail a test when they break the rule.
 
 Over the real names: every error code, every flag, every job a domain declares, and
-every operationId and ``/api/v1`` path of the app as P5 composes it.
+every operationId and ``/api/v1`` path of the app as ``create_app`` composes it.
 """
 
 import ast
@@ -142,12 +142,12 @@ def untyped_spots(
     return out
 
 
-# Untyped on purpose, or until the phase that types them: ``Me.settings`` is the
-# person's free-form settings map; the four item lists are typed when P15 rewires the
+# Untyped on purpose, or until a change types them: ``Me.settings`` is the
+# person's free-form settings map; the four item lists are typed when the web is rewired to the
 # pages that read them. ``ProductPageCheck`` is a ``MemberCheck`` plus its short
 # reason, so it carries the same notices. ``LogSearchOff.hits[]`` are the same Open
 # Food Facts results as ``FoodMatches.foods[]``, and ``NotificationRowOut.payload`` is a
-# notification's free-form payload, as stored (P18). A new entry here needs the same
+# notification's free-form payload, as stored. A new entry here needs the same
 # kind of reason.
 ACCEPTED_UNTYPED = {
     "Me.settings",
@@ -211,7 +211,7 @@ def test_the_gate_finds_an_untyped_answer_at_any_depth(
     assert untyped_spots(schema, "r", components) == spots
 
 
-# ---- I2 and Q40: a domain reads another domain through its service, never through
+# ---- A domain reads another domain through its service, never through
 # its ``jobs`` or ``repository``. The few repository reads that predate the rule are
 # listed, so a new one fails here instead of slipping in.
 

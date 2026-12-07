@@ -1,4 +1,4 @@
-"""The P2 recorder's normalization, ported: what a replay is compared in.
+"""The TS recorder's normalization, ported: what a replay is compared in.
 
 A port of ``apps/server/tests/parity/normalize.ts`` and the parts of ``goldens.ts`` a
 replay needs (``normalizeRows``, ``sortRows``, ``normalizeCall``). Only ids and clock

@@ -1,4 +1,4 @@
-"""core/auth/site_sessions.py: DB-backed browser sessions (I6, Q13, Q66, Q78)."""
+"""core/auth/site_sessions.py: DB-backed browser sessions."""
 
 import re
 from pathlib import Path
@@ -40,7 +40,7 @@ def test_a_token_is_32_random_bytes_in_base64url_and_the_row_keeps_only_its_hash
 
 
 def test_the_cookie_is_httponly_and_lax_with_secure_only_on_https() -> None:
-    # site-session.test.ts:110, for nm_session (Q66)
+    # site-session.test.ts:110, for nm_session
     header = session_cookie("tok", secure=False)
     assert f"{SESSION_COOKIE}=tok" in header
     assert "HttpOnly" in header
@@ -155,7 +155,7 @@ async def test_the_sweep_drops_expired_and_long_revoked_sessions(
 
 
 def test_the_migrations_apply_again_over_their_own_tables(real_db: RealDb) -> None:
-    # Q25: a rollback deletes the ledger rows and a re-cutover applies both again.
+    # A rollback deletes the ledger rows and a re-cutover applies both again.
     flags = MIGRATION.with_name("20261201100100_create_feature_flag_values.sql")
     for path in (MIGRATION, flags):
         real_db.execute(Path(path).read_text("utf-8"))

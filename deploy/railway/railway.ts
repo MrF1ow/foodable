@@ -1,4 +1,4 @@
-// Railway infrastructure as code for the household's deploy (I15, Q10, Q14).
+// Railway infrastructure as code for the household's deploy.
 // Editing or pushing this file changes nothing on Railway: from the repo root,
 // `railway config plan --file deploy/railway/railway.ts` previews the
 // difference and `railway config apply --file deploy/railway/railway.ts` is what
@@ -11,7 +11,7 @@
 // the household pages). Each builds from the repo root, the build context every
 // Dockerfile copies from, with the Dockerfile named by `dockerfilePath`. The old
 // `foodable` service (the Bun server before the split) stays declared, so an
-// apply never deletes it, and it is the rollback (Q25).
+// apply never deletes it, and it is the rollback.
 //
 // STAGE (below) picks one of five shapes. cutover.md applies them in order,
 // one apply per step, and never with one apply that both starts the api's jobs
@@ -37,7 +37,7 @@
 //             deployment refuses to start until the two new ledger rows are
 //             deleted; the runbook deletes them here and redeploys it, so the
 //             household keeps the new stack until the old one is healthy.
-//   rollback  back to the old service (Q25): the domain on the old service at
+//   rollback  back to the old service: the domain on the old service at
 //             one replica; caddy, the api and the web at zero replicas, with
 //             the api's pre-deploy still a no-op, so nothing of the new stack
 //             migrates while it holds, a push to main included (a migrate
@@ -114,7 +114,7 @@ const API_START = {
 } as const satisfies Record<Stage, string>;
 
 // The api's pre-deploy. The Python runner, with its advisory lock, from the api
-// image (Q14): the same command as deploy/compose.yml's migrate step. On the way
+// image: the same command as deploy/compose.yml's migrate step. On the way
 // back (rollback-prepare, rollback) it is a command that does nothing: leaving the field out would not
 // clear it (the SDK drops an absent preDeploy, and Railway keeps the last one).
 const NO_MIGRATE = "echo rollback stage: migrate skipped";
@@ -177,7 +177,7 @@ export function programFor(stage: Stage): RailwayProgram {
             ...fromDockerfile("deploy/Dockerfile.api", stage),
             preDeploy: API_PRE_DEPLOY[stage],
             start: API_START[stage],
-            // 200 once both pools answer and every migration file is applied (I17).
+            // 200 once both pools answer and every migration file is applied.
             healthcheck: "/readyz",
             healthcheckTimeout: 120,
         });
@@ -192,7 +192,7 @@ export function programFor(stage: Stage): RailwayProgram {
         // The service that ran the whole app before the split (the Bun server
         // from the root Dockerfile, which is gone from main). It keeps the
         // domain and serves until the cutover, then stops at zero replicas with
-        // its last deployment kept for rollback (Q25): rollback-prepare gives
+        // its last deployment kept for rollback: rollback-prepare gives
         // it back one replica, and rollback the domain. Its deployment trigger is
         // turned off by hand (cutover.md): railway@3.17.0 has no field for "no
         // trigger" (a null branch is dropped before the graph), so the source

@@ -1,4 +1,4 @@
-// What the sign-in page says, and where a site sign-in returns to (Q42, Q53).
+// What the sign-in page says, and where a site sign-in returns to.
 // Pure: no database, no api.
 import { LOGIN_ERRORS } from "../copy/login.js";
 

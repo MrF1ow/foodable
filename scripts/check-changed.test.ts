@@ -1041,7 +1041,7 @@ describe("changedChecks: the api and its contract", () => {
         ]);
     });
 
-    test("an api source file runs the web's db tests and the page goldens, which render from it (C256)", () => {
+    test("an api source file runs the web's db tests and the page goldens, which render from it", () => {
         // The web's Today, Log, Trends, notices and plan pages are the api's
         // views and services now: a change there must be judged by the tests
         // that drive the real api and by a fresh recording of every page.
@@ -1176,7 +1176,7 @@ describe("changedChecks: the api and its contract", () => {
         }
     });
 
-    test("a web source file does not run the api tests: they load no TypeScript (P18)", () => {
+    test("a web source file does not run the api tests: they load no TypeScript", () => {
         // The cross-server tests replay the answers recorded at d3bb0311
         // (apps/api/tests/support/ts_recorded.py), which are api files.
         for (const path of [

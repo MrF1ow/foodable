@@ -1,4 +1,4 @@
-"""``/api/v1/views``: one read per web page that would otherwise fan out (I8).
+"""``/api/v1/views``: one read per web page that would otherwise fan out.
 
 Each view resolves the viewer once (``Depends(viewer)``), embeds ``GET /api/v1/me``'s
 answer, and fills the page from the same route functions that serve each resource on
@@ -255,7 +255,7 @@ async def get_settings_household_invites(
     )
 
 
-# ---- the Kitchen (P16)
+# ---- the Kitchen
 
 
 @router.get(
@@ -484,7 +484,7 @@ async def get_settings_possible_duplicates(
     )
 
 
-# ---- the recipe pages (P17): the rows each page lays out, read at once
+# ---- the recipe pages: the rows each page lays out, read at once
 
 
 def _named_foods(
@@ -755,7 +755,7 @@ async def get_notifications(
     return NotificationsView(viewer=who, page=NotificationsPage.model_validate(page))
 
 
-# ---- the log sheet's search (P18)
+# ---- the log sheet's search
 
 
 def _limiter(request: Request) -> RateLimiter:

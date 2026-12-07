@@ -1,9 +1,9 @@
-"""The api's environment (I18), read once at boot.
+"""The api's environment, read once at boot.
 
 Rules carried over from the Bun app: ``DATABASE_URL`` is required, a blank
 ``DATABASE_APP_URL`` means unset, and the signing secret is ``SESSION_SECRET``
 (32+ characters) or else ``OAUTH_CLIENT_SECRET``, both unstripped, exactly as
-``src/site-session.ts`` (Q33). A bad value stops the boot with a ``ConfigError`` that
+the Bun app read them. A bad value stops the boot with a ``ConfigError`` that
 names the variable and never prints its value.
 
 The client-IP variables (``core/client_ip.py``):
@@ -74,7 +74,7 @@ class Settings:
     app_env: AppEnv
     public_origin: str | None
     allowed_origins: tuple[str, ...]
-    # Read now, used by the phases that own them (auth, OAuth, client IP, signup, OFF).
+    # Read once here, used by the modules that own them (auth, OAuth, client IP, signup, OFF).
     oauth_client_id: str | None
     oauth_client_secret: str | None = field(repr=False)
     allowed_redirect_uris: str | None
@@ -104,8 +104,9 @@ class Settings:
         database_url = _text(env, "DATABASE_URL")
         if database_url is None:
             raise ConfigError("Missing DATABASE_URL")
-        # Both secrets are read raw, as src/site-session.ts and oauth.ts read them: a
-        # stripped copy would sign with a different HMAC key than the Bun server.
+        # Both secrets are read raw, never stripped: a stripped copy would sign
+        # with a different HMAC key, and every session and token already signed
+        # would stop verifying.
         oauth_client_secret = _raw(env, "OAUTH_CLIENT_SECRET")
         settings = cls(
             database_url=database_url,

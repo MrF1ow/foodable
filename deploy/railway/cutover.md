@@ -76,13 +76,13 @@ Both data snapshots (steps 7 and 10) are taken with the writers stopped, so `db:
       "echo $B64 | base64 -d > /tmp/db-check-data.ts && printf '%s' \"\$DATABASE_URL\" | bun /tmp/db-check-data.ts --url -" > before.json
     ```
 
-    - Check: `before.json` is JSON with one entry per household table, and `households` has `rows` of 1 or more. (P21 confirms this command on the rehearsal environment; if `railway ssh` cannot run it, open an interactive `railway ssh` and paste the same lines.)
+    - Check: `before.json` is JSON with one entry per household table, and `households` has `rows` of 1 or more. (Confirm this command on the rehearsal environment first; if `railway ssh` cannot run it, open an interactive `railway ssh` and paste the same lines.)
 
 8. **Merge the PR.** Railway builds caddy, api and web from main; the api's pre-deploy (`python -m foodable_api.migrate`) applies the two new tables. `foodable` does not build (automatic deployments are off; if it builds anyway, the build fails without a root `Dockerfile` and its running deployment stays).
     - Check: caddy, api and web are Active in Railway, each past its healthcheck (`/readyz` for all three: caddy and the web wait on the api's). The api's log says `FOODABLE_JOBS=off: no background job runs here`. `https://food.mrflow.dev/health` still answers from the old service. On this first deploy the web and caddy may fail their healthcheck while the api is still building and migrating (their `/readyz` waits on it): once the api is Active, redeploy whichever failed.
 9. **Verify on caddy's generated domain** (`$G` below). Railway's edge reaches caddy directly there, with no Cloudflare in between.
     - `curl -fsS https://$G/readyz` answers `ok` (through caddy and the web to the api).
-    - Sign in at `https://$G/login` from your phone on mobile data. The sign-in then sends the browser to `https://food.mrflow.dev/`, because `PUBLIC_ORIGIN` names it, and that is still the old service: do not check anything there. Go back to `https://$G/` (the session cookie is on `$G`), check the address bar shows `$G`, and open Today, Kitchen, Recipes and Settings, checking the address bar again on each. (If sign-in there is refused as cross-origin, run this check on the P21 rehearsal environment instead and note it.)
+    - Sign in at `https://$G/login` from your phone on mobile data. The sign-in then sends the browser to `https://food.mrflow.dev/`, because `PUBLIC_ORIGIN` names it, and that is still the old service: do not check anything there. Go back to `https://$G/` (the session cookie is on `$G`), check the address bar shows `$G`, and open Today, Kitchen, Recipes and Settings, checking the address bar again on each. (If sign-in there is refused as cross-origin, run this check on the rehearsal environment instead and note it.)
     - `/mcp` in both eras, with the household bot token as the bearer (`T` below; keep it out of anything you paste). With no token both answer 401. The `2025-11-25` era: an `initialize` and a `tools/list`. The `2026-07-28` era refuses a request without its headers and `params._meta` (HTTP 400); this is the request the api's own test client sends:
 
         ```sh
@@ -124,7 +124,7 @@ Both data snapshots (steps 7 and 10) are taken with the writers stopped, so `db:
 11. **Apply the cutover stage.** Set `STAGE = "cutover"` in the checkout, plan, apply.
     - Check the plan: caddy gains `food.mrflow.dev`, `foodable` loses it and goes to 0 replicas, the api is unchanged (its jobs stay off), nothing destroyed.
     - DNS: if caddy's Networking settings show a different DNS target for the domain than `foodable` had, update the record at the DNS host. Wait until Railway shows the domain verified with a certificate.
-12. **Check the old service stopped.** `foodable` › Deployments shows no running deployment. If one still runs (for example because the replica change started a deployment of its own), remove it by hand (⋯ › Remove); it stays in the history for the rollback to redeploy (P21 confirms a removed deployment can be redeployed). No job runs anywhere until step 13, so take the minutes this needs, but do not leave it for hours: reminders and the restock wait on step 13.
+12. **Check the old service stopped.** `foodable` › Deployments shows no running deployment. If one still runs (for example because the replica change started a deployment of its own), remove it by hand (⋯ › Remove); it stays in the history for the rollback to redeploy (confirm on the rehearsal environment that a removed deployment can be redeployed). No job runs anywhere until step 13, so take the minutes this needs, but do not leave it for hours: reminders and the restock wait on step 13.
 13. **Apply the live stage**, only once step 12 passed. Set `STAGE = "live"`, plan, apply.
     - Check the plan: only the api's start command changes, switching its jobs on; nothing destroyed.
     - Check: the api's new deployment is Active, its log no longer has the `FOODABLE_JOBS=off` line and shows its jobs' first lines.
@@ -134,7 +134,7 @@ Both data snapshots (steps 7 and 10) are taken with the writers stopped, so `db:
     - **The visitor's address behind Cloudflare.** Caddy's `client_ip` for your phone's request is now a Cloudflare network (such as 104.16.x, 172.64.x, 162.158.x or 2606:4700:…), not your phone: Railway's edge sets X-Real-IP to the Cloudflare server that connected to it. That is expected and is not the check. The check is the api's key: read its sign-in keys from `rate_limit_buckets` as in step 9. The newest is `auth:<your phone's public address>`, which the api takes from `CF-Connecting-IP` because the request came from a Cloudflare address carrying the origin secret (`CLOUDFLARE_ORIGIN_SECRET`, sent by Cloudflare's request header rule as `x-foodable-origin-secret`). If the key is a Cloudflare address, that secret does not match on the api or the web: fix the variable, redeploy them, and check again; if it cannot be fixed, roll back.
 15. **Tidy up.** Open a small PR that commits `STAGE = "live"`, with the committed-stage test in `scripts/conventions/railway-iac.test.ts` changed to match, so the file in git matches what Railway runs (until it merges, do not apply the file from main: it still says prepare). Remove caddy's generated domain. Revoke the repository's `RAILWAY_TOKEN` Actions secret, which no workflow uses any more.
 
-## Rollback (Q25)
+## Rollback
 
 Back to the old service, keeping every write made since, with no gap for the household but the domain move. The order is the point:
 

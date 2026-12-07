@@ -1,4 +1,4 @@
-"""The OAuth 2.1 authorization server's rules and storage (I6, Q37).
+"""The OAuth 2.1 authorization server's rules and storage.
 
 Ports of ``apps/server/src/oauth-redirect.ts`` (the redirect allowlist and the PKCE
 challenge shape) and the token half of ``src/db/tokens.ts`` over the same tables
@@ -12,7 +12,7 @@ same key as the Bun server), so a refresh racing a Disconnect never leaves a liv
 pair behind.
 
 FastMCP's own ``OAuthProvider`` is not used: its routes sit under ``/mcp``, it issues
-client secrets at ``/register`` and drops ``none`` (Q37); these rules answer exactly
+client secrets at ``/register`` and drops ``none``; these rules answer exactly
 as today instead, and ``core/auth/routes.py`` serves them at the root.
 """
 

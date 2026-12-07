@@ -18,7 +18,7 @@
  * Before the run the public schema's data is snapshotted with host pg_dump;
  * afterwards it is restored with psql, so the seed data comes back unchanged.
  * OAuth tables, tool_analytics, public.users and export_archives are left out
- * (see scripts/lib/pg/e2e-snapshot.ts): Phase 3 OAuth FKs use NO ACTION on
+ * (see scripts/lib/pg/e2e-snapshot.ts): the OAuth FKs use NO ACTION on
  * users, so truncate cannot touch users while tokens exist; restoring OAuth
  * would sign Grok out mid-session.
  *

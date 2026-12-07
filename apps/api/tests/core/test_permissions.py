@@ -1,7 +1,7 @@
 """core/permissions.py: ``can()`` and ``TOOL_ACTIONS``, ported 1:1 from
 ``apps/server/src/domain/permissions.test.ts``.
 
-The one addition is ``flags.manage`` (I7: the owner switches flags in Settings >
+The one addition is ``flags.manage`` (the owner switches flags in Settings >
 Flags), an owner-only action the TypeScript app never had.
 """
 
@@ -158,7 +158,7 @@ def test_allowed_is_one_value_and_carries_no_reason() -> None:
 
 # --- TOOL_ACTIONS
 
-# The 29 guarded tools of apps/server/src/domain/permissions.ts, verbatim (Q55).
+# The 29 guarded tools of apps/server/src/domain/permissions.ts, verbatim.
 TS_TOOL_ACTIONS = {
     "clear_checked_grocery_lines": "grocery.edit",
     "clear_grocery_list": "grocery.edit",

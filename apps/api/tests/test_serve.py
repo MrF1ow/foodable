@@ -1,4 +1,4 @@
-"""serve.py: ``python -m foodable_api.serve`` binds ``::`` and ``PORT`` (Q60)."""
+"""serve.py: ``python -m foodable_api.serve`` binds ``::`` and ``PORT``."""
 
 import os
 import signal
@@ -56,7 +56,7 @@ def test_every_accepted_connection_sends_without_waiting_on_nagle(host: str) -> 
     """asyncio sets TCP_NODELAY only on a socket made with IPPROTO_TCP, which
     ``create_server`` does not use, so the listener carries it and Linux hands it
     to each accepted socket. Without it a keep-alive answer written in two parts
-    waits ~40 ms on the client's delayed ACK (F149)."""
+    waits ~40 ms on the client's delayed ACK."""
     if host == "::" and not socket.has_dualstack_ipv6():
         pytest.skip("no dual-stack sockets")
     listener = serve.open_socket(host, 0)

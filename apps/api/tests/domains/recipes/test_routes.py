@@ -1019,7 +1019,7 @@ async def test_a_live_recipe_link_serves_typescripts_portable_document(
     assert spent.headers["cache-control"] == "no-store"
 
 
-# ---- the routes the household app's pages and forms read (P17): the raw rows,
+# ---- the routes the household app's pages and forms read: the raw rows,
 # the star, the unresolved-line and refusal writes, the cook sheet's logged
 # serving, Saved's bulk delete with recipes, and the recipe pages' views.
 
@@ -1316,7 +1316,7 @@ async def test_a_shared_import_refusal_says_why_in_the_web_s_words(
     assert plain.json()["reason"] == "not_share_link"
 
 
-# ---- a recipe write racing a merge or a Saved bulk delete (F163, F165)
+# ---- a recipe write racing a merge or a Saved bulk delete
 #
 # One lock order: a recipe row before any food, and a food before the recipe's
 # lines and versions. A merge locks its foods and then the lines it repoints; a
@@ -1393,7 +1393,7 @@ def _lines_on_archived_foods(real: RealDb) -> list[tuple[Any, ...]]:
 async def test_an_amount_edit_racing_a_merge_of_its_food_keeps_the_merge(
     kitchen: RealDb,
 ) -> None:
-    """QA's race6 (F165): the Eggs line's amount is edited while Eggs is merged into
+    """The Eggs line's amount is edited while Eggs is merged into
     Free Range Eggs. The edit waits for the merge's line lock, then writes only the
     amount: the line ends on the kept food with the new amount, and cooks."""
     _kept_eggs(kitchen)
@@ -1480,7 +1480,7 @@ async def _while_held[T](
 async def test_a_text_import_racing_a_merge_of_its_food_files_the_line_on_the_kept_food(
     kitchen: RealDb,
 ) -> None:
-    """Council C239: a pasted recipe naming eggs is imported while Eggs is merged
+    """A pasted recipe naming eggs is imported while Eggs is merged
     into Free Range Eggs. The import holds the food it found (key share), waits
     for the merge, reads the name again and files the line on the kept food, as an
     import sent after the merge does; never on the archived one."""
@@ -1499,7 +1499,7 @@ async def test_a_text_import_racing_a_merge_of_its_food_files_the_line_on_the_ke
 async def test_a_text_import_racing_a_delete_of_its_food_makes_it_again(
     kitchen: RealDb,
 ) -> None:
-    """Council C239: the food a pasted line found is deleted before the line is
+    """The food a pasted line found is deleted before the line is
     filed. The import makes the food again, as one sent after the delete does,
     never a foreign-key 500."""
     _leek(kitchen)
@@ -1517,7 +1517,7 @@ async def test_a_text_import_racing_a_delete_of_its_food_makes_it_again(
 async def test_an_agent_text_import_racing_a_merge_by_id_is_unknown_food(
     kitchen: RealDb,
 ) -> None:
-    """Council C239: the agent's import names Eggs by id while Eggs is merged away.
+    """The agent's import names Eggs by id while Eggs is merged away.
     It waits for the merge and is refused "Unknown food.", as the same import
     after the merge is; no draft and no line on the archived food is left."""
     _kept_eggs(kitchen)
@@ -1544,7 +1544,7 @@ async def test_an_agent_text_import_racing_a_merge_by_id_is_unknown_food(
 async def test_a_shared_import_racing_a_merge_of_a_matched_food_files_on_the_kept_food(
     kitchen: RealDb,
 ) -> None:
-    """Council C239: a shared recipe whose Eggs line matched the household's Eggs
+    """A shared recipe whose Eggs line matched the household's Eggs
     is imported while Eggs is merged away: the line lands on the kept food."""
     _kept_eggs(kitchen)
     food = dict.fromkeys(
@@ -1584,7 +1584,7 @@ async def test_a_shared_import_racing_a_merge_of_a_matched_food_files_on_the_kep
 async def test_a_shared_import_losing_a_new_food_s_name_to_a_food_add_is_try_again(
     kitchen: RealDb,
 ) -> None:
-    """Council fix round 3's left item: a shared recipe naming Saffron, which the
+    """A shared recipe naming Saffron, which the
     household has not got, is imported while a one-food write (an ingredient add)
     makes Saffron. The import loses the name to it: a 409 "Try again" with
     nothing saved, never a 500, and the retry files its line on that Saffron."""
@@ -1674,7 +1674,7 @@ def _cook_draws(real: RealDb) -> dict[str, float]:
 async def test_a_cook_racing_a_merge_of_its_food_never_deadlocks(
     kitchen: RealDb,
 ) -> None:
-    """Council C240: Custard draws Milk, then Eggs. The cook holds its foods (key
+    """Custard draws Milk, then Eggs. The cook holds its foods (key
     share, by id: Eggs, then Milk) before any fridge item, so while it waits for
     Milk a merge of Eggs waits for the cook at Eggs, and both go through in turn.
     Before, the cook locked the items first and then each food: it waited for Milk
@@ -1717,7 +1717,7 @@ async def test_a_cook_racing_a_merge_of_its_food_never_deadlocks(
 async def test_a_cook_waiting_on_a_merge_of_its_food_cooks_from_the_kept_food(
     kitchen: RealDb,
 ) -> None:
-    """Council C240: a cook sent while Eggs is being merged into Free Range Eggs
+    """A cook sent while Eggs is being merged into Free Range Eggs
     waits for the merge at Eggs, reads its lines again and cooks the repointed line
     from the kept food's stock, as a cook sent after the merge does; never
     "Unknown food."."""
@@ -1739,10 +1739,10 @@ async def test_a_cook_waiting_on_a_merge_of_its_food_cooks_from_the_kept_food(
 async def test_a_recipe_grocery_add_racing_a_merge_of_its_food_files_on_the_kept_food(
     kitchen: RealDb,
 ) -> None:
-    """Council C239's class on the grocery list: the recipe's remainder is read
+    """The same race on the grocery list: the recipe's remainder is read
     while Eggs is merged away. Its Eggs line holds the food before it is filed,
     reads the recipe line again (the merge repointed it to Free Range Eggs) and
-    is filed under the kept food (C242), never a grocery line on the archived
+    is filed under the kept food, never a grocery line on the archived
     food and never a refusal after the lines before it went on."""
     _kept_eggs(kitchen)
     rid = (await omelette(kitchen))["id"]
@@ -1775,7 +1775,7 @@ def _list_lines(real: RealDb) -> list[tuple[Any, ...]]:
 async def test_a_recipe_whose_food_was_deleted_from_saved_still_goes_on_the_list(
     kitchen: RealDb,
 ) -> None:
-    """Council C242: Milk is deleted from the Saved list (archived, no race) and
+    """Milk is deleted from the Saved list (archived, no race) and
     the Omelette keeps its Milk line, as TypeScript's Saved delete leaves it. The
     whole recipe still goes on the list with every line, as on d9caf985, and a
     second add does the same: never "Unknown food." after the Eggs line, which
@@ -1812,7 +1812,7 @@ _DELETE_SECTION = "delete from public.grocery_sections where id = %s"
 async def test_a_recipe_grocery_add_racing_a_delete_of_its_store_or_section_is_refused(
     kitchen: RealDb, delete_sql: LiteralString, row: str, refusal: str
 ) -> None:
-    """Council C243 and C244: the whole recipe goes on the Market's list while the
+    """The whole recipe goes on the Market's list while the
     Market (or the section its lines are filed into) is deleted. Each line holds
     the store, then the section, after its food (as the kitchen's add does) and
     is refused in place, as an add sent after the delete is, never a foreign-key
@@ -1838,7 +1838,7 @@ async def test_a_recipe_grocery_add_racing_a_delete_of_its_store_or_section_is_r
 async def test_a_grocery_add_racing_a_delete_of_its_section_is_unknown_section(
     kitchen: RealDb,
 ) -> None:
-    """Sonnet's control in round 3: the kitchen's own add (which the ingredient
+    """The kitchen's own add (which the ingredient
     add-to-grocery and the week's missing foods go through) files Eggs into the
     Market's Other section while that section is deleted. It holds the section
     after the store and is refused "Unknown section." in place, never a
@@ -1871,7 +1871,7 @@ async def test_a_grocery_add_racing_a_delete_of_its_section_is_unknown_section(
 async def test_a_line_moved_into_a_section_deleted_meanwhile_is_unknown_section(
     kitchen: RealDb, body: dict[str, str], deleted: str
 ) -> None:
-    """Council fix round 3's left item: the line sheet moves Eggs from Produce
+    """The line sheet moves Eggs from Produce
     into Dairy (or to the Market, filed in its Other) while that section is
     deleted. The edit holds the section after the store, as an add does, and is
     refused "Unknown section." in place, never a foreign-key 500; the line stays
@@ -1903,7 +1903,7 @@ async def test_a_line_moved_into_a_section_deleted_meanwhile_is_unknown_section(
 async def test_a_bulk_delete_racing_an_ingredient_add_naming_its_food_both_go_through(
     kitchen: RealDb,
 ) -> None:
-    """QA's race5 (F163): a member's ingredient add naming Flour holds the recipe
+    """A member's ingredient add naming Flour holds the recipe
     when a Saved bulk delete of Flour and that recipe starts. Both go through in
     turn, as d9caf985 let them, never "Try again"."""
     rid = (await omelette(kitchen))["id"]
@@ -1935,7 +1935,7 @@ async def test_a_bulk_delete_racing_an_ingredient_add_naming_its_food_both_go_th
 async def test_a_save_that_loses_to_a_discard_of_the_draft_is_not_found(
     kitchen: RealDb,
 ) -> None:
-    """QA's race3 (F167): the draft is discarded while its Save waits for the
+    """The draft is discarded while its Save waits for the
     recipe's lock. The Save then answers as one sent after the discard does (404),
     never a refusal with no words."""
     rid = (await omelette(kitchen))["id"]
@@ -1957,7 +1957,7 @@ async def test_a_save_that_loses_to_a_discard_of_the_draft_is_not_found(
     assert after.status_code == 404, after.text
 
 
-# ---- a version change racing a delete of its recipe or of its line (C238)
+# ---- a version change racing a delete of its recipe or of its line
 #
 # A version change reads the recipe and its lines without a lock, then holds the
 # recipe (key share), the food, and the base line it is about (key share) before
@@ -1978,7 +1978,7 @@ def _version_change(action: str, line: str | None) -> dict[str, Any]:
 async def test_a_version_change_racing_a_delete_of_its_recipe_is_unknown_recipe(
     kitchen: RealDb, action: str
 ) -> None:
-    """Opus's p6: the recipe is deleted while a version change waits for it. The
+    """The recipe is deleted while a version change waits for it. The
     change then answers as one sent after the delete does, never a server error."""
     rid = (await omelette(kitchen))["id"]
     line = kitchen.scalar(
@@ -2009,7 +2009,7 @@ async def test_a_version_change_racing_a_delete_of_its_recipe_is_unknown_recipe(
 async def test_a_version_change_racing_a_remove_of_its_line_is_unknown_ingredient(
     kitchen: RealDb, action: str
 ) -> None:
-    """Opus's p5: the Eggs line is removed while a version change of that line
+    """The Eggs line is removed while a version change of that line
     waits for it. The change then answers as one sent after the remove does."""
     rid = (await omelette(kitchen))["id"]
     line = kitchen.scalar(

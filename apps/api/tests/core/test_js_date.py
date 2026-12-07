@@ -1,6 +1,6 @@
 """``core/js_date`` is JavaScriptCore's ``Date.parse``, ``Date.UTC`` and
-``toISOString``, checked against Bun over a generated corpus (the council's fuzz of
-offset forms, dates, and local times in New York)."""
+``toISOString``, checked against Bun over a generated corpus (offset forms, dates, and local
+times in New York, fuzzed)."""
 
 import itertools
 import os

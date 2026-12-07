@@ -1,7 +1,7 @@
 """The ``notices`` contract: tool arguments, the recorded tool specs, the REST shapes.
 
 The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
-(P2's goldens), kept verbatim; the parity list check holds them to the recording.
+(the recorded goldens), kept verbatim; the parity list check holds them to the recording.
 """
 
 from typing import Annotated, Any, Literal

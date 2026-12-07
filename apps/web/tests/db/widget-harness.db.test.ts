@@ -1,7 +1,7 @@
 // The widget harness's bulk_import_meals (apps/web/scripts/widget-harness.ts)
 // against the real api it starts on the parity seed: Reset deletes the meals
 // its imports created, so the same rows import again as new meals rather than
-// as replays the api deduplicates (C271: the api answers `results`, and the
+// as replays the api deduplicates (the api answers `results`, and the
 // harness read `rows`, so Reset deleted nothing).
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";

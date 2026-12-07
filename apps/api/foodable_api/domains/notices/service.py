@@ -9,7 +9,7 @@ person's rows, less what is dismissed, resolved, turned off or hidden by a house
 dismissal; a snooze that has run out is back.
 
 The conditions are built from each domain's service (kitchen, foods, recipes,
-household, settings), never from its repository (Q40).
+household, settings), never from its repository.
 """
 
 import logging
@@ -1817,7 +1817,7 @@ __all__ = [
 # goals, and grocery suggestions, as one text and one structured answer.
 #
 # ``get_household_digest`` and the ``household://weekly-digest`` resource both answer
-# with it. Every other domain is read through its service (Q40).
+# with it. Every other domain is read through its service.
 
 RAN_OUT_REASONS = frozenset({"cook", "eat", "discard", "adjust"})
 WEEK_OF_FORMAT = "week_of must be YYYY-MM-DD."

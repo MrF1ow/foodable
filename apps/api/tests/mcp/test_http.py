@@ -1,4 +1,4 @@
-"""POST /mcp over HTTP: both protocol eras answer, with no redirect (Q7, Q37).
+"""POST /mcp over HTTP: both protocol eras answer, with no redirect.
 
 These are the transport past the auth gate: the app gets ``bearer_viewer`` as its
 resolver, which builds it without the gate, so a request with no token is the
@@ -274,7 +274,7 @@ async def test_a_streamed_body_over_one_megabyte_is_413_on_mcp_too() -> None:
 
 # The `date` a client puts in a get_water call, as raw bytes inside a JSON string:
 # invalid UTF-8, CESU surrogate bytes, lone-surrogate escapes, a pair, an escaped
-# backslash (council r2, C103 and C104).
+# backslash.
 _RAW_DATES = [
     b"a\xffb",
     b"\xed\xa0\x80",
@@ -347,7 +347,7 @@ async def test_a_body_reads_and_echoes_as_the_ts_transport_reads_and_echoes_it(
 
 @pytest.mark.parametrize("era", ERAS)
 async def test_a_repeated_content_type_is_one_ts_refuses(era: str) -> None:
-    # Council P8 r3 (C123): TS's Request.headers.get joins the two headers with ", ",
+    # TS's Request.headers.get joins the two headers with ", ",
     # which isJsonContentType refuses, so the bare constant gets the 415.
     body = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"x":NaN}}'
     async with serving(

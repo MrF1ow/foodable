@@ -251,7 +251,7 @@ test("parseClientIpConfig defaults", () => {
         trustedHops: 1,
         cloudflareOriginSecret: null,
     });
-    // Behind a proxy the source is set, never inferred from the platform (I18).
+    // Behind a proxy the source is set, never inferred from the platform.
     expect(parseClientIpConfig({ CLIENT_IP_SOURCE: "x-real-ip" })).toEqual({
         source: "x-real-ip",
         sourceIsDefault: false,

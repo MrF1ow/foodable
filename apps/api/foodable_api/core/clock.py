@@ -1,4 +1,4 @@
-"""The one clock every api writer and reader asks for the time (Q52).
+"""The one clock every api writer and reader asks for the time.
 
 The Python side of ``apps/server/src/domain/clock.ts`` and ``parity-seams.ts``. Outside a
 parity run ``now()`` is the wall clock, in UTC, at millisecond precision (what a JS

@@ -1,4 +1,4 @@
-"""openapi.py: the contract, generated from the app (I13, Q22)."""
+"""openapi.py: the contract, generated from the app."""
 
 import ast
 import json
@@ -43,7 +43,7 @@ def test_the_health_routes_are_in_the_contract_under_their_own_tag() -> None:
 
 
 def test_every_operation_id_is_domain_verb_resource_in_snake_case() -> None:
-    # I8, I19: <domain>_<verb>_<resource>.
+    # <domain>_<verb>_<resource>.
     ids = [o["operationId"] for _, _, o in operations(build_spec())]
     assert ids, "the contract has no operations"
     assert len(ids) == len(set(ids))
@@ -123,7 +123,7 @@ def test_the_problem_media_type_has_one_definition_and_the_contract_does_not_cop
 
 
 def test_sign_in_and_sign_up_declare_their_form_and_json_bodies_and_the_303() -> None:
-    # P15's typed client posts these as a browser form or as JSON (Q42); the routes
+    # The web's typed client posts these as a browser form or as JSON; the routes
     # read the raw request, so the contract says what they read.
     spec = build_spec()
     schemas = spec["components"]["schemas"]

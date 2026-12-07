@@ -1,4 +1,4 @@
-// The web's way to the api (Q11, Q42, Q43, Q58, Q67).
+// The web's way to the api.
 //
 // The api owns sign-in, sessions, the household and every permission decision;
 // the web forwards the browser's credential and renders what comes back. One
@@ -196,7 +196,7 @@ export function visitorIp(c: Context): string {
 /**
  * Whether the visitor reached the deploy over https: the edge's
  * `X-Forwarded-Proto` (Caddy sets it) or the web's own URL. The api trusts the
- * answer only from a peer inside `TRUSTED_PROXY_CIDRS` (I6, Q66).
+ * answer only from a peer inside `TRUSTED_PROXY_CIDRS`.
  */
 export function visitorProto(c: Context): "https" | "http" {
     if (c.req.header("x-forwarded-proto") === "https") return "https";

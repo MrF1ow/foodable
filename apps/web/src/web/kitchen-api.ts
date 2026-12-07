@@ -1,4 +1,4 @@
-// The Kitchen's pages and forms on the api (P16): each page reads one composite
+// The Kitchen's pages and forms on the api: each page reads one composite
 // view (`/api/v1/views/kitchen-pages/*`, `/settings/{stores,places,saved}`) with
 // the viewer in it, and the page builders read the rows through the pure
 // mappers in `view/kitchen.ts`. The shell's chrome and the household's open

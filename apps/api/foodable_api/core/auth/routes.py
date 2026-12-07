@@ -1,8 +1,8 @@
-"""The api's sign-in, OAuth and viewer routes, all at the root (I5, I6, Q37, Q42, Q51).
+"""The api's sign-in, OAuth and viewer routes, all at the root.
 
 OAuth (``/register``, ``/authorize``, ``/token``) answers exactly as the Bun server
 does: the same JSON bodies, statuses and checks, because agents parse them. The
-sign-in routes follow the form-post contract (Q42): a browser form post answers 303,
+sign-in routes follow the form-post contract: a browser form post answers 303,
 to ``/login?ls=<id>&error=<code>`` on failure and to the return path or the OAuth
 redirect on success; a JSON caller gets problem+json. ``/authorize`` no longer renders
 a page: it stores the login session and sends the browser to the web's
@@ -418,7 +418,7 @@ def _token_body(pair: oauth.TokenPair) -> dict[str, Any]:
     }
 
 
-# --- sign-in: the form-post contract (Q42)
+# --- sign-in: the form-post contract
 
 
 def _login_page(
@@ -606,7 +606,7 @@ class SignInResult(BaseModel):
 
 
 class SignInForm(BaseModel):
-    """What ``/auth/login`` reads, as a form post or as JSON (Q42)."""
+    """What ``/auth/login`` reads, as a browser form post or as JSON."""
 
     email: str = Field(description="An email, or a username")
     password: str
@@ -622,7 +622,7 @@ class SignInForm(BaseModel):
 
 
 class SignUpForm(SignInForm):
-    """What ``/auth/signup`` reads, as a form post or as JSON (Q42)."""
+    """What ``/auth/signup`` reads, as a browser form post or as JSON."""
 
     invite_code: str | None = Field(
         default=None, description="Required when the sign-up policy is invite"
@@ -830,9 +830,8 @@ class MeFlags(BaseModel):
     ui: dict[str, bool]
     api: dict[str, bool] = Field(
         description=(
-            "The api-scope flags for the viewer's household, for the web's areas "
-            "still served from its TypeScript stores (P15-P18), so the owner's "
-            "Settings > Flags switch rules them too; leaves once they move"
+            "The api-scope flags for the viewer's household; the web reads them "
+            "with the ui flags to decide what each page shows"
         )
     )
 
@@ -843,7 +842,7 @@ class Me(BaseModel):
     role: str | None
     allowed_actions: list[str]
     flags: MeFlags
-    # The person's settings join in P7 (profile and settings domains).
+    # The person's settings, from the profile and settings domains.
     settings: dict[str, Any]
 
 

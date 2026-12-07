@@ -1,4 +1,4 @@
-"""The migration runner (I12): ``python -m foodable_api.migrate [--list] [--dir PATH]``.
+"""The migration runner: ``python -m foodable_api.migrate [--list] [--dir PATH]``.
 
 Applies ``db/migrations`` to ``DATABASE_URL`` and keeps the ledger the Bun runner kept.
 ``runner.py`` is the interface (``migrate``, ``list_migrations``), ``ledger.py`` the

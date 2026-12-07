@@ -1,31 +1,31 @@
 """FastMCP wiring: recorded tool schemas, a per-viewer ``tools/list``, hidden tools.
 
 One ``FastMCP("Foodable")`` serves both protocol eras (``2026-07-28`` and
-``2025-11-25``) from one stateless endpoint (Q7). The mechanism built here is what every
-domain's ``tools.py`` uses (I9):
+``2025-11-25``) from one stateless endpoint. The mechanism built here is what every
+domain's ``tools.py`` uses:
 
-* **Recorded schemas (Q48, Q61, Q69).** A zod schema and a pydantic schema describe the
+* **Recorded schemas.** A zod schema and a pydantic schema describe the
   same arguments in different JSON. Each tool therefore advertises the input and output
   schema *recorded* from the TypeScript server, one per token kind (30 tools differ
   between the household token and a person's token), and the library's own additions
   (``_meta.fastmcp``) are left off. The arguments are validated by the tool's pydantic
   model, and the ``required`` list of the *viewer's* recorded schema is enforced on top
-  of it (C41): 30 tools require ``user_id`` for the household token and not for a
+  of it: 30 tools require ``user_id`` for the household token and not for a
   person, so one model cannot tell them apart, and the viewer's kind reaches ``run``
   through ``_viewer_kind``, set by the call middleware.
-* **Argument rules, as zod's ``z.object`` has them (C42).** An unknown argument is
+* **Argument rules, as zod's ``z.object`` has them.** An unknown argument is
   ignored (a model must not set ``extra="forbid"``: ``create`` refuses it), so a call
   that works today still works. Types follow pydantic's default *lax* mode and not
   ``strict=True``: lax accepts every JSON value zod accepts (a whole float such as
   ``250.0`` for an integer, which strict mode refuses) and a few it refuses (``"250"``
   for an integer). Refusing a wrong type that zod refuses is not worth refusing a call
   that works today. The recorded refusals do not depend on it: none is a wrong type.
-* **Per-viewer list (Q62, Q71).** One server instance, but ``tools/list`` is decided per
+* **Per-viewer list.** One server instance, but ``tools/list`` is decided per
   request by middleware: a flag-gated tool is hidden from a viewer whose flag is off,
   ``_meta.ui`` is set only for a person with widgets on, and a hidden tool called by name
   is refused exactly like one that does not exist.
 
-* **Tool errors read as the TypeScript server's did (C31).** All text only, no
+* **Tool errors read as the TypeScript server's did.** All text only, no
   ``structuredContent``: a refused argument is ``Input validation error: Invalid arguments
   for tool <name>: <path>: <message>``; a thrown ``ApiError`` and any unexpected
   exception are ``Error: <message>`` (never FastMCP's ``Error calling tool``); a result a
@@ -34,7 +34,7 @@ domain's ``tools.py`` uses (I9):
   tool and the argument paths and not the wording (``tests/support/parity.py``).
 
 Never use per-session state, elicitation or sampling from a tool: on a 2026-07-28
-connection they are lost or raise (plan, Risks "FastMCP gaps"); a test scans for them.
+connection they are lost or raise, since the server keeps no session; a test scans for them.
 """
 
 import json
@@ -100,7 +100,7 @@ class McpViewer:
 
     ``kind`` is the token kind (the household's bot token or a person's own); ``flags``
     the names of the flags that are on for them; ``widgets`` and ``goals`` whether the
-    person has chat widgets on and has set goals (``_meta.ui`` depends on both, Q71);
+    person has chat widgets on and has set goals (``_meta.ui`` depends on both);
     ``actor`` and ``client`` who calls, for ``current_caller``.
     """
 
@@ -114,9 +114,9 @@ class McpViewer:
     client: str | None = None
 
 
-# Resolved from the bearer token once auth lands (P5). Until then everybody is this
-# viewer: a person's token kind, no flag on, no widgets, so nothing gated or widget-only
-# is ever revealed by default.
+# The viewer when no resolver says otherwise (the app resolves the bearer
+# token): a person's token kind, no flag on, no widgets, so nothing gated or
+# widget-only is ever revealed by default.
 ANONYMOUS = McpViewer(kind="user")
 
 type ViewerResolver = Callable[[Request], Awaitable[McpViewer]]
@@ -235,7 +235,7 @@ def tool_spec(
 
 
 def load_tool_schemas(path: Path) -> dict[str, dict[TokenKind, RecordedSchemas]]:
-    """Read a ``tool_schemas.json`` (P2's format): tool name -> schemas per token kind."""
+    """Read a ``tool_schemas.json`` (the recording's format): tool name -> schemas per token kind."""
     data = json.loads(path.read_text(encoding="utf-8"))
     return {
         name: {
@@ -490,7 +490,7 @@ class _WireResult(mt.CallToolResult):
 class SentAsRecorded(ToolResult):
     """A tool's result on the wire as the TypeScript SDK sends it: ``isError`` only
     on an error (the SDK leaves it out of a success, FastMCP writes ``false``), so a
-    client that compares results byte for byte sees no difference (P2's goldens)."""
+    client that compares results byte for byte sees no difference (the recorded goldens)."""
 
     @classmethod
     def of(
@@ -589,7 +589,7 @@ def _allows_null(schema: Any) -> bool:
 def tool_not_found(name: str) -> MCPError:
     """The JSON-RPC error the TypeScript server answers for a tool it does not list.
 
-    P2 recorded it for a flag-gated tool called with its flag off: ``-32602`` with
+    The TS server answered it for a flag-gated tool called with its flag off: ``-32602`` with
     ``Tool <name> not found``, an error and not a ``tools/call`` result. A hidden tool and
     an unknown name get this one answer, in both eras.
     """

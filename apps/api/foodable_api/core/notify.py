@@ -1,4 +1,4 @@
-"""Event notifications: what a write sends once it has committed (I10).
+"""Event notifications: what a write sends once it has committed.
 
 A port of ``apps/server/src/db/notify.ts`` and the event half of
 ``domain/notifications.ts``: an event writes one ``notifications`` row per member of

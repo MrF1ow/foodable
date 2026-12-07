@@ -1,4 +1,4 @@
-"""``python -m foodable_api.openapi``: print the contract as OpenAPI JSON (I13).
+"""``python -m foodable_api.openapi``: print the contract as OpenAPI JSON.
 
 ``bun run contract:gen`` writes it to ``packages/contract/openapi.json`` and generates
 the TypeScript types from it; CI regenerates both and fails on a diff. The spec is built

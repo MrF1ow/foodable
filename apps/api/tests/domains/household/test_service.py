@@ -1,5 +1,5 @@
-"""The household service on the real schema: a person leaving (Q74), handing over
-ownership, invites, creating a household (Q68), the bot token, AI connections and the
+"""The household service on the real schema: a person leaving, handing over
+ownership, invites, creating a household, the bot token, AI connections and the
 config's stored shape; and the rows each server writes, read back by the other."""
 
 import asyncio
@@ -60,7 +60,7 @@ def count(real: RealDb, query: str, *params: Any) -> int:
     return int(real.rows(query, params)[0][0])
 
 
-# ---- a person leaving: the hook mechanism (Q74)
+# ---- a person leaving: the hook mechanism
 
 
 def _lock_probe(real: RealDb, seen: list[tuple[str, str, str]], stage: str) -> Any:
@@ -146,7 +146,7 @@ async def test_removal_hooks_run_before_lock_first_and_deletes_in_typescript_ord
 
 
 # deleteAllUserData's statement order in apps/server/src/db/nutrition.ts at d3bb0311,
-# read from its source when the TS server was removed (P18).
+# read from its source when the TS server was removed.
 TS_REMOVAL_ORDER = [
     "tool_analytics",
     "water_log",
@@ -229,7 +229,7 @@ async def test_create_app_installs_the_registry_s_hooks_in_its_order(
     ]
 
 
-async def test_the_p7_domains_rows_go_with_the_person_by_cascade(
+async def test_a_members_own_rows_go_with_the_person_by_cascade(
     seeded: RealDb,
 ) -> None:
     await water.insert_water(MEMBER, MEMBER_ID, 250, None, None, None)
@@ -416,7 +416,7 @@ async def test_a_removal_of_a_person_with_goals_never_deadlocks_with_the_typescr
     """Goals and a profile, and nothing TS deletes before the goals: TS holds the
     goals row and then wants the profile. The api deletes the goals in TS's slot, so
     it waits on that row; reached only by the users cascade, last, it would hold the
-    profile and wait on the goals (council r1, C113)."""
+    profile and wait on the goals."""
     seeded.execute(
         "insert into public.nutrition_goals (user_id, daily_calories) values (%s, 2000)",
         (MEMBER_ID,),
@@ -643,7 +643,7 @@ async def test_a_used_invite_cannot_be_revoked(seeded: RealDb) -> None:
     assert not await service.revoke_invite(OWNER, HOUSEHOLD_ID, invite["id"])
 
 
-# ---- creating a household (Q68)
+# ---- creating a household
 
 
 @pytest.mark.parametrize("policy", ["closed", "invite", "open"])

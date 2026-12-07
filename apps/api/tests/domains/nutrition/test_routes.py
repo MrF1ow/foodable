@@ -390,9 +390,9 @@ async def test_the_export_spends_the_person_s_rate_limit_as_typescript_does(
     assert 1 <= ts_retry <= 60
 
 
-# ---- Again, copy yesterday and the edit sheet (P18)
+# ---- Again, copy yesterday and the edit sheet
 #
-# The Today page's meal writes on ``/api/v1/nutrition`` (P18): Again, copy
+# The Today page's meal writes on ``/api/v1/nutrition``: Again, copy
 # yesterday, the edit sheet, and a log-sheet meal whose description comes from its
 # items. Each was a TS route over the stores; the web now only forwards the form.
 

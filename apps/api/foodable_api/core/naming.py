@@ -1,4 +1,4 @@
-"""The I19 naming rules the api's own names must keep (Q80).
+"""The naming rules the api's own names must keep.
 
 Error codes are snake_case; flag and job names kebab-case; an operationId is
 ``<domain>_<verb>_<resource>`` in snake_case; an ``/api/v1`` path is kebab-case with
@@ -14,7 +14,7 @@ KEBAB = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 OPERATION_ID = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+){2,}")
 API_PREFIX = "/api/v1/"
 
-# Singular on purpose: the viewer (I5) and the one household a viewer creates (Q68).
+# Singular on purpose: the viewer and the one household a viewer creates.
 SINGULAR_SEGMENTS = frozenset({"me", "household"})
 
 
@@ -37,7 +37,7 @@ def _is_param(segment: str) -> bool:
 
 
 def api_path_problem(path: str) -> str | None:
-    """Why an ``/api/v1`` path breaks I8/I19, or ``None``.
+    """Why an ``/api/v1`` path breaks the path or naming rules, or ``None``.
 
     The shape is ``/api/v1/<domain>/<resources>[/{id}[/<action>]]``. Every literal
     segment is kebab-case. The domain (the first segment) is a name, not a resource;

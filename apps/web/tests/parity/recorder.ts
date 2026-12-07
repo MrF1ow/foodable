@@ -1,7 +1,7 @@
 // The shape of one era's tool recording: the five viewers' tools/list and
 // resources, then every call in scripts/parity/calls.ts in order, each with the
 // rows it changed. The goldens under apps/api/tests/parity/goldens/ hold these;
-// they were recorded from the TypeScript server, which P18 removed, so nothing
+// they were recorded from the TypeScript server, which is gone, so nothing
 // records them any more (record.ts refuses) and the api is held to them as they
 // stand.
 import type { Actor, CallSpec } from "../../../../scripts/parity/calls.js";
@@ -63,7 +63,7 @@ export type EraRecording = {
     instant: string;
     viewers: Record<string, ViewerRecording>;
     calls: CallRecording[];
-    /** The discovery documents and the /register response (Q37). */
+    /** The discovery documents and the /register response. */
     oauth: Record<string, unknown>;
     /**
      * Every access token as it stands at the end, secret masked: the bearer

@@ -1,6 +1,6 @@
 // The role rules the tools enforce, read from the api's own tool source (the
-// TS tools went with P18's drain), so a rule added later cannot ship without
-// recorded calls (C26). Three places hold them: the `TOOL_ACTIONS` guard
+// TS tools went with the TS server), so a rule added later cannot ship without
+// recorded calls. Three places hold them: the `TOOL_ACTIONS` guard
 // table, `ctx.require_can("<action>")` calls, and
 // `ctx.caller_manager_household_id()` calls (manager-only tools). `can()` and
 // `ROLE_ACTIONS` say which role holds each action, so nothing here repeats

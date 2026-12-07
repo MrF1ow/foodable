@@ -35,7 +35,7 @@ export function installNetworkStub(): () => void {
         if (url.hostname === "parity.local") {
             return real(input as Request, init);
         }
-        // The real api the web reads from (P15), on this machine.
+        // The real api the web reads from, on this machine.
         const api = process.env.API_URL;
         if (api && url.origin === new URL(api).origin) {
             return real(input as Request, init);

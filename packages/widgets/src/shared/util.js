@@ -6,7 +6,7 @@
 // verbatim in the assembled HTML, so a nested include would splice this file
 // away from the template's own marker.
 //
-// esc is the superset of the three copies this replaced (plan D4): a missing
+// esc is the superset of the three copies this replaced: a missing
 // value renders blank rather than the word "null", and ' is escaped too.
 // Nothing that works today changes — widgets stay pixel-identical.
 

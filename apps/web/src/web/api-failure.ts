@@ -1,5 +1,5 @@
 // What the person sees when an api call fails and the route did not answer it
-// itself (Q11, Q42, I5). The app's error handler (`index.ts`) asks this first.
+// itself. The app's error handler (`index.ts`) asks this first.
 //
 // - 401: the session ended between the guard's `/me` and this call. A GET gets
 //   the sign-in page; any other method gets it as a 401, so Turbo renders it in

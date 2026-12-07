@@ -2041,7 +2041,7 @@ async def test_aligning_and_resetting_versions_leave_typescripts_rows(
 
 
 def test_recipes_reaches_the_kitchen_only_through_its_service() -> None:
-    """Q40: a domain calls another domain's service, never its repository. A cook
+    """A domain calls another domain's service, never its repository. A cook
     takes the item locks through ``kitchen.service.lock_items``."""
     source = Path(service.__file__).read_text(encoding="utf-8")
     imported: set[str] = set()
@@ -8260,7 +8260,7 @@ async def test_moving_one_day_of_a_repeat_tells_where_it_was_and_where_it_is(
         "moved", "2026-11-14", "2026-11-13")  # fmt: skip
 
 
-# ---- the plan notice's dismiss scope and its unknown flag (C261)
+# ---- the plan notice's dismiss scope and its unknown flag
 
 
 async def _daily_omelettes(k: Kitchen) -> str:

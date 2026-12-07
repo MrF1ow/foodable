@@ -1,5 +1,5 @@
 """``/api/v1/foods``: the catalog, product scores and Usuals, for each kind of
-signed-in person (I8: limit and cursor on lists, writes return the resource)."""
+signed-in person (limit and cursor on lists, writes return the resource)."""
 
 import asyncio
 import contextvars
@@ -789,7 +789,7 @@ async def test_the_usual_product_sheet_saves_store_amount_and_when_low_at_once(
     )
 
 
-# ---- the web's product page, barcode pages, Possible duplicates, Saved bulk (P16)
+# ---- the web's product page, barcode pages, Possible duplicates, Saved bulk
 
 WHOLE_MILK = "00000000-0000-4000-8000-0f0000000005"
 UNKNOWN = "00000000-0000-4000-8000-0f00000000ff"
@@ -1197,7 +1197,7 @@ def _merge(keep: str, drop: str) -> Hold:
     return lambda store: service.merge_foods(store, HOUSEHOLD_ID, keep, drop)
 
 
-# ---- a merge and a write that files a row under one of its foods (C217)
+# ---- a merge and a write that files a row under one of its foods
 
 
 async def test_a_saved_merge_of_a_pair_merge_s_kept_food_waits_and_moves_it_all(
@@ -1258,7 +1258,7 @@ async def test_a_saved_edit_filing_under_a_food_merged_meanwhile_is_unknown_food
     assert generic is None
 
 
-# ---- merges that deadlocked (C218): the second is refused in place
+# ---- merges that deadlocked: the second is refused in place
 
 
 async def test_crossed_saved_merges_refuse_the_second_as_unknown_food(
@@ -1297,7 +1297,7 @@ async def test_a_fridge_add_of_a_pair_merge_s_dropped_food_is_unknown_food(
     assert all(on_hand == ledger for on_hand, ledger in stock.values())
 
 
-# ---- archiving a food rewrites only the links of the foods it names (C225, C226)
+# ---- archiving a food rewrites only the links of the foods it names
 #
 # Eggs (the kitchen's) has a product, Kirkland Eggs, which is its usual. Archiving
 # one of them unlinks the other; another write of that other food made at once is
@@ -1429,7 +1429,7 @@ async def test_a_bulk_delete_counts_a_food_merged_away_meanwhile_as_done(
     assert _archived(stocked) == ["Oats", "Rice"]
 
 
-# ---- a store, place or item write racing a merge (C227, C228): both go through
+# ---- a store, place or item write racing a merge: both go through
 #
 # The merge takes its foods first; the other write takes the foods it touches before
 # any store, item or line, so it waits for the merge and never holds a row the merge
@@ -1523,7 +1523,7 @@ async def test_a_place_delete_racing_a_merge_of_a_food_filed_there_goes_through(
     assert all(on_hand == ledger == 0 for on_hand, ledger in stock.values())
 
 
-# ---- a row that comes to name a merged food while the merge waits (C235)
+# ---- a row that comes to name a merged food while the merge waits
 #
 # The merge reads which foods it rewrites before it locks them. One filed under the
 # dropped food (or named by the kept one) after that read is locked with the rest,
@@ -1565,7 +1565,7 @@ async def _waiting(real: RealDb, count: int) -> None:
 async def test_a_merge_keeps_an_edit_of_a_product_filed_under_the_dropped_food_meanwhile(
     stocked: RealDb,
 ) -> None:
-    """Sonnet's repro (a): Oats is filed under Rice after the merge of Rice into
+    """Oats is filed under Rice after the merge of Rice into
     White Rice read what to lock, and Oats' calories are edited while the merge
     runs. Serially the edit is kept and Oats ends under White Rice."""
     token = await create_session(OWNER_ID, None, None)
@@ -1608,7 +1608,7 @@ async def test_a_merge_keeps_an_edit_of_a_product_filed_under_the_dropped_food_m
 async def test_a_merge_into_a_new_usual_product_racing_a_pair_merge_answers_in_turn(
     stocked: RealDb,
 ) -> None:
-    """Sonnet's repro (b): Rolled Oats becomes Rice's usual product while a pair
+    """Rolled Oats becomes Rice's usual product while a pair
     merge keeping Rice and a merge of Rice into Rolled Oats wait for it. The pair
     merge goes through and the other is refused as the serial order refuses it,
     never "Try again"."""
@@ -1653,7 +1653,7 @@ async def test_a_merge_into_a_new_usual_product_racing_a_pair_merge_answers_in_t
     assert _on_archived_foods(stocked) == []
 
 
-# ---- a food that comes to name a store while its delete waits (C232, C236)
+# ---- a food that comes to name a store while its delete waits
 #
 # The delete reads which foods name the store before it locks them and the store.
 # One that names it by the time the store is held is taken with the rest again, in
@@ -1686,7 +1686,7 @@ async def _requests_while_held(
 async def test_a_store_delete_racing_a_merge_that_names_the_store_and_an_edit_of_it(
     stocked: RealDb,
 ) -> None:
-    """Opus's repro (C232): Rice (usual store Main) is merged into Oats, which takes
+    """Rice (usual store Main) is merged into Oats, which takes
     Main, while Main is deleted and a Saved edit gives Oats Main as its usual store.
     Serially the edit goes through and the delete then clears Oats' store."""
     stocked.execute(
@@ -1710,7 +1710,7 @@ async def test_a_store_delete_racing_a_merge_that_names_the_store_and_an_edit_of
 async def test_crossed_store_deletes_racing_a_usual_store_change_answer_in_turn(
     stocked: RealDb,
 ) -> None:
-    """Sonnet's repro (C236): Rice's usual store moves from Main to Second while
+    """Rice's usual store moves from Main to Second while
     Main is deleted (lines to Second) and Second is deleted (lines to Main). Main's
     delete goes through; Second's then finds the store its lines would move to
     gone: "Unknown store.", as c3cb1483 answered."""
@@ -1745,7 +1745,7 @@ async def test_crossed_store_deletes_racing_a_usual_store_change_answer_in_turn(
     ) == [(SECOND_STORE,)]
 
 
-# ---- a write filing a row into a place or store deleted meanwhile (C229, C230, C231)
+# ---- a write filing a row into a place or store deleted meanwhile
 #
 # The write key-share locks the place or store before it writes, so it waits for
 # the delete and then refuses the place or store as gone, never a server fault.
@@ -1815,7 +1815,7 @@ async def test_a_section_added_to_a_store_deleted_meanwhile_is_unknown_store(
     assert res.json()["detail"] == "Unknown store."
 
 
-# ---- two writes of one new name (C220)
+# ---- two writes of one new name
 
 
 _NEW_FOOD = (
@@ -1881,7 +1881,7 @@ async def test_a_product_typed_under_a_usual_meanwhile_is_refused_in_place(
     )
 
 
-# ---- an id in a body that is not a uuid (C219, C221)
+# ---- an id in a body that is not a uuid
 
 
 async def _send(real: RealDb, method: str, path: str, body: Any) -> httpx.Response:
@@ -1950,7 +1950,7 @@ async def test_an_id_in_a_body_that_is_not_a_uuid_is_never_a_server_fault(
     assert res.status_code < 500, res.text
 
 
-# ---- the typeahead reads its barcodes once (C222)
+# ---- the typeahead reads its barcodes once
 
 
 class _OneBarcodeRead(FoodsStore):

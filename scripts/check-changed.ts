@@ -165,6 +165,13 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             tests: /^scripts\/conventions\/naming\.test\.ts$/,
             incidental: true,
         },
+        // plan-ids.test.ts reads the prose of every scanned file, and
+        // docs-claims.test.ts checks the docs against the code they describe.
+        {
+            when: /./,
+            tests: /^scripts\/conventions\/(?:plan-ids|docs-claims)\.test\.ts$/,
+            incidental: true,
+        },
         // monorepo.test.ts reads the configs a move of the app can leave
         // pointing at nothing: the linter's overrides, .gitignore, the testing
         // skill's watches, each workspace's manifest,
@@ -190,7 +197,7 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             tests: /^scripts\/conventions\/railway-iac\.test\.ts$/,
         },
         // no-railway.test.ts scans every file under apps/ and packages/, and
-        // deploy/compose.yml, for a Railway reference (Q77).
+        // deploy/compose.yml, for a Railway reference.
         {
             when: /^((apps|packages)\/.+|deploy\/compose\.yml)$/,
             tests: /^scripts\/conventions\/no-railway\.test\.ts$/,
@@ -215,7 +222,7 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^db\/(migrations\/|bootstrap\.sql$)/,
             tests: /^scripts\/lib\/pg\/migrate(-python)?\.test\.ts$/,
         },
-        // The web's pages render from the api (P18): Today, Log, Trends, the
+        // The web's pages render from the api: Today, Log, Trends, the
         // notices, the plan and every other page read its views and services,
         // so a change to the api's code or its dependencies runs the web tests
         // that drive the real api and the fresh recording of every page golden.
@@ -258,7 +265,7 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             incidental: true,
         },
         // web-drain.test.ts scans src/**/*.{ts,js} for backend imports and
-        // DATABASE_URL (P18).
+        // DATABASE_URL.
         {
             when: /^apps\/web\/src\/.+\.(ts|js)$/,
             tests: /^scripts\/conventions\/web-drain\.test\.ts$/,

@@ -1,4 +1,4 @@
-"""core/health.py: /healthz says the process serves, /readyz that it can work (I17)."""
+"""core/health.py: /healthz says the process serves, /readyz that it can work."""
 
 from collections.abc import Generator
 from pathlib import Path

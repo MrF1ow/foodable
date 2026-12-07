@@ -2,8 +2,10 @@
     "bytes": {
         ".claude/skills/foodable-migration": 989,
         ".claude/skills/foodable-pr": 1231,
-        ".claude/skills/foodable-setup": 14422,
-        ".claude/skills/foodable-test": 8339,
-        "CLAUDE.md": 15939
+        ".claude/skills/foodable-setup": 18360,
+        ".claude/skills/foodable-test": 12374,
+        "CLAUDE.md": 16235,
+        "apps/api/CLAUDE.md": 9621,
+        "apps/web/CLAUDE.md": 4932
     }
 }

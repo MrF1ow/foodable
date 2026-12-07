@@ -205,7 +205,7 @@ describe("namingViolations", () => {
         ]) {
             expect(pathProblem(bad), bad).not.toBeNull();
         }
-        // every domain I2 names is allowed
+        // every domain the api names is allowed
         for (const name of DOMAIN_NAMES) {
             expect(pathProblem(`${base}/${name}/service.py`), name).toBeNull();
         }

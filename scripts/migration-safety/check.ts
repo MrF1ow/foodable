@@ -29,7 +29,7 @@ export const LEGACY_MIGRATIONS_DIR = "supabase/migrations";
 
 const MIGRATION_NAME_RE = /^db\/migrations\/(\d{14})_([a-z0-9_]+)\.sql$/;
 
-// A new migration says what it does in its name: <verb>_<object> (I19). Files
+// A new migration says what it does in its name: <verb>_<object>. Files
 // already on main keep their names; the checker only ever reads new ones.
 export const MIGRATION_VERBS = [
     "create",

@@ -1,5 +1,5 @@
 """What the TypeScript server's ``/mcp`` answered a raw HTTP request, for the transport
-tests that pin the api's answers to it (P14). The TS server is gone (P18): the answers
+tests that pin the api's answers to it. The TS server is gone: the answers
 are the ones recorded at d3bb0311 (``ts_recorded``).
 
 ``ts_answers(requests)`` sends each request to the TS app's own ``handleMcp`` (the

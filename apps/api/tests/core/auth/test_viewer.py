@@ -1,4 +1,4 @@
-"""core/auth/viewer.py: ``viewer``, ``member_viewer`` and ``require_action`` (I5)."""
+"""core/auth/viewer.py: ``viewer``, ``member_viewer`` and ``require_action``."""
 
 from typing import Any
 
@@ -70,7 +70,7 @@ async def test_a_dead_session_cookie_is_401_and_cleared(
 async def test_a_leftover_nm_site_is_cleared_beside_a_live_session(
     real_db: RealDb, app: Any
 ) -> None:
-    """QA's repro: a browser with both cookies is signed in by ``nm_session`` and
+    """A browser with both cookies is signed in by ``nm_session`` and
     loses the Bun app's ``nm_site`` on that same answer, slid or not."""
     token = await create_session(MEMBER_ID, None, None)
     async with served(app, real_db) as client:
@@ -128,7 +128,7 @@ async def test_a_slid_session_sends_its_cookie_again_with_a_fresh_max_age(
 async def test_a_session_slid_for_an_https_visitor_through_the_web_keeps_secure(
     real_db: RealDb, app: Any
 ) -> None:
-    """QA's repro, with ``PUBLIC_ORIGIN`` unset: the web asks for an https visitor
+    """With ``PUBLIC_ORIGIN`` unset, the web asks for an https visitor
     (``X-Foodable-Client-Proto: https``, from its private address) and relays the
     re-issued cookie, which must keep ``Secure``; from a peer the api does not trust
     the header changes nothing."""

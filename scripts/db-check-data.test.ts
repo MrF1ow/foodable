@@ -76,7 +76,7 @@ test("the report is stable JSON, tables in name order", () => {
 
 const pgAvailable = !!(await findPgBin());
 
-describe.skipIf(!pgAvailable)("checkData on a migrated database (Q79)", () => {
+describe.skipIf(!pgAvailable)("checkData on a migrated database", () => {
     let db: TempPostgres;
     let sql: SQL;
     let mealId: string;
@@ -223,7 +223,7 @@ describe.skipIf(!pgAvailable)("checkData on a migrated database (Q79)", () => {
         expect(moved).toEqual(["meals"]);
     });
 
-    // C272/C276: a signed-in request stamps users.last_seen_at (at most once
+    // A signed-in request stamps users.last_seen_at (at most once
     // an hour), so step 9's sign-in between the cutover's two snapshots must
     // not read as household data changing; every other users column still does.
     test("a users.last_seen_at stamp leaves the report as it was, and any other users column moves users", async () => {
@@ -258,7 +258,7 @@ describe.skipIf(!pgAvailable)("checkData on a migrated database (Q79)", () => {
         }
     });
 
-    // C286: a role row level security binds (foodable_app, the services'
+    // A role row level security binds (foodable_app, the services'
     // DATABASE_APP_URL) reads every table as empty, so two snapshots would
     // diff empty whatever changed. The check refuses such a role.
     test("refuses a role that row level security binds, and reads as one that bypasses it", async () => {

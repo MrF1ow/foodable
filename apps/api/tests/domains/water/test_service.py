@@ -158,7 +158,7 @@ async def test_a_write_that_loses_the_idempotency_race_answers_with_the_winners_
 async def test_two_concurrent_drinks_with_one_key_store_one_row_and_both_answer_it(
     seeded: RealDb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """C268: a double submit (two tabs, a double click) with one idempotency key.
+    """A double submit (two tabs, a double click) with one idempotency key.
     Both requests miss each other's row on their first read and both insert; the
     unique index refuses the loser, which answers with the winner's entry, as
     ``insertWater`` did. One row, one created answer and one deduplicated."""

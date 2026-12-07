@@ -143,7 +143,7 @@ export async function viewerChromeWithAttention(
 /** The viewer's flags. Pure (no query), so the Settings routes, which do not
  *  load notices, can ask for them without touching the database. */
 export function viewerFlagsFor(viewer: HouseholdMember): Promise<ViewerFlags> {
-    // A signed-in request: the flags the api evaluated for this person (Q17).
+    // A signed-in request: the flags the api evaluated for this person.
     const site = currentSiteViewer();
     if (site && site.userId === viewer.userId) {
         return Promise.resolve(site.flags);

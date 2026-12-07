@@ -1,5 +1,5 @@
-// The web renders; the api owns the data (P18, Q53). Nothing under
-// apps/web/src may reach the TypeScript backend that P18 removed, open a
+// The web renders; the api owns the data. Nothing under
+// apps/web/src may reach the TypeScript backend that was removed, open a
 // database connection, read DATABASE_URL, run a background job or hold a store
 // interface for household data: a page reads the api through `webApi(c)`, and
 // a test that needs a database runs the real api beside it from outside
@@ -50,7 +50,7 @@ const outside = (
     read: (absolute: string) => string | null = readDisk,
 ) => outsideImportFindings(files, WEB_SRC, ROOT, read);
 
-describe("the web holds no backend (P18)", () => {
+describe("the web holds no backend", () => {
     test("no web file imports a domain/, db/ or mcp/ module", async () => {
         expect(backendImports(await webFiles())).toEqual([]);
     });
@@ -211,7 +211,7 @@ describe("each way round the database check is caught", () => {
     });
 });
 
-describe("the council's three fool files (C900) are caught", () => {
+describe("three files written to fool the check are caught", () => {
     test("a web file that imports the repo's Postgres import helper", () => {
         const fool = one(
             'import { importPublicData } from "../../../../scripts/lib/pg/import-postgres-data.js";\nexport const copyData = importPublicData;',
@@ -432,7 +432,7 @@ describe("each background job and store shape is caught", () => {
     });
 });
 
-describe("each job shape the council found in round 2 is caught (C259)", () => {
+describe("each job shape is caught", () => {
     // One fixture per shape, each caught by its own rule: none of them trips
     // another, so turning a rule off turns its fixture red.
     const jobs: [string, string][] = [
@@ -516,7 +516,7 @@ describe("each job shape the council found in round 2 is caught (C259)", () => {
     });
 });
 
-describe("an emptied test is caught (C252)", () => {
+describe("an emptied test is caught", () => {
     test("a describe with no test in it, empty or setup alone", () => {
         const shells = [
             'import { describe, test } from "bun:test";\ndescribe("planRecipe", () => {});\ntest("x", () => {});',

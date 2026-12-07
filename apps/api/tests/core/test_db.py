@@ -1,4 +1,4 @@
-"""core/db.py: two pools, one transaction per run(actor), advisory locks (I4, Q2, Q32).
+"""core/db.py: two pools, one transaction per run(actor), advisory locks.
 
 Against a throwaway Postgres: the app pool connects as a role that row level
 security binds, the owner pool as the superuser that bypasses it.
@@ -665,7 +665,7 @@ async def test_ping_fails_when_the_database_is_down() -> None:
         await dead.close()
 
 
-# ---- advisory locks (Q32): the same key, the same hash, as the Bun app takes ----
+# ---- advisory locks: the same key, the same hash, as the Bun app takes ----
 
 
 def _held_locks(rows: list[dict[str, Any]]) -> list[tuple[str, str]]:
@@ -716,7 +716,7 @@ async def test_an_advisory_lock_is_released_when_the_transaction_ends(
     assert left == []
 
 
-# ---- the one way to a connection (plan Risks: RLS or role bypass in Python) ----
+# ---- the one way to a connection, so no query skips RLS or bypasses the role ----
 
 APP_DIR = Path(__file__).parent.parent.parent / "foodable_api"
 RAW_POOL_USE = re.compile(
@@ -751,9 +751,9 @@ def test_the_scan_sees_the_package() -> None:
     assert (APP_DIR / "core" / "db.py").is_file()
 
 
-# --- the RLS sweep over the real schema (P5): an app actor reaches its own household
+# --- the RLS sweep over the real schema: an app actor reaches its own household
 # only. apps/server/src/db/rls-*.test.ts seeds every table; this checks the shape of
-# every household table and runs the P5 tables and the membership tables for real,
+# every household table and runs the sign-in tables and the membership tables for real,
 # through run(), which is the api's only way to a connection.
 
 # Tables with a household_id that deliberately have no foodable_app policy (the
@@ -843,7 +843,7 @@ async def test_rls_sweep_an_app_actor_reaches_only_its_own_household(
     assert changed == []
 
 
-# ---- TCP keepalives (P11, from P6): a replica cut off mid-run frees its locks ----
+# ---- TCP keepalives: a replica cut off mid-run frees its locks ----
 
 
 async def test_every_pool_connection_has_tcp_keepalives_both_ways(pools: Pools) -> None:

@@ -1,4 +1,4 @@
-// The viewer's flags as the web reads them (Q16, Q17). Pure: no database, no api.
+// The viewer's flags as the web reads them. Pure: no database, no api.
 import { defaultViewerFlags, type ViewerFlags } from "./lib/flags.js";
 
 function camel(name: string): string {
@@ -12,8 +12,8 @@ function camel(name: string): string {
 /**
  * The flags `GET /api/v1/me` evaluated (`{"mcp-share-links": true}`: its ui
  * and api scopes together) laid over `base`. The api sends every flag, so the
- * owner's Settings › Flags switch rules the areas still served from the TS
- * stores too; a flag it does not send keeps `base`'s value.
+ * owner's Settings › Flags switch rules every page the web renders; a flag it
+ * does not send keeps `base`'s value.
  */
 export function viewerFlagsFromApi(
     ui: Readonly<Record<string, boolean>>,

@@ -101,7 +101,7 @@ async def test_a_handlers_own_content_security_policy_is_kept() -> None:
     assert res.headers["content-security-policy"] == "default-src 'none'"
 
 
-# ---- an unhandled error keeps the headers a browser needs (C32) ----
+# ---- an unhandled error keeps the headers a browser needs ----
 
 ALLOWED = "https://food.example"
 # What every answer carries, whatever its status: the security headers and CORS.

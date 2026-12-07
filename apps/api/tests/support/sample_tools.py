@@ -1,9 +1,9 @@
 """Sample tools for the mechanism tests: real recorded schemas, nothing real behind them.
 
-Each sample is built from what P2 recorded for that tool in the TypeScript server:
+Each sample is built from what was recorded for that tool in the TypeScript server:
 ``domains/<domain>/tool_schemas.json`` (the input and output schema per token kind) and
 the tool's own golden (its title, description, annotations and ``_meta``). The tools
-live in tests only; the production registry is empty until P7.
+live in tests only.
 """
 
 import json
@@ -147,7 +147,7 @@ def register(mcp: FastMCP) -> None:
             "get_nutrition_summary", "nutrition", SummaryArgs, get_nutrition_summary
         )
     )
-    # Q71: log_meal, log_recipe_portion and update_meal show their widget only to a
+    # Log_meal, log_recipe_portion and update_meal show their widget only to a
     # person who has widgets on and has set goals.
     mcp.add_tool(
         sample_tool(

@@ -43,7 +43,7 @@ export function gatedRoute(
                 "gatedRoute: declare an auth middleware before gatedRoute",
             );
         }
-        // The flags the api evaluated for this person (Q17); a context without a
+        // The flags the api evaluated for this person; a context without a
         // site viewer (a test mounting the route alone) takes the fallbacks.
         const site = c.get("siteViewer");
         const flags: ViewerFlags =

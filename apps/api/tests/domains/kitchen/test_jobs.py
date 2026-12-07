@@ -167,7 +167,7 @@ async def test_the_kill_switch_skips_the_household(
 async def test_each_run_reads_the_owners_switch_again(
     kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Council C301: the api's runner is the only one (Q15; the web starts none),
+    """The api's runner is the only one (the web starts none),
     and it follows Settings > Flags per run, not once at boot: off skips, and the
     owner switching it back on makes the next run add the lines."""
     monkeypatch.setenv(PARITY_NOW_ENV, MONDAY_NOON)

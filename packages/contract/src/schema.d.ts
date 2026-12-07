@@ -4927,7 +4927,7 @@ export interface components {
         MeFlags: {
             /**
              * Api
-             * @description The api-scope flags for the viewer's household, for the web's areas still served from its TypeScript stores (P15-P18), so the owner's Settings > Flags switch rules them too; leaves once they move
+             * @description The api-scope flags for the viewer's household; the web reads them with the ui flags to decide what each page shows
              */
             api: {
                 [key: string]: boolean;
@@ -7182,7 +7182,7 @@ export interface components {
         };
         /**
          * SignInForm
-         * @description What ``/auth/login`` reads, as a form post or as JSON (Q42).
+         * @description What ``/auth/login`` reads, as a browser form post or as JSON.
          */
         SignInForm: {
             /**
@@ -7220,7 +7220,7 @@ export interface components {
         };
         /**
          * SignUpForm
-         * @description What ``/auth/signup`` reads, as a form post or as JSON (Q42).
+         * @description What ``/auth/signup`` reads, as a browser form post or as JSON.
          */
         SignUpForm: {
             /**

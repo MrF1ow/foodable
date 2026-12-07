@@ -66,7 +66,7 @@ describe("the foodable-test skill", () => {
     });
 });
 
-describe("the parity database's timezone (C11)", () => {
+describe("the parity database's timezone", () => {
     test("clock.sql and the harness pin it to UTC, and the README tells the Python replay to do the same", () => {
         const clock = read("scripts", "parity", "clock.sql");
         expect(clock).toMatch(/alter database %I set timezone = %L[^;]*'UTC'/);
@@ -85,7 +85,7 @@ describe("the parity database's timezone (C11)", () => {
     });
 });
 
-describe("snapshot.ts (C19)", () => {
+describe("snapshot.ts", () => {
     const source = readFileSync(
         fileURLToPath(new URL("./snapshot.ts", import.meta.url)),
         "utf8",
@@ -118,7 +118,7 @@ describe("snapshot.ts (C19)", () => {
     });
 });
 
-describe("the replay contract of the pages (C21)", () => {
+describe("the replay contract of the pages", () => {
     const readme = read("scripts", "parity", "README.md");
     const section = readme.slice(
         readme.indexOf("## Replaying the pages"),
@@ -168,7 +168,7 @@ describe("the replay contract of the pages (C21)", () => {
     });
 });
 
-describe("the recording commands refuse a deploy-like shell (C25)", () => {
+describe("the recording commands refuse a deploy-like shell", () => {
     const readme = read("scripts", "parity", "README.md");
 
     test("the README says where they run, naming both variables", () => {
@@ -190,7 +190,7 @@ describe("the recording commands refuse a deploy-like shell (C25)", () => {
         }
     });
 
-    test("the commands that asked the TypeScript server refuse outright (P18)", () => {
+    test("the commands that asked the TypeScript server refuse outright", () => {
         for (const file of [
             ["scripts", "parity", "record.ts"],
             ["scripts", "parity", "fixtures.ts"],
@@ -203,7 +203,7 @@ describe("the recording commands refuse a deploy-like shell (C25)", () => {
     });
 });
 
-describe("who may act for whom, in the README (C20)", () => {
+describe("who may act for whom, in the README", () => {
     test("the README names the person rule and the oauth_mismatch refusal", () => {
         const readme = read("scripts", "parity", "README.md");
         expect(readme).toContain("## Who may act for whom");
@@ -212,7 +212,7 @@ describe("who may act for whom, in the README (C20)", () => {
     });
 });
 
-describe("the delete switches and the role rules, in the README (C26, C27)", () => {
+describe("the delete switches and the role rules, in the README", () => {
     const readme = read("scripts", "parity", "README.md");
 
     test("the delete switches: both, where each is stored, the SQL the replay runs, and what is recorded under Off", () => {
@@ -241,7 +241,7 @@ describe("the delete switches and the role rules, in the README (C26, C27)", () 
     });
 
     test("the replay applies the switches before a call's first snapshot and puts them back after its last", () => {
-        // The TS recorder went with P18; the api's replay of the goldens
+        // The TS recorder went with the TS server; the api's replay of the goldens
         // (apps/api/tests/support/parity_replay.py) keeps the same order.
         const replay = read(
             "apps",

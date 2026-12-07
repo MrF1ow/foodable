@@ -139,7 +139,7 @@ async def drop_empty_day(tx: Tx, user_id: str, household_id: str, date: str) -> 
         )
 
 
-# Borrowed read: SQL on a table another domain owns (I2), read here until the
+# Borrowed read: SQL on a table another domain owns, read here until the
 # weight domain's service offers it (``getLatestWeight``).
 
 

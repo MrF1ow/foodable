@@ -1,4 +1,4 @@
-// The web renders; the api owns the data (P18, Q53). These text checks find a
+// The web renders; the api owns the data. These text checks find a
 // web file that reaches for a database anyway: Bun's SQL client however it is
 // spelled or imported, a Postgres driver, DATABASE_URL however it is spelled,
 // an environment read whose name is not a plain constant, a module outside
@@ -40,7 +40,7 @@ export function specifiers(text: string): string[] {
     return found;
 }
 
-/** Files that import a module of the TypeScript backend P18 removed. */
+/** Files that import a module of the removed TypeScript backend. */
 export function backendImports(files: SourceFile[]): string[] {
     const out: string[] = [];
     for (const { path, text } of files) {

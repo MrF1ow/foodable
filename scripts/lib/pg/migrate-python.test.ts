@@ -9,10 +9,10 @@ import { createTestDatabase, findPgBin } from "./pg-temp.js";
 import { findUv, runPythonMigrate } from "./python-migrate.js";
 
 // The Python runner (apps/api, `python -m foodable_api.migrate`) takes over from
-// the Bun one in production (Q28). These tests are the proof it is a drop-in: the
+// the Bun one in production. These tests are the proof it is a drop-in: the
 // same files give the same ledger and the same schema, and each runner reads
 // what the other wrote. The Bun runner (./migrate.ts) is still what the test
-// databases are migrated with (./migrated.ts); since P19 production's pre-deploy
+// databases are migrated with (./migrated.ts); production's pre-deploy
 // runs the Python one from the api image.
 
 const pgAvailable = await findPgBin();
@@ -215,7 +215,7 @@ async function fingerprint(sql: SQL): Promise<unknown> {
         });
 
         test("rolls back by deleting the two ledger rows: the old runner stops refusing, a re-run re-applies", async () => {
-            // Q25: the cutover adds two idempotent migrations. The old image's
+            // The cutover adds two idempotent migrations. The old image's
             // pre-deploy refuses a ledger with versions it has no file for, so a
             // rollback drops those rows; a later cutover applies the files again.
             const bun = await createMigratedDatabase();

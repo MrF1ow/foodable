@@ -300,8 +300,8 @@ async def lock_items(tx: Tx, household_id: str, ids: Sequence[str]) -> None:
     loses the other's change. What they cannot: TypeScript reads amounts without a
     lock and then writes an absolute amount, so a TypeScript write that read before
     an api write committed waits for the row and then overwrites it (the same race
-    two TypeScript writes have today). That is a known limit until P19 makes the
-    api the only writer (plan amendment 2026-12-03 P19)."""
+    two TypeScript writes have today). That limit held only while a TypeScript
+    server wrote beside the api; the api is now the only writer."""
     with failing_as("lock fridge items"):
         for item_id in sorted({i for i in ids if _is_uuid(i)}):
             await tx.execute(

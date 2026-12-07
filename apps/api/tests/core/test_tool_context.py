@@ -1,6 +1,6 @@
 """core/tool_context.py: whom a tool acts for, ported 1:1 from ``createToolContext``.
 
-Each refusal text is the TypeScript server's, as P2 recorded it (``log_water#4`` to
+Each refusal text is the TypeScript server's, as it was recorded (``log_water#4`` to
 ``#13``, ``get_water#6``, ``set_timezone#5``, ``set_household_rules#2``/``#3``), and
 each lookup runs against the real schema as the caller, so row level security has its
 say as it does on the Bun server.
@@ -219,7 +219,7 @@ async def test_a_malformed_user_id_fails_the_lookup_in_the_bun_apps_words(
 
 
 def test_a_refused_null_is_named_null_as_zod_names_it() -> None:
-    # Council r3 (C110): zod says "received null" for an optional string sent as null.
+    # Zod says "received null" for an optional string sent as null.
     with pytest.raises(ValidationError) as caught:
         PersonArgs.model_validate({"user_id": None})
     assert "Invalid input: expected string, received null" in str(caught.value)

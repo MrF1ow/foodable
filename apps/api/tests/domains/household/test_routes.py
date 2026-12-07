@@ -539,7 +539,7 @@ async def test_a_lone_surrogate_in_the_stored_json_is_refused_as_invalid_input(
 async def test_a_lone_surrogate_in_a_text_column_is_stored_as_a_replacement(
     seeded: RealDb, field: str
 ) -> None:
-    # As every REST text since P7 (``PostgresText``): written as U+FFFD, as Bun.sql
+    # As every REST text (``PostgresText``): written as U+FFFD, as Bun.sql
     # writes it.
     response = await call(
         seeded,

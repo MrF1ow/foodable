@@ -1,4 +1,4 @@
-// The Kitchen's forms against the real api (P16): each fridge, grocery, store,
+// The Kitchen's forms against the real api: each fridge, grocery, store,
 // place, usual and saved-item form, one success and one refusal, through the
 // web's whole route table with the api it runs beside in production
 // (`startRealApi`, on this test's database). Each asserts the status, the
@@ -2130,7 +2130,7 @@ describeDb(
                 const FRIDGE = "/kitchen/fridge/items";
                 const LINES = "/kitchen/groceries/lines";
                 const add = { kind: "food", qty_amount: "1", qty_unit: "g" };
-                // QA's four.
+                // Each unknown id, refused in place.
                 expect(
                     await said(`${FRIDGE}/zzz/eat`, {}, "Unknown fridge item."),
                 ).toEqual([400, null]);

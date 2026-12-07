@@ -1,4 +1,4 @@
-// The sign-in page, rendered by the web and posted to the api (Q42, I6).
+// The sign-in page, rendered by the web and posted to the api.
 //
 // The api owns every pending sign-in (a login session): `/authorize` starts an
 // agent's and sends the browser to `/login?ls=<id>`; a signed-out visitor of any

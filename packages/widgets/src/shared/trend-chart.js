@@ -11,7 +11,7 @@ const CHART_COPY = {
     },
 };
 
-// Shared calories-per-day trend chart (plan D5 / U9).
+// Shared calories-per-day trend chart.
 //
 // The trends.html version is the superset: padding 8/8/6/4, dot radius 2.2,
 // optional `range` and `logged` (current trends behaviour when omitted: range

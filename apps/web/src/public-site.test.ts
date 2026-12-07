@@ -381,7 +381,7 @@ describe("runtime surfaces that stay", () => {
         }
     });
 
-    // Council C401: 767f9128 mounted only POST /register, GET /authorize,
+    // 767f9128 mounted only POST /register, GET /authorize,
     // POST /approve and POST /token, so any other method fell through to the
     // app's plain 404. The api answers those with a 405 problem+json, which a
     // person must never see.

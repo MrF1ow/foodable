@@ -1,4 +1,4 @@
-"""Which address a request comes from, for rate limits and bans (I2, Q58, Q67).
+"""Which address a request comes from, for rate limits and bans.
 
 A port of ``apps/server/src/client-ip.ts``: ``CLIENT_IP_SOURCE`` picks the socket
 peer, ``X-Real-IP`` or the trusted hop of ``X-Forwarded-For``; behind Cloudflare a
@@ -14,7 +14,7 @@ peer it is ignored. A deploy whose api is reachable through an edge with a priva
 source address narrows the list to the web's and Caddy's range, or sets ``none``.
 
 The api reads no platform variable: the default is the socket, and a deploy behind a
-proxy sets ``CLIENT_IP_SOURCE`` (I18).
+proxy sets ``CLIENT_IP_SOURCE``.
 """
 
 import hashlib
@@ -105,7 +105,7 @@ class ClientIpConfig:
     source: ClientIpSource = "socket"
     trusted_hops: int = 1
     cloudflare_origin_secret: str | None = field(default=None, repr=False)
-    # The peers whose X-Foodable-Client-IP counts (TRUSTED_PROXY_CIDRS, Q58).
+    # The peers whose X-Foodable-Client-IP counts (TRUSTED_PROXY_CIDRS).
     trusted_peers: tuple[Network, ...] = PRIVATE_NETWORKS
 
 

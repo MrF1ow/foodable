@@ -1,5 +1,5 @@
 /**
- * Headless browser check for Turbo-driven in-app navigation (P8): the shell on
+ * Headless browser check for Turbo-driven in-app navigation: the shell on
  * a phone and on a desktop, session expiry, the legacy redirects and theme
  * sync across Turbo visits and full loads.
  * Starts the fixture server, drives Chromium over CDP, exits non-zero on failure.

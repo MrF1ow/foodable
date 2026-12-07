@@ -78,7 +78,7 @@ async def test_a_logged_entry_is_listed_on_its_day_with_the_total(
 async def test_the_same_write_twice_is_one_entry_written_201_then_found_200(
     seeded: RealDb,
 ) -> None:
-    """A write answers with the entry (I8); the status says whether it was written
+    """A write answers with the entry; the status says whether it was written
     now (201) or an idempotent replay found it (200)."""
     body = {"amount_ml": 300, "logged_at": AT}
     first = await call(seeded, OWNER_ID, "POST", "/api/v1/water/entries", body)
@@ -168,7 +168,7 @@ async def test_a_range_is_listed_a_page_at_a_time_with_the_whole_range_s_total(
 
 
 async def test_a_page_of_exactly_the_limit_has_no_next_page(seeded: RealDb) -> None:
-    """C269: TS answered no cursor when a range held exactly ``limit`` drinks."""
+    """TS answered no cursor when a range held exactly ``limit`` drinks."""
     for at, ml in (
         ("2026-11-28T08:00:00.000Z", 100),
         ("2026-11-29T08:00:00.000Z", 200),

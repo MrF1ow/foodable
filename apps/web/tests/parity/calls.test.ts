@@ -27,7 +27,7 @@ const SNAPSHOT: string[] = JSON.parse(
 );
 
 describe("the call list", () => {
-    test("the snapshot holds the 107 tools the plan counts", () => {
+    test("the snapshot holds the 107 recorded tools", () => {
         expect(SNAPSHOT).toHaveLength(107);
     });
 
@@ -118,8 +118,8 @@ describe("the call list", () => {
 
 // The person rule (mcp/shared.ts actorUserId, writeUserId, ownPersonId): who may
 // read or write for whom. The sets below come from the recorded schemas, so a
-// tool that takes a person added later has to be called here too (C20).
-describe("who may act for whom (C20)", () => {
+// tool that takes a person added later has to be called here too.
+describe("who may act for whom", () => {
     type Entry = {
         household?: { inputSchema: { properties: Record<string, unknown> } };
         user?: { inputSchema: { properties: Record<string, unknown> } };
@@ -267,8 +267,8 @@ describe("who may act for whom (C20)", () => {
 
 // The role rules (domain/permissions.ts): which role may do what. The rules
 // come from the server's source (role-rules.ts), so a tool that asks "may this
-// role" added later has to be called here too (C26).
-describe("who may do what (C26)", () => {
+// role" added later has to be called here too.
+describe("who may do what", () => {
     const reqs = requirements();
     const called = (tools: string[], as: string, expect: "ok" | "refused") =>
         CALLS.some(
@@ -334,8 +334,8 @@ describe("who may do what (C26)", () => {
 
 // The owner's household-wide "Any agent can delete" (households.household_preferences
 // agents.destructive_allowed): when Off, no agent deletes, whoever's own switch
-// is On. The seed has it On, so a recording state has it Off (C27).
-describe("the household's delete switch Off (C27)", () => {
+// is On. The seed has it On, so a recording state has it Off.
+describe("the household's delete switch Off", () => {
     const off = CALLS.filter((c) => c.switches?.household === "off");
 
     test("every guarded tool is called by the owner with the switch Off, and refused", () => {
@@ -367,8 +367,8 @@ describe("the household's delete switch Off (C27)", () => {
 
 // What a tool answers depends on the person asking: goals, alcohol tracking,
 // hidden nutrients, widgets. The seed has those people on purpose; each calls a
-// tool that reads their state (C29).
-describe("a person's own state is recorded for the admin and the member (C29)", () => {
+// tool that reads their state.
+describe("a person's own state is recorded for the admin and the member", () => {
     const okBy = (as: string, tool: string) =>
         CALLS.some((c) => c.as === as && c.tool === tool && c.expect === "ok");
 

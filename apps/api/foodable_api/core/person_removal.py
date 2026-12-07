@@ -1,10 +1,10 @@
-"""Removing a person: every domain's part of it, in one transaction (Q74).
+"""Removing a person: every domain's part of it, in one transaction.
 
 A person leaves in two ways: they delete their own account (``delete_account``), or
 the owner removes them from the household. Either way their login and their own data
 go, and the household's shared data stays. Their own data lives in many domains
 (water, weight, the profile, later meals and recipe portions), and a domain never
-reaches another's repository (I2), so each domain that holds a person's rows gives a
+reaches another's repository, so each domain that holds a person's rows gives a
 ``PersonRemoval`` hook in the registry (``registry.Domain.person_removal``), and the
 household service runs them all, in the order TS's removal takes its locks:
 
@@ -16,7 +16,7 @@ household service runs them all, in the order TS's removal takes its locks:
    statements, whatever domain gives it (steps of one table keep registry order);
 4. every ``before_user`` stage, in registry order: what ``deleteAuthUser`` does just
    before it deletes the ``users`` row (the recipes domain waits for any align of a
-   recipe the person has a version of, P12: an align holds the person's version rows
+   recipe the person has a version of: an align holds the person's version rows
    and then needs their ``users`` row, so without it the two wait on each other);
 5. the ``users`` row itself, last, with what cascades from it.
 

@@ -554,7 +554,7 @@ export const PAGE_ROUTES: PageRoute[] = [
     // every other route is asked for with no cookie too, and
     // tests/parity/signed-out.json says what it answered.
     { pattern: "/", viewers: [...SIGNED_IN, "anon"] },
-    // The web's sign-in page (P15): the api keeps the pending sign-in.
+    // The web's sign-in page: the api keeps the pending sign-in.
     { pattern: "/login", viewers: [...SIGNED_IN, "anon"] },
     { pattern: "/nutrition" },
     { pattern: "/trends" },
@@ -689,7 +689,7 @@ export const NOT_PAGES: { pattern: string; why: string }[] = [
 ];
 
 /**
- * What the web served before P18 and the api serves now: the deploy routes
+ * What the web served before the TS backend was removed and the api serves now: the deploy routes
  * these paths to the api, so the web has no route for any of them.
  */
 export const API_ROUTES: { pattern: string; why: string }[] = [

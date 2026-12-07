@@ -1,15 +1,15 @@
-"""The api answers every recorded call as the TypeScript server did (I16).
+"""The api answers every recorded call as the TypeScript server did.
 
 One test per recorded call and era, and one per recorded ``tools/list`` entry, viewer
 and era, named ``<domain>-<tool>-<call id>-<era>`` and
-``<domain>-<tool>-list-<viewer>-<era>``, so a phase runs its own with ``-k``:
+``<domain>-<tool>-list-<viewer>-<era>``, so one domain runs its own with ``-k``:
 
     uv run pytest tests/parity/test_parity.py -k "water or weight"
 
 The calls of each era run in ``calls.ts`` order against one seeded database, as the
 recording did (``tests/support/parity_replay.py``). A tool not in ``PORTED``
 (``tests/support/parity_ported.py``) is skipped, not failed: its golden waits for
-the phase that ports it. The list is declared, not read off the registry, and must
+the change that ports it. The list is declared, not read off the registry, and must
 equal what the registry registers, so a tool that drops out of registration fails
 here.
 """
@@ -66,9 +66,9 @@ GOLDENS = load_goldens()
 ENVELOPE = load_envelope()
 LISTS, LIST_ENVELOPES = load_lists()
 
-# The text resources (Q72), each with the tool whose port brings it: its read is
+# The text resources, each with the tool whose port brings it: its read is
 # checked once that tool is in PORTED. The widgets' ``ui://`` resources are always
-# checked (P14): the recording holds each one's sha256 and length, not its text.
+# checked: the recording holds each one's sha256 and length, not its text.
 TEXT_RESOURCES = {
     "nutrition://weekly-summary": "get_trends",
     "household://weekly-digest": "get_household_digest",

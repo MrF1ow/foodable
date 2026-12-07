@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isLocalDev } from "./flags.js";
 
-// The dev-only routes (the component gallery) follow APP_ENV (I18): on for a
+// The dev-only routes (the component gallery) follow APP_ENV: on for a
 // local or test run, off in the deploy, whatever platform runs it.
 describe("isLocalDev", () => {
     test("is on for a local or test run, and when nothing is set", () => {

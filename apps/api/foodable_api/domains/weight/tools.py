@@ -1,6 +1,6 @@
 """The weight tools: thin adapters over ``service`` (``mcp/tools/weight.ts``).
 
-``get_weight_trends`` arrives with goals and insights (P10).
+``get_weight_trends`` arrives with goals and insights.
 """
 
 from typing import Any

@@ -1,4 +1,4 @@
-// Who is asking, as the api says (Q11, Q42, Q43, Q68).
+// Who is asking, as the api says.
 //
 // The web keeps no session of its own: it forwards the browser's cookie to
 // `GET /api/v1/me` and takes the person, their household, role, allowed actions
@@ -57,7 +57,7 @@ export function currentSiteViewer(): SiteViewer | undefined {
 
 type ApiMe = ApiSchemas["Me"];
 
-/** The viewer the api's `/me` answer names (also embedded in every page view, I8). */
+/** The viewer the api's `/me` answer names (also embedded in every page view). */
 export function siteViewerFromMe(me: ApiMe): SiteViewer {
     const role = (me.role as MemberRole | null) ?? null;
     // Every flag is the api's, its ui and api scopes together.

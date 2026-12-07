@@ -1,4 +1,4 @@
-"""migrate/runner.py: the runner against a real Postgres (I12, Q14, Q25).
+"""migrate/runner.py: the runner against a real Postgres.
 
 The cases are ported from ``apps/server/src/db/migrate.test.ts``: its expectations are
 the spec, so a case that passes there must pass here. The extras are what the Python
@@ -552,7 +552,7 @@ async def test_many_runners_from_a_cold_start_apply_each_file_once(
     )
 
 
-# ---- Q25: the rollback path -------------------------------------------------------
+# ---- The rollback path ------------------------------------------------------------
 
 IDEMPOTENT_A = (
     "create table if not exists public.rerun_a (id int primary key);\n"

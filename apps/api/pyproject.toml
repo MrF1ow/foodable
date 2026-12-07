@@ -8,7 +8,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "fastapi>=0.165.0,<0.166",
     "uvicorn>=0.55.0,<0.56",
-    # FastMCP 4.x changes fast (known gaps in the plan, Risks): an exact pin.
+    # FastMCP 4.x changes fast (docs/agents/mcp-server.md): an exact pin.
     "fastmcp==4.2.6",
     "psycopg[binary,pool]>=3.3.9,<3.4",
     "pydantic>=2.14.4,<3",
@@ -41,7 +41,7 @@ target-version = "py314"
 extend-exclude = ["tests/parity/goldens", "tests/fixtures"]
 
 [tool.ruff.lint]
-# N is I19: names inside Python code follow PEP 8. ASYNC and B catch the
+# N is the naming rule: names inside Python code follow PEP 8. ASYNC and B catch the
 # mistakes an async api makes; S keeps secrets and shell calls honest.
 select = [
     "E",

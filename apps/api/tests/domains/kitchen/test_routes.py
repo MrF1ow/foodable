@@ -1,5 +1,5 @@
 """``/api/v1/kitchen``: the fridge, the grocery list and the stores, for each kind of
-signed-in person (I8: limit and cursor on lists, writes return the resource; every
+signed-in person (limit and cursor on lists, writes return the resource; every
 fridge change goes through the ledger, as the tools' do)."""
 
 import base64
@@ -851,7 +851,7 @@ async def test_another_household_cannot_reach_this_one_s_kitchen(
     assert await ledger_holds() == []
 
 
-# The writes the household web app's forms send (P16).
+# The writes the household web app's forms send.
 
 
 def _item(real: RealDb, item_id: str) -> tuple[Any, ...]:

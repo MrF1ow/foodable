@@ -1,7 +1,7 @@
 """The ``household`` contract: tool arguments, the recorded tool specs, the REST shapes.
 
 The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
-(P2's goldens, ``domains/household/tool_schemas.json``), kept verbatim; the parity
+(the recorded goldens, ``domains/household/tool_schemas.json``), kept verbatim; the parity
 list check holds them to the recording.
 """
 

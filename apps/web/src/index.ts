@@ -141,7 +141,7 @@ app.use("*", async (c, next) => {
     c.header("Referrer-Policy", "no-referrer");
 });
 
-// Every Set-Cookie an api call answered with reaches the browser (Q43): inside
+// Every Set-Cookie an api call answered with reaches the browser: inside
 // compression and the security headers, so both copy it onto their response.
 app.use("*", relayApiCookies);
 
@@ -233,7 +233,7 @@ for (const [method, path] of HANDED_OFF_ROUTES) {
     else app.post(path, handOffToApi);
 }
 
-// The sign-in page for a login session the api holds (Q42): /authorize and a
+// The sign-in page for a login session the api holds: /authorize and a
 // refused /approve send the browser here.
 app.get("/login", loginRoute);
 
@@ -258,7 +258,7 @@ app.route("/", logRoutes);
 app.route("/", trendsRoutes);
 
 // Sign out: the api revokes the session and clears its cookie (and a leftover
-// nm_site); relayApiCookies carries both onto this redirect (Q43).
+// nm_site); relayApiCookies carries both onto this redirect.
 app.get("/logout", async (c) => {
     await unwrapEmpty(webApi(c).POST("/auth/logout"));
     return c.redirect("/");
@@ -406,7 +406,7 @@ app.get("/fonts/:file", async (c) => {
     });
 });
 
-// Liveness: the web process serves (I17). /health is the older name, kept for
+// Liveness: the web process serves. /health is the older name, kept for
 // the deploy checks that still ask it.
 const live = (c: Context) => c.text("ok");
 app.get("/healthz", live);
@@ -462,7 +462,7 @@ if (import.meta.main) {
     await warmWidgets();
 
     // The web runs no background jobs and holds no database connection: the
-    // api runs every sweep (Q15).
+    // api runs every sweep.
 
     process.on("SIGTERM", () => shutdown("SIGTERM"));
     process.on("SIGINT", () => shutdown("SIGINT"));

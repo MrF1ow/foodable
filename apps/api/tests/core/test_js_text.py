@@ -22,7 +22,7 @@ from foodable_api.core.js_text import (
 )
 from tests.support.bun_eval import bun_eval
 
-# Raw bytes a client can send (council r2, C104), then a seeded corpus of byte strings
+# Raw bytes a client can send, then a seeded corpus of byte strings
 # heavy in the bytes UTF-8 decoders disagree on.
 _BYTES = [
     b'{"x":"a\xffb"}',
@@ -147,7 +147,7 @@ def test_a_value_is_written_as_json_stringify_writes_it() -> None:
 def test_a_body_of_nothing_but_lone_surrogates_fits_the_transport_once_carried() -> (
     None
 ):
-    # Council r3 (C106): the body limit counts raw bytes and the transport (4 MiB)
+    # The body limit counts raw bytes and the transport (4 MiB)
     # counts the carried ones, so a mark may be at most 4x a 6-byte escape.
     escapes = (1024 * 1024 - 64) // 6
     body = '{"x":"' + "\\ud800" * escapes + '"}'
@@ -156,7 +156,7 @@ def test_a_body_of_nothing_but_lone_surrogates_fits_the_transport_once_carried()
 
 
 def test_a_deep_argument_with_no_lone_surrogate_is_not_walked() -> None:
-    # Council r3 (C108): restore() recursed over every argument, so a deep one
+    # restore() recursed over every argument, so a deep one
     # failed with RecursionError before the tool could refuse it.
     marks = SurrogateMarks()
     body = '{"date":' + "[" * 5000 + "]" * 5000 + "}"
@@ -168,7 +168,7 @@ def test_a_deep_argument_with_no_lone_surrogate_is_not_walked() -> None:
 
 
 def test_a_mark_in_a_repr_is_sent_as_the_lone_surrogate_s_escape() -> None:
-    # Council r3 (C107): pydantic's envelope error echoes the input's repr, which
+    # Pydantic's envelope error echoes the input's repr, which
     # writes a mark as ``\\ufdd0...`` text that JSON then escapes again.
     marks = SurrogateMarks()
     carried = json.loads(marks.carry('{"method":["x\\ud800y"]}'))["method"]

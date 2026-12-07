@@ -70,7 +70,7 @@ describe("Settings › Flags", () => {
         expect(forms[1]).toContain('name="value" value="0"');
     });
 
-    // Council C321: a flag `FOODABLE_FLAGS` decides shows the value the app
+    // A flag `FOODABLE_FLAGS` decides shows the value the app
     // uses, says the environment set it, and offers no switch that could not
     // change it (the owner's own row is kept as it was).
     test("a flag the environment decides shows its value, says so, and is held", () => {

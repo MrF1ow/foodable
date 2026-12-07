@@ -1,10 +1,10 @@
-"""``create_app``: the api's one entry point (I2).
+"""``create_app``: the api's one entry point.
 
 The FastAPI app owns ``/api/v1`` (the registry's domain routers), the health routes,
 the errors, and at the root the sign-in, OAuth and discovery routes and ``/api/v1/me``
-(``core/auth/routes.py``, I5, I6, Q37). Its lifespan opens the pools and starts the
-background jobs: the core ones and every domain's (``core/jobs.py``, I11). FastMCP's routes are added to the same root
-app, not mounted, so ``POST /mcp`` answers 200 without a redirect (Q37); its
+(``core/auth/routes.py``). Its lifespan opens the pools and starts the
+background jobs: the core ones and every domain's (``core/jobs.py``). FastMCP's routes are added to the same root
+app, not mounted, so ``POST /mcp`` answers 200 without a redirect; its
 ``tools/list`` is decided per bearer token (``core/auth/bearer.py``).
 """
 
@@ -140,8 +140,8 @@ def create_app(
     for domain in domains:
         if domain.router is not None:
             app.include_router(domain.router)
-    # The composite page reads (I8) answer from the domains' routes; P15 includes
-    # them here, beside the domains, until the registry lists them.
+    # The composite page reads answer from the domains' routes; they are
+    # included here, beside the domains, until the registry lists them.
     app.include_router(views_router)
     app.router.routes.extend(mcp_app.routes)
     return app

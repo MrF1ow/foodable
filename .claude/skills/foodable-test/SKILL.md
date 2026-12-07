@@ -6,6 +6,8 @@ watches:
     - package.json#scripts
     - apps/web/package.json#scripts
     - packages/tokens/package.json#scripts
+    - packages/contract/package.json#scripts
+    - packages/widgets/package.json#scripts
     - deploy/compose.yml
     - deploy/Dockerfile.{api,web,caddy}
     - .env.example
@@ -37,7 +39,7 @@ STACK=$(mktemp -d); echo "STACK=$STACK"
 bun run db:dev init        # needs initdb (PATH or PG_BIN=<bin dir>) and uv
 ```
 
-The web reads every page, form and JSON route from the Python api (`API_URL`) and serves no `/mcp`, so start the api first. Without `API_URL` and a running api every app page is the error page. From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
+The web reads every page, form and JSON route from the Python api (`API_URL`) and serves no `/mcp`, so start the api first. Without `API_URL` and a running api every app page is the error page. Run `bun run widgets:build` once first if anything will read a widget (the api serves `packages/widgets/dist`; a missing build fails only that read). From `apps/api`, every variable on the command line (`uv run` reads no `.env`):
 
 ```bash
 . "$STACK/env"; DB="$(bun run db:dev url | tail -1)"; cd apps/api
@@ -50,28 +52,25 @@ echo $! > "$STACK/api.pid"
 for i in $(seq 60); do curl -sf "http://127.0.0.1:$API_PORT/healthz" >/dev/null && break; sleep 0.5; done
 ```
 
-Then the web from `apps/web` (it reads `./src`, `./public`; it opens no database). It needs `API_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and `OFF_USER_AGENT`; `SESSION_SECRET` (32+ chars) falls back to `OAUTH_CLIENT_SECRET` with a warning, but pass it:
+Then the web from `apps/web` (it reads `./src`, `./public`; it opens no database and holds no secret, so it needs only `API_URL`). A fresh worktree needs `bun run gen:all` first (`login.html` is generated):
 
 ```bash
 . "$STACK/env"; cd apps/web
 PORT="$APP_PORT" \
 API_URL="http://127.0.0.1:$API_PORT" \
-OAUTH_CLIENT_ID=test-client OAUTH_CLIENT_SECRET=test-secret \
-SESSION_SECRET=throwaway-session-secret-0123456789abcdef \
-OFF_USER_AGENT="Foodable (test@example.invalid)" \
   bun --no-env-file src/index.ts > "$STACK/server.log" 2>&1 &
 echo $! > "$STACK/server.pid"
 for i in $(seq 40); do curl -sf "http://127.0.0.1:$APP_PORT/health" >/dev/null && break; sleep 0.5; done
 curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$APP_PORT/"   # 200 = sign-in page
 ```
 
-Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open` on the api, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. The web hands `/register`, `/authorize`, `/approve` and `/token` to the api (`web/api-handoff.ts`); it keeps no session of its own.
+Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open` on the api, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. The web hands `/register`, `/authorize`, `/approve` and `/token` to the api (`apps/web/src/web/api-handoff.ts`); it keeps no session of its own. An agent's OAuth sign-in needs one origin: use the compose stack, or the household token on the bare api's `/mcp`.
 
 For row level security, set a throwaway `foodable_app` password (`psql`) and add `DATABASE_APP_URL` for that user (the api).
 
 Both bind `0.0.0.0`/`::` (LAN): keep runs short. The first sign-up is the owner (`docs/self-hosting.md`).
 
-**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the end-to-end check, and what latency is measured on. A throwaway project, a free port and an env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, with `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT` and `FOODABLE_PORT` in it. Remove it after: `docker compose -p <unique> … down -v --rmi local`. Never prune.
+**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the Caddy-fronted run and the end-to-end check, and what latency is measured on. A throwaway project, a free port and an env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, with `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT` and `FOODABLE_PORT` in it. Remove it after: `docker compose -p <unique> … down -v --rmi local`. Never prune.
 
 Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files: only in a fresh worktree or after login/token changes) and `--watch`; its inner `bun` loads `.env`.
 
@@ -85,7 +84,8 @@ bun run db:dev status   # "stopped", exit 1
 
 ## Which tool fits which change
 
-- **Domain / pure logic:** `bun run test <repo path>`, never bare `bun test` (wrong cwd).
+- **The api:** `bun run api:test [tests/<path>] [-k <name>]` (pytest, about 8 min whole) and `bun run api:lint` (ruff, ruff format, pyright). Database tests make throwaway clusters (`apps/api/tests/support/pg.py`): `initdb` on `PATH` or `PG_BIN`; the replay tests need `bun` on `PATH`. `bun run api:test tests/parity/test_parity.py -k "water or weight"` replays recorded calls in both eras (about 2 min whole). In a fresh worktree without its own venv, `uv run` builds one; reuse a checkout's instead: `cd apps/api && PYTHONPATH="$PWD" <checkout>/apps/api/.venv/bin/python -m pytest …`.
+- **Web logic:** `bun run test <repo path>`, never bare `bun test` (wrong cwd).
 - **The web against a database:** `bun run test <file>` for `apps/web/tests/db/*.db.test.ts` (`describeDb`, the real api beside it). One Postgres a run, in `~/.cache/foodable/pg-test` (`FOODABLE_PG_TEST_DIR`), not `db:dev`; each file gets a migrated copy as `foodable_app`. Needs `initdb` (PATH or `PG_BIN`), else skipped. Fixtures: `seedHousehold` (owner agent switch On), `seedMember` (Off). Page loads sync `notifications` through the api.
 - **Web pages, nav, Turbo, theme chrome:** `CHROME_BIN=/usr/bin/chromium bun run check:nav` (it fails without `CHROME_BIN`). Ports :4791, :9223 ("harness crashed" = port held). No DB: `apps/web/scripts/nav-check-fixture.ts` keys pages by path, query, flags on, POSTs 303 back. Settings › Flags is `/settings/flags`. Recipe: `?member=base|u-mia`, `?role=member`; draft: `/recipes/r-draft`, `?imported=1` after import; plan edit `pl1`/`pl2`. Public: `/login-test?state=invite|connect|error`, `/create-household`, `/gate-*`, `/s/{recipe,list}-test` (`?share=off`: 404). Swipe, Saved's select mode, Top bar focus: touch.
 - **Flicker:** `bun apps/web/scripts/flicker-check.ts --base http://<tailscale ip -4>:$APP_PORT` on an isolated stack: remote browserless Chromium, 390 px, both themes.
@@ -97,7 +97,7 @@ bun run db:dev status   # "stopped", exit 1
 - **Chat widgets:** background `bun run harness` (:8787, or `HARNESS_PORT`); `/host?widget=<key>&theme=dark`, plus `&state=` for product-score `full|partial|none`, restock-nudge `costco|stores|onlist|empty`, week-plan `design|busy|future|empty`; `attention` paints a populated inbox. CDP eval inside the widget iframe needs Chromium `--disable-site-isolation-trials`.
 - **Web forms against the real api:** `real-api-*.db.test.ts` (`describeDb`) start the api with `startRealApi`, which runs `uv run --frozen --project <copy>/apps/api`: that re-syncs the venv the copy's `apps/api` points at. A copy (QA worktree, archive) that links the checkout's `.venv` rewrites the checkout's editable install; give the copy its own venv, or a `uv` shim on `PATH` that runs a venv's python.
 - **App-wide middleware (body limit, CORS):** import `app` from `apps/web/src/index.ts`.
-- **MCP tools and both protocol eras:** the api's `uv run --frozen --directory apps/api pytest tests/mcp` drives both eras in-process.
+- **MCP tools and both protocol eras:** `bun run api:test tests/mcp` drives both eras in-process.
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.
 - **Parity goldens:** `parity:record` and `parity:fixtures` refuse (the TS server they asked is gone); `parity:pages` (`--out "$(mktemp -d)"`, `diff -r` the tree; bare rewrites it). A fresh worktree needs `bun run gen:all` first (`ENOENT … ./public/login.html`). `parity:pages` starts the real api itself (uv); `goldens-fresh.test.ts` re-records the pages in the tests.
 - **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`, `uv`) applies the files with the Python runner (`apps/api`); `db:dev migrate` runs it on the dev DB. Not `bun run db:migrate`: it reads `.env`'s `DATABASE_URL`.

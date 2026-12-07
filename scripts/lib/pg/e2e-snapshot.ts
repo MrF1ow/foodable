@@ -6,9 +6,10 @@ import { binPrefix, findPgBin, PG_BIN_HINT } from "./pg-shared.js";
 
 /**
  * Tables excluded from e2e snapshot/restore:
- * - OAuth tables: Phase 3 repointed their user_id FKs to public.users with
- *   NO ACTION, so truncate (no CASCADE) cannot clear public.users while OAuth
- *   rows still reference them; restoring stale OAuth tokens would sign Grok out.
+ * - OAuth tables: 20261101120200_users_repoint.sql pointed their user_id FKs at
+ *   public.users with NO ACTION, so truncate (no CASCADE) cannot clear
+ *   public.users while OAuth rows still reference them; restoring stale OAuth
+ *   tokens would sign Grok out.
  * - public.users: kept live so OAuth references stay valid across restore.
  * - tool_analytics: ephemeral per-run telemetry, not part of seed data.
  * - export_archives: no FK issues if omitted (nothing references it), but

@@ -359,7 +359,7 @@ def _raced(answer: dict[str, Any]) -> dict[str, Any]:
 
 
 def _p7_date_calls(day: str) -> list[tuple[str, dict[str, Any]]]:
-    """P7's day arguments, which read days through the same core."""
+    """The day arguments, which read days through the same core."""
     return [
         ("get_water", {"date": day}),
         ("get_weight", {"date": day}),

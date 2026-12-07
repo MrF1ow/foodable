@@ -1,4 +1,4 @@
--- Feature flag values the household's owner switches live (I7, Q16, Q17).
+-- Feature flag values the household's owner switches live.
 --
 -- The flags themselves (name, scope, kind, unit, fallback) are declared in
 -- the api's code; a row here is only a value the owner set for one household.
@@ -9,7 +9,7 @@
 -- reaches another's.
 --
 -- Additive and idempotent: a rollback deletes this file's ledger row and a
--- re-cutover applies it again over the table that is still there (Q25).
+-- re-cutover applies it again over the table that is still there.
 
 create table if not exists public.feature_flag_values (
     household_id uuid not null references public.households (id) on delete cascade,

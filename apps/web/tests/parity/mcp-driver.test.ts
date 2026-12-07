@@ -1,6 +1,6 @@
 // The driver keeps what the server wrote, not the client's parsed view of it:
 // an agent is shown the server's key order and its envelope fields (`ttlMs`,
-// `cacheScope`, `resultType`), and the goldens must pin those (C12, C13).
+// `cacheScope`, `resultType`), and the goldens must pin those.
 // A tiny server with a deliberately un-alphabetical tool stands in for the app,
 // so the answers are known independently of the recorder.
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";

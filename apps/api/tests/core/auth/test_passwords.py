@@ -1,6 +1,6 @@
-"""core/auth/passwords.py: PHC strings the TypeScript server wrote verify here (Q59).
+"""core/auth/passwords.py: PHC strings the TypeScript server wrote verify here.
 
-The fixtures are ``Bun.password`` output recorded in P2 (``tests/fixtures/passwords.json``):
+The fixtures are ``Bun.password`` output recorded from the TS server (``tests/fixtures/passwords.json``):
 argon2id (Bun's default), bcrypt, a bcrypt password of exactly 72 bytes and over 72
 bytes (Bun pre-hashes those with SHA-512), the older ``$2a$`` prefix, and the fixed
 dummy hash sign-in verifies an unknown email against.

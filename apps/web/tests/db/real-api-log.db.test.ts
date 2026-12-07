@@ -1,5 +1,5 @@
 // Today, Log, Trends, the notices and notifications forms and the export, with
-// the web in front of the real api (P18), on this test's database. Each
+// the web in front of the real api, on this test's database. Each
 // rewired POST and JSON route gets a success and a refusal, asserting the
 // status, the redirect, the words the person sees and the rows written, as
 // d3bb0311 (the TS app) answered. These replace the TS-backed log.db,
@@ -599,7 +599,7 @@ describeDb(
                 expect(rows).toHaveLength(0);
             });
 
-            // C265: d3bb0311 answered a weigh-in of 0, or a blank field, with
+            // D3bb0311 answered a weigh-in of 0, or a blank field, with
             // the plausibility sentence on the open sheet, never the api's
             // schema refusal ("Could not log weight.").
             test("a weight of 0 or a blank field gets the plausibility sentence", async () => {
@@ -1744,7 +1744,7 @@ describeDb(
                 expect(nul.status).toBe(200);
             });
 
-            // C263: d3bb0311's recentLogs kept the newest `limit` distinct
+            // D3bb0311's recentLogs kept the newest `limit` distinct
             // meals ("respects limit", "newest first" in meals.db.test.ts).
             const recentNames = async (limit: number) => {
                 const res = await get(
@@ -2036,7 +2036,7 @@ describeDb(
                 expect(res.location).toMatch(/\/exports\/[^/]+$/);
             });
 
-            // C262: with no proxy in front (the foodable-test local stack) the
+            // With no proxy in front (the foodable-test local stack) the
             // export's link lands on the web, which hands it to the api, as
             // d3bb0311's web served it itself: the ZIP with its headers, HEAD
             // alike, the same plain 404 for a token that is not one, and the

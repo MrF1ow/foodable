@@ -2,7 +2,7 @@
 shapes.
 
 The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
-(P2's goldens), kept verbatim; the parity list check holds them to the recording.
+(the recorded goldens), kept verbatim; the parity list check holds them to the recording.
 """
 
 from typing import Annotated, Any, Literal
@@ -3185,7 +3185,7 @@ EXPORT_ALL_DATA_SPEC = tool_spec(
 )
 
 
-# ---- The Today page's meal writes (P18)
+# ---- The Today page's meal writes
 
 
 class MealAgain(BaseModel):

@@ -1,4 +1,4 @@
-"""Request rate limits and auth bans, shared by every replica through Postgres (I2).
+"""Request rate limits and auth bans, shared by every replica through Postgres.
 
 A port of ``apps/server/src/rate-limit.ts`` and ``src/db/rate-limits.ts`` over the
 same tables (``rate_limit_buckets``, ``auth_bans``) and the same advisory-lock keys
@@ -340,7 +340,7 @@ def _clear(existing: BanEntry | None, _: int) -> tuple[BanEntry | None, None]:
 
 
 async def sweep_stale(window_ms: int = WINDOW_MS) -> tuple[int, int]:
-    """Delete buckets older than the window and idle, unbanned entries (a job, P6)."""
+    """Delete buckets older than the window and idle, unbanned entries (a job)."""
     async with run(SystemActor()) as tx:
         buckets = await tx.fetch(
             "delete from public.rate_limit_buckets "

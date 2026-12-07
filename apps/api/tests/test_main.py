@@ -1,4 +1,4 @@
-"""main.py: create_app wires the pieces and nothing else (I2)."""
+"""main.py: create_app wires the pieces and nothing else."""
 
 import re
 from collections.abc import Callable, Iterable
@@ -135,7 +135,7 @@ def test_a_parity_variable_in_a_production_app_stops_the_boot(
 
 
 def test_the_registry_lists_the_domains_ported_so_far() -> None:
-    # flags lands in P5; the rest from P7 on, one line each.
+    # flags first, then the rest, one line each.
     assert [domain.name for domain in DOMAINS] == [
         "flags",
         "profile",
@@ -155,7 +155,7 @@ def test_the_registry_lists_the_domains_ported_so_far() -> None:
 
 
 async def test_the_deploy_schedules_every_sweep_with_its_ts_interval() -> None:
-    """I11: every job TS's timers run, each with its interval and first run as TS
+    """Every job TS's timers run, each with its interval and first run as TS
     has them (a ``setInterval`` with no first run waits one interval), and each
     behind its own ``job:<name>`` lock."""
     jobs = [*CORE_JOBS, *(job for domain in DOMAINS for job in domain.jobs)]
@@ -266,7 +266,7 @@ async def test_the_openapi_document_exists_off_production_and_not_in_it() -> Non
             assert res.headers["content-type"] == "application/problem+json"
 
 
-# Every documented operation P5 serves: health, sign-in, the viewer and flags.
+# The core's documented operations: health, sign-in, the viewer and flags.
 P5_OPERATIONS = [
     "/api/v1/flags",
     "/api/v1/flags/{name}",
@@ -281,7 +281,7 @@ P5_OPERATIONS = [
     "/readyz",
 ]
 
-# What P7's domains add: profile, rules, settings, water and weight.
+# What the first domains add: profile, rules, settings, water and weight.
 P7_OPERATIONS = [
     "/api/v1/profile/profiles/me",
     "/api/v1/rules",
@@ -298,7 +298,7 @@ P7_OPERATIONS = [
     "/api/v1/weight/entries/{entry_id}",
 ]
 
-# What P8's household domain adds.
+# What the household domain adds.
 P8_OPERATIONS = [
     "/api/v1/household",
     "/api/v1/household/agent-permissions",
@@ -318,7 +318,7 @@ P8_OPERATIONS = [
     "/api/v1/household/tokens",
 ]
 
-# What P9's foods domain adds.
+# What the foods domain adds.
 P9_OPERATIONS = [
     "/api/v1/foods/barcodes/{barcode}/score",
     "/api/v1/foods/foods",
@@ -329,7 +329,7 @@ P9_OPERATIONS = [
     "/api/v1/foods/usuals",
 ]
 
-# What P10's nutrition and goals domains add.
+# What the nutrition and goals domains add.
 P10_OPERATIONS = [
     "/api/v1/goals/daily-goals/me",
     "/api/v1/nutrition/day-totals",
@@ -337,7 +337,7 @@ P10_OPERATIONS = [
     "/api/v1/nutrition/meals/{meal_id}",
 ]
 
-# What P11's kitchen domain adds: 12 paths, 18 operations.
+# What the kitchen domain adds: 12 paths, 18 operations.
 P11_OPERATIONS = [
     "/api/v1/kitchen/fridge-items",
     "/api/v1/kitchen/fridge-items/{item_id}",
@@ -353,7 +353,7 @@ P11_OPERATIONS = [
     "/api/v1/kitchen/stores/{store_id}",
 ]
 
-# What P12's recipes domain adds: 25 paths, 32 operations (P12_METHODS).
+# What the recipes domain adds: 25 paths, 32 operations (P12_METHODS).
 P12_OPERATIONS = [
     "/api/v1/recipes/imports/shared",
     "/api/v1/recipes/imports/text",
@@ -383,7 +383,7 @@ P12_OPERATIONS = [
 ]
 P12_METHODS = 32
 
-# What P13 adds: the inbox and the one-tap notice actions (notices), the
+# What the notices and exports add: the inbox and the one-tap notice actions (notices), the
 # AI-connections list and undo (agent), and Settings > Export (nutrition).
 P13_OPERATIONS = [
     "/api/v1/agent/actions",
@@ -397,13 +397,13 @@ P13_OPERATIONS = [
     "/api/v1/nutrition/exports",
 ]
 
-# What the rewired Settings pages needed that no tool had (P15): a goal day's
+# What the rewired Settings pages needed that no tool had: a goal day's
 # override listed and cleared, and one nutrient's switch.
 P15_OPERATIONS = [
     "/api/v1/goals/daily-goals/me/days",
     "/api/v1/goals/daily-goals/me/days/{date}",
     "/api/v1/profile/profiles/me/hidden-nutrients/{nutrient}",
-    # The composite reads of the Settings pages (I8).
+    # The composite reads of the Settings pages.
     "/api/v1/views/settings",
     "/api/v1/views/settings/ai-connections",
     "/api/v1/views/settings/goals",
@@ -411,7 +411,7 @@ P15_OPERATIONS = [
     "/api/v1/views/settings/household/invites",
 ]
 
-# What P16 adds for the Kitchen pages: the stores, sections, places and Usuals
+# What the Kitchen pages add: the stores, sections, places and Usuals
 # writes, the raw rows the web composes, the product page, barcodes, Possible
 # duplicates and Saved's bulk delete, and the Kitchen's composite reads.
 P16_OPERATIONS = [
@@ -470,7 +470,7 @@ P17_OPERATIONS = [
 P13_ROOT_ROUTES = [("GET", "/exports/{token}")]
 
 # The OAuth and discovery routes, at the root and left out of the contract: agents
-# speak OAuth to them, not the generated client (Q37).
+# speak OAuth to them, not the generated client.
 P5_ROOT_ROUTES = [
     ("POST", "/register"),
     ("GET", "/authorize"),
@@ -485,7 +485,7 @@ P5_ROOT_ROUTES = [
 ]
 
 
-# The kitchen's 30 operations on its 22 paths: P11's 18 on 12, and P16's
+# The kitchen's 30 operations on its 22 paths: the tools' 18 on 12, and the pages'
 # (freeze, add to the list, a place's and a store's delete, the store and section
 # writes, the raw rows).
 KITCHEN_METHODS = 30
@@ -499,7 +499,7 @@ def test_the_kitchen_serves_22_paths_and_30_operations() -> None:
     assert sum(len(ops) for ops in kitchen.values()) == KITCHEN_METHODS
 
 
-# P17's recipe operations (the raw rows, the star, the mention and unresolved-line
+# The recipe pages' operations (the raw rows, the star, the mention and unresolved-line
 # writes, the refusals clear): one method each.
 P17_RECIPE_METHODS = 9
 
@@ -514,7 +514,7 @@ def test_the_recipes_domain_serves_33_paths_and_40_operations() -> None:
     )
 
 
-# P18's operations: the reads the web's Today, Log, Trends, notifications and score
+# The Today, Log and Trends operations: the reads the web's Today, Log, Trends, notifications and score
 # pages need, the barcode resolutions and the log sheet's writes.
 P18_OPERATIONS = [
     "/api/v1/foods/barcode-resolutions",
@@ -599,8 +599,8 @@ def unserved_api_paths(patterns: list[str]) -> list[str]:
 
 
 def test_caddy_sends_the_api_only_paths_it_serves_now() -> None:
-    # The strangler order: a path moves to the api in the phase that ports it and
-    # stays on the web until then. Sending a path here before the api serves it
+    # The strangler order: a path moves to the api with the change that ports it
+    # and stays on the web until then. Sending a path here before the api serves it
     # breaks sign-in on the reference stack.
     patterns = caddy_api_paths()
     assert patterns, "no path reaches the api upstream"
@@ -620,9 +620,9 @@ def test_the_caddy_guard_sees_the_paths_it_exists_for() -> None:
         "/register",
         "/token",
         "/.well-known/*",
-        # The api's since P13.
+        # The api's (export downloads).
         "/exports/*",
-        # The api's since P15: the consent, and the web's /login form posts here.
+        # The api's: the consent, and the web's /login form posts here.
         "/authorize",
         "/approve",
     ):

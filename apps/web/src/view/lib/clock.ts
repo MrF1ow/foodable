@@ -2,10 +2,9 @@
  * The one clock every writer and reader in the app asks for the time.
  *
  * Outside a parity run it is the wall clock and nothing else: `now()` is
- * `new Date()` and `nowMs()` is `Date.now()`. A parity run (`bun run
- * parity:record`, `bun run parity:pages`) sets FOODABLE_PARITY_NOW to one ISO
- * instant, a Monday, and every read answers it, so a recording made on any day
- * is byte-identical (weekday names, "days left", expiry windows, the clock line
+ * `new Date()`. A parity run (`bun run parity:pages`) sets FOODABLE_PARITY_NOW
+ * to one ISO instant, a Monday, and every read answers it, so a recording made
+ * on any day is byte-identical (weekday names, "days left", expiry windows, the clock line
  * the agent sees).
  *
  * The seam is honoured only in a test or a parity run, never in the deploy

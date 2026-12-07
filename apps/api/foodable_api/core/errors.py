@@ -1,4 +1,4 @@
-"""One registry of error codes and one problem+json shape, used everywhere (I3, Q21).
+"""One registry of error codes and one problem+json shape, used everywhere.
 
 A service raises ``ApiError(Code.x, detail)``. The FastAPI handler turns it into an
 RFC 9457 ``application/problem+json`` body; an MCP tool turns the same error into an
@@ -49,7 +49,7 @@ class Code(StrEnum):
     shutting_down = "shutting_down"
     not_ready = "not_ready"
     internal = "internal"
-    # Sign-in, sign-up and the viewer (I5, I6). The web names these in
+    # Sign-in, sign-up and the viewer. The web names these in
     # /login?error=<code> and maps no_household to its create-household page.
     invalid_credentials = "invalid_credentials"
     sign_in_unavailable = "sign_in_unavailable"
@@ -62,7 +62,7 @@ class Code(StrEnum):
     login_session_expired = "login_session_expired"
     no_household = "no_household"
     unknown_flag = "unknown_flag"
-    # Creating a household (Q68): the viewer has one, or the deploy has its one.
+    # Creating a household: the viewer has one, or the deploy has its one.
     already_in_household = "already_in_household"
     household_exists = "household_exists"
     # A lookup the server makes on the viewer's behalf (Open Food Facts) failed: the
@@ -164,7 +164,7 @@ def problem_response(
 def tool_error(text: str) -> ToolResult:
     """An ``isError`` tool result that is text only, as the recorded errors are.
 
-    207 of the 212 errors P2 recorded have no ``structuredContent``; the five that do
+    207 of the 212 errors recorded from the TS server have no ``structuredContent``; the five that do
     are ``dismiss_notice`` results the handler builds itself. So nothing here adds a
     ``code`` or any other structured member: a handler that needs one returns its own
     ``ToolResult`` and core sends it as it is.

@@ -9,7 +9,7 @@
 //
 //   bun run test                         every workspace, in full
 //   bun run test apps/web/src/x.test.ts a.test.ts…   only those files (repo-relative)
-//   bun run test -t "/mcp" apps/web/src/mcp.test.ts  flags go to every `bun test`
+//   bun run test -t "normalizeIp" apps/web/src/client-ip.test.ts  flags go to every `bun test`
 //
 // Tests do not read the root .env: a real one can hold production secrets. The
 // root `test` script starts this file with `bun --no-env-file`, because `bun`

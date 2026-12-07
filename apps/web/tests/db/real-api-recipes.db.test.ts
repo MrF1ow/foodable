@@ -1,4 +1,4 @@
-// The recipe, week-plan and share-link forms against the real api (P17): each
+// The recipe, week-plan and share-link forms against the real api: each
 // rewired POST, one success and one refusal, through the web's whole route
 // table with the api it runs beside in production (`startRealApi`, on this
 // test's database). Each asserts the status, the redirect, the words the
@@ -1001,7 +1001,7 @@ describeDb(
             });
         });
 
-        // The rewired paths QA listed (F164, F166): each against the real api,
+        // The rewired paths, each against the real api,
         // with the status, way back, words and rows d9caf985 gave.
         describe("ingredient sheets, in depth", () => {
             async function lineRow(id: string) {
@@ -1462,7 +1462,7 @@ describeDb(
         });
 
         describe("a lock race", () => {
-            // Council C240 (Sonnet's real-merge probe), 90 rounds in six tests
+            // A real-merge probe, 90 rounds in six tests
             // of 15 (one test stays inside the suite's timeout): each round
             // seeds a recipe whose one line is on food B, stock of B and of A,
             // then sends the web cook and the api's merge of B into A together,
@@ -1506,12 +1506,12 @@ describeDb(
                             );
                             expect(res.status).toBe(303);
                         }
-                        // The jitter is the race: the council's probe crossed the
+                        // The jitter is the race: crossing the
                         // cook and the merge 0-39 ms apart, which is what made the
                         // old lock order deadlock (event-loop turns are too close).
                         const jitter = (round * 7) % 40;
                         const apart = (ms: number) =>
-                            // oxlint-disable-next-line foodable/no-wall-clock-waits -- the wait is the race under test: 0-39 ms between a cook and a merge, as the council's probe sent them
+                            // oxlint-disable-next-line foodable/no-wall-clock-waits -- the wait is the race under test: 0-39 ms between a cook and a merge, the gap that deadlocked the old lock order
                             Bun.sleep(ms);
                         const [cook, merge] = await Promise.all([
                             (async () => {
@@ -1561,7 +1561,7 @@ describeDb(
                 });
             }
 
-            // Council C243 and C244 (Opus's c13, Sonnet's WHOLERACE), 40 rounds
+            // Two whole-recipe races, 40 rounds
             // in four tests of 10: the api's whole-recipe grocery add (the
             // add_recipe_to_grocery tool's path) and a real delete of its store,
             // 0-29 ms apart. Each line holds its store and section after its
@@ -1598,8 +1598,8 @@ describeDb(
                             "Other",
                         );
                         await sql`update public.grocery_sections set is_other = true, sort_order = 99 where id = ${other}`;
-                        // The jitter is the race: the council's probes sent the
-                        // add and the delete 0-29 ms apart.
+                        // The jitter is the race: the add and the delete go
+                        // 0-29 ms apart.
                         const jitter = (round * 5) % 30;
                         const [added, deleted] = await Promise.all([
                             send(`/api/v1/recipes/recipes/${id}/grocery`, {
@@ -1610,7 +1610,7 @@ describeDb(
                                 }),
                             }),
                             (async () => {
-                                // oxlint-disable-next-line foodable/no-wall-clock-waits -- the wait is the race under test: 0-29 ms between the add and the delete, as the council's probes sent them
+                                // oxlint-disable-next-line foodable/no-wall-clock-waits -- the wait is the race under test: 0-29 ms between the add and the delete
                                 await Bun.sleep(jitter);
                                 return send(
                                     `/api/v1/kitchen/stores/${store}?mode=delete&lines=0`,
@@ -1641,7 +1641,7 @@ describeDb(
                 });
             }
 
-            // Council C245 (Sonnet's "opposite order" probe), 25 rounds in
+            // An "opposite order" probe, 25 rounds in
             // five tests of 5: the owner and a member each paste a recipe that
             // makes the same two new foods, in opposite order, at the same
             // moment. An import makes its new foods in name order, so the

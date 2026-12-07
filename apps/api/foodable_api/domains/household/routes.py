@@ -1,6 +1,5 @@
 """``/api/v1/household``: Settings > Household, the Account name and picture, and AI
-connections; and ``POST /api/v1/household`` for a signed-in person with no household
-(Q68).
+connections; and ``POST /api/v1/household`` for a signed-in person with no household.
 
 Each route's permission is ``core/permissions.can`` (``require_action``); a route that
 names another member re-checks that they are in the viewer's household. The person a

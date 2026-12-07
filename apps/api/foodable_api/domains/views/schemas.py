@@ -1,7 +1,7 @@
-"""The shapes of the composite views (I8): the viewer, and the page's resources in the
+"""The shapes of the composite views: the viewer, and the page's resources in the
 wire shapes of the routes that serve them one by one. ``page`` is null for a person
 with no household: the web shows the create-household or no-household gate from the
-viewer alone (Q68)."""
+viewer alone."""
 
 from typing import Any
 
@@ -99,7 +99,7 @@ class SettingsHouseholdInvitesView(BaseModel):
     page: SettingsHouseholdInvitesPage | None
 
 
-# ---- the Kitchen (P16): each page's rows, whole, for the web to lay out
+# ---- the Kitchen: each page's rows, whole, for the web to lay out
 
 
 class KitchenFridgePage(BaseModel):
@@ -280,7 +280,7 @@ class SettingsSharedLinksView(BaseModel):
     page: SettingsSharedLinksPage | None
 
 
-# ---- the shell every signed-in page draws (P18)
+# ---- the shell every signed-in page draws
 
 type NoticeParam = str | int | float | list[str] | None
 
@@ -486,7 +486,7 @@ class NotificationsView(BaseModel):
     page: NotificationsPage | None
 
 
-# ---- the log sheet's search (P18)
+# ---- the log sheet's search
 
 
 class LogSearchPage(BaseModel):

@@ -1,4 +1,4 @@
-// The flags the web renders with (Q16, Q17). The api evaluates every flag for the
+// The flags the web renders with. The api evaluates every flag for the
 // viewer (`GET /api/v1/me`, and the viewer embedded in each page view); the web
 // keeps only the names and each flag's fallback, for a context no api answer
 // reached (a route a test mounts alone). Pure: no database, no platform.
@@ -62,7 +62,7 @@ export function defaultViewerFlags(): ViewerFlags {
 /**
  * Dev-only routes: on for a local or test run (APP_ENV local, test or unset),
  * off in the deploy (APP_ENV=production, which the web image sets, or
- * NODE_ENV=production) and for an APP_ENV it does not know (I18).
+ * NODE_ENV=production) and for an APP_ENV it does not know.
  */
 export function isLocalDev(
     env: Record<string, string | undefined> = {

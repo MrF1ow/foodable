@@ -3,7 +3,7 @@
 // exit 0 and, with no --out, replace the committed goldens with unstable ones.
 // NODE_ENV=production and APP_ENV=production (the images, or a shell given the
 // deploy's variables) turn the seams off, so every command that records
-// refuses to start there (C25).
+// refuses to start there.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,7 +80,7 @@ async function runIn(
     return { code, timedOut: proc.signalCode === "SIGKILL", stderr };
 }
 
-describe("the recording commands in a deploy-like shell (C25)", () => {
+describe("the recording commands in a deploy-like shell", () => {
     const DEPLOY: Record<string, Record<string, string>> = {
         NODE_ENV: { NODE_ENV: "production" },
         APP_ENV: { APP_ENV: "production" },
@@ -96,7 +96,7 @@ describe("the recording commands in a deploy-like shell (C25)", () => {
     // What each command is given to write, and what it must leave alone.
     const scratch = mkdtempSync(join(tmpdir(), "parity-guard-"));
     afterAll(() => rmSync(scratch, { recursive: true, force: true }));
-    // `retired`: it asked the TypeScript server P18 removed, so it refuses
+    // `retired`: it asked the TypeScript server that is gone, so it refuses
     // everywhere (exit 2) and says why; the rest refuse under the guard (exit 1).
     const COMMANDS = [
         {

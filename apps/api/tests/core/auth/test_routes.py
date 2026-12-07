@@ -1,8 +1,8 @@
 """core/auth/routes.py: OAuth, discovery, sign-in, logout, revoke-all and ``/me``.
 
 Through the app over HTTP (in process), against a migrated database. The discovery
-documents and the ``/register`` body are compared with what P2 recorded from the
-TypeScript server, byte for byte (Q37).
+documents and the ``/register`` body are compared with what was recorded from the
+TypeScript server, byte for byte.
 """
 
 import asyncio
@@ -71,7 +71,7 @@ def app(real_db: RealDb) -> Any:
     return auth_app(real_db)
 
 
-# --- discovery and registration, as recorded (Q37)
+# --- discovery and registration, as recorded
 
 
 async def test_every_discovery_document_is_byte_equal_to_the_recording(
@@ -795,7 +795,7 @@ async def test_the_root_oauth_routes_answer_and_none_redirects(
             assert res.status_code in (303, 400), (path, res.status_code)
 
 
-# --- sign-in pages: the form-post contract (Q42) and login sessions (Q51)
+# --- sign-in pages: the form-post contract and login sessions
 
 
 async def test_a_wrong_password_form_post_goes_back_to_the_login_page(
@@ -1104,7 +1104,7 @@ async def test_sign_in_is_rate_limited_per_ip(real_db: RealDb, app: Any) -> None
 async def test_signed_out_page_views_never_spend_sign_in_attempts(
     real_db: RealDb, app: Any
 ) -> None:
-    """QA's repro: 35 signed-out page views from one address each get a login
+    """35 signed-out page views from one address each get a login
     session, and a sign-in after them still costs one hit of its own bucket, as on
     the Bun app, whose ``beginSiteLogin`` had no limiter."""
     app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
@@ -1125,7 +1125,7 @@ async def test_signed_out_page_views_never_spend_sign_in_attempts(
 async def test_signed_out_page_views_are_never_refused_and_stay_capped(
     real_db: RealDb, app: Any
 ) -> None:
-    """Council's repro: 125 signed-out page views from one address in a minute each
+    """125 signed-out page views from one address in a minute each
     draw a working sign-in page, as on the Bun app, whose ``beginSiteLogin`` had no
     limiter. The rows stay bounded the way it bounded them: at most
     ``MAX_SITE_LOGIN_SESSIONS`` live site rows, the oldest dropped first, each one
@@ -1239,7 +1239,7 @@ async def test_discovery_and_authorize_answer_head_as_ts_does(
 async def test_a_method_the_oauth_paths_never_answered_is_ts_plain_404(
     real_db: RealDb, app: Any
 ) -> None:
-    """Council C401: 767f9128 routed only ``POST /register``, ``GET /authorize``,
+    """767f9128 routed only ``POST /register``, ``GET /authorize``,
     ``POST /approve`` and ``POST /token``; any other method there was Hono's plain
     ``404 Not Found``, never a JSON body a person would see. Caddy sends these paths
     straight to the api, so the api answers the same."""
@@ -1331,7 +1331,7 @@ async def test_a_login_session_id_postgres_cannot_hold_is_a_missing_session(
     assert page.status_code == 404
 
 
-# --- cookies: Secure (Q66), the v1 cookie (Q78), logout and revoke-all
+# --- cookies: Secure, the v1 cookie, logout and revoke-all
 
 
 async def sign_in(client: httpx.AsyncClient, **headers: str) -> httpx.Response:
@@ -1425,7 +1425,7 @@ async def test_me_names_the_viewer_household_role_actions_and_ui_flags(
     assert "flags.manage" not in me["allowed_actions"]
     assert me["flags"] == {
         "ui": {"barcode-camera": True, "mcp-share-links": False},
-        # the api-scope values, for the web's areas still in TS (council C301)
+        # the api-scope values, which the web reads too
         "api": {
             "off-lookups": True,
             "recipe-link-reader": True,
@@ -1478,7 +1478,7 @@ async def test_logout_revokes_the_session_and_clears_the_cookie(
 async def test_a_sign_out_with_both_cookies_ends_the_session_and_clears_both(
     real_db: RealDb, app: Any
 ) -> None:
-    # A browser that still holds the Bun server's nm_site signs out once (Q43).
+    # A browser that still holds the Bun server's nm_site signs out once.
     await set_password(real_db, MEMBER_ID)
     async with served(app, real_db) as client:
         await sign_in(client)
@@ -1527,7 +1527,7 @@ async def test_revoke_all_ends_every_session_of_the_person_only(
 async def test_revoke_all_also_clears_a_leftover_v1_cookie(
     real_db: RealDb, app: Any
 ) -> None:
-    # As logout and the 401 path do (Q78): one sign-out clears both cookies.
+    # As logout and the 401 path do: one sign-out clears both cookies.
     await set_password(real_db, MEMBER_ID)
     async with served(app, real_db) as client:
         await sign_in(client)
@@ -1590,7 +1590,7 @@ async def test_a_long_shared_text_survives_the_site_sign_in(
     real_db: RealDb, app: Any
 ) -> None:
     """A share of a long caption signs in and comes back with all of it (the web
-    hands the api the whole /share path; it was TS's own round trip before P15)."""
+    hands the api the whole /share path; it was TS's own round trip before the web moved to the api)."""
     await set_password(real_db, MEMBER_ID)
     long_text = "q" * 2100
     async with served(app, real_db) as client:
@@ -1618,7 +1618,7 @@ async def test_every_answer_of_the_four_sign_in_paths_carries_the_limit_headers(
     ``X-RateLimit-Remaining`` on every answer of ``/register``, ``/authorize``,
     ``/approve`` and ``/token`` past the limiter, before the route ran: its JSON,
     its redirects and its refusals alike, the remaining count falling by one per
-    call from one address (council C421)."""
+    call from one address."""
     await set_password(real_db, MEMBER_ID)
     answers: list[tuple[str, httpx.Response]] = []
     async with served(app, real_db) as client:

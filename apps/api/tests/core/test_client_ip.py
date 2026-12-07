@@ -2,7 +2,7 @@
 
 The cases of ``apps/server/src/client-ip.test.ts``, plus the two rules the split adds:
 the web's ``X-Foodable-Client-IP`` counts only from a peer in ``TRUSTED_PROXY_CIDRS``
-(default: the private networks; Q58, Q67), and behind Caddy ``CLIENT_IP_SOURCE`` must
+(default: the private networks), and behind Caddy ``CLIENT_IP_SOURCE`` must
 be ``x-real-ip`` or every visitor shares Caddy's address (Risks, "Auth regressions").
 """
 
@@ -179,7 +179,7 @@ def test_rate_limit_key_is_the_v4_address_or_the_v6_64() -> None:
     assert rate_limit_key_for_ip("2001:db8:1:3::1") == "2001:db8:1:3::/64"
 
 
-# --- behind Caddy, and the web's forwarded visitor address (Risks, Q58, Q67)
+# --- behind Caddy, and the web's forwarded visitor address (Risks)
 
 
 def test_behind_caddy_x_real_ip_names_each_visitor_not_caddy() -> None:
@@ -214,7 +214,7 @@ def test_a_malformed_forwarded_address_falls_back_to_the_usual_rules() -> None:
 
 
 def test_the_webs_forwarded_address_counts_only_from_trusted_proxy_cidrs() -> None:
-    # Q58: a configurable trusted-peer list, so an api reached through an edge whose
+    # A configurable trusted-peer list, so an api reached through an edge whose
     # source address is private can stop trusting that edge.
     base = {"DATABASE_URL": "postgresql://x/y", "SESSION_SECRET": "s" * 32}
     headers = {"x-foodable-client-ip": "203.0.113.7", "x-real-ip": "198.51.100.1"}

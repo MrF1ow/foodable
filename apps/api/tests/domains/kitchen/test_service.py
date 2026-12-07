@@ -392,8 +392,8 @@ async def test_two_undated_milks_are_drawn_in_typescripts_order(
     twins: Twins, tmp_path: Path
 ) -> None:
     """Two undated cartons of milk: the older one (whose id sorts last) is drawn
-    from first, on either server. The api locks both by id (the newer first), and
-    plans after the locks, so the draw order is still TypeScript's."""
+    from first. The api locks both by id (the newer first), and plans after the
+    locks, so the draw order is the one the Bun app had."""
     older, newer = (
         "ffffffff-0000-4000-8000-000000000001",
         "00000000-0000-4000-8000-0000000000aa",
@@ -1273,7 +1273,7 @@ async def test_a_line_added_to_a_store_deleted_meanwhile_answers_as_after(
     assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
 
 
-# ---- an undo and a food merge take the same lock order (2026-12-03 amendment)
+# ---- an undo and a food merge take the same lock order
 
 
 async def _record_put_away_rows(kitchen: RealDb) -> str:

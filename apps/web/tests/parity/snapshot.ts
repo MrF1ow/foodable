@@ -14,7 +14,7 @@ const EXCLUDED = [
     "auth_bans",
     // Short-lived sign-in handshakes of the login page: not written by any tool.
     "oauth_login_sessions",
-    // The web's sign-in sessions (the api's since P15): the page recorder signs its
+    // The web's sign-in sessions (the api's now): the page recorder signs its
     // viewers in through them, and no tool writes them.
     "site_sessions",
     // The harness's own id counter (parity_ids), reset before each call.

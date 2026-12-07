@@ -1,12 +1,12 @@
-"""The one permission check: ``can(user_id, role, action, target)`` (I2, Q11).
+"""The one permission check: ``can(user_id, role, action, target)``.
 
 A port of ``apps/server/src/domain/permissions.ts``: the same roles, the same actions
 per role, the same target rules and the same refusal texts. "May this person do that"
 questions in the api and its MCP tools go through ``can`` rather than reading a role by
 hand. Pure: no database, no clock.
 
-One action is new: ``flags.manage``, the owner switching flags in Settings > Flags
-(I7). The TypeScript app had no such switch.
+One action is new: ``flags.manage``, the owner switching flags in Settings > Flags.
+The TypeScript app had no such switch.
 """
 
 from collections.abc import Mapping
@@ -144,7 +144,7 @@ def can(
 
 
 # The action a guarded MCP tool takes, keyed by the name its handler passes to
-# ``run_destructive`` (I10). Every guarded tool is here (29 tools, Q55).
+# ``run_destructive``. Every guarded tool is here (29 tools).
 TOOL_ACTIONS: Mapping[str, str] = MappingProxyType(
     {
         "clear_checked_grocery_lines": "grocery.edit",

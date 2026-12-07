@@ -1,4 +1,4 @@
-// `bun run parity:fixtures` — refuses (P18).
+// `bun run parity:fixtures` — refuses.
 //
 // It wrote the values only the TypeScript server could make (its password
 // hashes, export links, advisory lock keys, idempotency digests and the id
@@ -8,7 +8,7 @@
 // still be checked without it.
 
 export const FIXTURES_REFUSAL =
-    "parity:fixtures cannot run: it asked the TypeScript server for its hashes, links, lock keys and digests, and P18 removed that server. " +
+    "parity:fixtures cannot run: the TypeScript recorder was retired with the old TypeScript server it asked for hashes, links, lock keys and digests. " +
     "The files in apps/api/tests/fixtures/ stay as it wrote them; the api's tests read them as they are.";
 
 if (import.meta.main) {

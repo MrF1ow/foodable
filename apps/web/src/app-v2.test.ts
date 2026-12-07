@@ -559,7 +559,7 @@ describe("autosave.js", () => {
         expect(t.reached()).toBe(0);
     });
 
-    test("a second field left while the first saves is queued, then sent after its render (F24)", async () => {
+    test("a second field left while the first saves is queued, then sent after its render", async () => {
         const t = await autosaveSetup();
         t.leave(t.a, "250");
         t.leave(t.b, "2500");
@@ -621,7 +621,7 @@ describe("autosave.js", () => {
         expect(t.reached()).toBe(1);
     });
 
-    test("the morph leaves a focused, edited field alone (F25)", async () => {
+    test("the morph leaves a focused, edited field alone", async () => {
         const t = await autosaveSetup();
         t.b.input.value = "45";
         t.doc.activeElement = t.b.input;
@@ -648,7 +648,7 @@ describe("autosave.js", () => {
         expect(t.morph(t.a.input, "250")).toBe(true);
     });
 
-    test("a 422 body gets the typed text and the focus back, and leaving saves it (F25)", async () => {
+    test("a 422 body gets the typed text and the focus back, and leaving saves it", async () => {
         const t = await autosaveSetup();
         // The new page's forms, as the server rendered them.
         const next = await autosaveSetup();

@@ -1,10 +1,10 @@
-// The Recipes pages on the api (P17): the list, a recipe's page, its compare
+// The Recipes pages on the api: the list, a recipe's page, its compare
 // page, the cook sheet, This week (Recipes and Today) and Settings › Household ›
 // Shared links. Each reads one composite view (`/api/v1/views/recipe-pages/*`,
 // `/settings/shared-links`) with the viewer in it; the page is worked out from
 // those rows by today's pure recipe and plan functions over read-only readers
 // (`view/recipes.ts`), so it renders as it did from the TS stores. The shell's
-// chrome (notices, bell) still loads through `attention.ts` (P15's call).
+// chrome (notices, bell) still loads through `attention.ts` (the web's call).
 import type { Context } from "hono";
 import {
     catalogOf,

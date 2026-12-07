@@ -1,4 +1,4 @@
-// The api's composite page reads (I8): one call per Settings page instead of a
+// The api's composite page reads: one call per Settings page instead of a
 // fan-out, each with the viewer embedded, so the api runs `viewer()` once.
 //
 // `viewFirst(path)` goes before a GET route's guard: it reads the page's view

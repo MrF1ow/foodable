@@ -2,8 +2,7 @@
 // without failing a test, because a path they name now matches nothing.
 //
 // Each test below goes red when its break is put back (the app's paths are
-// `apps/web/…` until the web app is renamed, so the plan's final rename only
-// changes the constants at the top).
+// constants at the top, so a rename changes only them).
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import {
@@ -307,22 +306,7 @@ describe("the rules that name paths", () => {
                 /^(apps|packages)\/[^/]+\/package\.json$/.test(f),
         );
         expect(manifests.length).toBeGreaterThanOrEqual(3);
-        // The contract package's one script (`gen`) is run through the root's
-        // `contract:gen`, whose manifest is watched. Watching its own manifest is
-        // the docs phase's (P20) edit to the skill: drop this entry with it. The
-        // widgets package's scripts (`build`, `test`) likewise run through the
-        // root's `widgets:build` and `test`.
-        const notYetWatched = new Set([
-            "packages/contract/package.json",
-            "packages/widgets/package.json",
-        ]);
-        for (const skipped of notYetWatched) {
-            expect(
-                scriptWatches.some((g) => g.match(skipped)),
-                `the skill now watches ${skipped}#scripts: drop it from notYetWatched`,
-            ).toBe(false);
-        }
-        for (const manifest of manifests.filter((m) => !notYetWatched.has(m))) {
+        for (const manifest of manifests) {
             expect(
                 scriptWatches.some((g) => g.match(manifest)),
                 `the skill does not watch ${manifest}#scripts`,
@@ -724,7 +708,7 @@ describe("the web image and the compose file", () => {
     // The web image runs from the app's folder, so a command that names a file
     // names it relative to that folder. Nothing else fails when this drifts:
     // the tests and `docker build` stay green and the container cannot start.
-    // deploy/Dockerfile.web replaced the root Dockerfile in P19.
+    // deploy/Dockerfile.web replaced the root Dockerfile.
     // Instructions only: a continuation line (the HEALTHCHECK's own CMD) is
     // folded into the line it continues.
     const dockerfile = async () =>
@@ -780,7 +764,7 @@ describe("the web image and the compose file", () => {
 
     test("every workspace's manifest is copied before the install", async () => {
         const lines = await dockerfile();
-        // The web reads the api through @foodable/contract since P15, so the
+        // The web reads the api through @foodable/contract, so the
         // image installs its manifest like every other workspace's.
         const manifests = tracked().filter((f) =>
             /^(apps|packages)\/[^/]+\/package\.json$/.test(f),
@@ -1025,12 +1009,11 @@ describe("the api's own wording", () => {
 });
 
 describe("what the migration docs say about production's runner", () => {
-    // Since P19 Railway's pre-deploy is the Python runner from the api image
+    // Railway's pre-deploy is the Python runner from the api image
     // (deploy/railway/railway.ts), with its advisory lock. Before, these places
-    // said the TS runner ran there from the root image, until P19.
-    // docs/agents/migrations.md is the docs phase's (P20) to reword, and joins
-    // PLACES then.
+    // said the TS runner ran there from the root image.
     const PLACES = [
+        "docs/agents/migrations.md",
         "deploy/compose.yml",
         ".github/workflows/ci.yml",
         "scripts/migration-dryrun.ts",

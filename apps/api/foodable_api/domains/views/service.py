@@ -1,4 +1,4 @@
-"""What the composite views work out beyond their parts (P18): the shell around every
+"""What the composite views work out beyond their parts: the shell around every
 page, read the way ``web/attention.ts`` read it from the TS stores."""
 
 import asyncio

@@ -246,7 +246,7 @@ describe("skill watches", () => {
         expect(parseWatches(text).length).toBeGreaterThan(0);
     });
 
-    // Since P15 the web reads sign-in, Settings and avatars from the Python api:
+    // The web reads sign-in, Settings and avatars from the Python api:
     // a recipe that starts the web alone gives an error page on every app page.
     test("foodable-test's isolated stack starts the api before the web, and names what parity and check:nav need", async () => {
         const text = await Bun.file(
@@ -263,8 +263,8 @@ describe("skill watches", () => {
         );
     });
 
-    // Since P15 the api evaluates every flag (council C400): an overlay given
-    // to the web alone changes nothing the api decides. Since P19 no platform
+    // The api evaluates every flag: an overlay given
+    // to the web alone changes nothing the api decides. No platform
     // token turns the overlay off.
     test("foodable-test puts a one-run flag on the api, with no platform exception", async () => {
         const text = await Bun.file(

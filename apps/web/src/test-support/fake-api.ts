@@ -1,5 +1,5 @@
 import { Context } from "hono";
-// The api, for the web's tests (I16's "FakeApi").
+// The api, for the web's tests (a "FakeApi").
 //
 // The web asks `GET /api/v1/me` on every signed-in request. In a test the
 // preload installs this fake: a cookie `nm_session=test.<user id>` (made by

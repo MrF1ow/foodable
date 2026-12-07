@@ -1,4 +1,4 @@
-"""The destructive guard: agent deletes recorded, refused or undone (I10, Q4).
+"""The destructive guard: agent deletes recorded, refused or undone.
 
 A port of ``apps/server/src/domain/agent-actions.ts``, ``db/agent-actions.ts`` and the
 ``runDestructive`` half of ``mcp/shared.ts``, with the same rules, texts and stored

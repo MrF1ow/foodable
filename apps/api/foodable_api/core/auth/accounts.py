@@ -1,4 +1,4 @@
-"""Sign-in and sign-up over ``public.users`` (I6, Q11).
+"""Sign-in and sign-up over ``public.users``.
 
 Ports of ``apps/server/src/domain/auth.ts`` (GoTrue's messages and checks),
 ``domain/signup.ts`` (``FOODABLE_SIGNUP_POLICY``), ``db/invites.ts``'s

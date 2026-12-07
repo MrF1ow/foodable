@@ -1,5 +1,5 @@
 """HTTP concerns every route shares: security headers, body limit, CORS, shutdown
-gate and access log (I2). Pure ASGI, so nothing buffers an MCP stream.
+gate and access log. Pure ASGI, so nothing buffers an MCP stream.
 
 Ported from ``apps/server/src/index.ts``: the same headers, the same 1 MB limit and
 the same origin rules, so a browser or an agent sees one behaviour from either server.

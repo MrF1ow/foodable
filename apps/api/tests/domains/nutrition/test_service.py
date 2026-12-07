@@ -733,7 +733,7 @@ async def test_meals_csv_re_imports_as_a_no_op(seeded: RealDb, frozen: None) -> 
 async def test_a_bare_carriage_return_is_quoted_and_re_imports_whole(
     seeded: RealDb, frozen: None
 ) -> None:
-    """C267: TS's ``csvEscape`` quoted a field holding ``/[",\\r\\n]/``, so a note with
+    """TS's ``csvEscape`` quoted a field holding ``/[",\\r\\n]/``, so a note with
     a bare CR stays one field: the widget's parse reads it back whole and the
     re-import finds the meal already there."""
     seed_history(seeded)

@@ -1,4 +1,4 @@
-"""``resources/list`` and the chat widgets' ``resources/read`` (P14): the sixteen
+"""``resources/list`` and the chat widgets' ``resources/read``: the sixteen
 recorded resources in the recorded order, and each ``ui://`` widget the bytes
 ``bun run widgets:build`` wrote, as TS serves them."""
 

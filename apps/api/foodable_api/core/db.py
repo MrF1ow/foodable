@@ -1,4 +1,4 @@
-"""The one way to a database connection: ``run(actor)`` (I4, Q2, Q18).
+"""The one way to a database connection: ``run(actor)``.
 
 Two pools, as in production today: ``DATABASE_APP_URL`` connects as ``foodable_app``,
 which row level security binds, for people and the household token; ``DATABASE_URL``
@@ -206,7 +206,7 @@ async def lock_until_stable[Plan](
     return wider
 
 
-# ---- keyset pages (I8: a list endpoint takes ``limit`` and ``cursor``)
+# ---- keyset pages (a list endpoint takes ``limit`` and ``cursor``)
 
 DEFAULT_PAGE_LIMIT = 100
 MAX_PAGE_LIMIT = 500

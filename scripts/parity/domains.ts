@@ -1,5 +1,5 @@
-// Which api domain (I2) owns each MCP tool. tool_schemas.json is written per
-// domain, so a phase that ports a domain finds the recorded schemas of exactly
+// Which api domain owns each MCP tool. tool_schemas.json is written per
+// domain, so a change that ports a domain finds the recorded schemas of exactly
 // its tools. Names are the tools-list snapshot's.
 
 export const TOOL_DOMAINS: Record<string, string> = {

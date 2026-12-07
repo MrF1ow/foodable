@@ -1,4 +1,4 @@
-"""Feature flags: the registry in code, the values in Postgres (I7, Q16, Q17, Q31).
+"""Feature flags: the registry in code, the values in Postgres.
 
 The api is the only place a flag is evaluated. Each flag declares its scopes: ``ui``
 flags reach the web in the viewer payload (``GET /api/v1/me``) and the web only
@@ -18,7 +18,7 @@ role that may view owner-only flags (user-unit flags). It is read once at boot
 (``configure_overlay`` from ``main.create_app``).
 
 The platform flag service the Bun app read, its rollout file and workflow, pins,
-snapshots and ``flags-epoch`` are retired (P19): the owner's rows are the only
+snapshots and ``flags-epoch`` are retired: the owner's rows are the only
 values a deploy has.
 """
 
@@ -104,7 +104,7 @@ FLAGS: Mapping[str, Flag] = MappingProxyType(
 
 
 def flag_name_problem(name: str) -> str | None:
-    """Why ``name`` breaks I19 (flags are kebab-case), or ``None``."""
+    """Why ``name`` breaks the naming rule (flags are kebab-case), or ``None``."""
     return None if _KEBAB.fullmatch(name) else f"flag {name!r} is not kebab-case"
 
 
@@ -274,8 +274,8 @@ async def ui_flags(
 async def viewer_flags(
     household_id: str | None, role: str | None = None
 ) -> dict[str, dict[str, bool]]:
-    """``/me``'s flags: the ui-scope values, and the api-scope ones the web's areas
-    still served from TypeScript read (P15-P18), from one evaluation."""
+    """``/me``'s flags: the ui-scope values, and the api-scope ones (``MeFlags.api``),
+    from one evaluation."""
     values = await flag_values(household_id, role)
     return {
         scope: {n: values[n] for n, flag in FLAGS.items() if scope in flag.scopes}

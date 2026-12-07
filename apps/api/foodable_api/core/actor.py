@@ -1,4 +1,4 @@
-"""Who a database transaction runs as (I5).
+"""Who a database transaction runs as.
 
 A person acts as a ``UserActor``, the household's bot token as a ``HouseholdActor``,
 and background work as the ``SystemActor``. ``run(actor)`` in ``core/db.py`` picks the

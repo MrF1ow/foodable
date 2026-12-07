@@ -50,7 +50,7 @@ def base_url(request: Request, settings: Settings) -> str:
 
 
 def is_https(request: Request, settings: Settings) -> bool:
-    """Whether a cookie set on this answer gets ``Secure`` (Q66).
+    """Whether a cookie set on this answer gets ``Secure``.
 
     Exactly when the Bun server added it: the request reached the edge over https
     (``X-Forwarded-Proto: https``) or the public origin is https. A plain-http

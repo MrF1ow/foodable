@@ -1,4 +1,4 @@
-"""core/config.py: the api's environment (I18) and its fail-fast rules (Q33)."""
+"""core/config.py: the api's environment and its fail-fast rules."""
 
 import pytest
 
@@ -46,15 +46,15 @@ def test_session_secret_falls_back_to_the_oauth_client_secret() -> None:
     s = Settings.from_env(
         {"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "short-is-fine-here"}
     )
-    # Exactly as src/site-session.ts: the fallback is not length-checked.
+    # Exactly as the Bun app had it: the fallback is not length-checked.
     assert s.session_secret == "short-is-fine-here"
 
 
 def test_the_two_secrets_are_read_raw_so_the_hmac_key_matches_the_typescript_server() -> (
     None
 ):
-    # src/site-session.ts uses process.env.* as it is: a trailing newline or space from
-    # a pasted platform variable is part of the key, on both servers.
+    # The Bun app used process.env.* as it was: a trailing newline or space from a
+    # pasted platform variable is part of the key, so what it signed still verifies.
     fallback = Settings.from_env(
         {"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "s3cret\n"}
     )

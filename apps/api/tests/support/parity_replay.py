@@ -1,11 +1,11 @@
-"""Replay the P2 recording against the api, in process (I16, Q12).
+"""Replay the TS server's recording against the api, in process.
 
 ``bun run parity:record`` ran the TypeScript server on a throwaway Postgres seeded from
 ``scripts/parity/seed.sql`` at one frozen Monday instant and wrote every call, its
 answer and the rows it changed into ``tests/parity/goldens/``. This module does the
 same run against the api so ``tests/parity/test_parity.py`` can compare:
 
-* **The database.** The Python runner applies ``db/migrations`` (I12), then
+* **The database.** The Python runner applies ``db/migrations``, then
   ``clock.sql`` (the frozen ``now()``, the deterministic ``gen_random_uuid()``
   defaults, ``TimeZone`` pinned to UTC) and ``seed.sql``, into a template; each era gets
   its own copy, as each era of the recording ran in its own process.
@@ -22,7 +22,7 @@ same run against the api so ``tests/parity/test_parity.py`` can compare:
 * **What is compared** is normalized the way the recorder normalized it
   (``parity_normalize.py``).
 
-A call of a tool no domain registers yet is not run (its golden waits for the phase
+A call of a tool no domain registers yet is not run (its golden waits for the change
 that ports it); its index is still counted, so every later call keeps its ids.
 """
 

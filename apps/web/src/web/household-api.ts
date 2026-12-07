@@ -1,8 +1,8 @@
-// Settings › Household read from the api (Q11): the household's settings, its
+// Settings › Household read from the api: the household's settings, its
 // members, one member, the readers page, the invites and the freshly rotated
-// token. Household and Invites are one composite view each (I8); the others
+// token. Household and Invites are one composite view each; the others
 // take the viewer and their profile from the Settings view. The shared-link
-// count and the blocked links come from the api too (P17).
+// count and the blocked links come from the api too.
 import type { Context } from "hono";
 import type { ApiSchemas } from "@foodable/contract";
 import type { HouseholdInvite } from "../view/lib/household-rows.js";

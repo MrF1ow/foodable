@@ -97,7 +97,7 @@ describe("export_links.json", () => {
         }
     });
 
-    test("the signing secret is SESSION_SECRET, else OAUTH_CLIENT_SECRET, and short or missing ones are refused (Q33)", () => {
+    test("the signing secret is SESSION_SECRET, else OAUTH_CLIENT_SECRET, and short or missing ones are refused", () => {
         const byName = Object.fromEntries(
             file.secrets.map((s) => [s.name, s.resolved_secret]),
         );

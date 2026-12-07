@@ -1,4 +1,4 @@
-// The /s/ page and document over the api's share view (F154): the web asks the
+// The /s/ page and document over the api's share view: the web asks the
 // api what a token shows and only renders it. The token's life, the flag and
 // the object are the api's (its suite, and share-links.db.test.ts through the
 // TS-backed api); here the adapter is held to the one-404 rule, the privacy

@@ -1,4 +1,4 @@
-// An api failure no route answers is a page, never a JSON 500 (Q11, Q42): the
+// An api failure no route answers is a page, never a JSON 500: the
 // whole app's error handler, through the real route table, with the fake api
 // standing in for a refusing, failing, down or stalled api.
 import { afterEach, describe, expect, test } from "bun:test";

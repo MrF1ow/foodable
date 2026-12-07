@@ -175,7 +175,7 @@ async function renderAll(flagOn: boolean): Promise<{
         // clock that never moves, so one shared address would run out.
         CLIENT_IP_SOURCE: "x-real-ip",
     });
-    // The web reads its viewer (and the rewired pages) from the api (P15): the
+    // The web reads its viewer (and the rewired pages) from the api: the
     // real one, on this database, with the same seams. Its background jobs do not
     // run in a parity run, as the web's timers do not here.
     const { startRealApi } = await import("../support/real-api.js");
@@ -201,7 +201,7 @@ async function renderAll(flagOn: boolean): Promise<{
     const { app } = await import("../../src/index.js");
     // The four app assets carry `?v=` once something has hashed them. On
     // 767f9128 that was the owner's `authorize/valid`, the web's sign-in page
-    // (`renderLoginPage`), before every app page. P15 hands /authorize to the
+    // (`renderLoginPage`), before every app page. The deploy hands /authorize to the
     // api, so the run hashes the same four here, before the first request, as
     // boot's `warmWidgets` does (not the scanner chunk: the goldens never had it).
     const assetsMod = await import("../../src/web/assets.js");
@@ -334,7 +334,7 @@ async function renderAll(flagOn: boolean): Promise<{
                 });
             }
         }
-        // The assets, once: their bytes are what a later phase must not change.
+        // The assets, once: their bytes are what a later change must not alter.
         if (!flagOn) {
             const assetPaths = NOT_PAGES.filter(
                 (r) => r.why === "asset" && !r.pattern.includes(":"),
@@ -384,7 +384,7 @@ function clear(dir: string): void {
 }
 
 if (import.meta.main) {
-    // Before anything starts or is written (C25).
+    // Before anything starts or is written.
     startParityRun("parity:pages");
     const flagState = arg("flag");
     if (flagState) {

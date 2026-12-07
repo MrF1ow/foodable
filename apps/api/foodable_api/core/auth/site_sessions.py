@@ -1,4 +1,4 @@
-"""Browser sessions in ``site_sessions`` and the ``nm_session`` cookie (I6, Q13, Q78).
+"""Browser sessions in ``site_sessions`` and the ``nm_session`` cookie.
 
 The cookie carries 32 random bytes (base64url); the row's id is the sha256 hex of
 that value, so the table alone signs nobody in. A session lasts 30 days from its
@@ -8,7 +8,7 @@ row of the person.
 
 The Bun app's stateless ``nm_site`` cookie (``v1.<user>.<exp>.<hmac>``) is never
 read: it gets no session and is cleared on the next answer, so everyone signs in once
-after the cutover (Q78).
+after the cutover.
 
 Rows are the system's alone (no ``foodable_app`` policy): a session is looked up
 before anyone is known.
@@ -34,7 +34,7 @@ class LiveSession:
     session_id: str
     user_id: str
     # The read moved the expiry on: the cookie is sent again with a fresh Max-Age,
-    # so a browser keeps it as long as the row lives (I6's sliding 30 days).
+    # so a browser keeps it as long as the row lives (a sliding 30 days).
     slid: bool = False
 
 
@@ -138,7 +138,7 @@ async def revoke_all_sessions(user_id: str) -> int:
 
 
 async def sweep_sessions() -> int:
-    """Delete sessions that expired or were revoked over a day ago (a job, P6)."""
+    """Delete sessions that expired or were revoked over a day ago (a job)."""
     async with run(SystemActor()) as tx:
         gone = await tx.fetch(
             "delete from public.site_sessions where expires_at <= now() "

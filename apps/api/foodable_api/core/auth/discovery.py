@@ -1,4 +1,4 @@
-"""OAuth discovery documents (RFC 8414, RFC 9728), byte for byte as today (Q37).
+"""OAuth discovery documents (RFC 8414, RFC 9728), byte for byte as today.
 
 A port of ``apps/server/src/discovery.ts``. The MCP endpoint has a path (``/mcp``),
 so the documents are served at the root, with the path inserted after the well-known

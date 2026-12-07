@@ -1,7 +1,7 @@
 """Fixtures for core tests that need the real schema.
 
 ``real_db`` is a database of its own with every migration applied (by the Python
-runner, I12), copied from one template built per session, with the api's pools
+runner), copied from one template built per session, with the api's pools
 installed on it: the owner pool as the superuser, the app pool as ``foodable_app``,
 which row level security binds, as in production.
 """

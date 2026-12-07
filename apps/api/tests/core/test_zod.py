@@ -17,7 +17,7 @@ from foodable_api.core.zod import (
 )
 from tests.support.bun_eval import bun_eval
 
-# The z.coerce.number() chains the P7 tools and routes use, and two more.
+# The z.coerce.number() chains the tools and routes use, and two more.
 CHAINS: list[tuple[str, CoerceNumber]] = [
     ("z.coerce.number()", CoerceNumber()),
     ("z.coerce.number().positive()", CoerceNumber(gt=0)),
@@ -151,7 +151,7 @@ def test_number_refuses_an_integer_literal_beyond_double_range_as_infinity(
     assert got[1] == f"Invalid input: expected number, received {sign}Infinity"
 
 
-# The z.string() chains the P7 tool arguments use, and one more.
+# The z.string() chains the tool arguments use, and one more.
 STRINGS: list[tuple[str, ZodString]] = [
     ("z.string().min(1)", ZodString(min=1)),
     ("z.string().min(1).max(255)", ZodString(min=1, max=255)),

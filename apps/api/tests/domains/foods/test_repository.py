@@ -277,7 +277,7 @@ async def test_a_number_either_server_writes_is_stored_the_same(
     assert row(inserted.id)["alcohol_g"] == "9007199254740990"
 
 
-# ---- the kitchen boundary (P11)
+# ---- the kitchen boundary
 
 KITCHEN_TABLES = (
     "fridge_items",

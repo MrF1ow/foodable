@@ -1,55 +1,72 @@
 # Self-hosting Foodable
 
-Foodable is a single-household deploy. It is not a public hosted service. You run the Bun server yourself and point it at Postgres through `DATABASE_URL`.
+Foodable is a single-household deploy. It is not a public hosted service. A deploy is three processes in front of one Postgres:
 
-Clone [https://github.com/MrF1ow/foodable](https://github.com/MrF1ow/foodable), copy `.env.example` to `.env`, fill in the values below, apply the migrations, and start the server. The old `MrF1ow/nutrition-mcp` URL redirects here.
+- **the api** (`apps/api`, Python): `/api/v1`, `/mcp`, sign-in, OAuth, the background jobs, and the migrations. It is the only process that opens the database.
+- **the web** (`apps/web`, Bun): the household pages. It reads and writes everything through the api (`API_URL`).
+- **Caddy** (`deploy/Caddyfile`): the one public origin. It sends `/mcp`, `/api/v1/*`, `/auth/*`, `/register`, `/token`, `/authorize`, `/approve`, `/.well-known/*` and `/exports/*` to the api and every other path to the web.
+
+`deploy/compose.yml` runs all of them on one machine ([Docker Compose](#docker-compose)); on Railway they are three services beside a Postgres database ([Railway](#railway)). The images are `deploy/Dockerfile.api`, `deploy/Dockerfile.web` and `deploy/Dockerfile.caddy`, each built from the repo root.
+
+## Running from a checkout
+
+For development, or a machine without Docker. You need Bun 1.4.4 or newer (`bun fmt` needs it; CI pins the version as `bun-version` in `.github/workflows/ci.yml`, and the images as `oven/bun:<version>` in `deploy/Dockerfile.web` and `Dockerfile.api`), [uv](https://docs.astral.sh/uv/) for the api, and Postgres (`initdb` on `PATH`, or `PG_BIN`) for the local database. The old `MrF1ow/nutrition-mcp` URL redirects here.
 
 ```bash
 git clone https://github.com/MrF1ow/foodable.git
 cd foodable
 bun install
+uv sync --directory apps/api   # the api's Python environment
 cp .env.example .env
 bun run generate-oauth-creds   # paste into .env
-bun run db:migrate             # needs DATABASE_URL in .env
-bun run start                  # http://localhost:8080
+bun run db:dev init            # a local Postgres; paste the DATABASE_URL it prints into .env
+bun run db:migrate             # needs DATABASE_URL in .env, and uv
+bun run gen:all                # the generated login page and token CSS
+bun run widgets:build          # the chat widgets the api serves
 ```
 
-`GET /health` returns `ok` when the process is up.
+Then start the api (on :8000) and the web (on http://localhost:8080), each in its own terminal, from the repo root:
+
+```bash
+PORT=8000 uv run --frozen --directory apps/api --env-file ../../.env python -m foodable_api.serve
+bun run start
+```
+
+`uv run` reads no `.env` by itself, so `--env-file` passes the repo's (the path is from `apps/api`), and `PORT=8000` on the command line beats the file's `PORT`. The web reaches the api at `API_URL`, `http://localhost:8000` when unset. `GET /health` on the web, and `GET /healthz` on the api, answer when the process is up; `GET /readyz` answers 200 once the api's database and migrations are ready (the web's asks the api's).
+
+Without Caddy the two processes are two origins, which the household pages handle (the web hands the OAuth paths and export downloads to the api) but an agent's OAuth sign-in does not. To connect an agent locally, run [Docker Compose](#docker-compose), which serves one origin, or call the api's `/mcp` with the household bot token.
 
 ## Running more than one instance
 
-You can run several Foodable processes behind a load balancer as long as they share one `DATABASE_URL` and the same environment variables for secrets and feature flags. Each process keeps its own in-memory caches; authoritative state lives in Postgres.
+The api and the web each may run several replicas, as long as they share one database and the same variables. Authoritative state lives in Postgres.
 
 **Shared in Postgres (every instance sees the same data):**
 
 - Household data (meals, foods, fridge, grocery, recipes, goals, and the rest of the `public` schema)
-- OAuth login sessions (`oauth_login_sessions`), including the short-lived site approve flow
+- Site sessions and OAuth login sessions, including the short-lived approve flow
 - Rate-limit windows and authentication bans (`rate_limit_*`)
-- Sticky flag pins and kill-switch snapshots (`flag_pins`, `flag_snapshots`)
+- Feature-flag values (`feature_flag_values`, the owner's Settings › Flags)
 - Recipe fetch memory (host refusals and dead links)
 - Recent agent changes (`agent_actions`): what an AI agent deleted, cleared or overwrote, with a snapshot for undo until it is purged
-- Export download archives, notices, and every other table the app writes
+- Export download archives, notices, and every other table the api writes
 
 **Per instance by design (safe to differ between processes):**
 
-- Assembled widget HTML, `/app.css`, `/app.js`, `/app-v2.css`, `/app-v2.js`, and related boot caches (same bytes on every instance for the same deployment)
-- Flag pin and snapshot **read caches** (about five minutes TTL; Postgres remains source of truth)
-- Recipe fetch **LRU** over refusals and dead links (about five minutes per entry; Postgres remains source of truth)
-- Parsed client-IP configuration (from env, fixed for the life of the process)
-- The feature-flag reader loaded at boot (Railway or `FOODABLE_FLAGS`)
-- Database connection pool (`Bun.sql`) and request-scoped transaction context
+- The web's `/app.css`, `/app.js`, `/app-v2.css` and `/app-v2.js` (the same bytes on every instance of one deployment)
+- The api's feature-flag read cache (ten seconds; a switch in Settings › Flags reaches every replica within that)
+- The api's `robots.txt` cache for recipe links (a day per host)
+- The client-address configuration and the `FOODABLE_FLAGS` overlay, read once at boot
+- The api's connection pools and request-scoped transaction context
 
-`GET /robots.txt` reads the file from disk on each request; there is no in-memory cache.
-
-**Background sweeps** (export archives, login sessions, rate limits, flag pins, expired recipe drafts, fetch-memory expiry, automatic restock checks, agent-action snapshot purge) start on every instance. Each sweep uses overlap guards so one process does not run two ticks at once. Deletes and expirations target Postgres rows idempotently, so concurrent sweeps on different instances are safe.
+**Background jobs** run in the api only (export archives, login and site sessions, rate limits, expired recipe drafts, fetch memory, notifications, the restock runner, the agent-action snapshot purge). Every replica schedules them, and each run takes a Postgres advisory lock per job name, so one replica runs each job at a time; the log says which replica took each job's lock. `FOODABLE_JOBS=off` runs none on that process (the cutover uses it while the old server still runs its own).
 
 ## Database
 
-Foodable talks to Postgres through `DATABASE_URL` and nothing else. Any Postgres works: Railway, Neon, RDS, a local `initdb` cluster, or the Docker Compose service below. The app owns its user accounts (`public.users`), so there is no separate auth service to run.
+The api talks to Postgres through `DATABASE_URL` and nothing else; the web opens no database. Any Postgres works: Railway, Neon, RDS, a local `initdb` cluster, or the Compose service below. Foodable owns its user accounts (`public.users`), so there is no separate auth service to run.
 
 ### Row level security and `DATABASE_APP_URL`
 
-Every transaction tells Postgres who is acting: a signed-in user, the household bot token, or the system. Row level security policies (in `db/migrations/`) use that to keep each household's rows, and each person's own logs, out of anyone else's reach. They bind only the `foodable_app` role, which the migrations create without a password. The app connects with two pools:
+Every transaction tells Postgres who is acting: a signed-in user, the household bot token, or the system. Row level security policies (in `db/migrations/`) use that to keep each household's rows, and each person's own logs, out of anyone else's reach. They bind only the `foodable_app` role, which the migrations create without a password. The api connects with two pools:
 
 - **App pool**, `DATABASE_APP_URL`: everything done for a user or the household token. Point it at the same database as the `foodable_app` role.
 - **Owner pool**, `DATABASE_URL`: work the system does (sign-up and sign-in, OAuth, rate limits, the background sweeps), which no household boundary applies to. Migrations always run with `DATABASE_URL`.
@@ -61,23 +78,24 @@ psql "$DATABASE_URL" -c "alter role foodable_app password '<a long random passwo
 # DATABASE_APP_URL = DATABASE_URL with foodable_app:<that password> as the user and password
 ```
 
-When `DATABASE_APP_URL` is unset, both pools use `DATABASE_URL` and the policies are not enforced: that is the state before you set it, and unsetting it is the rollback. The server logs at boot which one it uses (it never prints the URL). A transaction that names no actor fails instead of running as nobody.
+When `DATABASE_APP_URL` is unset, both pools use `DATABASE_URL` and the policies are not enforced: that is the state before you set it, and unsetting it is the rollback. The api logs at boot which one it uses (it never prints the URL). A transaction that names no actor fails instead of running as nobody.
 
 ### How migrations work
 
-The schema lives only in `db/migrations/`, one SQL file per change, named `<14-digit timestamp>_<snake_case>.sql`. Apply them with:
+The schema lives only in `db/migrations/`, one SQL file per change, named `<14-digit timestamp>_<verb>_<object>.sql` (verb `create`, `add`, `backfill`, `drop`, `alter` or `rename`; files already on `main` keep their older names). The runner is the api's (`apps/api/foodable_api/migrate/`, `python -m foodable_api.migrate`): Compose runs it as its `migrate` step and Railway as the api's pre-deploy. From a checkout, the root script runs the same runner through uv (`uv sync --directory apps/api` first):
 
 ```bash
 bun run db:migrate          # apply every pending file
 bun run db:migrate --list   # show applied and pending, change nothing
 ```
 
-The runner (`apps/server/src/db/migrate.ts`) does this, in order:
+The runner does this, in order:
 
-1. If the `auth` schema is missing, it runs `db/bootstrap.sql` first. The early migrations were written for Supabase and expect the `anon`, `authenticated` and `service_role` roles, a stub `auth.users`, `auth.uid()`, and a `storage` schema. The bootstrap creates only what is missing, so it is a no-op on a database that already has them.
-2. It reads the applied versions from `foodable_migrations.schema_migrations`. A database first migrated by the Supabase CLI, or by this runner before the rename, has that table under `supabase_migrations`; the first real migrate renames the schema in place, so those versions are not applied again. `--list` reads whichever one exists and renames nothing.
-3. It refuses to run when a recorded version has no file on disk ("Migration history diverged"). Never delete or rename a migration that has been applied anywhere.
-4. It applies each pending file in its own transaction and records the version in the same transaction. A failure rolls that file back, keeps the earlier ones, and stops. A file that contains its own `begin` / `commit` is rejected before anything runs.
+1. It takes a Postgres advisory lock for the whole run, so a second runner (a rolling deploy, a pre-deploy beside a local run) waits, then finds nothing pending.
+2. If the `auth` schema is missing, it runs `db/bootstrap.sql` first. The early migrations were written for Supabase and expect the `anon`, `authenticated` and `service_role` roles, a stub `auth.users`, `auth.uid()`, and a `storage` schema. The bootstrap creates only what is missing, so it is a no-op on a database that already has them.
+3. It reads the applied versions from `foodable_migrations.schema_migrations`. A database first migrated by the Supabase CLI has that table under `supabase_migrations`; the first real migrate renames the schema in place, so those versions are not applied again. `--list` reads whichever one exists and renames nothing.
+4. It refuses to run when a recorded version has no file on disk ("Migration history diverged"). Never delete or rename a migration that has been applied anywhere.
+5. It applies each pending file in its own transaction and records the version in the same transaction. A failure rolls that file back, keeps the earlier ones, and stops. A file that contains its own `begin` / `commit` is rejected before anything runs.
 
 Do not skip migrations, and do not change the schema by hand: schema changes ship only in those files.
 
@@ -87,10 +105,12 @@ Update to a [release](https://github.com/MrF1ow/foodable/releases) rather than w
 
 ```bash
 git fetch upstream --tags
-git merge v0.2.0   # the release you are updating to
+git merge <tag>   # the release you are updating to
 ```
 
-A deploy that used the old `railway.toml` must, before it pushes the release that removes `railway.toml`, edit `.railway/railway.ts` (repo, region, service name, domains), run `railway config plan`, then `railway config apply`. Otherwise it loses the Dockerfile build and the health check. Pushing `main` is what deploys:
+Moving from the single Bun server to the three services needs a release that has `deploy/railway/railway.ts` (`git cat-file -e <tag>:deploy/railway/railway.ts` succeeds). The first one is the next release cut after the split; until it exists, merge `upstream/main` instead of a tag.
+
+A deploy that still runs the single Bun server (one service from the old root `Dockerfile`) moves to the three services once, in the order `deploy/railway/cutover.md` gives, and does not push first: apply its prepare stage before anything reaches your `main`, and push where it says "Merge the PR" (step 8). `docs/deploy-checklist.md` lists what to do before and after it. A deploy that already runs the three services deploys by pushing `main`:
 
 ```bash
 git push origin main
@@ -106,7 +126,7 @@ git push origin main
 
     `<version>` is the first migration your database has not applied (`bun run db:migrate --list` shows it). This uses a throwaway local Postgres and never touches the remote database. Set `PG_BIN` if `initdb` is not on your `PATH`.
 
-3. Apply migrations, then run the matching code. The new code expects the new schema, so do not run it first. On Railway the pre-deploy command does this for you (see [Railway](#railway)).
+3. Apply migrations, then run the matching code. The new code expects the new schema, so do not run it first. On Railway the api's pre-deploy command does this for you (see [Railway](#railway)).
 
 ### Rehearsing migrations on a production copy
 
@@ -115,13 +135,27 @@ There is no staging deploy yet, so every pull request that adds a migration is r
 ```bash
 bun run db:rehearse            # needs the Railway CLI, logged in, and an ssh key Railway knows
 bun run db:rehearse --list     # only print what production has not applied
+printf '%s' "$URL" | bun run db:rehearse --from-url -
 ```
 
-It reads production's applied versions from `foodable_migrations.schema_migrations` and compares them with `db/migrations/`. When nothing is pending it says so and stops. Otherwise it streams a data-only `pg_dump` of the `public` schema from the `Postgres` service container (`railway ssh`; both calls only read) into a fresh private directory outside the repo (mode 700, dump 600) and runs `db:dryrun --data <dump> --pending-from <first pending>`. The throwaway cluster lives in the same directory, and the directory is deleted when the run ends, on success, failure or Ctrl-C.
+It reads production's applied versions from `foodable_migrations.schema_migrations` and compares them with `db/migrations/`. When nothing is pending it says so and stops. Otherwise it streams a data-only `pg_dump` of the `public` schema from the `Postgres` service container (`railway ssh`; both calls only read) into a fresh private directory outside the repo (mode 700, dump 600) and runs `db:dryrun --data <dump> --pending-from <first pending>`, which applies the pending files with the api's runner. The throwaway cluster lives in the same directory, and the directory is deleted when the run ends, on success, failure or Ctrl-C.
 
-Flags: `--key <path>` is the ssh identity (default `~/.ssh/id_github_personal`); `--project`, `--service` and `--environment` name a different deploy (defaults: this deploy's project, `Postgres`, `production`). There is no `--pending-from`: the dump carries production's current schema, so it only loads into a baseline that stops exactly where production does. It fails, without dumping, when the checkout is behind production (rebase) or when a new migration sorts before one production already has (renumber it).
+Flags: `--key <path>` is the ssh identity (default `~/.ssh/id_github_personal`); `--project`, `--service` and `--environment` name a different deploy (defaults: this deploy's project, `Postgres`, `production`). `--from-url` runs the same two reads with the local `psql` and `pg_dump` on the database a URL names (a tunnel, a restored copy, another host); pass `-` and the URL on stdin, because `bun run` echoes its arguments. There is no `--pending-from`: the dump carries production's current schema, so it only loads into a baseline that stops exactly where production does. It fails, without dumping, when the checkout is behind production (rebase) or when a new migration sorts before one production already has (renumber it).
 
 The dump is the household's real data. Never copy it elsewhere, and never paste rows or failing statements' values into a pull request or an issue: the repository is public. Report counts and pass or fail only. The `foods` circular foreign key warning from `pg_dump` is harmless here.
+
+### Checking that no data changed
+
+`db:check-data` prints, for every household table, its row count and an md5 over its rows, as JSON in a fixed order. Two runs on the same data print the same bytes, so `diff` is the check: take one before a cutover, a restore or a rehearsal and one after, with nobody writing in between.
+
+```bash
+printf '%s' "$DATABASE_URL" | bun run db:check-data --url - > before.json
+# … the change …
+printf '%s' "$DATABASE_URL" | bun run db:check-data --url - > after.json
+diff before.json after.json    # empty: the household's data is the same
+```
+
+Pass the URL on stdin (`--url -`): `bun run` echoes its arguments. Use the owner URL (`DATABASE_URL`): the script refuses a role that row level security binds, which would see every table empty. It only reads, in one read-only transaction, and it never reads the repo's `.env`. Sessions, tokens, caches and other operational tables are left out; `scripts/db-check-data.ts` lists both sets.
 
 ### Local Postgres (no Docker)
 
@@ -130,19 +164,9 @@ For day-to-day development, use a persistent local cluster:
 ```bash
 bun run db:dev init          # creates ~/.local/share/foodable/pg, migrates, prints DATABASE_URL
 # paste DATABASE_URL into .env (default port 54330, database foodable)
-bun run dev
 ```
 
 Override paths with `FOODABLE_PG_DIR` and `FOODABLE_PG_PORT` (default **54330**, clear of the Supabase CLI's **54321–54324** in case an old local stack is still around; the migration dry run picks a free port unless you set `PG_DRYRUN_PORT`). Logs live in `postgres.log` inside the data directory. Other commands: `start`, `stop`, `status`, `url`, `migrate`. Set `PG_BIN` when `initdb` is not on your `PATH`.
-
-**Docker Compose** alternative (Postgres 17 + app):
-
-```bash
-cp .env.example .env         # fill OAuth secrets
-docker compose up --build
-```
-
-A one-shot `migrate` service runs `bun run db:migrate` before the app starts.
 
 ### Moving data between databases
 
@@ -159,7 +183,7 @@ A one-shot `migrate` service runs `bun run db:migrate` before the app starts.
 
 `--to` defaults to the `db:dev` database. The importer refuses when the two URLs name the same database, when the migration histories differ (it reads `foodable_migrations`, or `supabase_migrations` on a source that has not been migrated since the rename), or when the target already has rows. The source is only read. It reports row counts per table and checks that every password hash came across. The same steps move a database off an old Supabase project: its session pooler URL is just another `--from`.
 
-**systemd user unit** to start Postgres at login (adjust paths):
+**systemd user unit** to start the local Postgres at login (adjust paths):
 
 ```ini
 [Unit]
@@ -198,7 +222,7 @@ bun run foods:merge-duplicates          # dry run (default)
 bun run foods:merge-duplicates --apply  # merge exactly what the dry run listed
 ```
 
-On Railway, prefix both with `railway run`. `--json` prints the report as JSON. Each merge is its own transaction; a failed merge is reported and the rest continue, and a second `--apply` finds nothing to do. Reverting the code does not undo merges already applied.
+They run the api's `python -m foodable_api.cli merge-duplicate-foods` through uv, on the `DATABASE_URL` in `.env` or the shell; on Railway run that module in the api service (see [Railway](#railway)). `--json` prints the report as JSON. Each merge is its own transaction; a failed merge is reported and the rest continue, and a second `--apply` finds nothing to do. Reverting the code does not undo merges already applied.
 
 ### Finding slow queries
 
@@ -229,52 +253,58 @@ railway ssh -p <project-id> -s Postgres -e production -- \
 
 Slow statements appear in the Postgres service's logs as `duration: … ms  statement: …` (Railway dashboard, or `railway logs -s Postgres`). `select pg_stat_statements_reset()` starts the totals over, for example after a fix ships.
 
-The reads the household pages depend on (fridge, grocery, recipes, food catalog) have plan tests in `apps/server/src/db/indexes.test.ts`: a change that makes one of them stop using its index fails CI.
-
 ## Environment variables
 
-| Variable                | Required     | Purpose                                                                                                                     |
-| ----------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`          | yes          | Postgres connection string                                                                                                  |
-| `DATABASE_APP_URL`      | recommended  | The database as `foodable_app`, so row level security applies (see [Database](#database))                                   |
-| `OAUTH_CLIENT_ID`       | yes          | MCP OAuth client id (`bun run generate-oauth-creds`)                                                                        |
-| `OAUTH_CLIENT_SECRET`   | yes          | MCP OAuth client secret                                                                                                     |
-| `SESSION_SECRET`        | production   | Site cookie HMAC (min 32 chars; `generate-oauth-creds`). Setting it on a live deploy logs everyone out of the web app once. |
-| `OFF_USER_AGENT`        | for barcodes | Open Food Facts User-Agent, `Foodable (you@example.com)`                                                                    |
-| `PORT`                  | no           | Listen port, default `8080`                                                                                                 |
-| `PUBLIC_ORIGIN`         | production   | Canonical public origin, `https://foodable.example.com`                                                                     |
-| `ALLOWED_ORIGINS`       | no           | Extra CORS origins, comma-separated. Localhost is already allowed.                                                          |
-| `ALLOWED_REDIRECT_URIS` | no           | Extra OAuth redirect URIs (comma-separated), exact match after URL normalization                                            |
-| `RAILWAY_TOKEN`         | no           | Railway project token for feature flags (see [Feature flags](#feature-flags) below)                                         |
-| `FOODABLE_FLAGS`        | no           | Self-hosted flag overrides when `RAILWAY_TOKEN` is unset (see [Feature flags](#feature-flags))                              |
+Each service reads only its own; `.env.example` describes every name, and `deploy/compose.yml` shows which service gets which. Locally the api and the web both read the repo's `.env` (the api through `uv run --env-file`).
 
-`PUBLIC_ORIGIN` is how the server stays host-agnostic. When it is set, `getBaseUrl` in `apps/server/src/url.ts` returns that origin and **ignores** `X-Forwarded-Host` / `X-Forwarded-Proto`. OAuth metadata (`/.well-known/oauth-authorization-server`), the `/authorize` URLs inside it, the 401 `resource_metadata` challenge, and the MCP icon URL all stay on your origin even if a client sends a different forwarded host.
+**The api** (`apps/api/foodable_api/core/config.py` reads them once at boot and stops with the variable's name, never its value, when one is wrong):
 
-Leave `PUBLIC_ORIGIN` unset on a laptop. Then the request `Host` and `X-Forwarded-*` still win, which is what local dev and a trusted reverse proxy in front of localhost need.
+| Variable                   | Required                      | Purpose                                                                                                                                                   |
+| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | yes                           | Postgres connection string (the owner role; migrations always use it)                                                                                     |
+| `DATABASE_APP_URL`         | recommended                   | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                                 |
+| `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect          |
+| `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                                   |
+| `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export download links (min 32 chars; `generate-oauth-creds`); unset, `OAUTH_CLIENT_SECRET` is used. A new value voids the links already handed out. |
+| `OFF_USER_AGENT`           | for barcodes                  | Open Food Facts User-Agent, `Foodable (you@example.com)`                                                                                                  |
+| `PUBLIC_ORIGIN`            | production                    | Canonical public origin, `https://foodable.example.com`                                                                                                   |
+| `APP_ENV`                  | set by the image              | `production` in a deploy (the images set it), else `local` (default) or `test`. Production turns the dev-only routes and test seams off.                  |
+| `CLIENT_IP_SOURCE`         | production                    | Where the visitor's address comes from: `socket`, `x-real-ip` (behind Caddy) or `x-forwarded-for` (see [Client address](#client-address-rate-limits))     |
+| `TRUSTED_PROXY_HOPS`       | no                            | With `x-forwarded-for`: which hop from the right is the visitor (default 1)                                                                               |
+| `TRUSTED_PROXY_CIDRS`      | no                            | Peers (the web, Caddy) whose `X-Foodable-Client-IP` names the visitor: CIDR ranges, comma separated, or `none`. Unset: the private ranges.                |
+| `CLOUDFLARE_ORIGIN_SECRET` | when Cloudflare fronts it     | The secret Cloudflare's transform rule sends (32+ characters)                                                                                             |
+| `ALLOWED_ORIGINS`          | no                            | Extra CORS origins, comma separated. Localhost is already allowed.                                                                                        |
+| `ALLOWED_REDIRECT_URIS`    | no                            | Extra OAuth redirect URIs (comma separated), exact match after URL normalization                                                                          |
+| `FOODABLE_SIGNUP_POLICY`   | no                            | `closed` (default), `invite` or `open` (see [First-user flow](#first-user-flow))                                                                          |
+| `FOODABLE_FLAGS`           | no                            | Flag overrides over the owner's switches (see [Feature flags](#feature-flags))                                                                            |
+| `FOODABLE_JOBS`            | no                            | `on` (default) or `off`: whether this process runs the background jobs                                                                                    |
+| `PORT`                     | no                            | Listen port, default `8080`                                                                                                                               |
+
+**The web** reads `API_URL` (where it reaches the api; default `http://localhost:8000`, compose `http://api:8080`), `PUBLIC_ORIGIN`, `APP_ENV`, `CLIENT_IP_SOURCE` (required in production, as on the api), `TRUSTED_PROXY_HOPS`, `CLOUDFLARE_ORIGIN_SECRET`, `ALLOWED_ORIGINS` and `PORT`. It gets no database URL and no session or OAuth secret.
+
+**Caddy** reads `API_UPSTREAM` and `WEB_UPSTREAM` (host:port of the api and the web), `PORT`, and `TRUSTED_PROXIES`: the ranges of the proxy in front of it whose `X-Real-IP` or `X-Forwarded-For` Caddy believes, **space separated** (for example `private_ranges` or `10.0.0.0/8 fd00::/8`, never commas). Unset, it trusts nobody and the visitor is the connecting address.
+
+`PUBLIC_ORIGIN` is how a deploy stays host-agnostic. When it is set on the api, the origin it advertises (OAuth metadata at `/.well-known/oauth-authorization-server`, the `/authorize` URLs inside it, the 401 `resource_metadata` challenge, the MCP icons) is that origin, and `X-Forwarded-Host` / `X-Forwarded-Proto` are ignored, so a client that sends a different forwarded host cannot steer them. Leave it unset on a laptop: then the request `Host` and `X-Forwarded-*` win, which is what local development needs.
 
 ## Feature flags
 
-`flags/rollout.yml` is the record of every flag's default and rules. Change rollout by opening a pull request that edits that file; merging to `main` runs GitHub Actions (`.github/workflows/flags.yml`) to apply the file to Railway and verify it stayed in sync.
+The flags are listed in `FLAGS` in `apps/api/foodable_api/core/flags.py`, each with its fallback: a temporary flag is off and a kill switch is on until the owner switches it. The owner switches them for the household in **Settings › Flags**; the values are rows in `feature_flag_values`, and every api replica sees a switch within ten seconds. The api evaluates every flag; the web only renders by the ones the api hands it.
 
-On Railway, set the repository secret `RAILWAY_TOKEN` to a **project token** from the project's token settings (the same kind of token the app reads at runtime). CI and `bun run flags:apply` use it to list and update flags in that project.
+`FOODABLE_FLAGS`, read by the api at boot, overlays the owner's switches for a local stack or a self-hosted box: comma-separated `name:mode` pairs, for example `mcp-share-links:internal` or `mcp-share-links:all`. A listed flag takes its mode over the owner's value and the fallback; a flag it does not list keeps the owner's value. Modes:
 
-Locally, with `RAILWAY_TOKEN` exported, run `bun run flags:apply --dry-run` to see what Railway would change without applying. Add `--check` to exit with an error when the file and Railway disagree (the scheduled drift job on `main` does only this).
+- `all`: on for every request.
+- `off`: off for every request (this is how you disable a kill switch locally).
+- `internal`: on for the deploy's owner accounts: for a per-user flag, only when the signed-in member's role is `owner`; for a per-household flag, whenever the request has a household (household token, background jobs, or a member's household).
 
-**Emergency kill:** flip the flag off in Railway first (`railway flag set <name> false`), then update `flags/rollout.yml` in a follow-up pull request. Until the file matches Railway, the drift check fails — that is intentional.
+Unknown flag names and unknown modes log a warning once at startup and are ignored.
 
-**Retiring a flag:** remove it from `FLAGS` and from `flags/rollout.yml` in one pull request; the merge deploys normally. `flags:apply` never deletes, so the flag stays in Railway; it reports `retired flag "<name>" in Railway (not in FLAGS; …)` and `flags:apply --check` does not count it as drift. After the deploy, delete it with `railway flag delete <name>`, and drop it from `FOODABLE_FLAGS` if you set it there (an unknown name there only logs a warning). A flag still in `FLAGS` but missing from the file is still drift.
+**Retiring a flag:** remove it from `FLAGS` (and the web's names and fallbacks in `apps/web/src/view/lib/flags.ts`) in one pull request, and drop it from `FOODABLE_FLAGS` if you set it there.
 
-Without `RAILWAY_TOKEN`, Foodable never calls Railway's flag service at runtime. Every **temporary** flag is off and every **kill switch** stays on. `FOODABLE_FLAGS` is read only when `RAILWAY_TOKEN` is unset. Use it to turn features on for yourself or everyone on a self-hosted box. Syntax is comma-separated `name:mode` pairs, for example `mcp-share-links:internal` or `mcp-share-links:all`. Modes:
+Share links make public pages that need no sign-in (`/s/:token`). They stay off, with no Share buttons and every link answering 404, unless `mcp-share-links` is on; no other flag turns them on.
 
-- `all` — on for every request.
-- `off` — off for every request (this is how you disable a kill switch locally).
-- `internal` — on for the deploy's owner accounts: for a per-user flag, only when the signed-in member's role is `owner`; for a per-household flag, whenever the request has a household id (household token, background jobs, or a member's household).
+## Members and agents
 
-Unknown flag names and unknown modes log a warning once at startup and are ignored. Flags you omit use their registry fallback.
-
-Share links make public pages that need no sign-in (`/s/:token`). They stay off, with no Share buttons and every link answering 404, unless `mcp-share-links` is on (for example `mcp-share-links:internal`); no other flag turns them on.
-
-Each member can set their own picture under Settings › Account (Change photo, Remove photo) and it shows wherever the app shows their initials; nobody can set another member's. The browser crops the chosen photo to a square and shrinks it to 256 by 256 before uploading, and the server accepts only a JPEG, PNG or WebP of at most 64 KB that is square and no larger than 256 pixels, judged by the file's own bytes. Pictures live in Postgres (`member_avatars`), are served to signed-in members of the same household at `/avatars/<user id>` with `nosniff` and a policy that never renders them as a page, and are removed with the member. They are not part of the data export.
+Each member can set their own picture under Settings › Account (Change photo, Remove photo) and it shows wherever the app shows their initials; nobody can set another member's. The browser crops the chosen photo to a square and shrinks it to 256 by 256 before uploading, and the api accepts only a JPEG, PNG or WebP of at most 64 KB that is square and no larger than 256 pixels, judged by the file's own bytes. Pictures live in Postgres (`member_avatars`), are served to signed-in members of the same household at `/avatars/<user id>` with `nosniff` and a policy that never renders them as a page, and are removed with the member. They are not part of the data export.
 
 The grocery, store and kitchen admin tools for AI agents (`list_stores`, `create_store`, `update_store`, `delete_store`, `reorder_stores`, `set_store_sections`, `clear_grocery_list`, `move_grocery_lines`, `update_grocery_line`, `delete_grocery_lines`, `move_fridge_items`, `delete_fridge_items`, `remove_usual`) are always listed; the ones that change or remove data go through the guard described below.
 
@@ -284,24 +314,24 @@ Destructive MCP tools (the delete, clear, remove, discard, unplan and merge tool
 
 - **Settings › AI connections** has a "Your agents can delete" switch for each person: it covers the agents that person connected, and it is off until they turn it on. An agent never deletes more than its person can in the app, so a member's agent cannot change stores however their switch is set. Under it the household owner has "Any agent can delete" (shown to the owner only): when it is Off, no member's agents delete, whatever their own switch says, and a member sees their own switch drawn Off and disabled (nothing to press), with "Turned off for the household by" and the owner's name under it as its reason. When either switch refuses, agents can still read and add, but a destructive tool returns a message naming that switch, and nothing changes. The household switch is stored in the household preferences, so it works the same with or without feature flags. Each person's switch is a column on their household membership. When the per-person switch was added, every member started with the household switch's value at that moment, so no agent gained a right it did not have; a member added after that starts Off. The household token acts as the owner, so it follows the owner's own switch and role. An agent deletes only the entries of the person it acts for, like in the app: a delete or clear that names another member (`target_member`) is refused with nothing changed, even when both people's switches are On. An agent also adds and changes only its own person's entries and settings (timezone, weight unit, widgets, alcohol tracking): `target_member`, another member's `user_id` on the household token, and another member's portion in `cook_recipe` (when it logs a meal) or `eat_fridge_item` are refused the same way, so the household token writes only the owner's entries, while reading another member's entries is unchanged. Recipes are the exception: the owner's agent (their own login or the household token) may set any member's portions and own version of a recipe (`set_recipe_portion`, `set_recipe_variant`, `clear_recipe_variant`); a member's or admin's agent sets only their own.
 - **Recent changes**, on the same page, lists what agents changed (a sentence saying what, then the connection and when). Each row has a ⋯: Undo, which the owner, or the member the agent acted as, can use within 24 hours, or a line saying why there is none (undone, no longer undoable, or who can undo it). A connected app's ⋯ has Changes, which narrows the list to that app's changes (`?app=`) with a Show all to bring every change back. An undo restores only what the action changed; if a person has edited the same data since, it can stop with a conflict and change nothing.
-- Each entry keeps a snapshot of the rows it changed for those 24 hours, then a sweep (every 15 minutes, on every instance) clears the snapshot. The entry stays as history. The snapshot is the only place deleted contents survive, so a database backup taken inside the window contains them.
+- Each entry keeps a snapshot of the rows it changed for those 24 hours, then the api's `agent-action-purge` job (every 15 minutes, one replica at a time) clears the snapshot. The entry stays as history. The snapshot is the only place deleted contents survive, so a database backup taken inside the window contains them.
 - Migration `20261114000000_agent_actions.sql` adds the `agent_actions` table; it is additive.
 
 ## Client address (rate limits)
 
-OAuth and failed `/mcp` auth share per-address buckets. The server reads `CLIENT_IP_SOURCE`, `TRUSTED_PROXY_HOPS`, and `CLOUDFLARE_ORIGIN_SECRET` once at boot (see `.env.example`).
+Sign-in, OAuth and failed `/mcp` auth share per-address buckets, and the access logs record the address. The api and the web each work out the visitor from `CLIENT_IP_SOURCE`, `TRUSTED_PROXY_HOPS` and `CLOUDFLARE_ORIGIN_SECRET`, read once at boot (see `.env.example`). Nothing infers them from the platform, and with `APP_ENV=production` (every image) both refuse to boot while `CLIENT_IP_SOURCE` is unset.
 
-**Railway** sets `RAILWAY_ENVIRONMENT_ID` and defaults to `x-real-ip`, which Railway’s edge overwrites with the connecting address. That is enough for the default `*.up.railway.app` URL.
+**Behind Caddy** (Compose, or Railway's caddy service): `CLIENT_IP_SOURCE=x-real-ip` on the api and the web. Caddy overwrites `X-Real-IP` with the visitor it worked out, and only Caddy reaches the two services. Caddy believes the proxy in front of it only when that proxy's address is in `TRUSTED_PROXIES`; on Railway, start with `private_ranges` and check it against the address Caddy logs (`deploy/railway/cutover.md` does this). When the web calls the api for a page, it passes the visitor in `X-Foodable-Client-IP`, which the api believes only from a peer inside `TRUSTED_PROXY_CIDRS` (default the private ranges); Caddy strips that header from every request it forwards to the api.
 
-**Cloudflare in front of Railway** — Railway’s peer is a Cloudflare egress address, and Cloudflare forwards `CF-Connecting-IP`, but any caller can reach Railway from a Cloudflare IP with a forged `CF-Connecting-IP`. To trust the visitor address, generate a shared secret (`openssl rand -hex 32`), set `CLOUDFLARE_ORIGIN_SECRET` on the server, and in the Cloudflare dashboard add a **Request Header Transform Rule** for your hostname: Rules → Transform Rules → Modify Request Header → set header `x-foodable-origin-secret` to that value. The server honours `CF-Connecting-IP` only when that header matches (constant-time compare), the address Railway put in `X-Real-IP` (the default source on Railway) is in a Cloudflare range, and the secret is configured. Without the rule, rate limits key on the Cloudflare edge address — safe but coarse. **Authenticated Origin Pulls** does not work on Railway because TLS terminates at Railway’s edge; the header secret is the supported mechanism.
+**Cloudflare in front** — the connecting address is a Cloudflare egress address, and Cloudflare forwards `CF-Connecting-IP`, but any caller can reach the origin from a Cloudflare IP with a forged `CF-Connecting-IP`. To trust the visitor address, generate a shared secret (`openssl rand -hex 32`), set `CLOUDFLARE_ORIGIN_SECRET` on the api and the web, and in the Cloudflare dashboard add a **Request Header Transform Rule** for your hostname: Rules → Transform Rules → Modify Request Header → set header `x-foodable-origin-secret` to that value. A service honours `CF-Connecting-IP` only when that header matches (constant-time compare), the address it resolved is in a Cloudflare range, and the secret is configured. Without the rule, rate limits key on the Cloudflare edge address: safe but coarse. **Authenticated Origin Pulls** does not work on Railway because TLS terminates at Railway's edge; the header secret is the supported mechanism.
 
-**Docker** published directly without a reverse proxy should use `CLIENT_IP_SOURCE=socket` (the default when not on Railway).
+**No proxy at all** (a process that faces visitors directly): `CLIENT_IP_SOURCE=socket`, the default outside production.
 
-**nginx** — the example below uses `$proxy_add_x_forwarded_for`, which **appends** the client address. Use `CLIENT_IP_SOURCE=x-forwarded-for` with `TRUSTED_PROXY_HOPS=1`, or add `proxy_set_header X-Real-IP $remote_addr;` and use `x-real-ip`. With `x-forwarded-for`, **too many** `TRUSTED_PROXY_HOPS` walks left into client-supplied entries and lets them choose their rate-limit key; **too few** keys everyone behind the proxy on one address (coarse but not spoofable). A header your proxy does not overwrite has the same spoofing effect as too many hops.
+**nginx in front of Caddy** — `$proxy_add_x_forwarded_for` **appends** the client address. Either add `proxy_set_header X-Real-IP $remote_addr;` (Caddy reads `X-Real-IP` first) and put nginx's address in Caddy's `TRUSTED_PROXIES`, or point nginx at the api and the web yourself and use `CLIENT_IP_SOURCE=x-forwarded-for` with `TRUSTED_PROXY_HOPS=1`. With `x-forwarded-for`, **too many** `TRUSTED_PROXY_HOPS` walks left into client-supplied entries and lets them choose their rate-limit key; **too few** keys everyone behind the proxy on one address (coarse but not spoofable). A header your proxy does not overwrite has the same spoofing effect as too many hops.
 
 ## Reverse proxy
 
-Terminate TLS in front of the container or `bun` process. Set `PUBLIC_ORIGIN` to the origin clients actually type, then still pass forwarding headers for client IP (rate limits) and `X-Forwarded-Proto` (the Secure cookie flag). nginx:
+`deploy/Caddyfile` is the deploy's front door, built into `deploy/Dockerfile.caddy` (which validates it at build). It routes `/mcp`, `/api/v1/*`, `/auth/*`, `/register`, `/token`, `/authorize`, `/approve`, `/.well-known/*` and `/exports/*` to `API_UPSTREAM` and everything else to `WEB_UPSTREAM`, sets `X-Real-IP`, streams `/mcp` unbuffered and compresses everything else. It serves plain HTTP on `PORT`: terminate TLS in front of it (Railway's edge, Cloudflare, or your own proxy), set `PUBLIC_ORIGIN` on the api and the web to the origin clients actually type, and pass `X-Forwarded-Proto` so cookies get the Secure flag. nginx in front of Caddy:
 
 ```nginx
 server {
@@ -311,17 +341,28 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
+        proxy_buffering off;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
     }
 }
 ```
 
-With `PUBLIC_ORIGIN=https://foodable.example.com` the advertised OAuth `/authorize` base URL stays that origin even if a request forges `X-Forwarded-Host`. Docker is `Dockerfile` in the repo root (`bun --smol src/index.ts` from `apps/server`, on port 8080).
+With `PUBLIC_ORIGIN=https://foodable.example.com` the advertised OAuth `/authorize` base URL stays that origin even if a request forges `X-Forwarded-Host`. The api's image runs `python -m foodable_api.serve` and the web's `bun --smol src/index.ts`, both on port 8080.
 
-### Which AI clients can connect
+## Docker Compose
+
+`deploy/compose.yml` runs the whole deploy on one machine: Postgres 17, a one-shot `migrate` step (`python -m foodable_api.migrate`, from the api image), the api, the web and Caddy, on one origin at `FOODABLE_PORT` (default 8080).
+
+```bash
+docker compose -f deploy/compose.yml up --build
+```
+
+Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` (letters and digits only: it goes into a URL), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The api and the web start only after `migrate` succeeds, and each service gets only the variables it reads.
+
+## Connecting AI clients
 
 MCP OAuth redirect URIs are allow-listed. These callbacks work without extra configuration:
 
@@ -333,41 +374,57 @@ To allow another callback (for example a self-hosted bot), add its exact redirec
 
 ## Railway
 
-Deploy-day steps: [deploy-checklist.md](./deploy-checklist.md).
+Deploy-day steps for the household's move to three services: [deploy-checklist.md](./deploy-checklist.md), which leads to `deploy/railway/cutover.md`.
 
-`.railway/railway.ts` is the service's Railway config. It builds from the `Dockerfile`, health-checks `GET /health` (timeout 60 s), restarts on failure, runs the pre-deploy command, and sets the region, the custom domain and waiting for CI before a deploy. Variables are left out on purpose: they stay in Railway. Committing or pushing the file changes nothing on Railway by itself. Create the project yourself with two services, a Postgres database and the app from the GitHub repo. Then, in a fork, edit the repo and region in the file and delete its `domains` line (`railway config plan` fails on a domain Railway does not know yet; see [Custom domain on Cloudflare](#custom-domain-on-cloudflare)). The `service("foodable")` name must match the app service's name on Railway, or apply creates a second app service. Run `railway config plan` to see what would change, and `railway config apply` to apply it; both need Node.js on `PATH` (22.6 or newer), which the CLI uses to evaluate the file. Without apply, set the same things by hand in the app service's settings: Dockerfile builder, health check `/health` with a 60 s timeout, restart on failure, and the pre-deploy command below.
+A Railway deploy is four resources: a Postgres database and three services built from this repo's images, `caddy` (`deploy/Dockerfile.caddy`, the only one with a public domain), `api` (`deploy/Dockerfile.api`) and `web` (`deploy/Dockerfile.web`). The api and the web are reached only over Railway's private network (`api.railway.internal`, `web.railway.internal`), so the `X-Real-IP` they trust is always the one Caddy set.
 
-**Postgres.** Add a database (New → Database → PostgreSQL). Turn on backups in its settings before the household has data in it. The app reaches it over Railway's private network, so the database needs no public TCP proxy; add one only while you run `pg_dump`, `db:dryrun --data` or `db:import-postgres` from your own machine, and remove it afterwards.
+`deploy/railway/railway.ts` is the project's infrastructure as code: the services, their Dockerfiles, health checks (`/readyz` on all three; Caddy's goes through the web to the api), restart policy, region, the domain, the api's start and pre-deploy commands, and deploying only after CI passes. Editing or pushing the file changes nothing on Railway. From the repo root, with Railway CLI 5.42.1 or newer and Node.js 22.6 or newer on `PATH` (the CLI evaluates the file with it):
 
-**Pre-deploy command.** `.railway/railway.ts` sets it to `bun run db:migrate` once you have run `railway config apply` (or set it by hand in the app service's deploy settings). Railway runs it in the new image before it switches traffic, and a failing migration stops the deploy while the old version keeps serving. That is what keeps schema and code in step: a migration and the code that needs it ship in the same commit, and the schema is always updated first.
+```bash
+railway config plan  --file deploy/railway/railway.ts   # what would change
+railway config apply --file deploy/railway/railway.ts   # apply it
+```
 
-Set the same variables as `.env.example` on the app service:
+`STAGE` at the top of the file picks one of five shapes: `prepare` (committed: the three services run beside the old single `foodable` service, which keeps the domain, with the api's jobs off), `cutover`, `live`, `rollback-prepare` and `rollback`. `deploy/railway/cutover.md` applies them in order, one apply per step, with a check after each; never skip a stage. The `foodable` service is the household's pre-split server, kept stopped as the rollback. Read every plan before its apply: a plan that deletes a service, a database or a volume is wrong.
 
-| Variable                | Required                | Purpose                                                                                     |
-| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`          | yes                     | Reference the database service: `${{Postgres.DATABASE_URL}}` (private network)              |
-| `DATABASE_APP_URL`      | recommended             | The private database URL with `foodable_app` and its password as the user                   |
-| `OAUTH_CLIENT_ID`       | yes                     | MCP OAuth client id (`bun run generate-oauth-creds`)                                        |
-| `OAUTH_CLIENT_SECRET`   | yes                     | MCP OAuth client secret                                                                     |
-| `SESSION_SECRET`        | yes                     | Site cookie HMAC (min 32 chars; `generate-oauth-creds`). New value logs web users out once. |
-| `OFF_USER_AGENT`        | for barcodes            | Open Food Facts User-Agent, `Foodable (you@example.com)`                                    |
-| `PUBLIC_ORIGIN`         | after the domain exists | Generated Railway domain, `https://….up.railway.app`, no slash                              |
-| `ALLOWED_REDIRECT_URIS` | no                      | Extra OAuth redirect URIs (comma-separated)                                                 |
+**In a fork**, a new deploy has no old `foodable` service to keep and does not own `food.mrflow.dev`. Before the first plan, edit the file:
 
-Do **not** set `PORT`. Railway injects it, and the app reads it.
+1. `const REPO = "<github-user>/foodable";` and `const REGION = "<region id>";` (your project's Railway region).
+2. `export const STAGE: Stage = "live";`
+3. Delete the `const foodable = service("foodable", { … });` block and its comment, and change `resources: [caddy, api, web, foodable]` to `resources: [caddy, api, web]`.
+4. In caddy's service, delete `...(domainOn === "caddy" ? { domains: [DOMAIN] } : {}),`: `railway config plan` fails on a domain Railway does not know. Put it back once your own domain exists, with `DOMAIN` set to it (see [Custom domain on Cloudflare](#custom-domain-on-cloudflare)).
+5. Leave `partial`, `DOMAIN`, `DOMAIN_ON` and `OLD_RUNS` as they are (unused, which typecheck and lint allow).
 
-Generate a domain in the service's networking settings, set `PUBLIC_ORIGIN` to that `https://` origin with no trailing slash, then redeploy. If you add a custom domain later, change `PUBLIC_ORIGIN` to it.
+Railway deploys only after CI passes on `main` (`checkSuites: true`), so CI must stay green. `scripts/conventions/railway-iac.test.ts` holds the household's deploy (the committed `prepare` stage, the old service, the household's domain) only while `REPO` is `MrF1ow/foodable`; with your `REPO` those checks skip and the rest still run. Run `bun run test scripts/conventions/railway-iac.test.ts` before pushing. Or create the three services by hand with the same settings and leave the file alone.
+
+**Postgres.** Add a database (New → Database → PostgreSQL). Turn on backups in its settings before the household has data in it. The api reaches it over the private network, so the database needs no public TCP proxy; add one only while you run `pg_dump`, `db:dryrun --data` or `db:import-postgres` from your own machine, and remove it afterwards.
+
+**Pre-deploy command.** The api's is `python -m foodable_api.migrate`. Railway runs it in the new image before it switches traffic, and a failing migration stops the deploy while the old version keeps serving. That is what keeps schema and code in step: a migration and the code that needs it ship in the same commit, and the schema is always updated first. The web and Caddy have none.
+
+**Variables.** The file manages none: set them on each service in Railway, and give each service only the names it reads (the header of `railway.ts` lists them, and `scripts/conventions/railway-iac.test.ts` checks the list):
+
+| Service | Variables                                                                                                                                                                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| api     | `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`, the private URL), `DATABASE_APP_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_ORIGIN`, `ALLOWED_REDIRECT_URIS`, `OFF_USER_AGENT`, `CLIENT_IP_SOURCE=x-real-ip`; optional `FOODABLE_SIGNUP_POLICY`, `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` |
+| web     | `API_URL=http://api.railway.internal:8080`, `PUBLIC_ORIGIN`, `CLIENT_IP_SOURCE=x-real-ip`; optional `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` (as on the api)                                                                                                                                                          |
+| caddy   | `API_UPSTREAM=api.railway.internal:8080`, `WEB_UPSTREAM=web.railway.internal:8080`, `TRUSTED_PROXIES` (Railway's edge range: start with `private_ranges` and check it against the address Caddy logs; several ranges space separated)                                                                                      |
+
+`APP_ENV=production` and `PORT` come from the images; do not set `PORT`, Railway injects it. Set `FOODABLE_FLAGS` on the api only if you mean to override the owner's switches.
+
+Give caddy a generated domain in its networking settings (or the custom domain below), set `PUBLIC_ORIGIN` on the api and the web to that `https://` origin with no trailing slash, then redeploy both.
+
+**One-off commands in production.** The api's container has the Python environment and `DATABASE_URL`, so operator commands run there: `railway ssh -s api -- python -m foodable_api.cli merge-duplicate-foods` (add `--apply` after reviewing the dry run). The web's container has no database URL.
 
 ## Custom domain on Cloudflare
 
 Optional. The generated `*.up.railway.app` domain is enough to go live. Cloudflare here is DNS and the proxy in front of Railway, not where the process runs.
 
-1. In the Railway service, open Networking and add a custom domain. Railway shows a CNAME target and a TXT record that proves you own the name.
+1. In the Railway `caddy` service, open Networking and add a custom domain. Railway shows a CNAME target and a TXT record that proves you own the name.
 2. In Cloudflare DNS, add both records. Proxy the CNAME (orange cloud). If you ever add a wildcard, its `_acme-challenge` record stays DNS-only (grey cloud).
 3. Set SSL/TLS to **Full**. Flexible sends plain HTTP to Railway, and Railway redirects HTTP to HTTPS, so the browser loops. Full (strict) is also wrong for this setup: while Railway issues or renews the certificate it can briefly present the `*.up.railway.app` certificate, and strict mode answers 526. Full still encrypts the hop from Cloudflare to Railway. Source: [Railway's SSL troubleshooting](https://docs.railway.com/networking/troubleshooting/ssl).
 4. If Railway stays on "Validating Challenges", turn the Cloudflare proxy off, wait until Railway shows the certificate as issued, then turn the proxy back on.
-5. Set `PUBLIC_ORIGIN` to `https://your-domain` with no trailing slash, and redeploy. OAuth metadata and the MCP icon URL follow that value.
-6. Optionally put `domains: [{ domain: "your-domain", port: 8080 }]` back in `.railway/railway.ts` so the file records the custom domain. `railway config plan` should then show no change.
+5. Set `PUBLIC_ORIGIN` on the api and the web to `https://your-domain` with no trailing slash, and redeploy both. OAuth metadata and the MCP icon URL follow that value.
+6. Set `DOMAIN` in `deploy/railway/railway.ts` to `{ domain: "your-domain", port: 8080 }` so the file records the custom domain on caddy (in a fork, also put back caddy's `...(domainOn === "caddy" ? { domains: [DOMAIN] } : {}),` line removed under "In a fork" above). `railway config plan --file deploy/railway/railway.ts` should then show no change.
 
 Use a single-label name such as `food.example.com`. A deeper name (`app.food.example.com`) does not work through the orange cloud unless the zone has Cloudflare Advanced Certificate Manager. For that name, leave the record DNS-only.
 

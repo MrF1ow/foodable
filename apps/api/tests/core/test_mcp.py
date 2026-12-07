@@ -1,4 +1,4 @@
-"""core/mcp.py: recorded tool schemas, per-viewer lists, hidden tools (Q48, Q61, Q62, Q69).
+"""core/mcp.py: recorded tool schemas, per-viewer lists, hidden tools.
 
 The mechanism is proven on three sample tools built from what the TypeScript server
 recorded (tests/support/sample_tools.py): ``get_water`` (its input schema differs by
@@ -49,7 +49,7 @@ PACKAGE = Path(__file__).parent.parent.parent / "foodable_api"
 
 
 async def header_viewer(request: Request) -> McpViewer:
-    """Test resolver: the viewer a request names in headers (auth lands in P5)."""
+    """Test resolver: the viewer a request names in headers (not the bearer resolver)."""
     h = request.headers
     flags = frozenset(f for f in h.get("x-test-flags", "").split(",") if f)
     return McpViewer(
@@ -142,7 +142,7 @@ async def test_no_fastmcp_key_reaches_the_wire_in_any_meta() -> None:
                     assert "fastmcp" not in json.dumps(tool)
 
 
-# ---- a flag-gated tool is hidden from one viewer and shown to another (Q62) ----
+# ---- a flag-gated tool is hidden from one viewer and shown to another ----
 
 
 @pytest.mark.parametrize("era", ERAS)
@@ -162,7 +162,7 @@ async def test_a_gated_tool_is_listed_only_for_a_viewer_with_the_flag_on(
 async def test_a_hidden_tool_is_refused_with_the_error_the_typescript_server_recorded() -> (
     None
 ):
-    # P2's recording: create_share_link called with its flag off is a JSON-RPC error
+    # The TS recording: create_share_link called with its flag off is a JSON-RPC error
     # (-32602, "Tool create_share_link not found"), not a tools/call result.
     recorded = recorded_refusal("create_share_link")
     assert recorded["code"] == -32602
@@ -243,7 +243,7 @@ async def test_the_decision_is_per_request_not_per_server() -> None:
     assert "create_share_link" in c
 
 
-# ---- _meta.ui only for a person with widgets on (Q62, Q71) ----
+# ---- _meta.ui only for a person with widgets on ----
 
 
 async def test_widget_meta_is_set_for_a_viewer_with_widgets_on_and_absent_otherwise() -> (
@@ -267,7 +267,7 @@ async def test_widget_meta_is_set_for_a_viewer_with_widgets_on_and_absent_otherw
 async def test_a_goals_tool_shows_its_widget_only_with_widgets_on_and_goals_set() -> (
     None
 ):
-    # Q71: today's factory also asks whether the person has goals for log_meal,
+    # Today's factory also asks whether the person has goals for log_meal,
     # log_recipe_portion and update_meal; get_nutrition_summary only asks for widgets.
     recorded_with = listed("log_meal", "owner")
     recorded_without = listed("log_meal", "member")
@@ -289,9 +289,9 @@ async def test_a_goals_tool_shows_its_widget_only_with_widgets_on_and_goals_set(
             assert "_meta" not in no_widgets["get_nutrition_summary"], era
 
 
-# ---- tool errors read as the TypeScript server's did (C31) ----
+# ---- tool errors read as the TypeScript server's did ----
 #
-# Three forms, each replayed against what P2 recorded (tests/parity/goldens):
+# Three forms, each replayed against what the TS server recorded (tests/parity/goldens):
 #   an argument refusal   Input validation error: Invalid arguments for tool <name>: ...
 #   a thrown domain error Error: <message>
 #   anything unexpected   Error: <message>, never FastMCP's "Error calling tool ..."
@@ -424,7 +424,7 @@ async def test_argument_types_are_pydantics_lax_rules_which_take_all_zod_takes(
     )
 
 
-# ---- the household token's required arguments, per token kind (C41) ----
+# ---- the household token's required arguments, per token kind ----
 
 HOUSEHOLD_REFUSALS = (
     ("get_current_time", "get_current_time#2"),
@@ -450,7 +450,7 @@ def household_refusal_for(tool: str) -> str:
 async def test_a_household_call_without_user_id_is_refused_as_the_typescript_server_recorded(
     era: str,
 ) -> None:
-    # 30 tools require user_id in the household token's schema only (Q69); P2 recorded
+    # 30 tools require user_id in the household token's schema only; the TS server recorded
     # six refusals of exactly that, one per tool. The viewer's kind reaches run().
     async with serving(sample_app()) as client:
         called = await call_tool(client, era, "get_water", {}, kind="household")
@@ -728,7 +728,7 @@ async def test_the_mcp_route_is_the_roots_and_not_a_mount() -> None:
     assert "Mount" not in kinds
 
 
-# ---- the FastMCP gaps the plan names (Risks): never reach for what is lost ----
+# ---- the FastMCP gaps (stateless 2026-07-28): never reach for what is lost ----
 
 FORBIDDEN = re.compile(
     r"\b(?:set_state|get_state|elicit|sample)\s*\(|\bctx\.(?:set_state|get_state|elicit|sample)\b"
@@ -776,7 +776,7 @@ async def test_the_parse_helper_reads_both_reply_shapes() -> None:
 async def test_a_success_carries_no_is_error_as_the_typescript_server_sends_it(
     era: str,
 ) -> None:
-    """The TypeScript SDK leaves ``isError`` out of a successful result and P2
+    """The TypeScript SDK leaves ``isError`` out of a successful result and the recording
     recorded it so; an error still says ``isError: true``."""
 
     async def handler(_: GetWaterArgs) -> str:

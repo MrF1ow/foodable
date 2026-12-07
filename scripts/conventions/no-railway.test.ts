@@ -1,4 +1,4 @@
-// No Railway lock-in in the code (Q10, Q77): the api, the web, the packages and
+// No Railway lock-in in the code: the api, the web, the packages and
 // the reference compose file run anywhere, so none of them names Railway. The
 // one place that may is deploy/railway/, the Railway IaC file and its notes.
 //
@@ -85,7 +85,7 @@ function readText(path: string): string | null {
     return bytes.toString("utf8");
 }
 
-describe("no Railway reference outside deploy/railway/ (Q77)", () => {
+describe("no Railway reference outside deploy/railway/", () => {
     test("apps, packages and deploy/compose.yml never name Railway", () => {
         const paths = files();
         expect(paths.length).toBeGreaterThan(100);

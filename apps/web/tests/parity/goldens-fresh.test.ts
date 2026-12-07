@@ -9,7 +9,7 @@
 // check that the parity database pins its own.
 //
 // The tool goldens are not recorded again: the TypeScript server that made
-// them went with P18 (`parity:record` refuses), and the api's test_parity.py
+// them went with the TS server (`parity:record` refuses), and the api's test_parity.py
 // replays them instead.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -66,7 +66,7 @@ describe("a recording made now", () => {
         expect(diffTrees(committed, fresh)).toEqual([]);
     });
 
-    test("the pages are the same on a host in another timezone (C11)", () => {
+    test("the pages are the same on a host in another timezone", () => {
         expect(
             diffTrees(
                 readTree(join(PAGES_DIR, "pages")),

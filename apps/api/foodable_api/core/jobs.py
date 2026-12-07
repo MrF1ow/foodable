@@ -1,4 +1,4 @@
-"""Background jobs, one replica at a time (I11, Q15).
+"""Background jobs, one replica at a time.
 
 The api runs every sweep. A ``Scheduler`` starts in the api's lifespan with one task
 per ``Job``: it waits ``first_after``, then runs the job every ``every``.
@@ -108,7 +108,7 @@ class JobLockLostError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class Job:
-    """A background job: a kebab-case ``name`` (I19), how often, the first wait, and
+    """A background job: a kebab-case ``name``, how often, the first wait, and
     how long one run may take (``time_limit``; its interval when left out)."""
 
     name: str
@@ -123,7 +123,7 @@ class Job:
 
 
 def job_lock_key(name: str) -> str:
-    """The scheduling lock's key (I11)."""
+    """The scheduling lock's key."""
     return f"job:{name}"
 
 
@@ -172,7 +172,7 @@ async def _sweep_rate_limits() -> None:
 # The api's own jobs, at today's intervals: the agent-action purge runs a minute after
 # boot and every 15 minutes (``startAgentActionPurge``); the login-session and
 # rate-limit sweeps every 10 minutes, first after 10 (``setInterval`` with no first
-# run). The site-session sweep is new with the api's sessions (I6). The domains add
+# run). The site-session sweep is new with the api's sessions. The domains add
 # theirs through ``Domain.jobs`` (registry.py).
 CORE_JOBS: tuple[Job, ...] = (
     Job(

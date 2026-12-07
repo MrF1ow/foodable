@@ -424,7 +424,7 @@ async def update_ingredient(
 ) -> Row | None:
     """Writes only the columns in ``changes``. A merge repoints ``food_id`` on lines
     without the recipe's lock, so an edit that wrote the whole line back from its
-    read would undo the merge (F165): an amount edit never names ``food_id``."""
+    read would undo the merge: an amount edit never names ``food_id``."""
     cols = sorted(c for c in INGREDIENT_EDIT_COLS if c in changes)
     if len(cols) != len(changes):
         raise ValueError(f"not an ingredient edit column: {sorted(changes)}")

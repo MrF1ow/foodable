@@ -160,13 +160,13 @@ async def test_a_gated_route_is_404_while_its_flag_is_off(real_db: RealDb) -> No
     assert (on.status_code, on.json()) == (200, [])
 
 
-# ---- FOODABLE_FLAGS: the local overlay (council C400)
+# ---- FOODABLE_FLAGS: the local overlay
 #
 # On 767f9128 ``FOODABLE_FLAGS=<flag>:all|off|internal`` changed what a local stack
 # did (apps/server/src/flags.ts). The api is now the evaluator, so it reads the
 # overlay with the same rules: a listed flag takes its mode over the owner's row and
 # the fallback; an unlisted one is the row, else the fallback. The platform's own
-# flag service is retired (P19), so nothing else turns the overlay off.
+# flag service is retired, so nothing else turns the overlay off.
 
 
 @pytest.fixture
@@ -250,7 +250,7 @@ async def test_the_app_reads_foodable_flags_at_boot_and_me_shows_it(
     assert overlaid == {"barcode-camera": False, "mcp-share-links": False}
 
 
-# ---- one answer per viewer (council C420)
+# ---- one answer per viewer
 #
 # On 767f9128 ``evaluateInternal`` read the viewer's role everywhere the flag was
 # checked: the site's pages, its gated routes, the MCP tool list (a person's token

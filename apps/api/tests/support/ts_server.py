@@ -5,7 +5,7 @@ the other's adapter. ``run_ts`` is what ``body`` (an async function body, given
 ``src``, ``input`` and ``actor``; ``input.api`` is this checkout's ``apps/api``, outside
 the recording's key) returned in a ``bun`` child, as ``actor``, in a clean
 directory (no ``.env`` to load) with only the throwaway database's URLs, through JSON.
-The TS server is gone (P18): the answer is the one recorded at d3bb0311
+The TS server is gone: the answer is the one recorded at d3bb0311
 (``ts_recorded``), so what the body wrote is not written now.
 """
 

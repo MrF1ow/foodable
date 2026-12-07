@@ -1,4 +1,4 @@
-"""Password hashes: verify what ``Bun.password`` wrote, hash new ones as argon2id (I6).
+"""Password hashes: verify what ``Bun.password`` wrote, hash new ones as argon2id.
 
 Stored hashes are PHC strings. The Bun server wrote argon2id with its defaults
 (m=65536, t=2, p=1, 32-byte salt and hash) and accepted bcrypt (``$2a$``, ``$2b$``,
@@ -6,7 +6,7 @@ Stored hashes are PHC strings. The Bun server wrote argon2id with its defaults
 
 bcrypt reads at most 72 bytes. Bun pre-hashes a longer password with SHA-512 and
 feeds bcrypt the raw 64-byte digest; Python's bcrypt raises on input over 72 bytes, so
-the same rule is applied before verifying (Q59), or a long password would never match
+the same rule is applied before verifying, or a long password would never match
 and the dummy-hash check of an unknown email would become a 500.
 
 Both algorithms are slow on purpose, so the work runs off the event loop.

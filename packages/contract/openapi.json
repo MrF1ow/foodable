@@ -6215,7 +6215,7 @@
                         "additionalProperties": {
                             "type": "boolean"
                         },
-                        "description": "The api-scope flags for the viewer's household, for the web's areas still served from its TypeScript stores (P15-P18), so the owner's Settings > Flags switch rules them too; leaves once they move",
+                        "description": "The api-scope flags for the viewer's household; the web reads them with the ui flags to decide what each page shows",
                         "title": "Api",
                         "type": "object"
                     },
@@ -13260,7 +13260,7 @@
                 "type": "object"
             },
             "SignInForm": {
-                "description": "What ``/auth/login`` reads, as a form post or as JSON (Q42).",
+                "description": "What ``/auth/login`` reads, as a browser form post or as JSON.",
                 "properties": {
                     "email": {
                         "description": "An email, or a username",
@@ -13331,7 +13331,7 @@
                 "type": "object"
             },
             "SignUpForm": {
-                "description": "What ``/auth/signup`` reads, as a form post or as JSON (Q42).",
+                "description": "What ``/auth/signup`` reads, as a browser form post or as JSON.",
                 "properties": {
                     "email": {
                         "description": "An email, or a username",

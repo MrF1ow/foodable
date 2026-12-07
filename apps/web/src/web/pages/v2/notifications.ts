@@ -6,7 +6,7 @@
  * for me and Dismiss for everyone on a household row; an Allergens row offers
  * only Open, since it cannot be dismissed or snoozed.
  *
- * Built from the phase 1 components only. Every action is a POST form in the
+ * Built from the shared `fd-` components only. Every action is a POST form in the
  * menu; the routes answer 303 back here.
  */
 import { NOTICE_COPY, noticeSentence } from "../../../copy/notices.js";

@@ -67,7 +67,7 @@ function jpeg(w: number, h: number, sof = 0xc0, withApp = true): Uint8Array {
               0,
           ]
         : [];
-    // A DHT segment (C4) before SOF must not be read as a frame header.
+    // A DHT segment before SOF must not be read as a frame header.
     const dht = [0xff, 0xc4, ...u16be(4), 0, 0];
     return Uint8Array.from([
         0xff,

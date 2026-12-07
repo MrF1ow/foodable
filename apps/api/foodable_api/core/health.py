@@ -1,4 +1,4 @@
-"""``/healthz`` and ``/readyz`` (I17, Q35).
+"""``/healthz`` and ``/readyz``.
 
 ``/healthz`` says the process serves. ``/readyz`` says it can do its job: both pools
 answer ``select 1`` and the migration ledger's newest version is the newest file in

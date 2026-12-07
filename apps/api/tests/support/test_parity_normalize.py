@@ -1,6 +1,6 @@
 """The replay's normalizer writes what the TypeScript recorder's ``normalize.ts`` writes.
 
-Each expected value is copied from a golden P2 recorded, so these pin the port to the
+Each expected value is copied from a recorded golden, so these pin the port to the
 recording, not to itself.
 """
 

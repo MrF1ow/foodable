@@ -1,4 +1,4 @@
-// Two tabs and double clicks on the Today and Log forms (P18): a seeded random
+// Two tabs and double clicks on the Today and Log forms: a seeded random
 // mix of 2 to 6 forms sent at once, round after round, through the web in
 // front of the real api. No answer may be a 5xx or a "Try again" (TS let every
 // one of these through), no write may be lost or doubled where TS kept one,

@@ -579,7 +579,7 @@ async def set_social_reader(
     return await _wire(actor, household_id, config, plurals)
 
 
-# ---- creating a household (Q68)
+# ---- creating a household
 
 CREATE_FIELDS_ERROR = "Enter a household name and your name."
 ALREADY_IN_HOUSEHOLD = "You already belong to a household."
@@ -822,7 +822,7 @@ async def update_display_name(household_id: str, user_id: str, name: str) -> Non
         await repository.update_display_name(tx, household_id, user_id, trimmed)
 
 
-# ---- a person leaving (Q74)
+# ---- a person leaving
 
 
 async def _remove_person(
@@ -875,7 +875,7 @@ PERSON_REMOVAL = person_removal.PersonRemoval(
         # deleteAllUserData's steps for the household's tables, with its wording.
         # The tokens' foreign keys do not cascade, so the users row cannot go first.
         person_removal.person_rows("tool_analytics", "delete analytics"),
-        # The goals are the nutrition domain's (P10, which may give its own hook):
+        # The goals are the nutrition domain's (which may give its own hook):
         # deleted here in TS's slot, before the profile, so the two servers lock
         # them in one order. Left to the users cascade, last, an api removal held
         # the profile and waited on goals TS held, and TS then waited on the profile.

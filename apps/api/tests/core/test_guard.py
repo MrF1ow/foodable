@@ -1,4 +1,4 @@
-"""core/guard.py: the destructive guard and undo (I10), against real Postgres.
+"""core/guard.py: the destructive guard and undo, against real Postgres.
 
 Ports of ``domain/agent-actions.test.ts`` and ``db/agent-actions.test.ts``: who may
 delete (the household's switch, the role, the person's own switch), what is recorded

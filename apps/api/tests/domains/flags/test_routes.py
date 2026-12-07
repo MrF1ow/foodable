@@ -1,4 +1,4 @@
-"""``/api/v1/flags``: the owner reads and switches flags; nobody else does (I7, Q17)."""
+"""``/api/v1/flags``: the owner reads and switches flags; nobody else does."""
 
 from typing import Any
 
@@ -68,7 +68,7 @@ async def test_the_owner_lists_every_flag_on_its_fallback(
 async def test_me_carries_each_api_scope_switch_for_the_webs_ts_areas(
     real_db: RealDb, app: Any
 ) -> None:
-    """Council C301: the web's own paths (log search, link import) read the
+    """The web's own paths (log search, link import) read the
     owner's api-scope switches from ``/me``, on and off."""
     token = await create_session(OWNER_ID, None, None)
     names = ("off-lookups", "recipe-link-reader", "restock-runner")
@@ -178,7 +178,7 @@ async def test_one_households_owner_never_reaches_anothers_values(
 async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
     real_db: RealDb,
 ) -> None:
-    """Council C321: with ``FOODABLE_FLAGS`` deciding a flag, Settings > Flags lists
+    """With ``FOODABLE_FLAGS`` deciding a flag, Settings > Flags lists
     the value the app uses and says the environment set it; the owner's own row is
     kept as it was, and a flag the overlay leaves alone reads as before."""
     seed_household(real_db)

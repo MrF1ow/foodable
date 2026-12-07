@@ -1,4 +1,4 @@
-"""``python -m foodable_api.serve``: the api's process entry (Q60).
+"""``python -m foodable_api.serve``: the api's process entry.
 
 Binds ``::`` and ``PORT`` (default 8080), so the same image answers on a host's IPv6
 private network and on IPv4. Where the host has no dual-stack sockets it binds

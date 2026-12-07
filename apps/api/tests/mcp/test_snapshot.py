@@ -1,8 +1,8 @@
 """The Python twins of TS's snapshot and size-budget tests in ``apps/server/src/
-mcp.test.ts`` (P14): ``tools/list`` names the snapshot's tools in its order, with
+mcp.test.ts``: ``tools/list`` names the snapshot's tools in its order, with
 every flag on, and the snapshot less the flag-gated sharing tools with every flag
 off; the all-flags-on list stays within TS's budget. The snapshot is the api's
-own since P18 removed TS's copy."""
+own since TS's copy was removed."""
 
 import json
 from typing import Any

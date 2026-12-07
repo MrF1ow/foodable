@@ -152,7 +152,7 @@ async def test_weigh_ins_are_listed_a_page_at_a_time(seeded: RealDb) -> None:
 
 
 async def test_a_page_of_exactly_the_limit_has_no_next_page(seeded: RealDb) -> None:
-    """C269: TS answered no cursor when a range held exactly ``limit`` weigh-ins."""
+    """TS answered no cursor when a range held exactly ``limit`` weigh-ins."""
     for day in ("28", "29", "30"):
         await call(
             seeded, OWNER_ID, "POST", "/api/v1/weight/entries",

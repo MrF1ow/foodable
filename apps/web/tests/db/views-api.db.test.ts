@@ -1,5 +1,5 @@
-// Each Settings page is its view, with the viewer in it (I8), and the shell
-// around every page (`views/app-pages/shell`: the bell, the badges, the notices; P18):
+// Each Settings page is its view, with the viewer in it, and the shell
+// around every page (`views/app-pages/shell`: the bell, the badges, the notices):
 // the guard asks no `/me` of its own and the loader no part of the page. The
 // web runs in front of the real api here, and every call it makes is counted.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";

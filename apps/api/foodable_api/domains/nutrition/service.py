@@ -2896,7 +2896,7 @@ async def delete_meal_as_agent(
 # builds from the same rows at the same instant (sizes and offsets are UTF-8 byte
 # lengths; the DOS date is read in UTC).
 #
-# The rows come from each domain's service (Q40); this module is pure apart from
+# The rows come from each domain's service; this module is pure apart from
 # ``export_all_data``.
 
 type ExportRow = Mapping[str, Any]
@@ -3635,9 +3635,9 @@ async def meal_times_between(
     return await repository.logged_at_between(tx, user_id, start_iso, end_iso)
 
 
-# ---- relog and the edit sheet (P18)
+# ---- relog and the edit sheet
 #
-# The Today page's meal writes (P18): Again and copy yesterday (``relogMeal``,
+# The Today page's meal writes: Again and copy yesterday (``relogMeal``,
 # ``relogSlotMeals`` of ``domain/meals.ts`` with ``web/routes/log-relog.ts``) and the
 # edit sheet (``domain/today-edit.ts`` with ``web/routes/today-meals.ts``).
 #

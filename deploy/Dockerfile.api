@@ -1,5 +1,6 @@
 # The api: FastAPI /api/v1 and FastMCP /mcp (python -m foodable_api.serve), and
-# the image the migrate step runs from once the Python runner lands (P4).
+# the image the migrate step runs from (python -m foodable_api.migrate, the
+# Python runner), in compose and as Railway's pre-deploy.
 #
 # Build from the repo root: docker build -f deploy/Dockerfile.api .
 
@@ -48,5 +49,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', '8080'), timeout=2)"]
 
-# Binds :: and PORT. A bare uvicorn command would bind 127.0.0.1:8000 (Q60).
+# Binds :: and PORT. A bare uvicorn command would bind 127.0.0.1:8000.
 CMD ["python", "-m", "foodable_api.serve"]

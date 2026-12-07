@@ -1,4 +1,4 @@
-// Q44: every GET page route has a golden. The routes are read off the composed
+// Every GET page route has a golden. The routes are read off the composed
 // app, so a route added tomorrow fails here until it is in
 // scripts/parity/page-routes.ts and `bun run parity:pages` has recorded it.
 import { describe, expect, test } from "bun:test";
@@ -75,7 +75,7 @@ describe("page routes", () => {
         for (const p of ["/authorize", "/s/*"]) expect(routes).toContain(p);
     });
 
-    test("what the api serves since P18 is no route of the web", () => {
+    test("what the api serves is no route of the web", () => {
         const routes = new Set(getRoutes());
         expect(
             API_ROUTES.map((r) => r.pattern).filter((p) => routes.has(p)),
@@ -207,8 +207,8 @@ describe("page routes", () => {
     test("/authorize is recorded: the api's sign-in for the seed's client, and each refusal", () => {
         const dir = join(PAGES, "authorize");
         const valid = readFileSync(join(dir, "valid.anon.html"), "utf8");
-        // The web hands /authorize to the api (P15, F156); the api sends a
-        // valid request to its sign-in page for that pending sign-in (Q42).
+        // The web hands /authorize to the api; the api sends a
+        // valid request to its sign-in page for that pending sign-in.
         expect(valid).toContain("status=302");
         expect(valid).toContain("location=/login?ls={{id:1}}");
         // A signed-in person gets the same page: there is no separate consent step.
@@ -228,7 +228,7 @@ describe("page routes", () => {
         }
     });
 
-    test("each golden's first line carries the static security headers (C14)", () => {
+    test("each golden's first line carries the static security headers", () => {
         for (const path of htmlGoldens()) {
             const first = readFileSync(path, "utf8").split("\n", 1)[0]!;
             for (const name of [
@@ -282,7 +282,7 @@ describe("page routes", () => {
     });
 });
 
-describe("a signed-out visitor, for every page route (C17)", () => {
+describe("a signed-out visitor, for every page route", () => {
     type Entry = {
         path: string;
         meta: string;
@@ -359,7 +359,7 @@ describe("a signed-out visitor, for every page route (C17)", () => {
     });
 });
 
-describe("the web's data routes are recorded (C18)", () => {
+describe("the web's data routes are recorded", () => {
     const text = (file: string) => readFileSync(join(PAGES, file), "utf8");
     const body = (file: string) => text(file).split("\n").slice(1).join("\n");
 
@@ -445,7 +445,7 @@ describe("the web's data routes are recorded (C18)", () => {
         const first = text("logout.owner.html").split("\n", 1)[0]!;
         expect(first).toContain("status=302");
         expect(first).toContain("location=/");
-        // The api's session cookie (Q43); a leftover nm_site is cleared only
+        // The api's session cookie; a leftover nm_site is cleared only
         // when the browser sends one, which the recorder's viewers do not.
         expect(first).toContain(
             "set-cookie=nm_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
@@ -464,11 +464,11 @@ describe("the web's data routes are recorded (C18)", () => {
     });
 });
 
-describe("the queries that change a page are recorded (C22)", () => {
+describe("the queries that change a page are recorded", () => {
     const text = (file: string) => readFileSync(join(PAGES, file), "utf8");
 
-    // What each page reads from its query string (routes/*.ts), as the plan
-    // names them. A page route in this table needs a recorded case for each.
+    // What each page reads from its query string (routes/*.ts), as the routes
+    // name them. A page route in this table needs a recorded case for each.
     const READS: Record<string, string[]> = {
         "/": ["member", "date"],
         "/trends": ["member", "month", "range"],
@@ -642,7 +642,7 @@ describe("the queries that change a page are recorded (C22)", () => {
     });
 });
 
-describe("the rows a page writes are recorded (C21)", () => {
+describe("the rows a page writes are recorded", () => {
     type RowDiff = {
         inserted?: unknown[];
         updated?: { key: string; changes: Record<string, unknown> }[];
@@ -739,8 +739,8 @@ describe("the rows a page writes are recorded (C21)", () => {
 });
 
 // The admin holds the managers' rights and none of the owner's, and has no
-// goals. A page that branches on the role or on goals shows it only to her (C28).
-describe("the admin is recorded: the managers' pages and the first-run Today and Trends (C28)", () => {
+// goals. A page that branches on the role or on goals shows it only to her.
+describe("the admin is recorded: the managers' pages and the first-run Today and Trends", () => {
     const text = (file: string) => readFileSync(join(PAGES, file), "utf8");
     const status = (file: string) =>
         /^<!-- parity: status=(\d{3})/.exec(text(file))![1];
@@ -846,8 +846,8 @@ describe("the admin is recorded: the managers' pages and the first-run Today and
 });
 
 // The owner's household-wide "Any agent can delete" turned Off, as every role
-// opens Settings › AI connections (C27).
-describe("the household's delete switch Off is recorded on the AI connections page (C27)", () => {
+// opens Settings › AI connections.
+describe("the household's delete switch Off is recorded on the AI connections page", () => {
     const text = (file: string) => readFileSync(join(PAGES, file), "utf8");
     const off = (who: string) =>
         text(`settings/ai-connections/household-off.${who}.html`);

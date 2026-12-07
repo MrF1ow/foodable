@@ -1,4 +1,4 @@
-"""core/actor.py: who a database transaction runs as (I5)."""
+"""core/actor.py: who a database transaction runs as."""
 
 from foodable_api.core.actor import (
     HouseholdActor,

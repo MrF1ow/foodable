@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { SQL } from "bun";
 // The Bun runner: what the test databases are migrated with (./migrated.ts,
 // apps/web/tests/parity/database.ts). Production's pre-deploy runs the Python
-// runner from the api image (P19).
+// runner from the api image.
 import {
     findTransactionControlStatement,
     listMigrationFiles,

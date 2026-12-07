@@ -108,7 +108,7 @@ describe("renderTrendsV2Page", () => {
         // Only the shown range is visible.
         expect(html).toMatch(/data-fd-trends-panel="7" hidden/);
         expect(html).not.toMatch(/data-fd-trends-panel="30" hidden/);
-        // The sections, each from a phase 1 builder.
+        // The sections, each from a shared component builder.
         expect(html).toContain("fd-stat-card");
         expect(html).toContain("fd-table-rows");
         expect(html).toContain("fd-section-header");

@@ -1,4 +1,4 @@
-// The recipe pages' rows from the api (P17), as the TS types the page builders
+// The recipe pages' rows from the api, as the TS types the page builders
 // and the pure recipe and plan functions read. The api sends raw rows
 // (`/api/v1/views/recipe-pages/*`); the readers below answer the store reads those
 // functions make from these rows alone, in the api's order, so a page is worked

@@ -8,7 +8,7 @@
 
 FROM oven/bun:1.4.5 AS base
 WORKDIR /app
-# APP_ENV turns the dev-only routes and the parity seams off (I18); the deploy
+# APP_ENV turns the dev-only routes and the parity seams off; the deploy
 # may still override it.
 ENV NODE_ENV=production \
     APP_ENV=production

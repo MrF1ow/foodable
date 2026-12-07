@@ -4,7 +4,7 @@
 (``data``, through JSON) and ``server`` (the TS app's directory), returned in a ``bun``
 child started in the TS app's directory with no ``.env`` loaded, through JSON. JSON
 has no NaN, Infinity or -0: a test that needs them returns ``String(n)``. The TS app
-is gone (P18): the answers are the ones recorded at d3bb0311 (``ts_recorded``).
+is gone: the answers are the ones recorded at d3bb0311 (``ts_recorded``).
 """
 
 import json

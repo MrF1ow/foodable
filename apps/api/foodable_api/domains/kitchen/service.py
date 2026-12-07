@@ -15,8 +15,8 @@ takes that item's row lock, every write in the one global order (by id, see
 ``repository.lock_items``), so two api writes sharing items never deadlock; it waits for
 another api write, or a TypeScript write that already holds the row, and loses neither
 change. It then plans in the TypeScript write's own order (oldest expiry first). A TypeScript write that read its amounts before an api write
-committed can still overwrite it, since TypeScript reads without a lock: a known limit
-until P19 (see ``repository.lock_items``).
+committed could overwrite it, since TypeScript read without a lock: a limit only
+while a TypeScript server wrote beside the api (see ``repository.lock_items``).
 
 Commit boundaries. Each step commits where the TypeScript step commits (a food an add
 created stays when the add then fails); the destructive tools run behind the
@@ -415,7 +415,7 @@ class StockInputError(KitchenInputError):
     (``applyMovement``, the decrement plan, a foods error it wraps) and the writes
     on top of it (put-away, eat, discard, the adjusts) refusing what the person
     can fix. A caller that reports a refusal and goes on catches this one: the
-    put-away tool lists the line in ``failed``, and the cook path (P12) catches it
+    put-away tool lists the line in ``failed``, and the cook path catches it
     as ``recipes.ts`` does. ``KitchenInputError`` alone is ``FridgeInputError``
     (an unknown place), which stops the call."""
 
@@ -550,8 +550,8 @@ async def lock_items(tx: Tx, household_id: str, ids: Sequence[str]) -> None:
     """Row locks on these fridge items in the kitchen's one global order (by id),
     for another domain's write that draws from several items in one transaction
     (recipes' cook): step 1 of ``repository.lock_items``'s order, taken before any
-    amount is read. A TypeScript write that read its amounts first can still
-    deadlock against it until P19 (see ``repository.lock_items``)."""
+    amount is read. A TypeScript write that read its amounts first could
+    deadlock against it while one ran beside the api (see ``repository.lock_items``)."""
     await repo.lock_items(tx, household_id, ids)
 
 
@@ -1405,7 +1405,7 @@ async def get_fridge(actor: Actor, household_id: str) -> tuple[str, Json]:
     return text, js_json({"locations": payload})
 
 
-# ``list_expiring``'s recipe ideas come from the recipes domain (P12), which installs
+# ``list_expiring``'s recipe ideas come from the recipes domain, which installs
 # them here: for the expiring items, the recipe each could go into and the best one.
 @dataclass(frozen=True, slots=True)
 class UseSoon:
@@ -6055,7 +6055,7 @@ def restock_plan(plan: RestockPlanInput) -> RestockPlan:
     return RestockPlan(lines, RestockCounts(on_list, fresh, dismissed))
 
 
-# ---- the web's fridge sheet (P16): freeze, put on the list, set the expiry
+# ---- the web's fridge sheet: freeze, put on the list, set the expiry
 
 
 def find_freezer(locations: Sequence[Location]) -> Location | None:
@@ -6205,7 +6205,7 @@ async def remember_alias(
         await store.set_alias(household_id, alias, food_id)
 
 
-# ---- the web's grocery sheets (P16): the allergen question, the line sheet's edit
+# ---- the web's grocery sheets: the allergen question, the line sheet's edit
 
 
 @dataclass(frozen=True, slots=True)

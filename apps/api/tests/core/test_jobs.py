@@ -1,4 +1,4 @@
-"""core/jobs.py: background jobs, one replica at a time (I11, Q15).
+"""core/jobs.py: background jobs, one replica at a time.
 
 Two schedulers on one database stand in for two api replicas. A job's lock is a
 session advisory lock on ``hashtextextended('job:' || name, 0)``, taken on each

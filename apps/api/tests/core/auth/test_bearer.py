@@ -4,7 +4,7 @@ An OAuth access token stored the way ``storeToken`` stores it (an opaque uuid, i
 person, a year's expiry, its app) and a household token rotated in through
 ``rotate_household_mcp_token`` both resolve here, and the Python ``/mcp`` lists tools
 for them: the token kind picks the recorded schemas, and the household's api flags
-show the gated tools (Q78: agents keep their connection across the cutover).
+show the gated tools (agents keep their connection across the cutover).
 """
 
 import hashlib

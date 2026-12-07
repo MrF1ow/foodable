@@ -1,4 +1,4 @@
-"""Apply the files of ``db/migrations`` that the ledger has not recorded (I12, Q14).
+"""Apply the files of ``db/migrations`` that the ledger has not recorded.
 
 The rules are the Bun runner's, kept one for one:
 

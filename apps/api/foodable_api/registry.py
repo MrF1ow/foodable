@@ -1,14 +1,13 @@
-"""The one list that wires domains into the api (I2).
+"""The one list that wires domains into the api.
 
 A domain is one package under ``domains/`` with the same modules (``schemas``,
 ``service``, ``repository``, ``routes``, ``tools``, optional ``jobs``). Adding or
 removing one is that package plus one line in ``DOMAINS``: ``create_app`` includes each
 domain's router and asks it to register its MCP tools.
 
-``flags`` (P5) is the first; the others arrive from P7 on. ``jobs`` are the domain's
-background jobs, which the api's scheduler runs after the core ones (``core/jobs.py``,
-I11). ``person_removal`` is the domain's part in removing a person
-(``core/person_removal.py``, Q74): its ``before_lock`` and ``before_user`` stages run
+``flags`` is the first. ``jobs`` are the domain's
+background jobs, which the api's scheduler runs after the core ones (``core/jobs.py``). ``person_removal`` is the domain's part in removing a person
+(``core/person_removal.py``): its ``before_lock`` and ``before_user`` stages run
 in this list's order and its deletes in ``REMOVAL_ORDER`` (TS's), in one transaction. A table TS's
 ``deleteAllUserData`` deletes by name gets a step, even when it would cascade (water,
 weight, the profile, the meals, and the goals, in the household's hook in TS's

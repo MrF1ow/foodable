@@ -1,4 +1,4 @@
-"""Who a bearer token is: a person's OAuth token or the household's bot token (I5).
+"""Who a bearer token is: a person's OAuth token or the household's bot token.
 
 A port of ``lookupBearer`` (``apps/server/src/db/tokens.ts``) and
 ``household-token.ts``: an OAuth access token is a row of ``oauth_tokens``; the
@@ -8,7 +8,7 @@ lookup the database could not answer as a failed attempt would ban every client
 during an outage.
 
 Rows written by the Bun server read the same here (the tables are shared), so an
-agent connected today keeps its token across the cutover (Q78).
+agent connected today keeps its token across the cutover.
 """
 
 import hashlib

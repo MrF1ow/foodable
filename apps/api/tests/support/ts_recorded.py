@@ -1,4 +1,4 @@
-"""What the TypeScript server answered, frozen at d3bb0311 (P18 removed it).
+"""What the TypeScript server answered, frozen at d3bb0311 (the api replaced it).
 
 The cross-server tests compared the api with the TS server live, through ``bun``
 (``run_ts``, ``bun_eval``, ``ts_answers``, ``ts_gate_answers``). That server is gone,

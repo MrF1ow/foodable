@@ -1,4 +1,4 @@
-"""``/api/v1/views``: each view is its parts, read with one ``viewer()`` (I8, I5)."""
+"""``/api/v1/views``: each view is its parts, read with one ``viewer()``."""
 
 from typing import Any
 
@@ -175,9 +175,9 @@ async def test_the_inbox_asked_with_its_shell_reads_the_rows_the_shell_s_sync_le
     assert page["shell"] == shell.json()["page"]
 
 
-# ---- The log search view (P18)
+# ---- The log search view
 #
-# ``/api/v1/views/log-pages/search``: the rows the log sheet's search merges (P18), and
+# ``/api/v1/views/log-pages/search``: the rows the log sheet's search merges, and
 # ``/api/v1/foods/barcode-resolutions``, the log sheet's barcode.
 
 
@@ -223,7 +223,7 @@ TOAST_JAM = "00000000-0000-4000-8000-0e0000000006"
 async def test_several_words_find_only_the_meals_holding_all_of_them(
     seeded: RealDb, at_now: None
 ) -> None:
-    """C264: d3bb0311 searched the words as one term (``searchMeals(userId,
+    """D3bb0311 searched the words as one term (``searchMeals(userId,
     [trimmed])``), so "egg toast" finds the egg toast and not every meal with an egg
     or a toast in it."""
     _meal(seeded, EGG_TOAST, "Egg toast", "2026-12-01T08:00:00Z")
@@ -309,7 +309,7 @@ def _client(real: RealDb):
     return opened()
 
 
-# ---- Today's, Trends' and the recent log's windows (P18)
+# ---- Today's, Trends' and the recent log's windows
 #
 # Each window is d3bb0311's: ``loadToday`` read the Sunday week, the streak's last
 # 400 local days and a peer's day in the peer's zone; ``loadTrendsPageData`` the
@@ -435,7 +435,7 @@ async def test_the_recent_log_ends_on_the_person_s_local_today(
 async def test_only_the_viewer_s_own_today_reads_yesterday_s_meals(
     seeded: RealDb, at_now: None
 ) -> None:
-    """C270: yesterday's meals feed the copy-yesterday hints, which only the viewer's
+    """Yesterday's meals feed the copy-yesterday hints, which only the viewer's
     own today shows (d3bb0311 read them for ``viewingToday && !readOnly``); another
     day or a peer's day reads none."""
     mine = _log(seeded, 1, "2026-12-01T12:00:00Z")

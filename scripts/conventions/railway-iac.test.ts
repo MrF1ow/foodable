@@ -4,7 +4,7 @@
 // file is evaluated as the CLI evaluates it (the program's result through
 // JSON.stringify, which is what the CLI reads back), in both of its stages,
 // and the services it declares are compared with the images and the compose
-// reference deploy they must match (I15, Q10, Q14, Q25).
+// reference deploy they must match.
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +23,20 @@ import program, {
 
 const root = join(import.meta.dir, "../..");
 const REGION = "us-east4-eqdc4a";
+const HOUSEHOLD_REPO = "MrF1ow/foodable";
+
+/** The GitHub repository a railway.ts deploys from (its `REPO`), or null. */
+function declaredRepo(text: string): string | null {
+    return /^const REPO = "([^"]+)";$/m.exec(text)?.[1] ?? null;
+}
+
+// A fork that deploys its own copy edits railway.ts as the foodable-setup
+// skill says (its REPO and region, no old `foodable` service, STAGE live), so
+// the household's stage and cutover pins below cannot hold there. They run
+// wherever railway.ts still deploys the household's repo, and the household's
+// own CI refuses to run without them.
+const IAC_TEXT = await Bun.file(join(root, "deploy/railway/railway.ts")).text();
+const HOUSEHOLD_IAC = declaredRepo(IAC_TEXT) === HOUSEHOLD_REPO;
 const DOMAIN = { "food.mrflow.dev": { port: 8080 } };
 
 /** The graph the CLI reads: the program's result as JSON. */
@@ -190,7 +204,7 @@ describe("deploy/Caddyfile", () => {
         return block;
     }
 
-    // C274: without strict mode Caddy takes X-Forwarded-For's leftmost entry,
+    // Without strict mode Caddy takes X-Forwarded-For's leftmost entry,
     // which the visitor writes; strict reads it right to left and stops at the
     // first address no trusted proxy vouches for.
     test("reads X-Forwarded-For right to left, so a visitor's own leftmost entry is never the client", async () => {
@@ -199,7 +213,7 @@ describe("deploy/Caddyfile", () => {
         expect(block).toContain("client_ip_headers X-Real-IP X-Forwarded-For");
     });
 
-    // C277: a 502 is written by the error logger, which the site's access log
+    // A 502 is written by the error logger, which the site's access log
     // filter does not cover; the default logger gets the same filter.
     test("the default logger (where a failed upstream's error goes) drops the path and the headers and masks both addresses", async () => {
         const block = await globalBlock();
@@ -295,7 +309,7 @@ async function reads(glob: string, pattern: RegExp): Promise<Set<string>> {
     return out;
 }
 
-// C287: the header is the list step 3 copies from. A name the old service had
+// The header is the list step 3 copies from. A name the old service had
 // and the new one reads must be on it (or the value is dropped at the
 // cutover), and a secret goes only to a service that reads it.
 describe("railway.ts's variable list", () => {
@@ -379,7 +393,32 @@ describe("railway.ts's variable list", () => {
     });
 });
 
-describe("deploy/railway/railway.ts", () => {
+describe("whose deploy railway.ts declares", () => {
+    test("reads the repo from its REPO line", () => {
+        expect(declaredRepo(IAC_TEXT)).not.toBeNull();
+        expect(
+            declaredRepo('const X = 1;\nconst REPO = "someone/foodable";\n'),
+        ).toBe("someone/foodable");
+        expect(declaredRepo("const REPO = REPO_FROM_ENV;\n")).toBeNull();
+    });
+
+    test("a fork's copy, with its own REPO, skips the household's pins", () => {
+        const fork = IAC_TEXT.replace(
+            `const REPO = "${HOUSEHOLD_REPO}";`,
+            'const REPO = "someone/foodable";',
+        );
+        expect(declaredRepo(fork)).toBe("someone/foodable");
+        expect(declaredRepo(fork) === HOUSEHOLD_REPO).toBe(false);
+    });
+
+    test("in the household's own repo the pins always run: a changed REPO fails there instead of skipping them", () => {
+        if (process.env.GITHUB_REPOSITORY === HOUSEHOLD_REPO) {
+            expect(HOUSEHOLD_IAC).toBe(true);
+        }
+    });
+});
+
+describe.if(HOUSEHOLD_IAC)("deploy/railway/railway.ts", () => {
     test("is the foodable partial, so an apply touches only what it owns", () => {
         expect(partial).toBe("foodable");
     });
@@ -523,7 +562,7 @@ describe("deploy/railway/railway.ts", () => {
         },
     );
 
-    // C280: the old service's jobs take no advisory lock, so the api's must
+    // The old service's jobs take no advisory lock, so the api's must
     // never run while it does. The apply that stops the old service leaves the
     // jobs off; only the next one, once the runbook has seen the old
     // deployment gone, turns them on. Going back runs the other way.
@@ -556,7 +595,7 @@ describe("deploy/railway/railway.ts", () => {
         },
     );
 
-    // C273 + C279: in the rollback nothing of the new stack may run the api's
+    // In the rollback nothing of the new stack may run the api's
     // migrate, or it writes back the ledger rows the old service's pre-deploy
     // refuses. A push to main still deploys the api (its source is main), so
     // the pre-deploy itself is a no-op there: an absent preDeploy is dropped
@@ -582,7 +621,7 @@ describe("deploy/railway/railway.ts", () => {
         expect(old.deploy?.preDeployCommand).toEqual(["bun run db:migrate"]);
     });
 
-    // C284: the way back must not take the household offline while the ledger
+    // The way back must not take the household offline while the ledger
     // rows are deleted and the old service redeploys. The domain only ever
     // moves to a service that already ran in the stage before, and every
     // stage has a running service holding it.
@@ -667,7 +706,7 @@ describe("deploy/railway/railway.ts", () => {
     });
 
     test.each(STAGES)(
-        "%s keeps the old foodable service as it was for rollback (Q25)",
+        "%s keeps the old foodable service as it was for rollback",
         async (stage) => {
             const node = await service(stage, "foodable");
             // Its last image's pre-deploy is the Bun runner from that image; the
@@ -743,7 +782,7 @@ describe("deploy/railway/railway.ts", () => {
         }
     });
 
-    // C278: food.mrflow.dev is behind Cloudflare's proxy (Q67), so caddy's
+    // Food.mrflow.dev is behind Cloudflare's proxy, so caddy's
     // client_ip there is a Cloudflare address; the visitor shows in the api's
     // rate-limit key, through CF-Connecting-IP and the origin secret.
     test("cutover.md checks the visitor's address behind Cloudflare in the api's rate-limit key, not in caddy's log", async () => {
@@ -765,7 +804,7 @@ describe("deploy/railway/railway.ts", () => {
         return text.slice(start, text.indexOf(next, start));
     }
 
-    // C281: PUBLIC_ORIGIN names the real domain, so step 9's sign-in on
+    // PUBLIC_ORIGIN names the real domain, so step 9's sign-in on
     // caddy's generated domain lands on the old service; the page checks must
     // run back on $G.
     test("cutover.md's step 9 sends the owner back to the generated domain after sign-in, before any page check", async () => {
@@ -790,7 +829,7 @@ describe("deploy/railway/railway.ts", () => {
         );
     }
 
-    // C283: in schedules mode the old restock runner is due every day once
+    // In schedules mode the old restock runner is due every day once
     // local time passes restock.time, and each run stamps households.
     test("cutover.md's step 7 starts only once today's restock has run, or restock is off", async () => {
         const step7 = await step(7, "\n8. **");
@@ -801,7 +840,7 @@ describe("deploy/railway/railway.ts", () => {
         expect(await writersStopped()).toContain("on **any** day");
     });
 
-    // C285: a sign-in on a legacy bcrypt hash rewrites users.password_hash,
+    // A sign-in on a legacy bcrypt hash rewrites users.password_hash,
     // which stays in the check.
     test("cutover.md's step 7 starts only once no password is a legacy bcrypt hash", async () => {
         const step7 = await step(7, "\n8. **");
@@ -813,7 +852,7 @@ describe("deploy/railway/railway.ts", () => {
         expect(await writersStopped()).toContain("`users.password_hash`");
     });
 
-    // C282: while rolled back the two ledger rows are gone and db:rehearse
+    // While rolled back the two ledger rows are gone and db:rehearse
     // fails, so the re-cutover puts them back (the apply of prepare) before
     // the rehearsal.
     test("cutover.md's re-cutover applies prepare before it rehearses, so every step can pass", async () => {

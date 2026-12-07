@@ -181,7 +181,7 @@ return out;
 
 def test_a_redirect_past_the_cap_is_counted_before_its_location_is_read() -> None:
     """TS counts a hop before it parses the hop's Location: a fourth redirect is
-    too_many_redirects even when its Location is no web link (C188)."""
+    too_many_redirects even when its Location is no web link."""
     lasts = ["ftp://x.example/", "https://exa mple.com/", "mailto:a@b",
              "http://x.example/", "/d", "https://[::1"]  # fmt: skip
     cases: list[tuple[int, str]] = [
@@ -751,7 +751,7 @@ _JOIN_BASES = [
     "https://user:pw@example.com:8443/a/",
     "http://example.com/a/b",
 ]
-# The council's cases, then pieces put together at random.
+# Known tricky references, then pieces put together at random.
 _JOIN_REFS = [
     "/x?q=a\\b", "x\\y", "https://other.com/p?q=a\\b#fr\\ag", "//evil.com/x", "../z",
     "?only=1", "#frag", "https:foo", "https:/foo", "https:///evil.com/", "  /sp ace ",

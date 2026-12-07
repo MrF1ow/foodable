@@ -3,7 +3,7 @@
 The parity replay (``tests/parity/test_parity.py``) runs the goldens of these tools
 and skips the rest. Read off the registry, a tool that fell out of registration
 would skip its goldens and leave the suite green; declared here, the replay fails
-until the registry and this list agree. A phase that ports a tool adds it here, in
+until the registry and this list agree. A change that ports a tool adds it here, in
 its domain's line.
 
 ``EXPECTED_FAIL`` names recorded calls of a ported tool that cannot answer as
@@ -23,35 +23,35 @@ from typing import Any
 
 PORTED: frozenset[str] = frozenset(
     {
-        # P7: profile
+        # Profile
         "get_profile",
         "get_current_time",
         "set_timezone",
         "set_weight_unit",
         "set_widget_display",
         "set_alcohol_tracking",
-        # P7: settings (the goldens file them under notices)
+        # Settings (the goldens file them under notices)
         "get_notification_settings",
         "set_notification_settings",
-        # P7: water
+        # Water
         "log_water",
         "get_water",
         "delete_water",
-        # P7: weight (get_weight_trends lands with insights, P10)
+        # Weight (get_weight_trends lands with insights)
         "log_weight",
         "get_weight",
         "update_weight",
         "delete_weight",
-        # P7: rules
+        # Rules
         "get_household_rules",
         "set_household_rules",
-        # P8: household (adding people, roles, ownership, removal and the bot
+        # Household (adding people, roles, ownership, removal and the bot
         # token have no tool: they are app routes)
         "list_members",
         "get_household_config",
         "update_household_config",
         "delete_account",
-        # P9: foods
+        # Foods
         "search_food",
         "get_food",
         "convert_quantity",
@@ -63,8 +63,8 @@ PORTED: frozenset[str] = frozenset(
         "remove_usual",
         "list_usuals",
         "rate_product",
-        # P10: nutrition (meals, import, reads; get_weight_trends needs goals and
-        # insights, Q73)
+        # Nutrition (meals, import, reads; get_weight_trends needs goals and
+        # insights)
         "log_meal",
         "start_meal_import",
         "bulk_import_meals",
@@ -76,10 +76,10 @@ PORTED: frozenset[str] = frozenset(
         "get_trends",
         "get_meal_patterns",
         "get_weight_trends",
-        # P10: goals
+        # Goals
         "set_nutrition_goals",
         "get_goal_progress",
-        # P11: kitchen (fridge, the stock ledger, grocery lines, stores)
+        # Kitchen (fridge, the stock ledger, grocery lines, stores)
         "get_fridge",
         "add_fridge_location",
         "delete_fridge_location",
@@ -107,7 +107,7 @@ PORTED: frozenset[str] = frozenset(
         "delete_store",
         "reorder_stores",
         "set_store_sections",
-        # P12: recipes (recipes, ingredients, versions, imports and drafts, the
+        # Recipes (recipes, ingredients, versions, imports and drafts, the
         # week plan, cooking, sharing)
         "add_recipe_to_grocery",
         "get_week_plan",
@@ -138,14 +138,14 @@ PORTED: frozenset[str] = frozenset(
         "set_recipe_portion",
         "set_recipe_variant",
         "clear_recipe_variant",
-        # P13: notices
+        # Notices
         "list_notices",
         "dismiss_notice",
         "snooze_notice",
         "mark_notices_read",
-        # P13: export
+        # Export
         "export_all_data",
-        # P13: the household digest
+        # The household digest
         "get_household_digest",
     }
 )
@@ -164,5 +164,5 @@ class Unreplayed:
     mask: Callable[[Any], Any]
 
 
-# P12 cleared get_meals#6 and log_meal#9: log_recipe_portion now replays.
+# The recipes port cleared get_meals#6 and log_meal#9: log_recipe_portion now replays.
 PARTLY_UNREPLAYED: dict[str, Unreplayed] = {}

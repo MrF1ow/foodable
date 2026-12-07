@@ -1,6 +1,6 @@
-// Settings pages read from the api (Q11): the person's profile, goals, AI
+// Settings pages read from the api: the person's profile, goals, AI
 // connections and switches come from `/api/v1/...`, each page from one
-// composite view with the viewer in it (I8, `views-api.ts`); the page renderers
+// composite view with the viewer in it (`views-api.ts`); the page renderers
 // in `pages/v2/` are unchanged. The shell's chrome (notices, bell, pictures)
 // comes from the shell view (`attention.ts`).
 import type { Context } from "hono";

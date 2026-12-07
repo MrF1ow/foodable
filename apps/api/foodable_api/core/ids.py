@@ -1,4 +1,4 @@
-"""The one place the api makes a row id (Q75, I2).
+"""The one place the api makes a row id.
 
 The Python side of ``apps/server/src/domain/ids.ts``. Outside a parity run ``new_id()`` is
 a random uuid4. A parity run sets ``FOODABLE_PARITY_IDS=1`` (where ``parity_allowed``

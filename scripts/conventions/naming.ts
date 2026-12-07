@@ -6,7 +6,7 @@
 
 /** kebab-case: lowercase letters and digits, single hyphens between words. */
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-/** snake_case: the Python side (apps/api) names folders and files the PEP 8 way (I19). */
+/** snake_case: the Python side (apps/api) names folders and files the PEP 8 way. */
 const SNAKE = /^[a-z0-9]+(_[a-z0-9]+)*$/;
 /**
  * A Python file's stem: snake_case with at most one leading underscore (a private
@@ -21,8 +21,8 @@ const API_TESTS = "apps/api/tests/";
 const API_DOMAINS = `${API_PACKAGE}domains/`;
 
 /**
- * The domains of the api (I2): `domains/<name>/` is one of these and nothing else.
- * `views` is no domain of data but the composite page reads of I8
+ * The domains of the api: `domains/<name>/` is one of these and nothing else.
+ * `views` is no domain of data but the composite page reads
  * (`/api/v1/views/...`), which call the other domains' routes.
  */
 export const DOMAIN_NAMES = [
@@ -43,7 +43,7 @@ export const DOMAIN_NAMES = [
     "views",
 ] as const;
 
-/** What a domain package may hold (I2): the same five modules everywhere, plus jobs. */
+/** What a domain package may hold: the same five modules everywhere, plus jobs. */
 export const DOMAIN_MODULES = [
     "__init__.py",
     "schemas.py",
@@ -165,7 +165,7 @@ function pythonTestMirrorProblem(
 /**
  * Recorded parity data: file names mirror what was recorded (tool names, URL
  * paths, viewer ids, OFF barcodes), so they cannot follow a naming rule. The
- * api's copy of TS's tools/list snapshot keeps TS's file name (Q50).
+ * api's copy of TS's tools/list snapshot keeps TS's file name.
  */
 export const RECORDED_PREFIXES = [
     "apps/api/tests/parity/goldens/",
@@ -222,7 +222,7 @@ export function pathProblem(path: string): string | null {
     return null;
 }
 
-/** The api's own rules (I2, I19): the test file name and the domain package's shape. */
+/** The api's own rules: the test file name and the domain package's shape. */
 function pythonProblem(path: string): string | null {
     if (path.startsWith(API_TESTS) && path.endsWith(".py")) {
         const rel = path.slice(API_TESTS.length);

@@ -1,6 +1,6 @@
-"""core/auth/discovery.py: ``discovery.test.ts`` ported (bug #51, Q37).
+"""core/auth/discovery.py: ``discovery.test.ts`` ported (bug #51).
 
-The byte-for-byte comparison with the P2 recording is in ``test_routes.py``.
+The byte-for-byte comparison with the TS server's recording is in ``test_routes.py``.
 """
 
 from typing import Any

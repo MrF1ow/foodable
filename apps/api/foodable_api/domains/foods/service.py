@@ -5293,7 +5293,7 @@ def scan_out(scan: Scan) -> Mapping[str, Any]:
 
 # ---------------------------------------------------------------------------
 # The web's product page, barcode pages, Possible duplicates and Saved bulk
-# delete (P16): ``loadProductScoreSection``, the ``/foods/by-barcode/:code``
+# delete: ``loadProductScoreSection``, the ``/foods/by-barcode/:code``
 # routes, ``mergeFoodPair`` and the foods half of ``deleteSavedItems``.
 
 

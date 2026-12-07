@@ -192,7 +192,7 @@ export function parseClientIpConfig(
         );
     }
 
-    // Set, never inferred from the platform (I18): behind Caddy it is x-real-ip.
+    // Set, never inferred from the platform: behind Caddy it is x-real-ip.
     let source: ClientIpSource;
     const sourceRaw = (env.CLIENT_IP_SOURCE ?? "").trim();
     const sourceIsDefault = sourceRaw === "";

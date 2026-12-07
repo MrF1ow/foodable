@@ -175,7 +175,7 @@ async def test_a_row_is_removed_once_and_only_from_its_person(seeded: RealDb) ->
 
 
 async def test_each_add_answers_with_the_row_it_wrote(seeded: RealDb) -> None:
-    """I8: a write returns the written resource, as the store reads it back."""
+    """A write returns the written resource, as the store reads it back."""
     base = f"/api/v1/rules/members/{OWNER_ID}"
     store = await call(
         seeded, OWNER_ID, "POST", f"/api/v1/rules/stores/{STORE_ID}/rules", {"body": " Bags "}

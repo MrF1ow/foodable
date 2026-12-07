@@ -1,4 +1,4 @@
-"""What ``/mcp`` answers before a server sees the request, pinned to TS (P14).
+"""What ``/mcp`` answers before a server sees the request, pinned to TS.
 
 Each request goes to TS's own ``handleMcp`` (``tests.support.ts_mcp``) and to the api
 past its auth gate, and the two answers must agree on the status, the Content-Type and

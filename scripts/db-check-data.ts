@@ -1,4 +1,4 @@
-// Prove that no household data was lost or changed (Q79).
+// Prove that no household data was lost or changed.
 //
 //   bun run db:check-data --url <postgres url> > before.json
 //   … the cutover, a restore, a rehearsal …
@@ -133,7 +133,7 @@ export const VOLATILE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     users: ["last_seen_at"],
 };
 
-/** The refusal for a role row level security binds (C286). */
+/** The refusal for a role row level security binds. */
 export const RLS_BOUND =
     "db:check-data refuses this role: row level security binds it, so every household table would read as empty. Use a superuser or a role with BYPASSRLS (the service's DATABASE_URL, not DATABASE_APP_URL)";
 

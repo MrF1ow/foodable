@@ -1,4 +1,4 @@
-"""Pending sign-ins in ``oauth_login_sessions`` (I6, Q42, Q51).
+"""Pending sign-ins in ``oauth_login_sessions``.
 
 A login session is what the login page posts back: an OAuth authorization waiting for
 its person (``purpose: "mcp"``), or a site sign-in started from a signed-out page

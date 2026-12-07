@@ -1,6 +1,6 @@
 /**
  * Notes that say an ingredient is deliberately not measured. Only these count
- * as the plan's "explicit not measured"; a prep note such as "boneless" on an
+ * as "explicitly not measured"; a prep note such as "boneless" on an
  * ingredient with no amount does not, so the check still asks for an amount.
  */
 export const NOT_MEASURED_PHRASES: readonly string[] = [

@@ -181,7 +181,7 @@ return await updateWeight(input.userId, entry.id, { notes: "after run \\\\u2713"
 async def test_two_concurrent_weigh_ins_with_one_key_store_one_row_and_both_answer_it(
     seeded: RealDb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """C268: a double submit (two tabs, a double click) with one idempotency key.
+    """A double submit (two tabs, a double click) with one idempotency key.
     Both requests miss each other's row on their first read and both insert; the
     unique index refuses the loser, which answers with the winner's entry, as
     ``insertWeight`` did. One row, one created answer and one deduplicated."""

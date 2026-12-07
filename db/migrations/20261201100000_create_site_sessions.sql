@@ -1,4 +1,4 @@
--- Browser sign-in sessions the api issues (I6, Q13, Q78).
+-- Browser sign-in sessions the api issues.
 --
 -- The nm_session cookie holds 32 random bytes; this table keeps only the
 -- sha256 hex of that value as the id, so a copy of the table signs nobody in.
@@ -12,7 +12,7 @@
 -- policy, so the app role reaches nothing here.
 --
 -- Additive and idempotent: a rollback deletes this file's ledger row and a
--- re-cutover applies it again over the table that is still there (Q25).
+-- re-cutover applies it again over the table that is still there.
 
 create table if not exists public.site_sessions (
     id text primary key,
