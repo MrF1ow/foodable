@@ -89,8 +89,8 @@ Once a migration is on main, the migrations job treats it as applied: editing, r
 Run them from the repo root.
 
 - `bun run start` - Run the web (`bun run dev` regenerates tokens and the login page, and restarts on changes). It needs the api: `PORT=8000 uv run --frozen --directory apps/api --env-file ../../.env python -m foodable_api.serve` (the web's `API_URL` defaults to `http://localhost:8000`)
-- `bun run test` - Run every TS test (never bare `bun test`: each workspace runs from its own folder); `bun run test apps/web/src/x.test.ts` runs one file
-- `bun run api:test` - The api's pytest suite (`bun run api:test tests/mcp` for a folder); `bun run api:lint` is ruff, ruff format and pyright
+- `bun run test` - Run every TS test, files in parallel workers (never bare `bun test`: each workspace runs from its own folder); `bun run test apps/web/src/x.test.ts` runs one file, `--parallel=1` runs files one at a time
+- `bun run api:test` - The api's pytest suite on every CPU (`bun run api:test tests/mcp` for a folder); `bun run api:lint` is ruff, ruff format and pyright
 - `bun run contract:gen` - Regenerate `packages/contract` from the api's OpenAPI document; `bun run widgets:build` writes `packages/widgets/dist/`, which the api serves
 - `bun run format` - Format code with `bun fmt` (4-space indentation, config in `bunfig.toml` `[fmt]`). Needs Bun 1.4.4 or newer (CI and the images pin 1.4.5); an older Bun fails with the misleading `Script not found "fmt"`
 - `bun run format:check`, `bun run typecheck`, `bun run lint` - What CI runs on every PR (typecheck covers tests and `scripts/`; lint is oxlint with the repo's rules in `scripts/lint-rules/`, and a suppression needs a reason: `// oxlint-disable-next-line foodable/<rule> -- <why>`)

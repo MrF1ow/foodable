@@ -43,7 +43,7 @@ The invariants in brief; `docs/agents/data-model.md` has the full rules.
 
 ## Testing
 
-- `bun run api:test` runs pytest (about 8 minutes); `bun run api:test tests/domains/water` or `-k <name>` narrows it. Tests that need Postgres make a throwaway cluster (`tests/support/pg.py`) and need `initdb` on `PATH` or `PG_BIN`; never point a test at a real database.
+- `bun run api:test` runs pytest on one worker per CPU, a test file per worker (pytest-xdist, `-n auto --dist loadfile`; about 2.5 minutes); `bun run api:test tests/domains/water` or `-k <name>` narrows it, and a bare `uv run --frozen pytest` in this folder runs serially for debugging. Tests that need Postgres make a throwaway cluster (`tests/support/pg.py`) and need `initdb` on `PATH` or `PG_BIN`; never point a test at a real database.
 - `bun run api:test tests/parity/test_parity.py` (about 2 minutes) replays every recorded call in both eras against a seeded database; `-k "water or weight"` runs one domain's.
 - `bun run api:lint` is ruff check, ruff format check and pyright strict.
 - The `foodable-test` skill says how to start the api on its own or with the web, and which check fits which change.
