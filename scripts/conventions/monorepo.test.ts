@@ -20,7 +20,7 @@ import {
     resolveImport,
     workspaceAliases,
 } from "../check-changed.ts";
-import { planRuns, repoRelative, WORKSPACES } from "../test.ts";
+import { planRuns, repoRelative, withParallel, WORKSPACES } from "../test.ts";
 import { PROJECTS } from "../typecheck.ts";
 import { classifyPath, MCP_SNAPSHOT } from "./conventions.ts";
 
@@ -204,6 +204,17 @@ describe("check-changed", () => {
         expect(planRuns([`${APP}/scripts/nav-check.ts`]).runs).toEqual([
             { dir: APP, paths: ["./scripts/nav-check.ts"] },
         ]);
+    });
+
+    test("every bun test runs its files in parallel unless the caller picks a worker count", () => {
+        expect(withParallel([])).toEqual(["--parallel"]);
+        expect(withParallel(["-t", "brand"])).toEqual([
+            "--parallel",
+            "-t",
+            "brand",
+        ]);
+        expect(withParallel(["--parallel=1"])).toEqual(["--parallel=1"]);
+        expect(withParallel(["--parallel"])).toEqual(["--parallel"]);
     });
 
     test("an absolute path under the repo root is planned as its repo-relative path", () => {

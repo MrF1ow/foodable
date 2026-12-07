@@ -10,6 +10,7 @@
 //   bun run test                         every workspace, in full
 //   bun run test apps/web/src/x.test.ts a.test.ts…   only those files (repo-relative)
 //   bun run test -t "normalizeIp" apps/web/src/client-ip.test.ts  flags go to every `bun test`
+//   bun run test --parallel=1 apps/web    one file at a time (default: one worker per CPU)
 //
 // Tests do not read the root .env: a real one can hold production secrets. The
 // root `test` script starts this file with `bun --no-env-file`, because `bun`
@@ -132,6 +133,17 @@ export function overallCode(
     return failed || allSkipped ? 1 : 0;
 }
 
+/**
+ * The flags each `bun test` gets: `--parallel` (one worker process per CPU, each
+ * file in a fresh global) unless the caller chose a `--parallel=<n>` of their
+ * own (`--parallel=1` runs the files one after another). Pure.
+ */
+export function withParallel(flags: readonly string[]): string[] {
+    return flags.some((f) => f === "--parallel" || f.startsWith("--parallel="))
+        ? [...flags]
+        : ["--parallel", ...flags];
+}
+
 async function runOne(
     root: string,
     run: Run,
@@ -219,7 +231,10 @@ async function main(): Promise<void> {
         files: number;
     }[] = [];
     for (const run of runs) {
-        results.push({ run, ...(await runOne(repo, run, flags)) });
+        results.push({
+            run,
+            ...(await runOne(repo, run, withParallel(flags))),
+        });
     }
 
     const tests = results.reduce((n, r) => n + r.tests, 0);
