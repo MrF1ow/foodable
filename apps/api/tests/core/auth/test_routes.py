@@ -653,7 +653,12 @@ async def test_authorize_refuses_as_today(
     assert (res.status_code, res.json()) == (status, body)
 
 
-@pytest.mark.parametrize("uri", ESCAPING_CHATGPT_CALLBACKS)
+# Every spelling is checked against the rule itself in test_oauth.py; here, that
+# /register and /authorize both apply it, to a plain spelling and to one whose dots
+# are percent-encoded (the query string is decoded before the check).
+@pytest.mark.parametrize(
+    "uri", [ESCAPING_CHATGPT_CALLBACKS[0], ESCAPING_CHATGPT_CALLBACKS[1]]
+)
 async def test_a_chatgpt_callback_that_resolves_out_of_its_prefix_is_refused_as_ts_does(
     real_db: RealDb, app: Any, uri: str
 ) -> None:
@@ -1342,40 +1347,25 @@ async def sign_in(client: httpx.AsyncClient, **headers: str) -> httpx.Response:
     )
 
 
+# TS: secure = base URL is https OR X-Forwarded-Proto is https (oauth.ts), and
+# siteCookieHeader(token, true) contains Secure (site-session.test.ts:110).
+@pytest.mark.parametrize(
+    ("env", "plain_is_secure"),
+    [({}, False), ({"PUBLIC_ORIGIN": "http://food.example"}, False),
+     ({"PUBLIC_ORIGIN": "https://food.example"}, True)],
+    ids=["default origin", "http origin", "https origin"],
+)  # fmt: skip
 async def test_secure_is_set_on_https_and_left_off_on_plain_http(
-    real_db: RealDb, app: Any
+    real_db: RealDb, env: dict[str, str], plain_is_secure: bool
 ) -> None:
+    seed_household(real_db)
     await set_password(real_db, MEMBER_ID)
-    async with served(app, real_db) as client:
+    async with served(auth_app(real_db, **env), real_db) as client:
         plain = await sign_in(client)
         behind_tls = await sign_in(client, **{"x-forwarded-proto": "https"})
     assert plain.status_code == behind_tls.status_code == 303
-    assert "Secure" not in plain.headers["set-cookie"]
+    assert ("Secure" in plain.headers["set-cookie"]) is plain_is_secure
     assert behind_tls.headers["set-cookie"].endswith("; Secure")
-
-
-async def test_an_http_public_origin_still_sets_secure_on_an_https_request(
-    real_db: RealDb,
-) -> None:
-    # TS: secure = base URL is https OR X-Forwarded-Proto is https (oauth.ts), and
-    # siteCookieHeader(token, true) contains Secure (site-session.test.ts:110).
-    seed_household(real_db)
-    await set_password(real_db, MEMBER_ID)
-    app = auth_app(real_db, PUBLIC_ORIGIN="http://food.example")
-    async with served(app, real_db) as client:
-        plain = await sign_in(client)
-        behind_tls = await sign_in(client, **{"x-forwarded-proto": "https"})
-    assert "Secure" not in plain.headers["set-cookie"]
-    assert behind_tls.headers["set-cookie"].endswith("; Secure")
-
-
-async def test_an_https_public_origin_sets_secure(real_db: RealDb) -> None:
-    seed_household(real_db)
-    await set_password(real_db, MEMBER_ID)
-    app = auth_app(real_db, PUBLIC_ORIGIN="https://food.example")
-    async with served(app, real_db) as client:
-        res = await sign_in(client)
-    assert res.headers["set-cookie"].endswith("; Secure")
 
 
 V1_COOKIE = "v1.00000000-0000-4000-8000-010000000003.9999999999.0123456789abcdef"
