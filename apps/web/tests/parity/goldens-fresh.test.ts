@@ -2,11 +2,14 @@
 // compares: a change in a page fails here until the recording is redone on
 // purpose (`bun run parity:pages`), and the diff shows exactly what moved.
 //
-// They are also recorded on a host in another timezone (Tokyo, where the clocks
-// are neither New York's nor UTC's, which a CI runner uses): nothing in them may
-// depend on the machine either. Every recording process initdb's its own
-// Postgres cluster, which takes its TimeZone from the host's TZ, so this is the
-// check that the parity database pins its own.
+// The recording is made as on a host in another timezone (Tokyo, where the
+// clocks are neither New York's nor UTC's, which a CI runner uses): nothing in
+// the pages may depend on the machine either. The recording process initdb's
+// its own Postgres cluster, which takes its TimeZone from the host's TZ, so this
+// is also the check that the parity database pins its own. One recording covers
+// both: a page that read the host's zone would differ from the committed
+// goldens here (a second recording in the host's own zone cost a minute and
+// caught nothing this one misses).
 //
 // The tool goldens are not recorded again: the TypeScript server that made
 // them went with the TS server (`parity:record` refuses), and the api's test_parity.py
@@ -46,27 +49,19 @@ async function run(
     }
 }
 
-// Two recordings, made once for the tests below. Setting them up is the slow
-// part (a Postgres cluster each, migrated and seeded), so it is the suite's
-// setup, with its own allowance, and the tests only compare.
+// One recording, made once for the test below. Setting it up is the slow part
+// (a Postgres cluster, migrated and seeded), so it is the suite's setup, with
+// its own allowance, and the test only compares.
 const SETUP_MS = 600_000;
-const pagesOut = join(scratch, "pages-now");
 const TOKYO = { TZ: "Asia/Tokyo" };
 const pagesTokyo = join(scratch, "pages-tokyo");
 
 beforeAll(async () => {
-    await run("tests/parity/pages-record.ts", ["--out", pagesOut]);
     await run("tests/parity/pages-record.ts", ["--out", pagesTokyo], TOKYO);
 }, SETUP_MS);
 
-describe("a recording made now", () => {
+describe("a recording made now, on a host in another timezone", () => {
     test("matches the committed page goldens", () => {
-        const fresh = readTree(join(pagesOut, "pages"));
-        const committed = readTree(join(PAGES_DIR, "pages"));
-        expect(diffTrees(committed, fresh)).toEqual([]);
-    });
-
-    test("the pages are the same on a host in another timezone", () => {
         expect(
             diffTrees(
                 readTree(join(PAGES_DIR, "pages")),
