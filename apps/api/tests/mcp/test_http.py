@@ -4,6 +4,8 @@ These are the transport past the auth gate: the app gets ``bearer_viewer`` as it
 resolver, which builds it without the gate, so a request with no token is the
 anonymous viewer, as a gated one is once it gets through (``test_gate.py``)."""
 
+import asyncio
+import threading
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -226,21 +228,36 @@ async def test_a_deeply_nested_body_is_the_transport_s_parse_error_not_a_crash(
         '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_water",'
         '"arguments":{"date":' + "[" * depth + "]" * depth + "}}}"
     )
-    async with serving(
-        create_app(make_settings(), viewer_resolver=bearer_viewer)
-    ) as client:
-        res = await client.post(
-            "/mcp",
-            content=body.encode(),
-            headers={
-                "accept": "application/json, text/event-stream",
-                "content-type": "application/json",
-                "mcp-protocol-version": era,
-                "mcp-method": "tools/call",
-                "mcp-name": "get_water",
-            },
-        )
-    assert (res.status_code, res.text) == (400, _DEEP_ANSWERS[era])
+
+    async def ask() -> tuple[int, str]:
+        async with serving(
+            create_app(make_settings(), viewer_resolver=bearer_viewer)
+        ) as client:
+            res = await client.post(
+                "/mcp",
+                content=body.encode(),
+                headers={
+                    "accept": "application/json, text/event-stream",
+                    "content-type": "application/json",
+                    "mcp-protocol-version": era,
+                    "mcp-method": "tools/call",
+                    "mcp-name": "get_water",
+                },
+            )
+        return res.status_code, res.text
+
+    # Python's json limits nesting by the C stack it has left, so the answer
+    # depends on the stack: run on an 8 MiB one, the usual default (an
+    # unlimited stack, as on a CI runner, parses the body).
+    answer: list[tuple[int, str]] = []
+    previous = threading.stack_size(8 * 1024 * 1024)
+    try:
+        worker = threading.Thread(target=lambda: answer.append(asyncio.run(ask())))
+        worker.start()
+    finally:
+        threading.stack_size(previous)
+    await asyncio.to_thread(worker.join)
+    assert answer == [(400, _DEEP_ANSWERS[era])]
 
 
 @pytest.mark.parametrize(
