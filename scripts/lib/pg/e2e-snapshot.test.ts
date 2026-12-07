@@ -13,7 +13,7 @@ import {
     e2eSnapshot,
     publicRowFingerprint,
 } from "./e2e-snapshot.js";
-import { seedSource } from "./import-postgres-data.test.js";
+import { seedSource } from "./seed-source.js";
 
 const pgAvailable = !!(await findPgBin());
 
