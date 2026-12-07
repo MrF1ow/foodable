@@ -79,61 +79,6 @@ test("minifyWidgetHtml keeps JS regex and template literal", () => {
     expect(min).toContain("`x ${1} y`");
 });
 
-// Every widget must assemble from its source partials into a self-contained
-// document — no unresolved @include markers, valid inline JS, single style/script.
-test.each(KEYS)("%s assembles into a self-contained widget", async (key) => {
-    const html = await getWidgetHtml(key);
-    // Markers are checked before minifying, which strips comments and would
-    // hide one that was never resolved.
-    const source = await assembleSource(key);
-
-    // No include marker left behind (the real marker, not the word in prose).
-    expect(source.match(/\/\*@include/g)).toBeNull();
-    // Same for the TS-inlining marker: an unresolved one would ship a widget
-    // whose script silently lacks whole functions.
-    expect(source.match(/\/\*@inlinets/g)).toBeNull();
-    // Module syntax must not survive into the inline <script>.
-    expect(html).not.toMatch(/^export\s/m);
-
-    // Structure: one inlined stylesheet + one inlined script, no external refs.
-    expect((html.match(/<style>/g) ?? []).length).toBe(1);
-    expect((html.match(/<script\b/gi) ?? []).length).toBe(1);
-    expect(html).not.toContain("<link");
-    expect(html).not.toMatch(/<script[^>]+src=/i);
-    expect(html.trimStart().startsWith("<!doctype html>")).toBe(true);
-
-    // Shared bridge got inlined and the widget wires itself to it exactly once.
-    expect(html).toContain("function initWidget(config)");
-    expect((html.match(/initWidget\(\{/g) ?? []).length).toBe(1);
-
-    // The v2 Theme tokens got inlined.
-    expect(html).toContain("--surface-panel");
-
-    // Every inlined <script> body parses as JS after minification.
-    for (const script of widgetScriptBodies(html)) {
-        expect(() => {
-            new Function(script);
-        }).not.toThrow();
-    }
-});
-
-// Guard against a partial being inlined incompletely (e.g. an extraction that
-// truncates a component's CSS mid-block): every @include'd partial's full text
-// must appear verbatim in the unminified assembly.
-test.each(KEYS)("%s inlines each @include'd partial in full", async (key) => {
-    const template = await Bun.file(
-        `${SRC}/templates/v2/${WIDGET_TEMPLATES[key]}`,
-    ).text();
-    const includes = [...template.matchAll(INCLUDE_RE)].map((m) => m[1]!);
-    expect(includes.length).toBeGreaterThan(0);
-
-    const html = await assembleSource(key);
-    for (const rel of includes) {
-        const partial = await partialAsInlined(rel);
-        expect(html).toContain(partial);
-    }
-});
-
 test("minified widgets fit size budgets", async () => {
     const rows: string[] = [];
     rows.push("widget".padEnd(22) + "raw".padStart(10) + "gzip".padStart(10));
@@ -169,27 +114,44 @@ const V2_TEMPLATES = [
     ...new Bun.Glob("*.html").scanSync(`${SRC}/templates/v2`),
 ].sort();
 
-test("v2 templates exist for the gallery", () => {
+test("every v2 template is a widget, the gallery included", () => {
     expect(V2_TEMPLATES).toContain("component-gallery.html");
+    expect(KEYS.map((key) => WIDGET_TEMPLATES[key]).sort()).toEqual(
+        V2_TEMPLATES,
+    );
 });
 
-test.each(V2_TEMPLATES)(
-    "v2 %s assembles self-contained on v2 partials only",
-    async (file) => {
-        const key = file.replace(/\.html$/, "");
+// Every widget must assemble from its source partials into a self-contained
+// document: no unresolved @include markers, valid inline JS, single style and
+// script, the v2 Theme only, and every @include'd partial in full (an
+// extraction that truncates a component's CSS mid-block fails here).
+test.each(KEYS)(
+    "%s assembles self-contained on v2 partials only",
+    async (key) => {
+        // Markers are checked before minifying, which strips comments and
+        // would hide one that was never resolved.
         const source = await assembleSource(key);
         const html = await getWidgetHtml(key);
 
+        // The include and TS-inlining markers (an unresolved one would ship a
+        // widget whose script silently lacks whole functions).
         expect(source.match(/\/\*@include/g)).toBeNull();
         expect(source.match(/\/\*@inlinets/g)).toBeNull();
+        // Module syntax must not survive into the inline <script>.
+        expect(html).not.toMatch(/^export\s/m);
+        // One inlined stylesheet and one inlined script, no external refs.
+        expect(html.trimStart().startsWith("<!doctype html>")).toBe(true);
         expect((html.match(/<style>/g) ?? []).length).toBe(1);
         expect((html.match(/<script\b[^>]*>/gi) ?? []).length).toBe(1);
         expect(html).not.toContain("<link");
         expect(html).not.toMatch(/<script[^>]+src=/i);
+        // The shared bridge got inlined and the widget wires itself to it once.
+        expect(html).toContain("function initWidget(config)");
         expect((html.match(/initWidget\(\{/g) ?? []).length).toBe(1);
 
         // The Theme palette, never the v1 NEUTRAL tokens or a web font.
         expect(source).toContain("MCP chat widgets v2");
+        expect(html).toContain("--surface-panel");
         expect(html).not.toContain("--accent: #28cf8b");
         for (const marker of ["Geist", "Bricolage", "/fonts/"]) {
             expect(source).not.toContain(marker);
@@ -199,7 +161,9 @@ test.each(V2_TEMPLATES)(
         }
 
         // Every included partial appears verbatim (v1 partials included).
-        const template = await Bun.file(`${SRC}/templates/v2/${file}`).text();
+        const template = await Bun.file(
+            `${SRC}/templates/v2/${WIDGET_TEMPLATES[key]}`,
+        ).text();
         const includes = [...template.matchAll(INCLUDE_RE)].map((m) => m[1]!);
         expect(includes.length).toBeGreaterThan(0);
         for (const rel of includes) {
