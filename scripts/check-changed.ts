@@ -1,6 +1,7 @@
 // Run the checks CI would run for the files you changed.
 //
 //   bun run check:changed [--base <ref>] [--list] [--all] [--json] [--paths a,b]
+//                         [--only <ids>] [--skip <ids>]
 //
 //   --base <ref>  compare against <ref> (default origin/main)
 //   --list        print the checks and exit without running them
@@ -9,6 +10,9 @@
 //   --json        print the checks as a JSON array and exit (implies --list);
 //                 for CI, which feeds each `cmd` to a step
 //   --paths a,b   pretend exactly these paths changed (debugging the mapping)
+//   --only <ids>  run only these checks of the ones selected (comma-separated
+//                 ids: api-test, test, …); --skip <ids> drops them instead.
+//                 CI runs the api tests in a job of their own this way.
 //
 // Changed paths = `git diff <base>...HEAD` (committed on this branch) ∪
 // uncommitted changes ∪ untracked files. Every check runs even when an earlier
@@ -745,7 +749,50 @@ type Cli = {
     json: boolean;
     /** Use exactly these changed paths instead of asking git. */
     paths: string[] | null;
+    /** Keep only the selected checks with these ids. */
+    only: string[] | null;
+    /** Drop the selected checks with these ids. */
+    skip: string[];
 };
+
+/** Every id a check can have: `--only` and `--skip` refuse any other, so a
+ * typo in CI cannot quietly run nothing. */
+export const CHECK_IDS = [
+    "format",
+    "lint",
+    "typecheck",
+    "test",
+    "api-lint",
+    "api-test",
+    "contract",
+    "db-dryrun",
+    "migration-safety",
+] as const;
+
+/** The selected checks, narrowed by `--only` and `--skip`. */
+export function filterChecks(
+    checks: readonly Check[],
+    cli: Pick<Cli, "only" | "skip">,
+): Check[] {
+    return checks.filter(
+        (c) =>
+            (cli.only === null || cli.only.includes(c.id)) &&
+            !cli.skip.includes(c.id),
+    );
+}
+
+function checkIds(flag: string, value: string | undefined): string[] {
+    if (!value) throw new Error(`${flag} needs a comma-separated list of ids`);
+    const ids = splitPaths(value);
+    for (const id of ids) {
+        if (!(CHECK_IDS as readonly string[]).includes(id)) {
+            throw new Error(
+                `${flag}: unknown check ${id} (one of ${CHECK_IDS.join(", ")})`,
+            );
+        }
+    }
+    return ids;
+}
 
 export function parseArgs(argv: readonly string[]): Cli {
     const cli: Cli = {
@@ -754,6 +801,8 @@ export function parseArgs(argv: readonly string[]): Cli {
         all: false,
         json: false,
         paths: null,
+        only: null,
+        skip: [],
     };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i]!;
@@ -772,9 +821,17 @@ export function parseArgs(argv: readonly string[]): Cli {
             cli.paths = splitPaths(value);
         } else if (arg.startsWith("--paths=")) {
             cli.paths = splitPaths(arg.slice("--paths=".length));
+        } else if (arg === "--only" || arg === "--skip") {
+            const ids = checkIds(arg, argv[++i]);
+            if (arg === "--only") cli.only = ids;
+            else cli.skip = ids;
+        } else if (arg.startsWith("--only=")) {
+            cli.only = checkIds("--only", arg.slice("--only=".length));
+        } else if (arg.startsWith("--skip=")) {
+            cli.skip = checkIds("--skip", arg.slice("--skip=".length));
         } else {
             throw new Error(
-                `unknown argument ${arg}\nusage: bun run check:changed [--base <ref>] [--list] [--all] [--json] [--paths a,b]`,
+                `unknown argument ${arg}\nusage: bun run check:changed [--base <ref>] [--list] [--all] [--json] [--paths a,b] [--only <ids>] [--skip <ids>]`,
             );
         }
     }
@@ -1004,15 +1061,21 @@ async function main() {
     const cli = parseArgs(process.argv.slice(2));
     const paths = cli.all ? [] : (cli.paths ?? gatherChangedPaths(cli.base));
     const files = cli.all ? [] : await existingFiles();
-    const checks = changedChecks(paths, {
-        base: cli.base,
-        all: cli.all,
-        files,
-        imports:
-            cli.all || paths.length === 0
-                ? {}
-                : await buildImportGraph(files, await workspaceAliases(files)),
-    });
+    const checks = filterChecks(
+        changedChecks(paths, {
+            base: cli.base,
+            all: cli.all,
+            files,
+            imports:
+                cli.all || paths.length === 0
+                    ? {}
+                    : await buildImportGraph(
+                          files,
+                          await workspaceAliases(files),
+                      ),
+        }),
+        cli,
+    );
 
     if (cli.json) {
         console.log(JSON.stringify(checks, null, 2));

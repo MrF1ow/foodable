@@ -3,6 +3,8 @@ import {
     buildImportGraph,
     changedChecks,
     parseArgs,
+    CHECK_IDS,
+    filterChecks,
     resolveImport,
     TEST_RULES,
     WIDGET_INLINE_TS,
@@ -822,6 +824,8 @@ describe("parseArgs", () => {
             all: false,
             json: false,
             paths: null,
+            only: null,
+            skip: [],
         });
     });
 
@@ -834,6 +838,8 @@ describe("parseArgs", () => {
             all: true,
             json: true,
             paths: null,
+            only: null,
+            skip: [],
         });
         expect(parseArgs(["--base=abc"]).base).toBe("abc");
     });
@@ -845,6 +851,28 @@ describe("parseArgs", () => {
         ]);
         expect(parseArgs(["--paths=a.ts"]).paths).toEqual(["a.ts"]);
         expect(() => parseArgs(["--paths"])).toThrow("--paths needs");
+    });
+
+    test("--only and --skip take known check ids and narrow the checks", () => {
+        expect(parseArgs(["--only", "api-test"]).only).toEqual(["api-test"]);
+        expect(parseArgs(["--skip=api-test,test"]).skip).toEqual([
+            "api-test",
+            "test",
+        ]);
+        // A typo would otherwise run nothing and pass.
+        expect(() => parseArgs(["--only", "api-tests"])).toThrow(
+            "unknown check api-tests",
+        );
+        expect(() => parseArgs(["--skip"])).toThrow("--skip needs");
+        const checks = changedChecks([], { all: true });
+        for (const c of checks)
+            expect(CHECK_IDS as readonly string[]).toContain(c.id);
+        const ids = (cli: string[]) =>
+            filterChecks(checks, parseArgs(cli)).map((c) => c.id);
+        expect(ids(["--only", "api-test"])).toEqual(["api-test"]);
+        expect(ids(["--skip", "api-test"])).toEqual(
+            checks.map((c) => c.id).filter((id) => id !== "api-test"),
+        );
     });
 
     test("rejects unknown flags and a missing --base value", () => {
