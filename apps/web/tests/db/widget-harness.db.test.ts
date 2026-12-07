@@ -20,7 +20,11 @@ describeDb(realApiAvailable, "the widget harness's import", () => {
     let base = "";
 
     beforeAll(async () => {
-        const port = 20000 + Math.floor(Math.random() * 20000);
+        // A port the OS says is free, not a random guess: under parallel test
+        // workers a guess can land on another worker's api or Postgres.
+        const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+        const port = probe.port;
+        probe.stop(true);
         base = `http://127.0.0.1:${port}`;
         harness = Bun.spawn(
             ["bun", "--no-env-file", "scripts/widget-harness.ts"],
