@@ -53,6 +53,14 @@ def lock_holders(real: RealDb, name: str) -> int:
     )
 
 
+async def until_lock_is_free(real: RealDb, name: str) -> None:
+    """Waits until no backend holds the job's lock: a terminated backend frees it only
+    once it has exited, which takes longer on a busy machine than any fixed sleep."""
+    async with asyncio.timeout(10):
+        while lock_holders(real, name):  # noqa: ASYNC110 - Postgres's state, no Event
+            await asyncio.sleep(0.01)
+
+
 async def test_two_schedulers_on_one_database_run_each_job_once_per_interval(
     real_db: RealDb,
 ) -> None:
@@ -106,7 +114,7 @@ async def test_a_lost_connection_lets_the_other_replica_take_over(
             "hashtextextended(%s, 0)",
             (job_lock_key(job.name),),
         )
-        await asyncio.sleep(0.1)
+        await until_lock_is_free(real_db, job.name)
         assert await second.tick(job.name) == "ran"
         # The first one reconnects and finds the job taken.
         assert await first.tick(job.name) == "skipped"
@@ -365,13 +373,12 @@ async def test_a_lock_connection_lost_mid_run_stops_the_run_before_another_repli
         running = asyncio.create_task(first.tick("slow"))
         await asyncio.wait_for(started.wait(), 5)
         assert kill_lock_connection(real_db, "slow") == 1
-        await asyncio.sleep(0.1)
-        # The first replica saw its lock connection die and stopped its run; the
-        # second takes the job over.
+        # The first replica sees its lock connection die and stops its run (within
+        # about WATCH_INTERVAL_S; awaited, not slept for, so a busy machine is only
+        # slower), and the second takes the job over.
+        assert await asyncio.wait_for(asyncio.shield(running), 5) == "lock_lost"
+        await until_lock_is_free(real_db, "slow")
         taking_over = asyncio.create_task(second.tick("slow"))
-        await asyncio.sleep(0.3)
-        assert running.done()
-        assert running.result() == "lock_lost"
         release.set()
         assert await asyncio.wait_for(taking_over, 5) == "ran"
         assert overlap == [1, 1]
