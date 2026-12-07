@@ -335,10 +335,12 @@ async def test_the_lock_is_hashtextextended_of_the_key(real_db: RealDb) -> None:
 
 def kill_lock_connection(real: RealDb, name: str) -> int:
     """Ends the backend that holds the job's scheduling lock (a network cut, an idle
-    timeout, a pooler restart)."""
+    timeout, a pooler restart), and waits until it has gone: without a timeout
+    ``pg_terminate_backend`` only signals, and the lock can still read as held."""
     return len(
         real.rows(
-            "select pg_terminate_backend(pid) from pg_locks where locktype = 'advisory' "
+            "select pg_terminate_backend(pid, 10000) from pg_locks "
+            "where locktype = 'advisory' "
             "and granted and ((classid::bigint << 32) | objid::bigint) = "
             "hashtextextended(%s, 0)",
             (job_lock_key(name),),
