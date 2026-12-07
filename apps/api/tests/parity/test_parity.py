@@ -1,8 +1,8 @@
 """The api answers every recorded call as the TypeScript server did.
 
-One test per recorded call and era, and one per recorded ``tools/list`` entry, viewer
-and era, named ``<domain>-<tool>-<call id>-<era>`` and
-``<domain>-<tool>-list-<viewer>-<era>``, so one domain runs its own with ``-k``:
+One test per recorded call and era, named ``<domain>-<tool>-<call id>-<era>``, so one
+domain runs its own with ``-k``, and one per viewer and era for the whole recorded
+``tools/list`` (every entry of it, keyed by tool, so a failure names the tools):
 
     uv run pytest tests/parity/test_parity.py -k "water or weight"
 
@@ -92,17 +92,6 @@ def _call_params() -> list[Any]:
                     )
                 )
     return params
-
-
-def _list_params() -> list[Any]:
-    return [
-        pytest.param(
-            tool, viewer, era, id=f"{golden['domain']}-{tool}-list-{viewer}-{era}"
-        )
-        for era in ERAS
-        for tool, golden in GOLDENS.items()
-        for viewer in VIEWERS
-    ]
 
 
 async def _registered() -> frozenset[str]:
@@ -395,26 +384,6 @@ def test_a_release_bump_keeps_the_server_info_the_recorded_one(
     )
 
 
-@pytest.mark.parametrize(("tool", "viewer", "era"), _list_params())
-async def test_a_listed_tool_reads_as_recorded(
-    tool: str,
-    viewer: str,
-    era: str,
-    ported: frozenset[str],
-    replays: EraReplays,
-) -> None:
-    _skip_unported(tool, ported)
-    want = for_era(GOLDENS[tool]["list"][viewer], era)
-    listed = await (await replays.of(era, "list")).listed(viewer)
-    got = next((t for t in listed if t["name"] == tool), None)
-    if want is None:
-        assert got is None, f"{viewer} should not see {tool}"
-        return
-    assert got is not None, f"{viewer} should see {tool}"
-    assert _canonical(got) == _canonical(want)
-    assert schema_text(got) == schema_text(want)
-
-
 def _resource_params() -> list[Any]:
     return [
         pytest.param(uri, viewer, era, id=f"resource-{uri}-{viewer}-{era}")
@@ -454,16 +423,31 @@ def _as_recorded(read: Any) -> Any:
 
 @pytest.mark.parametrize(("viewer", "era"), _viewer_params())
 async def test_a_viewer_s_lists_are_the_recorded_ones(
-    viewer: str, era: str, replays: EraReplays
+    viewer: str, era: str, ported: frozenset[str], replays: EraReplays
 ) -> None:
     """The whole ``tools/list``: the recorded names in the recorded order, no
-    longer than the recording (``JSON.stringify(tools).length``); and the whole
-    ``resources/list``, in its order."""
+    longer than the recording (``JSON.stringify(tools).length``), and each ported
+    tool's entry and the exact text of its schemas as recorded (or absent where the
+    viewer did not see it); and the whole ``resources/list``, in its order."""
     recorded = LISTS[viewer]
     replay = await replays.of(era, "list")
     tools = await replay.listed(viewer)
     assert [t["name"] for t in tools] == recorded["tool_names"]
     assert _js_length(json_stringify(tools)) <= recorded["tools_list_chars"]
+    listed = {t["name"]: t for t in tools}
+    wanted = {
+        tool: for_era(golden["list"][viewer], era)
+        for tool, golden in GOLDENS.items()
+        if tool in ported
+    }
+    # One dict each, keyed by tool, so a failure names the tools that differ.
+    got = {tool: listed.get(tool) for tool in wanted}
+    assert {t: _canonical(e) for t, e in got.items()} == {
+        t: _canonical(e) for t, e in wanted.items()
+    }
+    assert {t: schema_text(e) for t, e in got.items() if e is not None} == {
+        t: schema_text(e) for t, e in wanted.items() if e is not None
+    }
     resources = await replay.listed_resources(viewer)
     assert [_canonical(r) for r in resources] == [
         _canonical(r) for r in recorded["resources"]
