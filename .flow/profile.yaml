@@ -2,7 +2,6 @@
 # profile: hands-off | standard | collaborative | local-only   gates: auto | ask | never
 # Corrections from the user are written here, with a history line saying when and why.
 profile: standard
-spec: auto # auto = write the spec and carry on; review = show it and wait
 max_leads: 5 # leads per conductor running at once
 gates:
     commit: auto
@@ -16,30 +15,10 @@ risk:
     # rigor (high: a council, and db:rehearse for migrations); it never adds a
     # human gate.
     command: "bun run scripts/conventions/blast.ts --base origin/main"
-    # A diff touching one of these is high risk (a council before merge).
-    paths:
-        - "db/migrations/**"
-        - "db/bootstrap.sql"
-        - "src/auth-context.ts"
-        - "src/client-ip.ts"
-        - "src/discovery.ts"
-        - "src/exports-route.ts"
-        - "src/middleware.ts"
-        - "src/oauth*.ts"
-        - "src/rate-limit.ts"
-        - "src/site-session.ts"
-        - "src/db/sql.ts"
-        - "src/domain/permissions.ts"
-        - "src/mcp/tools-list.snapshot.json"
-        - ".github/**"
-        - "Dockerfile"
-        - "docker-compose.yml"
-        - ".railway/**"
-        - "flags/**"
-        - ".flow/**"
-        - "scripts/conventions/**"
-        - "scripts/migration-safety*"
 check_changed: "bun run check:changed"
+test_setup: "bun install --frozen-lockfile"
+test_one: "bun test {file} -t {pattern}"
+deploy_on_merge: "Railway builds main and deploys it to production, running db:migrate first"
 testing_skill: .claude/skills/foodable-test/SKILL.md
 design: "~/Projects/designs/Foodable/Foodable Design.figcraft" # read-only FigCraft file the UI checks compare against
 checks:
@@ -52,9 +31,13 @@ rules: # repo rules every delegate brief carries; anything tooling enforces is n
     - "A green PR that shows BLOCKED usually has an unresolved review thread (often CodeQL): list reviewThreads and fix or resolve them before anything else."
     - "Fold Dependabot PRs into one tested chore/deps PR instead of merging them one by one."
     - "Production Postgres is internal-only: reach it with railway ssh, never expose it."
+    - "A PR that adds a db/migrations file is not merged until bun run db:rehearse has passed and a full production pg_dump backup (~/backups/foodable, restore-tested) exists; stop at merge-ready and log both first."
 history:
     - "2026-11-08: inferred standard (default branch requires review, so the user merges)"
     - "2026-11-08: delivery stack (multi-phase work ships as one gh stack, from postgres-phase-workflow); rules migrated from Claude memories (composer-gate-reports, pr-blocked-unresolved-threads, gate-label-stripped-on-update, dependabot-roundup, prod-db-via-railway-ssh, kaneo-roadmap)"
     - "2026-11-09: one-PR flow (plans/foodable/flow-alignment.md): delivery pr, merge auto (no review or label is required; the user steps in only on full stop), risk/check_changed/testing_skill added; dropped rules now enforced by tooling (unmapped files: conventions test; PR body sections: pr:check and the policy check) or obsolete (the approval label is gone, and pr:check no longer checks the Planner section)"
     - "2026-11-21: design path for flow's UI checks (flow setup)"
     - "2026-11-30: risk.paths added (flow 1.5.0 requires them): migrations, auth and sessions, permissions, the MCP tool contract, CI, deploy, flags and the conventions scripts"
+    - "2026-12-07: flow setup: risk.paths removed (flow now reads risky paths from .flow/blueprint.yaml; owner decision full send, review-only blueprint); test_setup and test_one turn on the red check; deploy_on_merge recorded (Railway deploys main); unused spec key removed; migration rehearse-and-backup rule restored from the user's 2026-11-14 correction"
+    - "2026-12-08: full send: no area with proofs or merge: owner (1 review-only area in .flow/blueprint.yaml)"
+    - "2026-12-08: full send: no area with proofs or merge: owner (2 review-only areas in .flow/blueprint.yaml)"
