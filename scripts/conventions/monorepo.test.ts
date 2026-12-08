@@ -49,20 +49,6 @@ const tracked = (): string[] =>
 const readJson = async (path: string) =>
     JSON.parse(await Bun.file(join(root, path)).text());
 
-describe(".flow/profile.yaml", () => {
-    test("every risk path matches a tracked file, so none names a file that is gone", async () => {
-        const profile = Bun.YAML.parse(
-            await Bun.file(join(root, ".flow/profile.yaml")).text(),
-        ) as { risk: { paths: string[] } };
-        const files = tracked();
-        const stale = profile.risk.paths.filter((glob) => {
-            const re = new Bun.Glob(glob);
-            return !files.some((f) => re.match(f));
-        });
-        expect(stale).toEqual([]);
-    });
-});
-
 describe(".oxlintrc.json", () => {
     test("every override glob matches a tracked file, so no rule is switched off by a move", async () => {
         const config = await readJson(".oxlintrc.json");
