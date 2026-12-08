@@ -1,0 +1,10 @@
+version: 1
+scanned: 850edc4fdbeaa41df8a7481bf348647b36d6bee3
+areas:
+  - id: risk
+    paths:
+      - "**/migrations/**"
+      - "**/*.sql"
+      - .github/workflows/**
+      - .env*
+    review: council
