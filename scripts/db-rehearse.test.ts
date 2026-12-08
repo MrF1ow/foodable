@@ -3,6 +3,7 @@ import {
     APPLIED_COMMAND,
     DEFAULTS,
     DUMP_COMMAND,
+    dryrunArgs,
     expandHome,
     isInside,
     localVersions,
@@ -15,7 +16,11 @@ import {
 
 describe("parseArgs", () => {
     test("defaults to production's Postgres service", () => {
-        expect(parseArgs([])).toEqual({ ...DEFAULTS, list: false });
+        expect(parseArgs([])).toEqual({
+            ...DEFAULTS,
+            list: false,
+            migrationsDir: null,
+        });
     });
 
     test("reads every flag", () => {
@@ -30,6 +35,8 @@ describe("parseArgs", () => {
                 "s",
                 "--environment",
                 "e",
+                "--migrations-dir",
+                "/head/db/migrations",
             ]),
         ).toEqual({
             project: "p",
@@ -37,6 +44,7 @@ describe("parseArgs", () => {
             environment: "e",
             key: "/k",
             list: true,
+            migrationsDir: "/head/db/migrations",
         });
     });
 
@@ -47,13 +55,18 @@ describe("parseArgs", () => {
         );
         expect(() => parseArgs(["--key"])).toThrow("needs a value");
         expect(() => parseArgs(["--key", "--list"])).toThrow("needs a value");
+        expect(() => parseArgs(["--migrations-dir"])).toThrow("needs a value");
     });
 });
 
 describe("sshArgs", () => {
     test("names project, service and environment, and expands ~", () => {
         expect(
-            sshArgs({ ...DEFAULTS, list: false }, DUMP_COMMAND, "/h"),
+            sshArgs(
+                { ...DEFAULTS, list: false, migrationsDir: null },
+                DUMP_COMMAND,
+                "/h",
+            ),
         ).toEqual([
             "railway",
             "ssh",
@@ -159,5 +172,32 @@ describe("isInside", () => {
         expect(isInside("/repo/tmp/x", "/repo/")).toBe(true);
         expect(isInside("/tmp/foodable-rehearse-1", "/repo")).toBe(false);
         expect(isInside("/repo-other", "/repo")).toBe(false);
+    });
+});
+
+describe("dryrunArgs", () => {
+    test("passes the migrations directory on only when one was given", () => {
+        expect(
+            dryrunArgs("/repo/", "/t/d.sql", "20260102000000", null),
+        ).toEqual([
+            "run",
+            "/repo/scripts/migration-dryrun.ts",
+            "--data",
+            "/t/d.sql",
+            "--pending-from",
+            "20260102000000",
+        ]);
+        expect(
+            dryrunArgs("/repo/", "/t/d.sql", "20260102000000", "/head/m"),
+        ).toEqual([
+            "run",
+            "/repo/scripts/migration-dryrun.ts",
+            "--data",
+            "/t/d.sql",
+            "--pending-from",
+            "20260102000000",
+            "--migrations-dir",
+            "/head/m",
+        ]);
     });
 });

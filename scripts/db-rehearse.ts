@@ -3,6 +3,8 @@
 //   bun run db:rehearse                       dump production, dry-run what it has not applied
 //   bun run db:rehearse --list                only say what is pending; no dump
 //   bun run db:rehearse --key ~/.ssh/other    ssh identity for `railway ssh`
+//   bun run db:rehearse --migrations-dir <p>  rehearse the migrations in <p>
+//                                             instead of db/migrations
 //
 // Production Postgres is internal-only, so everything goes through
 // `railway ssh` into the Postgres service container, which has psql and
@@ -45,13 +47,15 @@ export type Options = {
     environment: string;
     key: string;
     list: boolean;
+    migrationsDir: string | null;
 };
 
 const USAGE = `usage: bun run db:rehearse [--list] [--key <path>]
-                           [--project <id>] [--service <name>] [--environment <name>]`;
+                           [--project <id>] [--service <name>] [--environment <name>]
+                           [--migrations-dir <path>]`;
 
 export function parseArgs(argv: string[]): Options {
-    const opts: Options = { ...DEFAULTS, list: false };
+    const opts: Options = { ...DEFAULTS, list: false, migrationsDir: null };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i]!;
         if (arg === "--list") {
@@ -63,6 +67,7 @@ export function parseArgs(argv: string[]): Options {
             "--project": "project",
             "--service": "service",
             "--environment": "environment",
+            "--migrations-dir": "migrationsDir",
         }[arg] as keyof Options | undefined;
         const value = argv[i + 1];
         if (!name) throw new Error(`unknown argument ${arg}\n${USAGE}`);
@@ -165,6 +170,24 @@ export function looksLikeDump(text: string): boolean {
     );
 }
 
+/** The `bun` arguments for the dry run of `dumpPath` from `pendingFrom`. */
+export function dryrunArgs(
+    root: string,
+    dumpPath: string,
+    pendingFrom: string,
+    migrationsDir: string | null,
+): string[] {
+    return [
+        "run",
+        `${root}scripts/migration-dryrun.ts`,
+        "--data",
+        dumpPath,
+        "--pending-from",
+        pendingFrom,
+        ...(migrationsDir ? ["--migrations-dir", migrationsDir] : []),
+    ];
+}
+
 /** The private directory must not sit inside the repo, where git could see it. */
 export function isInside(dir: string, root: string): boolean {
     const rel = relative(resolve(root), resolve(dir));
@@ -179,12 +202,16 @@ async function main(): Promise<number> {
     const opts = parseArgs(process.argv.slice(2));
     const home = homedir();
 
-    const files = [...new Bun.Glob("*.sql").scanSync(`${ROOT}db/migrations`)];
+    const migrations = opts.migrationsDir
+        ? resolve(opts.migrationsDir)
+        : `${ROOT}db/migrations`;
+    const files = [...new Bun.Glob("*.sql").scanSync(migrations)];
     const local = localVersions(files);
 
     console.log(
         `production: ${opts.project} / ${opts.environment} / ${opts.service}`,
     );
+    if (opts.migrationsDir) console.log(`migrations: ${migrations}`);
     const appliedRun = Bun.spawnSync(sshArgs(opts, APPLIED_COMMAND, home), {
         stdout: "pipe",
         stderr: "pipe",
@@ -291,12 +318,12 @@ async function main(): Promise<number> {
         child = Bun.spawn(
             [
                 process.execPath,
-                "run",
-                `${ROOT}scripts/migration-dryrun.ts`,
-                "--data",
-                dumpPath,
-                "--pending-from",
-                pendingFrom,
+                ...dryrunArgs(
+                    ROOT,
+                    dumpPath,
+                    pendingFrom,
+                    opts.migrationsDir ? migrations : null,
+                ),
             ],
             {
                 stdio: ["ignore", "inherit", "inherit"],

@@ -2,6 +2,8 @@
 //
 //   bun run db:dryrun                         fixture mode (seed.sql + check.sql)
 //   bun run db:dryrun --data prod-data.sql    real data from a data-only dump
+//   --migrations-dir <path>                   read migrations from there
+//                                             instead of db/migrations
 //
 // It loads db/bootstrap.sql (the roles, auth.users, auth.uid() and storage
 // stubs the early migrations were written against), applies every migration
@@ -20,6 +22,7 @@
 // not on PATH (pg_config --bindir is tried first).
 
 import { startTempPostgres } from "../src/db/testing/pg-temp.js";
+import { migrationsDir } from "./migrations-dir.ts";
 
 // The fixture (seed.sql) is written against the schema before this version,
 // and everything from here on, including future migrations, runs on top of it.
@@ -39,7 +42,7 @@ const RERUNNABLE = [
 const RERUN_BEFORE = "20261031180000_phase8_contract.sql";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const MIGRATIONS = `${ROOT}db/migrations`;
+const MIGRATIONS = migrationsDir(process.argv.slice(2), ROOT);
 const FIXTURES = `${ROOT}scripts/migration-dryrun`;
 const BOOTSTRAP = `${ROOT}db/bootstrap.sql`;
 const PORT = process.env.PG_DRYRUN_PORT
