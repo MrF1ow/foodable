@@ -40,3 +40,4 @@ history:
     - "2026-11-30: risk.paths added (flow 1.5.0 requires them): migrations, auth and sessions, permissions, the MCP tool contract, CI, deploy, flags and the conventions scripts"
     - "2026-12-07: flow setup: risk.paths removed (flow now reads risky paths from .flow/blueprint.yaml; owner decision full send, review-only blueprint); test_setup and test_one turn on the red check; deploy_on_merge recorded (Railway deploys main); unused spec key removed; migration rehearse-and-backup rule restored from the user's 2026-11-14 correction"
     - "2026-12-08: full send: no area with proofs or merge: owner (1 review-only area in .flow/blueprint.yaml)"
+    - "2026-12-08: full send: no area with proofs or merge: owner (2 review-only areas in .flow/blueprint.yaml)"
