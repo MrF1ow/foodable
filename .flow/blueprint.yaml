@@ -1,34 +1,34 @@
 version: 1
 scanned: "d6da23a757b4044f8aed4d9f15ce18a79df1f0c5"
 areas:
-  - id: risk
-    paths:
-      - "**/migrations/**"
-      - "**/*.sql"
-      - .github/workflows/**
-      - .env*
-    review: council
-  - id: legacy-risk-paths
-    paths:
-      - "db/migrations/**"
-      - "db/bootstrap.sql"
-      - "src/auth-context.ts"
-      - "src/client-ip.ts"
-      - "src/discovery.ts"
-      - "src/exports-route.ts"
-      - "src/middleware.ts"
-      - "src/oauth*.ts"
-      - "src/rate-limit.ts"
-      - "src/site-session.ts"
-      - "src/db/sql.ts"
-      - "src/domain/permissions.ts"
-      - "src/mcp/tools-list.snapshot.json"
-      - ".github/**"
-      - "Dockerfile"
-      - "docker-compose.yml"
-      - ".railway/**"
-      - "flags/**"
-      - ".flow/**"
-      - "scripts/conventions/**"
-      - "scripts/migration-safety*"
-    review: council
+    - id: risk
+      paths:
+          - "**/migrations/**"
+          - "**/*.sql"
+          - .github/workflows/**
+          - .env*
+      review: council
+    - id: legacy-risk-paths
+      paths:
+          - "db/migrations/**"
+          - "db/bootstrap.sql"
+          - "src/auth-context.ts"
+          - "src/client-ip.ts"
+          - "src/discovery.ts"
+          - "src/exports-route.ts"
+          - "src/middleware.ts"
+          - "src/oauth*.ts"
+          - "src/rate-limit.ts"
+          - "src/site-session.ts"
+          - "src/db/sql.ts"
+          - "src/domain/permissions.ts"
+          - "src/mcp/tools-list.snapshot.json"
+          - ".github/**"
+          - "Dockerfile"
+          - "docker-compose.yml"
+          - ".railway/**"
+          - "flags/**"
+          - ".flow/**"
+          - "scripts/conventions/**"
+          - "scripts/migration-safety*"
+      review: council
