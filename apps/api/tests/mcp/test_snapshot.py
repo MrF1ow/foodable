@@ -1,0 +1,88 @@
+"""The Python twins of TS's snapshot and size-budget tests in ``apps/server/src/
+mcp.test.ts``: ``tools/list`` names the snapshot's tools in its order, with
+every flag on, and the snapshot less the flag-gated sharing tools with every flag
+off; the all-flags-on list stays within TS's budget. The snapshot is the api's
+own since TS's copy was removed."""
+
+import json
+from typing import Any
+
+import pytest
+from starlette.requests import Request
+
+from foodable_api.core.actor import HouseholdActor
+from foodable_api.core.flags import FLAGS
+from foodable_api.core.js_text import json_stringify
+from foodable_api.core.mcp import McpViewer
+from foodable_api.core.mcp_order import TOOL_ORDER
+from foodable_api.main import create_app
+from foodable_api.version import repo_root
+from tests.support.app import make_settings, serving
+from tests.support.mcp import ERAS, parse_body, rpc
+
+SNAPSHOT = (
+    repo_root() / "apps" / "api" / "tests" / "snapshots" / "tools-list.snapshot.json"
+)
+NAMES: list[str] = json.loads(SNAPSHOT.read_text("utf-8"))
+# What ``mcp.test.ts`` budgets: JSON.stringify(tools).length and tools.length.
+TOOLS_LIST_MAX_CHARS = 237539
+TOOLS_LIST_MAX_COUNT = 107
+SHARING_TOOLS = frozenset(
+    {
+        "create_share_link",
+        "list_share_links",
+        "revoke_share_link",
+        "import_shared_recipe",
+    }
+)
+
+
+def _resolver(flags: frozenset[str]):
+    async def resolve(_: Request) -> McpViewer:
+        return McpViewer(
+            kind="household",
+            flags=flags,
+            widgets=True,
+            goals=True,
+            actor=HouseholdActor("h1"),
+        )
+
+    return resolve
+
+
+async def _listed(era: str, flags: frozenset[str]) -> list[dict[str, Any]]:
+    app = create_app(make_settings(), viewer_resolver=_resolver(flags))
+    async with serving(app) as client:
+        res = await rpc(client, "tools/list", era=era)
+    assert res.status_code == 200, res.text
+    return parse_body(res)["result"]["tools"]
+
+
+def test_the_declared_tool_order_is_the_snapshot() -> None:
+    assert list(TOOL_ORDER) == NAMES
+    assert len(NAMES) == 107
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_tools_list_names_and_order_match_the_snapshot(era: str) -> None:
+    tools = await _listed(era, frozenset(FLAGS))
+    assert [t["name"] for t in tools] == NAMES
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_with_every_flag_off_the_sharing_tools_are_gone(era: str) -> None:
+    tools = await _listed(era, frozenset())
+    assert [t["name"] for t in tools] == [n for n in NAMES if n not in SHARING_TOOLS]
+    assert len(tools) == 103
+
+
+def _js_length(text: str) -> int:
+    """``String.length``: UTF-16 code units."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_all_flags_on_tools_list_stays_within_the_size_budget(era: str) -> None:
+    tools = await _listed(era, frozenset(FLAGS))
+    assert len(tools) <= TOOLS_LIST_MAX_COUNT
+    assert _js_length(json_stringify(tools)) <= TOOLS_LIST_MAX_CHARS

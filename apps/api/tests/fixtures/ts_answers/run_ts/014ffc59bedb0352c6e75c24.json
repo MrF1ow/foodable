@@ -1,0 +1,224 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const I = await import(src + \"/domain/recipe-import.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:01:57.984499+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:01:58.852488+00:00",
+   "2026-12-06T02:01:59.090935+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.868000+00:00",
+   "2026-12-05T12:00:01.106000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[[\"unverified_needs_review\",\"Tomato & Egg Soup\",\"unverified\",false,true,[\"website\",\"https://soup.example/recipe\",\"soup.example\"],null,[\"200g flour 100g sugar\"],[\"unresolved_lines\"],\"Imported as a draft: 1 line needs checking.\"]]\n",
+ "database": {
+  "foods": "5:b6a3c6580717de9c",
+  "fridge_locations": "3:0b893d391e17649c",
+  "grocery_sections": "5:76c9f4dd10aa24de",
+  "grocery_stores": "3:4ac9bb6bfa97a8e5",
+  "household_members": "4:dab8831c912f3782",
+  "households": "2:5971012231275dc2",
+  "users": "5:875d5f386c8738db"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.126017-05:00",
+  "2026-12-05T07:00:00.103160-05:00",
+  "2026-12-05T07:00:00.117362-05:00",
+  "2026-12-05T07:00:00.109846-05:00",
+  "2026-12-05T07:00:00.088933-05:00",
+  "2026-12-05T07:00:00.082555-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "122d8f21d6d04f52",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "16c7ce15f3b1d582",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "670e63ccd3e74351",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "8706b9928b407d6e",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ],
+   [
+    "cae0bcb4656371cc",
+    [
+     "2026-12-05T07:00:00.126017-05:00",
+     "2026-12-05T07:00:00.126017-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "1bc5e607ea32ede8",
+    [
+     "2026-12-05T07:00:00.10316-05:00"
+    ]
+   ],
+   [
+    "76dd0c621a2ff8f4",
+    [
+     "2026-12-05T07:00:00.10316-05:00"
+    ]
+   ],
+   [
+    "7f420cc9f9bf1df8",
+    [
+     "2026-12-05T07:00:00.10316-05:00"
+    ]
+   ]
+  ],
+  "grocery_sections": [
+   [
+    "1ff09cd8fff83ff9",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "7a4b2492eec6ff17",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "9074a9c52b43c0be",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "d8b735151862c539",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ],
+   [
+    "e46e7edfb1c2a28d",
+    [
+     "2026-12-05T07:00:00.117362-05:00"
+    ]
+   ]
+  ],
+  "grocery_stores": [
+   [
+    "00a77cc22fed9564",
+    [
+     "2026-12-05T07:00:00.109846-05:00"
+    ]
+   ],
+   [
+    "c56983de74adf7cd",
+    [
+     "2026-12-05T07:00:00.109846-05:00"
+    ]
+   ],
+   [
+    "efdf8c7df95b1994",
+    [
+     "2026-12-05T07:00:00.109846-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.088933-05:00"
+    ]
+   ],
+   [
+    "fca7c362a1cbc792",
+    [
+     "2026-12-05T07:00:00.088933-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "05b788a6e30b3b91",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "175c8e937460f175",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "67184fcba1b0dfbd",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "e3a031df3c2a3554",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.082555-05:00",
+     "2026-12-05T07:00:00.082555-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "foods": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"95564ce0-6244-4c72-9f02-2f9095e181c4\", \"kind\": \"food\", \"name\": \"salt\", \"brand\": null, \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": null, \"alcohol_g\": null, \"allergens\": [], \"protein_g\": null, \"created_at\": \"2026-12-05T07:00:01.001-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:01.001-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"salt\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ]
+  },
+  "recipe_imports": {
+   "deleted": [],
+   "inserted": [
+    "{\"credit\": null, \"problems\": [{\"code\": \"unresolved_lines\", \"line\": \"200g flour 100g sugar\", \"message\": \"\\\"200g flour 100g sugar\\\" couldn't be read as an ingredient.\", \"ingredientId\": null}], \"recipe_id\": \"87506f99-d91d-4360-b925-b0ff7429435a\", \"source_url\": \"https://soup.example/recipe\", \"transcript\": null, \"imported_at\": \"2026-12-05T07:00:01.007-05:00\", \"source_kind\": \"website\", \"source_text\": null, \"household_id\": \"@@u0@@\", \"unresolved_lines\": [\"200g flour 100g sugar\"], \"dismissed_mentions\": [], \"source_text_origin\": null}"
+   ]
+  },
+  "recipe_ingredients": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"5e4b1174-9742-45a5-9124-8925f9b9cdbd\", \"kind\": \"food\", \"note\": null, \"unit\": \"ml\", \"amount\": 250, \"food_id\": \"@@u6@@\", \"recipe_id\": \"87506f99-d91d-4360-b925-b0ff7429435a\", \"created_at\": \"2026-12-05T07:00:01.063575-05:00\", \"sort_order\": 1, \"display_name\": \"Milk\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"7ac7f4d6-3a9a-4e26-9100-37231423ce91\", \"kind\": \"food\", \"note\": null, \"unit\": \"each\", \"amount\": 2, \"food_id\": \"@@u2@@\", \"recipe_id\": \"87506f99-d91d-4360-b925-b0ff7429435a\", \"created_at\": \"2026-12-05T07:00:01.063575-05:00\", \"sort_order\": 0, \"display_name\": \"Eggs\", \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"e42bca11-bc80-47fc-bdfe-5f794a4b62af\", \"kind\": \"food\", \"note\": \"to taste\", \"unit\": null, \"amount\": null, \"food_id\": \"95564ce0-6244-4c72-9f02-2f9095e181c4\", \"recipe_id\": \"87506f99-d91d-4360-b925-b0ff7429435a\", \"created_at\": \"2026-12-05T07:00:01.063575-05:00\", \"sort_order\": 2, \"display_name\": \"salt\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "recipes": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"87506f99-d91d-4360-b925-b0ff7429435a\", \"name\": \"Tomato & Egg Soup\", \"tags\": [], \"notes\": null, \"created_at\": \"2026-12-05T07:00:01.063575-05:00\", \"creator_id\": \"@@u1@@\", \"source_url\": \"https://soup.example/recipe\", \"updated_at\": \"2026-12-05T07:00:01.063575-05:00\", \"cook_minutes\": null, \"household_id\": \"@@u0@@\", \"instructions\": \"Whisk\", \"prep_minutes\": 10, \"verification\": \"unverified\", \"yield_portions\": 4, \"draft_expires_at\": \"2026-12-12T07:00:01.004-05:00\"}"
+   ]
+  }
+ }
+}

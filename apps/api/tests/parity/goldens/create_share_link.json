@@ -1,0 +1,475 @@
+{
+  "calls": [
+    {
+      "args": {
+        "expires_in_days": 7,
+        "kind": "recipe",
+        "target_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "create_share_link#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Share link for the recipe: http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4\nIt is shown only now. It expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}. Revoke it with revoke_share_link. [id: {{id:create_share_link#1/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "id": "{{id:create_share_link#1/0}}",
+            "kind": "recipe",
+            "target_id": "00000000-0000-4000-8000-090000000001",
+            "url": "http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4"
+          }
+        }
+      },
+      "rows": {
+        "share_links": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_share_link#1/0}}",
+              "kind": "recipe",
+              "revoked_at": null,
+              "target_id": "00000000-0000-4000-8000-090000000001",
+              "token_hash": "8cef437ce83b833d70750920de5bde0087b7e3655471e292a98eb48527ca4861"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:create_share_link#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "create_share_link",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "share": "id"
+      },
+      "spec": {
+        "expires_in_days": 7,
+        "kind": "recipe",
+        "target_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "kind": "recipe"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "create_share_link#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: A recipe link needs a recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:create_share_link#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "create_share_link",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "kind": "recipe"
+      }
+    },
+    {
+      "args": {
+        "kind": "recipe",
+        "target_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": null,
+      "expect": "refused",
+      "flags": "off",
+      "id": "create_share_link#3",
+      "outcome": {
+        "error": {
+          "code": -32602,
+          "data": null,
+          "message": "Tool create_share_link not found"
+        }
+      },
+      "rows": {},
+      "spec": {
+        "kind": "recipe",
+        "target_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "create_share_link",
+      "title": "Create Share Link",
+      "description": "Create a public, read-only link to one recipe or to the household's grocery list, for anyone who has the link (no account needed). The link is returned once in url and cannot be shown again; to hand out another, create another. kind is \"recipe\" (target_id = the recipe id) or \"grocery_list\" (no target_id). expires_in_days is a whole number from 1 to 365; leave it out for a link that never expires. Anyone holding the link can read the shared recipe or list, so confirm with the person before creating one. Revoke it with revoke_share_link.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "description": "The recipe id. Required for kind recipe.",
+            "type": "string"
+          },
+          "expires_in_days": {
+            "description": "Whole days from 1 to 365. Omit for a link that never expires.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target_id",
+          "url",
+          "created_at",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": null,
+    "household": {
+      "name": "create_share_link",
+      "title": "Create Share Link",
+      "description": "Create a public, read-only link to one recipe or to the household's grocery list, for anyone who has the link (no account needed). The link is returned once in url and cannot be shown again; to hand out another, create another. kind is \"recipe\" (target_id = the recipe id) or \"grocery_list\" (no target_id). expires_in_days is a whole number from 1 to 365; leave it out for a link that never expires. Anyone holding the link can read the shared recipe or list, so confirm with the person before creating one. Revoke it with revoke_share_link.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "description": "The recipe id. Required for kind recipe.",
+            "type": "string"
+          },
+          "expires_in_days": {
+            "description": "Whole days from 1 to 365. Omit for a link that never expires.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target_id",
+          "url",
+          "created_at",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "create_share_link",
+      "title": "Create Share Link",
+      "description": "Create a public, read-only link to one recipe or to the household's grocery list, for anyone who has the link (no account needed). The link is returned once in url and cannot be shown again; to hand out another, create another. kind is \"recipe\" (target_id = the recipe id) or \"grocery_list\" (no target_id). expires_in_days is a whole number from 1 to 365; leave it out for a link that never expires. Anyone holding the link can read the shared recipe or list, so confirm with the person before creating one. Revoke it with revoke_share_link.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "description": "The recipe id. Required for kind recipe.",
+            "type": "string"
+          },
+          "expires_in_days": {
+            "description": "Whole days from 1 to 365. Omit for a link that never expires.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target_id",
+          "url",
+          "created_at",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "create_share_link",
+      "title": "Create Share Link",
+      "description": "Create a public, read-only link to one recipe or to the household's grocery list, for anyone who has the link (no account needed). The link is returned once in url and cannot be shown again; to hand out another, create another. kind is \"recipe\" (target_id = the recipe id) or \"grocery_list\" (no target_id). expires_in_days is a whole number from 1 to 365; leave it out for a link that never expires. Anyone holding the link can read the shared recipe or list, so confirm with the person before creating one. Revoke it with revoke_share_link.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "description": "The recipe id. Required for kind recipe.",
+            "type": "string"
+          },
+          "expires_in_days": {
+            "description": "Whole days from 1 to 365. Omit for a link that never expires.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target_id",
+          "url",
+          "created_at",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "create_share_link"
+}

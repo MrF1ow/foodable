@@ -1,0 +1,82 @@
+{
+  "/app-v2-scanner.js": {
+    "status": 200,
+    "sha256": "71ba1549410c26c9ad2d325f294d697f622973b9d8542c85f53d3ba798844346",
+    "bytes": 36784
+  },
+  "/app-v2-scanner.wasm": {
+    "status": 200,
+    "sha256": "33c8c50be17d0bb05454b4fd3ffb5b5ab9a8e8d1c0ebeb21a1adf4a89c1a8b59",
+    "bytes": 946598
+  },
+  "/app-v2.css": {
+    "status": 200,
+    "sha256": "11776cedc2dd46a8d36db27c85066b6542cbc487fdb2a3513f79141c2caf71d1",
+    "bytes": 224466
+  },
+  "/app-v2.js": {
+    "status": 200,
+    "sha256": "78dcdcbe390405ea1dcbf1e18c168be1923d350da836f8cef41fd9b9ffbd950e",
+    "bytes": 236898
+  },
+  "/app.css": {
+    "status": 200,
+    "sha256": "e5f17420a3306cfe45afab5f80c81192e5c5084d7233477481138e150ddf30ab",
+    "bytes": 39557
+  },
+  "/app.js": {
+    "status": 200,
+    "sha256": "3476cefc1eb712a507ab8665aadb1967b956101cb81efa6e0d06841dca5376c5",
+    "bytes": 114898
+  },
+  "/apple-touch-icon.png": {
+    "status": 200,
+    "sha256": "eb1142fa9bc65beb5a5701a363e4c4514ccabbdeb0845e16db1128d6b449c0b2",
+    "bytes": 2267
+  },
+  "/brand/icon-dark.svg": {
+    "status": 200,
+    "sha256": "33287113ea8595d24a2d2f074e13d1a7e575158d4e871eeefa5f2c4db2f03141",
+    "bytes": 630
+  },
+  "/brand/icon-light.svg": {
+    "status": 200,
+    "sha256": "327ebca33933925ac68ca45a405d83ae01c100ac92483f35a6ce89acc067e96c",
+    "bytes": 630
+  },
+  "/favicon.ico": {
+    "status": 200,
+    "sha256": "7f9b6e0150a16d61105747fed5645b7dca4b6ba767be1ed5e734d808f1b3c0d0",
+    "bytes": 15086
+  },
+  "/icon-192.png": {
+    "status": 200,
+    "sha256": "4b4bd615ec7c031047d96a00eecd49534cd08cb137c586c7bd9dfd9d8e830e5f",
+    "bytes": 2400
+  },
+  "/icon-512.png": {
+    "status": 200,
+    "sha256": "34763a3b2a883ffa9a2f72456545c65f13e9e6f4be42a74fbbaa85762a92e7d8",
+    "bytes": 6176
+  },
+  "/icon-maskable-512.png": {
+    "status": 200,
+    "sha256": "cb9c557c0e39f9678001fc6358365df360f4a03ead37f3a0569578ea56eb7d4a",
+    "bytes": 6630
+  },
+  "/manifest.webmanifest": {
+    "status": 200,
+    "sha256": "3db3c12556538ec2a1e7d6ff5ca19dcd08bbebf667e58f987a748a694395efe3",
+    "bytes": 838
+  },
+  "/robots.txt": {
+    "status": 200,
+    "sha256": "331ea9090db0c9f6f597bd9840fd5b171830f6e0b3ba1cb24dfa91f0c95aedc1",
+    "bytes": 26
+  },
+  "/sw.js": {
+    "status": 200,
+    "sha256": "121d130f0600868593de4bc91fe54b4e7b964ce01151debb68c8d48941e832a0",
+    "bytes": 865
+  }
+}

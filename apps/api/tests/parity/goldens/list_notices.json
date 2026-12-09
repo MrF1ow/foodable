@@ -1,0 +1,2028 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_notices#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "7 unread.\nChicken breast 900 g expires {{date:+4}} (unread) [notification_id: {{id:list_notices#1/19}}] [id: 00000000-0000-4000-8000-070000000003]\nButter contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/4}}] [id: 00000000-0000-4000-8000-070000000006]\nMilk expires tomorrow · on the grocery list (unread) [notification_id: {{id:list_notices#1/13}}] [id: 00000000-0000-4000-8000-070000000002]\nMilk contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/7}}] [id: 00000000-0000-4000-8000-070000000002]\nSpinach 200 g expires {{date:-1}} (unread) [notification_id: {{id:list_notices#1/10}}] [id: 00000000-0000-4000-8000-070000000005]\nMilk contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/1}}] [id: 00000000-0000-4000-8000-080000000001]\nEggs 12 each expires {{date:+2}} (unread) [notification_id: {{id:list_notices#1/16}}] [id: 00000000-0000-4000-8000-070000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "count": 7,
+            "notifications": [
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/19}}",
+                "kind": "food_expiring",
+                "message": "Chicken breast 900 g expires {{date:+4}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000003",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/4}}",
+                "kind": "allergens",
+                "message": "Butter contains milk — Adam Admin.",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000006",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/13}}",
+                "kind": "food_expiring",
+                "message": "Milk expires tomorrow · on the grocery list",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000002",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/7}}",
+                "kind": "allergens",
+                "message": "Milk contains milk — Adam Admin.",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000002",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/10}}",
+                "kind": "food_expiring",
+                "message": "Spinach 200 g expires {{date:-1}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000005",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/1}}",
+                "kind": "allergens",
+                "message": "Milk contains milk — Adam Admin.",
+                "open": "/kitchen/groceries",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-080000000001",
+                  "kind": "grocery_line"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/16}}",
+                "kind": "food_expiring",
+                "message": "Eggs 12 each expires {{date:+2}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000001",
+                  "kind": "fridge_item"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "notifications": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/0}}",
+              "kind": "allergens",
+              "notice_key": "grocery.allergen|grocery_line|00000000-0000-4000-8000-080000000001|",
+              "payload": {
+                "code": "grocery.allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-080000000001",
+              "subject_kind": "grocery_line"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/10}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expired|fridge_item|00000000-0000-4000-8000-070000000005|",
+              "payload": {
+                "code": "fridge.expired",
+                "params": {
+                  "amount": 200,
+                  "expiresOn": "{{date:-1}}",
+                  "level": "expired",
+                  "name": "Spinach",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000005",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/11}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expired|fridge_item|00000000-0000-4000-8000-070000000005|",
+              "payload": {
+                "code": "fridge.expired",
+                "params": {
+                  "amount": 200,
+                  "expiresOn": "{{date:-1}}",
+                  "level": "expired",
+                  "name": "Spinach",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000005",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/12}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 1500,
+                  "daysLeft": 1,
+                  "expiresOn": "{{date:+1}}",
+                  "level": "high",
+                  "name": "Milk",
+                  "onGroceryList": "yes",
+                  "unit": "ml"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/13}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 1500,
+                  "daysLeft": 1,
+                  "expiresOn": "{{date:+1}}",
+                  "level": "high",
+                  "name": "Milk",
+                  "onGroceryList": "yes",
+                  "unit": "ml"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/14}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 1500,
+                  "daysLeft": 1,
+                  "expiresOn": "{{date:+1}}",
+                  "level": "high",
+                  "name": "Milk",
+                  "onGroceryList": "yes",
+                  "unit": "ml"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/15}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000001|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 12,
+                  "daysLeft": 2,
+                  "expiresOn": "{{date:+2}}",
+                  "level": "medium",
+                  "name": "Eggs",
+                  "onGroceryList": "no",
+                  "unit": "each"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000001",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/16}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000001|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 12,
+                  "daysLeft": 2,
+                  "expiresOn": "{{date:+2}}",
+                  "level": "medium",
+                  "name": "Eggs",
+                  "onGroceryList": "no",
+                  "unit": "each"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000001",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/17}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000001|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 12,
+                  "daysLeft": 2,
+                  "expiresOn": "{{date:+2}}",
+                  "level": "medium",
+                  "name": "Eggs",
+                  "onGroceryList": "no",
+                  "unit": "each"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000001",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/18}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 900,
+                  "daysLeft": 4,
+                  "expiresOn": "{{date:+4}}",
+                  "level": "low",
+                  "name": "Chicken breast",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000003",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/19}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 900,
+                  "daysLeft": 4,
+                  "expiresOn": "{{date:+4}}",
+                  "level": "low",
+                  "name": "Chicken breast",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000003",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/1}}",
+              "kind": "allergens",
+              "notice_key": "grocery.allergen|grocery_line|00000000-0000-4000-8000-080000000001|",
+              "payload": {
+                "code": "grocery.allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-080000000001",
+              "subject_kind": "grocery_line"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/20}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+              "payload": {
+                "code": "fridge.expiring",
+                "params": {
+                  "amount": 900,
+                  "daysLeft": 4,
+                  "expiresOn": "{{date:+4}}",
+                  "level": "low",
+                  "name": "Chicken breast",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000003",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/2}}",
+              "kind": "allergens",
+              "notice_key": "grocery.allergen|grocery_line|00000000-0000-4000-8000-080000000001|",
+              "payload": {
+                "code": "grocery.allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-080000000001",
+              "subject_kind": "grocery_line"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/3}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000006|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-06000000000a",
+                  "name": "Butter"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000006",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/4}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000006|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-06000000000a",
+                  "name": "Butter"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000006",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/5}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000006|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-06000000000a",
+                  "name": "Butter"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000006",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/6}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/7}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000001",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/8}}",
+              "kind": "allergens",
+              "notice_key": "food.product_allergen|fridge_item|00000000-0000-4000-8000-070000000002|",
+              "payload": {
+                "code": "food.product_allergen",
+                "params": {
+                  "allergens": [
+                    "milk"
+                  ],
+                  "foodId": "00000000-0000-4000-8000-060000000002",
+                  "name": "Milk"
+                },
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ]
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000002",
+              "subject_kind": "fridge_item"
+            },
+            {
+              "actor_user_id": null,
+              "bucket": "household",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "dismissed_at": null,
+              "dismissed_by": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:list_notices#1/9}}",
+              "kind": "food_expiring",
+              "notice_key": "fridge.expired|fridge_item|00000000-0000-4000-8000-070000000005|",
+              "payload": {
+                "code": "fridge.expired",
+                "params": {
+                  "amount": 200,
+                  "expiresOn": "{{date:-1}}",
+                  "level": "expired",
+                  "name": "Spinach",
+                  "onGroceryList": "no",
+                  "unit": "g"
+                },
+                "related": []
+              },
+              "read_at": null,
+              "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+              "resolved_at": null,
+              "snoozed_by": null,
+              "snoozed_until": null,
+              "source": "condition",
+              "subject_id": "00000000-0000-4000-8000-070000000005",
+              "subject_kind": "fridge_item"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_notices#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_notices",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "bucket": "personal",
+        "include_snoozed": true
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_notices#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "7 unread, none in this list.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "count": 7,
+            "notifications": []
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_notices#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_notices",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "bucket": "personal",
+        "include_snoozed": true
+      }
+    },
+    {
+      "args": {
+        "bucket": "nowhere"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "list_notices#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool list_notices: bucket: Invalid option: expected one of \"all\"|\"personal\"|\"household\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "bucket": "nowhere"
+      }
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_notices#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "5 unread.\nChicken breast 900 g expires {{date:+4}} (unread) [notification_id: {{id:list_notices#1/19}}] [id: 00000000-0000-4000-8000-070000000003]\nButter contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/4}}] [id: 00000000-0000-4000-8000-070000000006]\nMilk 1500 ml expires {{date:+1}} (unread) [notification_id: {{id:list_notices#1/13}}] [id: 00000000-0000-4000-8000-070000000002]\nMilk contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/7}}] [id: 00000000-0000-4000-8000-070000000002]\nEggs 12 each expires {{date:+2}} (unread) [notification_id: {{id:list_notices#1/16}}] [id: 00000000-0000-4000-8000-070000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "count": 5,
+            "notifications": [
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/19}}",
+                "kind": "food_expiring",
+                "message": "Chicken breast 900 g expires {{date:+4}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000003",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/4}}",
+                "kind": "allergens",
+                "message": "Butter contains milk — Adam Admin.",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000006",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/13}}",
+                "kind": "food_expiring",
+                "message": "Milk 1500 ml expires {{date:+1}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000002",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/7}}",
+                "kind": "allergens",
+                "message": "Milk contains milk — Adam Admin.",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000002",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/16}}",
+                "kind": "food_expiring",
+                "message": "Eggs 12 each expires {{date:+2}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000001",
+                  "kind": "fridge_item"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "notifications": {
+          "updated": [
+            {
+              "changes": {
+                "payload": [
+                  {
+                    "code": "fridge.expiring",
+                    "params": {
+                      "amount": 1500,
+                      "daysLeft": 1,
+                      "expiresOn": "{{date:+1}}",
+                      "level": "high",
+                      "name": "Milk",
+                      "onGroceryList": "yes",
+                      "unit": "ml"
+                    },
+                    "related": []
+                  },
+                  {
+                    "code": "fridge.expiring",
+                    "params": {
+                      "amount": 1500,
+                      "daysLeft": 1,
+                      "expiresOn": "{{date:+1}}",
+                      "level": "high",
+                      "name": "Milk",
+                      "onGroceryList": "no",
+                      "unit": "ml"
+                    },
+                    "related": []
+                  }
+                ]
+              },
+              "key": "{{id:list_notices#1/12}}"
+            },
+            {
+              "changes": {
+                "payload": [
+                  {
+                    "code": "fridge.expiring",
+                    "params": {
+                      "amount": 1500,
+                      "daysLeft": 1,
+                      "expiresOn": "{{date:+1}}",
+                      "level": "high",
+                      "name": "Milk",
+                      "onGroceryList": "yes",
+                      "unit": "ml"
+                    },
+                    "related": []
+                  },
+                  {
+                    "code": "fridge.expiring",
+                    "params": {
+                      "amount": 1500,
+                      "daysLeft": 1,
+                      "expiresOn": "{{date:+1}}",
+                      "level": "high",
+                      "name": "Milk",
+                      "onGroceryList": "no",
+                      "unit": "ml"
+                    },
+                    "related": []
+                  }
+                ]
+              },
+              "key": "{{id:list_notices#1/13}}"
+            },
+            {
+              "changes": {
+                "payload": [
+                  {
+                    "code": "fridge.expiring",
+                    "params": {
+                      "amount": 1500,
+                      "daysLeft": 1,
+                      "expiresOn": "{{date:+1}}",
+                      "level": "high",
+                      "name": "Milk",
+                      "onGroceryList": "yes",
+                      "unit": "ml"
+                    },
+                    "related": []
+                  },
+                  {
+                    "code": "fridge.expiring",
+                    "params": {
+                      "amount": 1500,
+                      "daysLeft": 1,
+                      "expiresOn": "{{date:+1}}",
+                      "level": "high",
+                      "name": "Milk",
+                      "onGroceryList": "no",
+                      "unit": "ml"
+                    },
+                    "related": []
+                  }
+                ]
+              },
+              "key": "{{id:list_notices#1/14}}"
+            },
+            {
+              "changes": {
+                "resolved_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:list_notices#1/0}}"
+            },
+            {
+              "changes": {
+                "resolved_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:list_notices#1/10}}"
+            },
+            {
+              "changes": {
+                "resolved_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:list_notices#1/11}}"
+            },
+            {
+              "changes": {
+                "resolved_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:list_notices#1/1}}"
+            },
+            {
+              "changes": {
+                "resolved_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:list_notices#1/2}}"
+            },
+            {
+              "changes": {
+                "resolved_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:list_notices#1/9}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_notices#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_notices",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {},
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_notices#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "5 unread.\nMilk 1500 ml expires {{date:+1}} (unread) [notification_id: {{id:list_notices#1/12}}] [id: 00000000-0000-4000-8000-070000000002]\nChicken breast 900 g expires {{date:+4}} (unread) [notification_id: {{id:list_notices#1/18}}] [id: 00000000-0000-4000-8000-070000000003]\nButter contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/3}}] [id: 00000000-0000-4000-8000-070000000006]\nEggs 12 each expires {{date:+2}} (unread) [notification_id: {{id:list_notices#1/15}}] [id: 00000000-0000-4000-8000-070000000001]\nMilk contains milk — Adam Admin. (unread, can't be dismissed or snoozed) [notification_id: {{id:list_notices#1/6}}] [id: 00000000-0000-4000-8000-070000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "count": 5,
+            "notifications": [
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/12}}",
+                "kind": "food_expiring",
+                "message": "Milk 1500 ml expires {{date:+1}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000002",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/18}}",
+                "kind": "food_expiring",
+                "message": "Chicken breast 900 g expires {{date:+4}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000003",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/3}}",
+                "kind": "allergens",
+                "message": "Butter contains milk — Adam Admin.",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000006",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": true,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/15}}",
+                "kind": "food_expiring",
+                "message": "Eggs 12 each expires {{date:+2}}",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000001",
+                  "kind": "fridge_item"
+                }
+              },
+              {
+                "bucket": "household",
+                "can_dismiss_for_everyone": false,
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:list_notices#1/6}}",
+                "kind": "allergens",
+                "message": "Milk contains milk — Adam Admin.",
+                "open": "/kitchen/fridge",
+                "read": false,
+                "snoozed_until": null,
+                "subject": {
+                  "id": "00000000-0000-4000-8000-070000000002",
+                  "kind": "fridge_item"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_notices#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_notices",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "save": {
+        "adminNote": "notifications.0.id",
+        "adminNote2": "notifications.1.id"
+      },
+      "spec": {},
+      "switches": {
+        "person": "on"
+      }
+    }
+  ],
+  "domain": "notices",
+  "list": {
+    "admin": {
+      "name": "list_notices",
+      "title": "List Notifications",
+      "description": "List the acting person's notification inbox, newest first. count is the unread across both buckets; bucket only narrows the list. Snoozed ones are left out unless include_snoozed. Each carries its notification_id, whether the person may dismiss it for everyone, and its app path. Allergen notifications cannot be dismissed or snoozed: they clear when the cause is fixed. Data-quality marks on a recipe or food are in get_recipe and get_food, not here.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "all",
+              "personal",
+              "household"
+            ]
+          },
+          "include_snoozed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/attention.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/attention.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "bucket": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "household"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "snoozed_until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_dismiss_for_everyone": {
+                  "type": "boolean"
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "open": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "bucket",
+                "message",
+                "created_at",
+                "read",
+                "snoozed_until",
+                "can_dismiss_for_everyone",
+                "subject",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "count",
+          "notifications"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "list_notices",
+      "title": "List Notifications",
+      "description": "List the acting person's notification inbox, newest first. count is the unread across both buckets; bucket only narrows the list. Snoozed ones are left out unless include_snoozed. Each carries its notification_id, whether the person may dismiss it for everyone, and its app path. Allergen notifications cannot be dismissed or snoozed: they clear when the cause is fixed. Data-quality marks on a recipe or food are in get_recipe and get_food, not here.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "all",
+              "personal",
+              "household"
+            ]
+          },
+          "include_snoozed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/attention.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/attention.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "bucket": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "household"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "snoozed_until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_dismiss_for_everyone": {
+                  "type": "boolean"
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "open": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "bucket",
+                "message",
+                "created_at",
+                "read",
+                "snoozed_until",
+                "can_dismiss_for_everyone",
+                "subject",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "count",
+          "notifications"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "list_notices",
+      "title": "List Notifications",
+      "description": "List the acting person's notification inbox, newest first. count is the unread across both buckets; bucket only narrows the list. Snoozed ones are left out unless include_snoozed. Each carries its notification_id, whether the person may dismiss it for everyone, and its app path. Allergen notifications cannot be dismissed or snoozed: they clear when the cause is fixed. Data-quality marks on a recipe or food are in get_recipe and get_food, not here.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "all",
+              "personal",
+              "household"
+            ]
+          },
+          "include_snoozed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/attention.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/attention.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "bucket": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "household"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "snoozed_until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_dismiss_for_everyone": {
+                  "type": "boolean"
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "open": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "bucket",
+                "message",
+                "created_at",
+                "read",
+                "snoozed_until",
+                "can_dismiss_for_everyone",
+                "subject",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "count",
+          "notifications"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "list_notices",
+      "title": "List Notifications",
+      "description": "List the acting person's notification inbox, newest first. count is the unread across both buckets; bucket only narrows the list. Snoozed ones are left out unless include_snoozed. Each carries its notification_id, whether the person may dismiss it for everyone, and its app path. Allergen notifications cannot be dismissed or snoozed: they clear when the cause is fixed. Data-quality marks on a recipe or food are in get_recipe and get_food, not here.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "all",
+              "personal",
+              "household"
+            ]
+          },
+          "include_snoozed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "bucket": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "household"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "snoozed_until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_dismiss_for_everyone": {
+                  "type": "boolean"
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "open": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "bucket",
+                "message",
+                "created_at",
+                "read",
+                "snoozed_until",
+                "can_dismiss_for_everyone",
+                "subject",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "count",
+          "notifications"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "list_notices",
+      "title": "List Notifications",
+      "description": "List the acting person's notification inbox, newest first. count is the unread across both buckets; bucket only narrows the list. Snoozed ones are left out unless include_snoozed. Each carries its notification_id, whether the person may dismiss it for everyone, and its app path. Allergen notifications cannot be dismissed or snoozed: they clear when the cause is fixed. Data-quality marks on a recipe or food are in get_recipe and get_food, not here.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "all",
+              "personal",
+              "household"
+            ]
+          },
+          "include_snoozed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/attention.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/attention.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "bucket": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "household"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "snoozed_until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_dismiss_for_everyone": {
+                  "type": "boolean"
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "open": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "bucket",
+                "message",
+                "created_at",
+                "read",
+                "snoozed_until",
+                "can_dismiss_for_everyone",
+                "subject",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "count",
+          "notifications"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "list_notices"
+}

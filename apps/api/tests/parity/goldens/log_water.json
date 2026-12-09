@@ -1,0 +1,1718 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount_ml": 300,
+        "idempotency_key": "parity-water-1",
+        "logged_at": "{{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS.fffZ}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 300 ml at {{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#1/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 300,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#1/0}}",
+              "idempotency_key": "parity-water-1",
+              "logged_at": "{{ts:+0d 08:59:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "water": {
+          "text": "\\[id: ([0-9a-f-]{36})\\]"
+        }
+      },
+      "spec": {
+        "amount_ml": 300,
+        "idempotency_key": "parity-water-1",
+        "logged_at": {
+          "$iso": -60
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 250,
+        "user_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 250 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#2/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 250,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#2/0}}",
+              "idempotency_key": "auto:1d67cd560e0afa1107f671fa414adf513a36be6c4f30284377c7db7d907ed6f4",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 250,
+        "user_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 0
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool log_water: amount_ml: Too small: expected number to be >0",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount_ml": 0
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 200,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 200,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 200,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 200,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 200,
+        "target_member": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 200,
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 200,
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 200,
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "user_id": "00000000-0000-4000-8000-010000000004"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#8/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "user_id": {
+          "$id": [
+            "user",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "user_id": "00000000-0000-4000-8000-010000000004"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#9/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "user_id": {
+          "$id": [
+            "user",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "target_member": "00000000-0000-4000-8000-010000000004"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#10/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "target_member": {
+          "$id": [
+            "user",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "target_member": "00000000-0000-4000-8000-01000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#11",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#11/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "target_member": {
+          "$id": [
+            "user",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "user_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#12",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: target_member must match user_id when both are set",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#12/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "user_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#13",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: target_member must match user_id when both are set",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_water#13/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 150,
+        "target_member": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#14",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 150 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#14/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#14/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 150,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#14/0}}",
+              "idempotency_key": "auto:deb9f72f0855da57aa252b479a1b806e2489c1b491821575807261f85c6ae33c",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 150,
+        "target_member": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount_ml": "1e3"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#15",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 1000 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#15/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#15/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 1000,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#15/0}}",
+              "idempotency_key": "auto:1f8573054a10236996d6eb6bcc23697a8b0f6de2d4180bad665486fa1f12b417",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": "1e3"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": "0x10"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#16",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 16 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#16/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#16/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 16,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#16/0}}",
+              "idempotency_key": "auto:40d03f5f785538b16094325dcd16e4bf9d371bcad0369142b00489ab8f2164eb",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": "0x10"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": [
+          275
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#17",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 275 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#17/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#17/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 275,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#17/0}}",
+              "idempotency_key": "auto:1a7d1bd015b3f3f2ab798aa3f2d87b7e4e8bdbf2797fa0dd2135c1b6890fab72",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": [
+          275
+        ]
+      }
+    },
+    {
+      "args": {
+        "amount_ml": "1_000"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#18",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool log_water: amount_ml: Invalid input: expected number, received NaN",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount_ml": "1_000"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": null
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#19",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool log_water: amount_ml: Too small: expected number to be >0",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount_ml": null
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 2.5
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#20",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool log_water: amount_ml: Invalid input: expected int, received number",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount_ml": 2.5
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "logged_at": "2026-11-29T08:30.5Z"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#21",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"2026-11-29T08:30.5Z\"): could not be parsed. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:log_water#21/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "logged_at": "2026-11-29T08:30.5Z"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "logged_at": "2026-11-29T10:00:00+24:00"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#22",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"2026-11-29T10:00:00+24:00\"): could not be parsed. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:log_water#22/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "logged_at": "2026-11-29T10:00:00+24:00"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "logged_at": "0050-01-01T00:00:00"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#23",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"0050-01-01T00:00:00\"): that local date or time does not exist. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:log_water#23/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "logged_at": "0050-01-01T00:00:00"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "notes": "a\u0000b"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#24",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to insert water: invalid byte sequence for encoding \"UTF8\": 0x00",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:log_water#24/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "notes": "a\u0000b"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "notes": "a\ud800b"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#25",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 100 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} (a�b) [id: {{id:log_water#25/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#25/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 100,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#25/0}}",
+              "idempotency_key": "auto:4a8d7ddc589f4c4df16beeb3741c88ef5de1980cc1a0923bf7acc92a1e26d48f",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": "a�b",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "notes": "a\ud800b"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "logged_at": "2026-11-29T08:00\ud800"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_water#26",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"2026-11-29T08:00\\ud800\"): unrecognized format. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:log_water#26/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "logged_at": "2026-11-29T08:00\ud800"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "idempotency_key": "k\ud800"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#27",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Water logged: 100 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#27/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#27/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "water_log": {
+          "inserted": [
+            {
+              "amount_ml": 100,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "id": "{{id:log_water#27/0}}",
+              "idempotency_key": "k�",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "notes": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "idempotency_key": "k\ud800"
+      }
+    },
+    {
+      "args": {
+        "amount_ml": 100,
+        "idempotency_key": "k\udc00"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_water#28",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Already logged (idempotent retry): 100 ml at {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}} [id: {{id:log_water#27/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_water#28/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_water",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount_ml": 100,
+        "idempotency_key": "k\udc00"
+      }
+    }
+  ],
+  "domain": "water",
+  "list": {
+    "admin": {
+      "name": "log_water",
+      "title": "Log Water",
+      "description": "Log a hydration entry in milliliters. If the user gives a volume in another unit (cups, oz, liters), convert it: 1 cup = 240 ml, 1 fl oz = 30 ml, 1 L = 1000 ml. If only 'a glass' is mentioned, ask for the size or assume 250 ml and confirm.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount_ml": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Amount in milliliters (integer, > 0)."
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Optional notes (e.g. 'tea', 'post-workout').",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior. Do NOT reuse a key for genuinely different sips.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "amount_ml"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "log_water",
+      "title": "Log Water",
+      "description": "Log a hydration entry in milliliters. If the user gives a volume in another unit (cups, oz, liters), convert it: 1 cup = 240 ml, 1 fl oz = 30 ml, 1 L = 1000 ml. If only 'a glass' is mentioned, ask for the size or assume 250 ml and confirm.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount_ml": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Amount in milliliters (integer, > 0)."
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Optional notes (e.g. 'tea', 'post-workout').",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior. Do NOT reuse a key for genuinely different sips.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "amount_ml"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "log_water",
+      "title": "Log Water",
+      "description": "Log a hydration entry in milliliters. If the user gives a volume in another unit (cups, oz, liters), convert it: 1 cup = 240 ml, 1 fl oz = 30 ml, 1 L = 1000 ml. If only 'a glass' is mentioned, ask for the size or assume 250 ml and confirm.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount_ml": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Amount in milliliters (integer, > 0)."
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Optional notes (e.g. 'tea', 'post-workout').",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior. Do NOT reuse a key for genuinely different sips.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "amount_ml",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "log_water",
+      "title": "Log Water",
+      "description": "Log a hydration entry in milliliters. If the user gives a volume in another unit (cups, oz, liters), convert it: 1 cup = 240 ml, 1 fl oz = 30 ml, 1 L = 1000 ml. If only 'a glass' is mentioned, ask for the size or assume 250 ml and confirm.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount_ml": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Amount in milliliters (integer, > 0)."
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Optional notes (e.g. 'tea', 'post-workout').",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior. Do NOT reuse a key for genuinely different sips.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "amount_ml"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "log_water",
+      "title": "Log Water",
+      "description": "Log a hydration entry in milliliters. If the user gives a volume in another unit (cups, oz, liters), convert it: 1 cup = 240 ml, 1 fl oz = 30 ml, 1 L = 1000 ml. If only 'a glass' is mentioned, ask for the size or assume 250 ml and confirm.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount_ml": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Amount in milliliters (integer, > 0)."
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Optional notes (e.g. 'tea', 'post-workout').",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Optional stable key for safe retries. You normally don't need to set this: when omitted, the server derives a stable key from the entry content (including logged_at), so replaying the identical call returns the original entry instead of duplicating it. Pass a UUID only to force-override that behavior. Do NOT reuse a key for genuinely different sips.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "amount_ml"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "log_water"
+}

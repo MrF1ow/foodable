@@ -1,0 +1,127 @@
+# The reference deploy: Postgres, migrate, the api, the web and
+# Caddy on one origin. Production runs the same images as services of its host;
+# this file is how anyone else runs them, and how the repo proves they work
+# together.
+#
+#   docker compose -f deploy/compose.yml up --build
+#
+# Variables come from the shell or from deploy/.env (beside this file; the repo's
+# own .env is never read). Set DATABASE_PASSWORD, OAUTH_CLIENT_ID,
+# OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
+# FOODABLE_PORT is where the one origin listens on this machine (default 8080).
+#
+# The web reads everything from the api (API_URL) and opens no database,
+# so it is not handed DATABASE_URL: only migrate and the api are. Nor does
+# it sign sessions or speak OAuth, so the secrets below go to the api alone;
+# the web gets only what it reads (x-origin). The
+# migrations run from the api image with the Python runner (with its advisory
+# lock), here as the migrate step and in production as the api's pre-deploy.
+#
+# CLIENT_IP_SOURCE and APP_ENV are set here, never inferred: behind Caddy
+# the api and the web read the visitor from the X-Real-IP header Caddy sets, so
+# rate limits, bans and the access log see the visitor, not Caddy.
+
+# Letters and digits only in DATABASE_PASSWORD: it goes into a connection URL.
+x-database-url: &database_url postgres://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD}@postgres:5432/foodable
+
+# What the api and the web both read: the public origin and who may name the
+# visitor.
+x-origin: &origin
+    PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    # Extra browser origins allowed to call in (CORS), exact, comma separated.
+    ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    # Behind Cloudflare: the secret its request header transform rule sends, so a
+    # request from a Cloudflare address is the visitor CF-Connecting-IP names.
+    CLOUDFLARE_ORIGIN_SECRET: ${CLOUDFLARE_ORIGIN_SECRET:-}
+
+x-secrets: &secrets
+    <<: *origin
+    OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:?set OAUTH_CLIENT_ID}
+    OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:?set OAUTH_CLIENT_SECRET}
+    SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET to 32 or more characters}
+    OFF_USER_AGENT: ${OFF_USER_AGENT:?set OFF_USER_AGENT to "Foodable (you@example.com)"}
+    # Optional flag overrides, read by the api at boot (name:all|off|internal,...);
+    # the owner's Settings > Flags value rules every flag it does not list.
+    FOODABLE_FLAGS: ${FOODABLE_FLAGS:-}
+
+services:
+    postgres:
+        image: postgres:17
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD}
+            POSTGRES_DB: foodable
+        volumes:
+            - foodable_pg_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d foodable"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    migrate:
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile.api
+        environment:
+            DATABASE_URL: *database_url
+        command: ["python", "-m", "foodable_api.migrate"]
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    api:
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile.api
+        environment:
+            <<: *secrets
+            DATABASE_URL: *database_url
+            # Extra OAuth callbacks an agent may use, exact, comma separated (the
+            # api's own and the known agents' are always allowed).
+            ALLOWED_REDIRECT_URIS: ${ALLOWED_REDIRECT_URIS:-}
+            # Who may sign up: see .env.example (unset: today's default).
+            FOODABLE_SIGNUP_POLICY: ${FOODABLE_SIGNUP_POLICY:-}
+            # Behind Caddy the visitor's address is the X-Real-IP header it sets.
+            CLIENT_IP_SOURCE: x-real-ip
+            APP_ENV: production
+            PORT: "8080"
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    web:
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile.web
+        environment:
+            <<: *origin
+            API_URL: http://api:8080
+            CLIENT_IP_SOURCE: x-real-ip
+            APP_ENV: production
+            PORT: "8080"
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    caddy:
+        # The image production runs: the Caddyfile baked in and validated at build.
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile.caddy
+        environment:
+            PORT: "8080"
+            API_UPSTREAM: api:8080
+            WEB_UPSTREAM: web:8080
+            # Behind a proxy that sets X-Real-IP, name its range (see the Caddyfile).
+            TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+        ports:
+            - "${FOODABLE_PORT:-8080}:8080"
+        depends_on:
+            api:
+                condition: service_healthy
+            web:
+                condition: service_healthy
+
+volumes:
+    foodable_pg_data:

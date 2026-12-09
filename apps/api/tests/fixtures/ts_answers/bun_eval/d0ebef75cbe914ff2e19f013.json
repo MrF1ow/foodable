@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { McpServer } = await import(\"@modelcontextprotocol/server\");",
+ "run": {
+  "real_began": "2026-12-06T02:02:50.662779+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:50.663301+00:00",
+   "2026-12-06T02:02:50.846384+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.183000+00:00"
+  ]
+ },
+ "stdout": "{\"put_away_grocery_lines\":{\"line_ids\":{\"type\":\"array\",\"item\":{\"type\":\"string\"},\"min\":1},\"location_id\":{\"type\":\"string\",\"optional\":true},\"product_food_ids\":{\"type\":\"record\",\"key\":{\"type\":\"string\"},\"value\":{\"type\":\"string\",\"nullable\":true},\"optional\":true},\"amounts\":{\"type\":\"array\",\"item\":{\"type\":\"object\",\"fields\":{\"line_id\":{\"type\":\"string\"},\"amount\":{\"type\":\"number\",\"coerce\":true,\"int\":false},\"unit\":{\"type\":\"string\",\"optional\":true}}},\"optional\":true}}}"
+}

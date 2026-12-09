@@ -1,0 +1,439 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_share_links#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "recipe \"Chicken fried rice\", made {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} by Alice Owner, expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} [id: {{id:create_share_link#1/0}}]\nrecipe \"Chicken fried rice\", made {{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} by Alice Owner, expires {{ts:+27d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}} [id: 00000000-0000-4000-8000-0f0000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "links": [
+              {
+                "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "created_by": "00000000-0000-4000-8000-010000000001",
+                "created_by_name": "Alice Owner",
+                "expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "{{id:create_share_link#1/0}}",
+                "kind": "recipe",
+                "recipe_name": "Chicken fried rice",
+                "target_id": "00000000-0000-4000-8000-090000000001"
+              },
+              {
+                "created_at": "{{ts:-3d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "created_by": "00000000-0000-4000-8000-010000000001",
+                "created_by_name": "Alice Owner",
+                "expires_at": "{{ts:+27d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                "id": "00000000-0000-4000-8000-0f0000000001",
+                "kind": "recipe",
+                "recipe_name": "Chicken fried rice",
+                "target_id": "00000000-0000-4000-8000-090000000001"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_share_links#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_share_links",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": null,
+      "expect": "refused",
+      "flags": "off",
+      "id": "list_share_links#2",
+      "outcome": {
+        "error": {
+          "code": -32602,
+          "data": null,
+          "message": "Tool list_share_links not found"
+        }
+      },
+      "rows": {},
+      "spec": {}
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "list_share_links",
+      "title": "List Share Links",
+      "description": "List the household's active share links (not revoked, not expired): id, kind, the recipe name for a recipe link, when it was made and who made it, and when it expires. The link addresses themselves cannot be recovered; create a new link to get one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "recipe",
+                    "grocery_list"
+                  ]
+                },
+                "target_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recipe_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "target_id",
+                "recipe_name",
+                "created_at",
+                "expires_at",
+                "created_by",
+                "created_by_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": null,
+    "household": {
+      "name": "list_share_links",
+      "title": "List Share Links",
+      "description": "List the household's active share links (not revoked, not expired): id, kind, the recipe name for a recipe link, when it was made and who made it, and when it expires. The link addresses themselves cannot be recovered; create a new link to get one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "recipe",
+                    "grocery_list"
+                  ]
+                },
+                "target_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recipe_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "target_id",
+                "recipe_name",
+                "created_at",
+                "expires_at",
+                "created_by",
+                "created_by_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "list_share_links",
+      "title": "List Share Links",
+      "description": "List the household's active share links (not revoked, not expired): id, kind, the recipe name for a recipe link, when it was made and who made it, and when it expires. The link addresses themselves cannot be recovered; create a new link to get one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "recipe",
+                    "grocery_list"
+                  ]
+                },
+                "target_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recipe_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "target_id",
+                "recipe_name",
+                "created_at",
+                "expires_at",
+                "created_by",
+                "created_by_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "list_share_links",
+      "title": "List Share Links",
+      "description": "List the household's active share links (not revoked, not expired): id, kind, the recipe name for a recipe link, when it was made and who made it, and when it expires. The link addresses themselves cannot be recovered; create a new link to get one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "recipe",
+                    "grocery_list"
+                  ]
+                },
+                "target_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recipe_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "target_id",
+                "recipe_name",
+                "created_at",
+                "expires_at",
+                "created_by",
+                "created_by_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "list_share_links"
+}

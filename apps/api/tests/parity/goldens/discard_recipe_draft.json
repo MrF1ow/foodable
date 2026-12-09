@@ -1,0 +1,410 @@
+{
+  "calls": [
+    {
+      "args": {
+        "recipe_id": "00000000-0000-4000-8000-090000000004"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "discard_recipe_draft#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Discarded the draft Garlic noodles. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:discard_recipe_draft#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "cook_minutes": null,
+                      "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "creator_id": "00000000-0000-4000-8000-010000000001",
+                      "draft_expires_at": "{{ts:+5d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-090000000004",
+                      "instructions": "1. Boil the noodles.\n2. Toss with garlic butter.",
+                      "name": "Garlic noodles",
+                      "notes": null,
+                      "prep_minutes": null,
+                      "source_url": "https://recipes.parity.test/garlic-noodles",
+                      "tags": [],
+                      "updated_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "verification": "unverified",
+                      "yield_portions": 2
+                    },
+                    "table": "recipes"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "credit": "Parity Kitchen",
+                      "dismissed_mentions": [],
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "imported_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "problems": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000004",
+                      "source_kind": "website",
+                      "source_text": null,
+                      "source_text_origin": null,
+                      "source_url": "https://recipes.parity.test/garlic-noodles",
+                      "transcript": null,
+                      "unresolved_lines": []
+                    },
+                    "table": "recipe_imports"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "amount": 200,
+                      "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pasta",
+                      "food_id": "00000000-0000-4000-8000-060000000006",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-0a000000000d",
+                      "kind": "food",
+                      "note": null,
+                      "recipe_id": "00000000-0000-4000-8000-090000000004",
+                      "sort_order": 0,
+                      "unit": "g"
+                    },
+                    "table": "recipe_ingredients"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Discarded draft Garlic noodles (favourites are not restored by undo)",
+              "tool": "discard_recipe_draft",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_imports": {
+          "deleted": [
+            {
+              "credit": "Parity Kitchen",
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000004",
+              "source_kind": "website",
+              "source_text": null,
+              "source_text_origin": null,
+              "source_url": "https://recipes.parity.test/garlic-noodles",
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "deleted": [
+            {
+              "amount": 200,
+              "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Pasta",
+              "food_id": "00000000-0000-4000-8000-060000000006",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-0a000000000d",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "00000000-0000-4000-8000-090000000004",
+              "sort_order": 0,
+              "unit": "g"
+            }
+          ]
+        },
+        "recipes": {
+          "deleted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+5d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-090000000004",
+              "instructions": "1. Boil the noodles.\n2. Toss with garlic butter.",
+              "name": "Garlic noodles",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": "https://recipes.parity.test/garlic-noodles",
+              "tags": [],
+              "updated_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:discard_recipe_draft#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "discard_recipe_draft",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "discard_recipe_draft#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Chicken fried rice is saved, not a draft: delete it with delete_recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:discard_recipe_draft#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "discard_recipe_draft",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "recipe_id": "{{id:import_recipe_from_url#1/2}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "discard_recipe_draft#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:discard_recipe_draft#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "discard_recipe_draft",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$ref": "draft2"
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "discard_recipe_draft",
+      "title": "Discard Recipe Draft",
+      "description": "Discard an unsaved import (a draft). Only its importer or the owner may.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "discard_recipe_draft",
+      "title": "Discard Recipe Draft",
+      "description": "Discard an unsaved import (a draft). Only its importer or the owner may.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "discard_recipe_draft",
+      "title": "Discard Recipe Draft",
+      "description": "Discard an unsaved import (a draft). Only its importer or the owner may.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "discard_recipe_draft",
+      "title": "Discard Recipe Draft",
+      "description": "Discard an unsaved import (a draft). Only its importer or the owner may.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "discard_recipe_draft",
+      "title": "Discard Recipe Draft",
+      "description": "Discard an unsaved import (a draft). Only its importer or the owner may.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "discard_recipe_draft"
+}

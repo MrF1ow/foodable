@@ -1,0 +1,271 @@
+{
+  "calls": [
+    {
+      "args": {
+        "checked": true,
+        "id": "00000000-0000-4000-8000-080000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "check_grocery_line#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Checked Milk. Fridge unchanged.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "last_restocked_on": [
+                  null,
+                  "{{date:+0}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-060000000002"
+            }
+          ]
+        },
+        "grocery_lines": {
+          "updated": [
+            {
+              "changes": {
+                "checked": [
+                  false,
+                  true
+                ],
+                "updated_at": [
+                  "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-080000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:check_grocery_line#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "check_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "checked": true,
+        "id": {
+          "$id": [
+            "line",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "check_grocery_line#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: No grocery line found with id 00000000-0000-4000-8000-06000001869f.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:check_grocery_line#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "check_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "check_grocery_line",
+      "title": "Check Grocery Line",
+      "description": "Mark a grocery line checked or unchecked. Checking does not add the item to the fridge.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "check_grocery_line",
+      "title": "Check Grocery Line",
+      "description": "Mark a grocery line checked or unchecked. Checking does not add the item to the fridge.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "check_grocery_line",
+      "title": "Check Grocery Line",
+      "description": "Mark a grocery line checked or unchecked. Checking does not add the item to the fridge.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "check_grocery_line",
+      "title": "Check Grocery Line",
+      "description": "Mark a grocery line checked or unchecked. Checking does not add the item to the fridge.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "check_grocery_line",
+      "title": "Check Grocery Line",
+      "description": "Mark a grocery line checked or unchecked. Checking does not add the item to the fridge.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "check_grocery_line"
+}

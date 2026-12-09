@@ -1,0 +1,376 @@
+{
+  "calls": [
+    {
+      "args": {
+        "barcode": "0096619000013"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "lookup_barcode#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No product found in Open Food Facts for barcode 0096619000013. Ask the user what the product is, or estimate the macros, then log the meal. [food_id: 00000000-0000-4000-8000-06000000000f]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:lookup_barcode#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "lookup_barcode",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "barcode": "0096619000013"
+      }
+    },
+    {
+      "args": {
+        "barcode": "000"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "lookup_barcode#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "\"000\" is not a valid barcode (expected 8–14 digits). Double-check the number, or estimate the macros from the product description instead.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:lookup_barcode#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "lookup_barcode",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "barcode": "000"
+      }
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "lookup_barcode#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool lookup_barcode: barcode: Invalid input: expected string, received undefined",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {}
+    },
+    {
+      "args": {
+        "barcode": "0096619000013",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "lookup_barcode#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No product found in Open Food Facts for barcode 0096619000013. Ask the user what the product is, or estimate the macros, then log the meal. [food_id: 00000000-0000-4000-8000-06000000000f]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:lookup_barcode#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "lookup_barcode",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "barcode": "0096619000013",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "barcode": "0096619000013",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "lookup_barcode#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:lookup_barcode#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "lookup_barcode",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "barcode": "0096619000013",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "lookup_barcode",
+      "title": "Look Up Barcode",
+      "description": "Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8–14 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A–E, a nutritional-quality grade) and NOVA group (1–4, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When online lookups are paused, saved household foods for that barcode are returned instead. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "barcode"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    "flags-off": {
+      "name": "lookup_barcode",
+      "title": "Look Up Barcode",
+      "description": "Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8–14 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A–E, a nutritional-quality grade) and NOVA group (1–4, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When online lookups are paused, saved household foods for that barcode are returned instead. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "barcode"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    "household": {
+      "name": "lookup_barcode",
+      "title": "Look Up Barcode",
+      "description": "Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8–14 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A–E, a nutritional-quality grade) and NOVA group (1–4, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When online lookups are paused, saved household foods for that barcode are returned instead. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "barcode",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    "member": {
+      "name": "lookup_barcode",
+      "title": "Look Up Barcode",
+      "description": "Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8–14 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A–E, a nutritional-quality grade) and NOVA group (1–4, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When online lookups are paused, saved household foods for that barcode are returned instead. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "barcode"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    "owner": {
+      "name": "lookup_barcode",
+      "title": "Look Up Barcode",
+      "description": "Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8–14 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A–E, a nutritional-quality grade) and NOVA group (1–4, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When online lookups are paused, saved household foods for that barcode are returned instead. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "barcode"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    }
+  },
+  "tool": "lookup_barcode"
+}

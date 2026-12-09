@@ -1,0 +1,2135 @@
+{
+  "calls": [
+    {
+      "args": {
+        "daily_calories": 2300,
+        "daily_protein_g": 160,
+        "goal_name": "Lean bulk"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_nutrition_goals#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Goals updated.\n\nCurrent daily goals: Lean bulk (set {{date:+0}})\nNote: Hold steady through the winter.\n- Calories: 2300 kcal\n- Protein: 160g\n- Carbs: 250g\n- Fat: 70g\n- Fiber: 30g\n- Sugar (total, max): 50g\n- Alcohol (max): 28 g (2.0 US drinks)\n- Caffeine (max): 400 mg\n- Water: 2500 ml\n- Target weight: 80 kg",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [],
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2300,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Lean bulk",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:+0}}",
+              "protein_g": 160,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "scope": "default",
+            "target_weight": 80,
+            "weight_unit": "kg"
+          }
+        }
+      },
+      "rows": {
+        "nutrition_goals": {
+          "updated": [
+            {
+              "changes": {
+                "daily_calories": [
+                  2200,
+                  2300
+                ],
+                "daily_protein_g": [
+                  150,
+                  160
+                ],
+                "goal_name": [
+                  "Maintain",
+                  "Lean bulk"
+                ],
+                "goals_set_on": [
+                  "{{date:-30}}",
+                  "{{date:+0}}"
+                ],
+                "updated_at": [
+                  "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_nutrition_goals#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": 2300,
+        "daily_protein_g": 160,
+        "goal_name": "Lean bulk"
+      }
+    },
+    {
+      "args": {
+        "daily_calories": 2000,
+        "date": "{{date:+1}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_nutrition_goals#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Goals updated for {{date:+1}} only.\n\nCurrent daily goals: Lean bulk (set {{date:+0}})\nNote: Hold steady through the winter.\n- Calories: 2000 kcal\n- Protein: 160g\n- Carbs: 250g\n- Fat: 70g\n- Fiber: 30g\n- Sugar (total, max): 50g\n- Alcohol (max): 28 g (2.0 US drinks)\n- Caffeine (max): 400 mg\n- Water: 2500 ml\n- Target weight: 80 kg",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "days": [
+              "{{date:+1}}"
+            ],
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2000,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Lean bulk",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:+0}}",
+              "protein_g": 160,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "scope": "days",
+            "target_weight": 80,
+            "weight_unit": "kg"
+          }
+        }
+      },
+      "rows": {
+        "nutrition_goal_days": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "daily_alcohol_g": null,
+              "daily_caffeine_mg": null,
+              "daily_calories": 2000,
+              "daily_carbs_g": null,
+              "daily_fat_g": null,
+              "daily_fiber_g": null,
+              "daily_protein_g": null,
+              "daily_sugar_g": null,
+              "daily_water_ml": null,
+              "date": "{{date:+1}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_nutrition_goals#2/0}}",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_nutrition_goals#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": 2000,
+        "date": {
+          "$date": 1
+        }
+      }
+    },
+    {
+      "args": {
+        "daily_calories": -5
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_nutrition_goals#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool set_nutrition_goals: daily_calories: Too small: expected number to be >=0",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "daily_calories": -5
+      }
+    },
+    {
+      "args": {
+        "daily_calories": 2100,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_nutrition_goals#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_nutrition_goals#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": 2100,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "daily_calories": 2100,
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_nutrition_goals#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_nutrition_goals#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": 2100,
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "daily_calories": 2100,
+        "target_member": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_nutrition_goals#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_nutrition_goals#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": 2100,
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "daily_calories": 2100,
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_nutrition_goals#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_nutrition_goals#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": 2100,
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "daily_calories": null
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_nutrition_goals#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:set_nutrition_goals#8/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_nutrition_goals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "daily_calories": null
+      },
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "goals",
+  "list": {
+    "admin": {
+      "name": "set_nutrition_goals",
+      "title": "Set Nutrition Goals",
+      "description": "Set the user's daily calorie and macro targets and target body weight. Pass only the fields you want to update — omitted fields keep their previous value. Pass null to clear a target. Calories, protein, carbs, fat, fiber and water are targets to REACH; sugar, alcohol and caffeine are limits to STAY UNDER, and progress against them is worded accordingly. For a limit, 0 is a real value ('none at all'), not 'unset'. Omit date, from and to to change the standing defaults; pass date for one calendar day, or from and to (inclusive, YYYY-MM-DD) for a per-day override on each day in the range, at most 92 days per call. Pass clear: true with a date or range to remove those overrides and fall back to the defaults. With clear: true and no date, from or to, every per-day override goes, on any day (targets, name and note only by null). Clearing overrides (clear) or a set target (null) is recorded and undoable for 24 hours, and refused when agent deletes are off for the household or the person, or aimed at another person's goals. goal_name (at most 40 characters) and goal_note (at most 280) label the standing goals; they apply to the defaults only, an omitted one keeps its stored value, and null or blank clears it. Saving any target also records today (in the user's timezone) as the day the goals were set; changing only the name or note leaves that day alone. Targets are the user's own choice; this is not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "daily_calories": {
+            "description": "Daily calorie target (kcal). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_protein_g": {
+            "description": "Daily protein target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_carbs_g": {
+            "description": "Daily carbs target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fat_g": {
+            "description": "Daily fat target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fiber_g": {
+            "description": "Daily fiber target (grams), treated as a minimum to reach. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_sugar_g": {
+            "description": "Daily TOTAL sugar limit (grams), treated as a maximum to stay under. Total sugars include sugar naturally present in fruit and milk, not only added sugar — say so when the user sets one, since public guidance figures usually refer to ADDED sugar and are therefore a much lower number. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_alcohol_g": {
+            "description": "Daily alcohol limit in grams of pure ethanol, treated as a maximum to stay under. One US standard drink is 14 g, one UK unit is 7.9 g. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_caffeine_mg": {
+            "description": "Daily caffeine limit in MILLIGRAMS, treated as a maximum to stay under. Reference points to offer when the user has no figure in mind: the EFSA and FDA ceiling for healthy adults is 400 mg/day and 200 mg in pregnancy, and a 240 ml brewed coffee is about 95 mg — so 400 mg is roughly four cups. 0 is a real limit meaning none at all, not 'unset'. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_water_ml": {
+            "description": "Daily water target (milliliters). Null to clear.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "target_weight": {
+            "description": "Target body weight in `unit` (defaults to the user's preferred weight unit). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "description": "Unit for target_weight. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "date": {
+            "description": "Calendar day (YYYY-MM-DD) to override instead of the defaults. Do not combine with from or to.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Start of an inclusive override range (YYYY-MM-DD). Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "End of an inclusive override range (YYYY-MM-DD). Requires from.",
+            "type": "string"
+          },
+          "clear": {
+            "description": "When true, remove per-day overrides for date or from/to and fall back to the defaults. With no date, from or to: every override, on any day.",
+            "type": "boolean"
+          },
+          "goal_name": {
+            "description": "Name for the standing goals, at most 40 characters (for example \"Recomp\"). Omit to keep the stored name; null or blank to clear it. Defaults only, not per-day overrides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal_note": {
+            "description": "Short note beside the goal name, at most 280 characters. Omit to keep it; null or blank to clear it. Defaults only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "default",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_weight": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weight_unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "days",
+          "goals",
+          "target_weight",
+          "weight_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "set_nutrition_goals",
+      "title": "Set Nutrition Goals",
+      "description": "Set the user's daily calorie and macro targets and target body weight. Pass only the fields you want to update — omitted fields keep their previous value. Pass null to clear a target. Calories, protein, carbs, fat, fiber and water are targets to REACH; sugar, alcohol and caffeine are limits to STAY UNDER, and progress against them is worded accordingly. For a limit, 0 is a real value ('none at all'), not 'unset'. Omit date, from and to to change the standing defaults; pass date for one calendar day, or from and to (inclusive, YYYY-MM-DD) for a per-day override on each day in the range, at most 92 days per call. Pass clear: true with a date or range to remove those overrides and fall back to the defaults. With clear: true and no date, from or to, every per-day override goes, on any day (targets, name and note only by null). Clearing overrides (clear) or a set target (null) is recorded and undoable for 24 hours, and refused when agent deletes are off for the household or the person, or aimed at another person's goals. goal_name (at most 40 characters) and goal_note (at most 280) label the standing goals; they apply to the defaults only, an omitted one keeps its stored value, and null or blank clears it. Saving any target also records today (in the user's timezone) as the day the goals were set; changing only the name or note leaves that day alone. Targets are the user's own choice; this is not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "daily_calories": {
+            "description": "Daily calorie target (kcal). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_protein_g": {
+            "description": "Daily protein target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_carbs_g": {
+            "description": "Daily carbs target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fat_g": {
+            "description": "Daily fat target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fiber_g": {
+            "description": "Daily fiber target (grams), treated as a minimum to reach. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_sugar_g": {
+            "description": "Daily TOTAL sugar limit (grams), treated as a maximum to stay under. Total sugars include sugar naturally present in fruit and milk, not only added sugar — say so when the user sets one, since public guidance figures usually refer to ADDED sugar and are therefore a much lower number. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_alcohol_g": {
+            "description": "Daily alcohol limit in grams of pure ethanol, treated as a maximum to stay under. One US standard drink is 14 g, one UK unit is 7.9 g. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_caffeine_mg": {
+            "description": "Daily caffeine limit in MILLIGRAMS, treated as a maximum to stay under. Reference points to offer when the user has no figure in mind: the EFSA and FDA ceiling for healthy adults is 400 mg/day and 200 mg in pregnancy, and a 240 ml brewed coffee is about 95 mg — so 400 mg is roughly four cups. 0 is a real limit meaning none at all, not 'unset'. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_water_ml": {
+            "description": "Daily water target (milliliters). Null to clear.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "target_weight": {
+            "description": "Target body weight in `unit` (defaults to the user's preferred weight unit). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "description": "Unit for target_weight. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "date": {
+            "description": "Calendar day (YYYY-MM-DD) to override instead of the defaults. Do not combine with from or to.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Start of an inclusive override range (YYYY-MM-DD). Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "End of an inclusive override range (YYYY-MM-DD). Requires from.",
+            "type": "string"
+          },
+          "clear": {
+            "description": "When true, remove per-day overrides for date or from/to and fall back to the defaults. With no date, from or to: every override, on any day.",
+            "type": "boolean"
+          },
+          "goal_name": {
+            "description": "Name for the standing goals, at most 40 characters (for example \"Recomp\"). Omit to keep the stored name; null or blank to clear it. Defaults only, not per-day overrides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal_note": {
+            "description": "Short note beside the goal name, at most 280 characters. Omit to keep it; null or blank to clear it. Defaults only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "default",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_weight": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weight_unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "days",
+          "goals",
+          "target_weight",
+          "weight_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "set_nutrition_goals",
+      "title": "Set Nutrition Goals",
+      "description": "Set the user's daily calorie and macro targets and target body weight. Pass only the fields you want to update — omitted fields keep their previous value. Pass null to clear a target. Calories, protein, carbs, fat, fiber and water are targets to REACH; sugar, alcohol and caffeine are limits to STAY UNDER, and progress against them is worded accordingly. For a limit, 0 is a real value ('none at all'), not 'unset'. Omit date, from and to to change the standing defaults; pass date for one calendar day, or from and to (inclusive, YYYY-MM-DD) for a per-day override on each day in the range, at most 92 days per call. Pass clear: true with a date or range to remove those overrides and fall back to the defaults. With clear: true and no date, from or to, every per-day override goes, on any day (targets, name and note only by null). Clearing overrides (clear) or a set target (null) is recorded and undoable for 24 hours, and refused when agent deletes are off for the household or the person, or aimed at another person's goals. goal_name (at most 40 characters) and goal_note (at most 280) label the standing goals; they apply to the defaults only, an omitted one keeps its stored value, and null or blank clears it. Saving any target also records today (in the user's timezone) as the day the goals were set; changing only the name or note leaves that day alone. Targets are the user's own choice; this is not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "daily_calories": {
+            "description": "Daily calorie target (kcal). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_protein_g": {
+            "description": "Daily protein target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_carbs_g": {
+            "description": "Daily carbs target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fat_g": {
+            "description": "Daily fat target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fiber_g": {
+            "description": "Daily fiber target (grams), treated as a minimum to reach. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_sugar_g": {
+            "description": "Daily TOTAL sugar limit (grams), treated as a maximum to stay under. Total sugars include sugar naturally present in fruit and milk, not only added sugar — say so when the user sets one, since public guidance figures usually refer to ADDED sugar and are therefore a much lower number. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_alcohol_g": {
+            "description": "Daily alcohol limit in grams of pure ethanol, treated as a maximum to stay under. One US standard drink is 14 g, one UK unit is 7.9 g. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_caffeine_mg": {
+            "description": "Daily caffeine limit in MILLIGRAMS, treated as a maximum to stay under. Reference points to offer when the user has no figure in mind: the EFSA and FDA ceiling for healthy adults is 400 mg/day and 200 mg in pregnancy, and a 240 ml brewed coffee is about 95 mg — so 400 mg is roughly four cups. 0 is a real limit meaning none at all, not 'unset'. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_water_ml": {
+            "description": "Daily water target (milliliters). Null to clear.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "target_weight": {
+            "description": "Target body weight in `unit` (defaults to the user's preferred weight unit). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "description": "Unit for target_weight. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "date": {
+            "description": "Calendar day (YYYY-MM-DD) to override instead of the defaults. Do not combine with from or to.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Start of an inclusive override range (YYYY-MM-DD). Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "End of an inclusive override range (YYYY-MM-DD). Requires from.",
+            "type": "string"
+          },
+          "clear": {
+            "description": "When true, remove per-day overrides for date or from/to and fall back to the defaults. With no date, from or to: every override, on any day.",
+            "type": "boolean"
+          },
+          "goal_name": {
+            "description": "Name for the standing goals, at most 40 characters (for example \"Recomp\"). Omit to keep the stored name; null or blank to clear it. Defaults only, not per-day overrides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal_note": {
+            "description": "Short note beside the goal name, at most 280 characters. Omit to keep it; null or blank to clear it. Defaults only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "default",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_weight": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weight_unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "days",
+          "goals",
+          "target_weight",
+          "weight_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "set_nutrition_goals",
+      "title": "Set Nutrition Goals",
+      "description": "Set the user's daily calorie and macro targets and target body weight. Pass only the fields you want to update — omitted fields keep their previous value. Pass null to clear a target. Calories, protein, carbs, fat, fiber and water are targets to REACH; sugar, alcohol and caffeine are limits to STAY UNDER, and progress against them is worded accordingly. For a limit, 0 is a real value ('none at all'), not 'unset'. Omit date, from and to to change the standing defaults; pass date for one calendar day, or from and to (inclusive, YYYY-MM-DD) for a per-day override on each day in the range, at most 92 days per call. Pass clear: true with a date or range to remove those overrides and fall back to the defaults. With clear: true and no date, from or to, every per-day override goes, on any day (targets, name and note only by null). Clearing overrides (clear) or a set target (null) is recorded and undoable for 24 hours, and refused when agent deletes are off for the household or the person, or aimed at another person's goals. goal_name (at most 40 characters) and goal_note (at most 280) label the standing goals; they apply to the defaults only, an omitted one keeps its stored value, and null or blank clears it. Saving any target also records today (in the user's timezone) as the day the goals were set; changing only the name or note leaves that day alone. Targets are the user's own choice; this is not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "daily_calories": {
+            "description": "Daily calorie target (kcal). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_protein_g": {
+            "description": "Daily protein target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_carbs_g": {
+            "description": "Daily carbs target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fat_g": {
+            "description": "Daily fat target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fiber_g": {
+            "description": "Daily fiber target (grams), treated as a minimum to reach. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_sugar_g": {
+            "description": "Daily TOTAL sugar limit (grams), treated as a maximum to stay under. Total sugars include sugar naturally present in fruit and milk, not only added sugar — say so when the user sets one, since public guidance figures usually refer to ADDED sugar and are therefore a much lower number. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_alcohol_g": {
+            "description": "Daily alcohol limit in grams of pure ethanol, treated as a maximum to stay under. One US standard drink is 14 g, one UK unit is 7.9 g. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_caffeine_mg": {
+            "description": "Daily caffeine limit in MILLIGRAMS, treated as a maximum to stay under. Reference points to offer when the user has no figure in mind: the EFSA and FDA ceiling for healthy adults is 400 mg/day and 200 mg in pregnancy, and a 240 ml brewed coffee is about 95 mg — so 400 mg is roughly four cups. 0 is a real limit meaning none at all, not 'unset'. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_water_ml": {
+            "description": "Daily water target (milliliters). Null to clear.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "target_weight": {
+            "description": "Target body weight in `unit` (defaults to the user's preferred weight unit). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "description": "Unit for target_weight. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "date": {
+            "description": "Calendar day (YYYY-MM-DD) to override instead of the defaults. Do not combine with from or to.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Start of an inclusive override range (YYYY-MM-DD). Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "End of an inclusive override range (YYYY-MM-DD). Requires from.",
+            "type": "string"
+          },
+          "clear": {
+            "description": "When true, remove per-day overrides for date or from/to and fall back to the defaults. With no date, from or to: every override, on any day.",
+            "type": "boolean"
+          },
+          "goal_name": {
+            "description": "Name for the standing goals, at most 40 characters (for example \"Recomp\"). Omit to keep the stored name; null or blank to clear it. Defaults only, not per-day overrides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal_note": {
+            "description": "Short note beside the goal name, at most 280 characters. Omit to keep it; null or blank to clear it. Defaults only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "default",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_weight": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weight_unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "days",
+          "goals",
+          "target_weight",
+          "weight_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "set_nutrition_goals",
+      "title": "Set Nutrition Goals",
+      "description": "Set the user's daily calorie and macro targets and target body weight. Pass only the fields you want to update — omitted fields keep their previous value. Pass null to clear a target. Calories, protein, carbs, fat, fiber and water are targets to REACH; sugar, alcohol and caffeine are limits to STAY UNDER, and progress against them is worded accordingly. For a limit, 0 is a real value ('none at all'), not 'unset'. Omit date, from and to to change the standing defaults; pass date for one calendar day, or from and to (inclusive, YYYY-MM-DD) for a per-day override on each day in the range, at most 92 days per call. Pass clear: true with a date or range to remove those overrides and fall back to the defaults. With clear: true and no date, from or to, every per-day override goes, on any day (targets, name and note only by null). Clearing overrides (clear) or a set target (null) is recorded and undoable for 24 hours, and refused when agent deletes are off for the household or the person, or aimed at another person's goals. goal_name (at most 40 characters) and goal_note (at most 280) label the standing goals; they apply to the defaults only, an omitted one keeps its stored value, and null or blank clears it. Saving any target also records today (in the user's timezone) as the day the goals were set; changing only the name or note leaves that day alone. Targets are the user's own choice; this is not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "daily_calories": {
+            "description": "Daily calorie target (kcal). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_protein_g": {
+            "description": "Daily protein target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_carbs_g": {
+            "description": "Daily carbs target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fat_g": {
+            "description": "Daily fat target (grams). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_fiber_g": {
+            "description": "Daily fiber target (grams), treated as a minimum to reach. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_sugar_g": {
+            "description": "Daily TOTAL sugar limit (grams), treated as a maximum to stay under. Total sugars include sugar naturally present in fruit and milk, not only added sugar — say so when the user sets one, since public guidance figures usually refer to ADDED sugar and are therefore a much lower number. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_alcohol_g": {
+            "description": "Daily alcohol limit in grams of pure ethanol, treated as a maximum to stay under. One US standard drink is 14 g, one UK unit is 7.9 g. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 9999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_caffeine_mg": {
+            "description": "Daily caffeine limit in MILLIGRAMS, treated as a maximum to stay under. Reference points to offer when the user has no figure in mind: the EFSA and FDA ceiling for healthy adults is 400 mg/day and 200 mg in pregnancy, and a 240 ml brewed coffee is about 95 mg — so 400 mg is roughly four cups. 0 is a real limit meaning none at all, not 'unset'. Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_water_ml": {
+            "description": "Daily water target (milliliters). Null to clear.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "target_weight": {
+            "description": "Target body weight in `unit` (defaults to the user's preferred weight unit). Null to clear.",
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "description": "Unit for target_weight. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "date": {
+            "description": "Calendar day (YYYY-MM-DD) to override instead of the defaults. Do not combine with from or to.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Start of an inclusive override range (YYYY-MM-DD). Requires to.",
+            "type": "string"
+          },
+          "to": {
+            "description": "End of an inclusive override range (YYYY-MM-DD). Requires from.",
+            "type": "string"
+          },
+          "clear": {
+            "description": "When true, remove per-day overrides for date or from/to and fall back to the defaults. With no date, from or to: every override, on any day.",
+            "type": "boolean"
+          },
+          "goal_name": {
+            "description": "Name for the standing goals, at most 40 characters (for example \"Recomp\"). Omit to keep the stored name; null or blank to clear it. Defaults only, not per-day overrides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goal_note": {
+            "description": "Short note beside the goal name, at most 280 characters. Omit to keep it; null or blank to clear it. Defaults only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "default",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_weight": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weight_unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "days",
+          "goals",
+          "target_weight",
+          "weight_unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "set_nutrition_goals"
+}

@@ -1,0 +1,33 @@
+{
+  "generated_by": "bun run parity:fixtures",
+  "scheme": "uuid5(namespace, \"<call index>#<n>\"), n counting the ids a call makes",
+  "namespace": "887d0ea7-3a11-5c73-9e62-07b97e42f916",
+  "namespace_is": "uuid5(NAMESPACE_DNS, \"parity.foodable.invalid\")",
+  "check": "887d0ea7-3a11-5c73-9e62-07b97e42f916",
+  "calls": [
+    {
+      "call": 0,
+      "ids": [
+        "ae5b4d7a-564d-5a28-ae18-5ec418708e98",
+        "ad623a42-19dd-5c47-bc70-403c7f3b8b21",
+        "9599d65a-c17b-5d63-8664-458d0d2aa46d"
+      ]
+    },
+    {
+      "call": 1,
+      "ids": [
+        "ab21511a-e4ce-5ddb-9f7b-30d33a2c5c06",
+        "47272c2c-d95d-54f9-90ce-e7bd0f529471",
+        "03f17b37-3b4c-5b6c-b2de-2f67df5e7f99"
+      ]
+    },
+    {
+      "call": 7,
+      "ids": [
+        "9e5736de-6919-5e42-8e75-6414455102a7",
+        "effe04fa-4bb5-5367-8b15-9df1a6dce8e6",
+        "40629685-071a-5c7b-aa69-a3344b5198ad"
+      ]
+    }
+  ]
+}

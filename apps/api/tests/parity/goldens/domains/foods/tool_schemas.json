@@ -1,0 +1,5819 @@
+{
+  "domain": "foods",
+  "tools": {
+    "convert_quantity": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "amount": {
+              "type": "number",
+              "description": "The amount to convert, in `unit`."
+            },
+            "unit": {
+              "type": "string",
+              "description": "The unit the amount is in."
+            },
+            "to_unit": {
+              "type": "string",
+              "description": "The unit to convert to."
+            },
+            "food_id": {
+              "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "unit",
+            "to_unit"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "from": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "factors_used": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "factor": {
+                    "type": "string",
+                    "enum": [
+                      "grams_per_ml",
+                      "grams_per_each"
+                    ]
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "product",
+                      "product_serving",
+                      "food",
+                      "food_serving"
+                    ]
+                  },
+                  "from_food_id": {
+                    "type": "string"
+                  },
+                  "from_food_name": {
+                    "type": "string"
+                  },
+                  "serving_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "factor",
+                  "value",
+                  "source",
+                  "from_food_id",
+                  "from_food_name",
+                  "serving_label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "unknown_unit",
+                    "missing_grams_per_ml",
+                    "missing_grams_per_each",
+                    "needs_food"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "amount",
+            "unit",
+            "from",
+            "food_id",
+            "factors_used",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "amount": {
+              "type": "number",
+              "description": "The amount to convert, in `unit`."
+            },
+            "unit": {
+              "type": "string",
+              "description": "The unit the amount is in."
+            },
+            "to_unit": {
+              "type": "string",
+              "description": "The unit to convert to."
+            },
+            "food_id": {
+              "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "unit",
+            "to_unit"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "from": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "factors_used": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "factor": {
+                    "type": "string",
+                    "enum": [
+                      "grams_per_ml",
+                      "grams_per_each"
+                    ]
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "product",
+                      "product_serving",
+                      "food",
+                      "food_serving"
+                    ]
+                  },
+                  "from_food_id": {
+                    "type": "string"
+                  },
+                  "from_food_name": {
+                    "type": "string"
+                  },
+                  "serving_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "factor",
+                  "value",
+                  "source",
+                  "from_food_id",
+                  "from_food_name",
+                  "serving_label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "unknown_unit",
+                    "missing_grams_per_ml",
+                    "missing_grams_per_each",
+                    "needs_food"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "amount",
+            "unit",
+            "from",
+            "food_id",
+            "factors_used",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "get_food": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "products": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "usual": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "brand",
+                  "usual"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "effective": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "nutrition_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "grams_per_each": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "grams_per_ml": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "brand"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "usual_store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "usual_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "usual_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "nutrition_source",
+                "grams_per_each",
+                "grams_per_ml",
+                "allergens",
+                "product",
+                "usual_store_id",
+                "usual_amount",
+                "usual_unit"
+              ],
+              "additionalProperties": false
+            },
+            "quality": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "nutriscore_grade": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "a",
+                            "b",
+                            "c",
+                            "d",
+                            "e"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "nova_group": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            },
+                            {
+                              "type": "number",
+                              "const": 3
+                            },
+                            {
+                              "type": "number",
+                              "const": 4
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ecoscore_grade": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "a-plus",
+                            "a",
+                            "b",
+                            "c",
+                            "d",
+                            "e",
+                            "f"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "additives": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tag": {
+                                "type": "string"
+                              },
+                              "risk": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "high",
+                                      "moderate",
+                                      "none"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "tag",
+                              "risk"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "allergens_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "traces_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ingredients_analysis_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "labels_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fetched_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "nutriscore_grade",
+                    "nova_group",
+                    "ecoscore_grade",
+                    "additives",
+                    "allergens_tags",
+                    "traces_tags",
+                    "ingredients_analysis_tags",
+                    "labels_tags",
+                    "fetched_at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "fridge.expired",
+                      "fridge.expiring",
+                      "grocery.allergen",
+                      "recipe.allergen",
+                      "recipe.no_food",
+                      "recipe.no_amount",
+                      "recipe.no_nutrition",
+                      "recipe.partial_nutrition",
+                      "recipe.unknown_unit",
+                      "recipe.missing_grams_per_each",
+                      "recipe.missing_grams_per_ml",
+                      "food.possible_duplicate",
+                      "food.product_allergen",
+                      "food.product_trace",
+                      "food.product_gluten",
+                      "food.product_goal",
+                      "food.product_dislike",
+                      "grocery.restocked",
+                      "grocery.running_low",
+                      "plan.missing_ingredient",
+                      "nutrition.weigh_in_due"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "warn",
+                      "info"
+                    ],
+                    "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                  },
+                  "subject": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "recipe_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "related": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Full sentence for the model and UI, from the notice registry."
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group_key": {
+                    "type": "string"
+                  },
+                  "group_label": {
+                    "type": "string"
+                  },
+                  "dot_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "detail_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "can_dismiss": {
+                    "type": "boolean"
+                  },
+                  "dismiss_label": {
+                    "type": "string"
+                  },
+                  "dismiss": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "subject_kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "subject_id": {
+                            "type": "string"
+                          },
+                          "related_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "subject_kind",
+                          "subject_id",
+                          "related_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "severity",
+                  "subject",
+                  "related",
+                  "message",
+                  "action",
+                  "title",
+                  "detail",
+                  "group_key",
+                  "group_label",
+                  "dot_tone",
+                  "detail_tone",
+                  "can_dismiss",
+                  "dismiss_label",
+                  "dismiss"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit",
+            "products",
+            "effective",
+            "quality",
+            "notices"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "products": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "usual": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "brand",
+                  "usual"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "effective": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "nutrition_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "grams_per_each": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "grams_per_ml": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "brand"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "usual_store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "usual_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "usual_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "nutrition_source",
+                "grams_per_each",
+                "grams_per_ml",
+                "allergens",
+                "product",
+                "usual_store_id",
+                "usual_amount",
+                "usual_unit"
+              ],
+              "additionalProperties": false
+            },
+            "quality": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "nutriscore_grade": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "a",
+                            "b",
+                            "c",
+                            "d",
+                            "e"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "nova_group": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            },
+                            {
+                              "type": "number",
+                              "const": 3
+                            },
+                            {
+                              "type": "number",
+                              "const": 4
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ecoscore_grade": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "a-plus",
+                            "a",
+                            "b",
+                            "c",
+                            "d",
+                            "e",
+                            "f"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "additives": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tag": {
+                                "type": "string"
+                              },
+                              "risk": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "high",
+                                      "moderate",
+                                      "none"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "tag",
+                              "risk"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "allergens_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "traces_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ingredients_analysis_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "labels_tags": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fetched_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "nutriscore_grade",
+                    "nova_group",
+                    "ecoscore_grade",
+                    "additives",
+                    "allergens_tags",
+                    "traces_tags",
+                    "ingredients_analysis_tags",
+                    "labels_tags",
+                    "fetched_at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "fridge.expired",
+                      "fridge.expiring",
+                      "grocery.allergen",
+                      "recipe.allergen",
+                      "recipe.no_food",
+                      "recipe.no_amount",
+                      "recipe.no_nutrition",
+                      "recipe.partial_nutrition",
+                      "recipe.unknown_unit",
+                      "recipe.missing_grams_per_each",
+                      "recipe.missing_grams_per_ml",
+                      "food.possible_duplicate",
+                      "food.product_allergen",
+                      "food.product_trace",
+                      "food.product_gluten",
+                      "food.product_goal",
+                      "food.product_dislike",
+                      "grocery.restocked",
+                      "grocery.running_low",
+                      "plan.missing_ingredient",
+                      "nutrition.weigh_in_due"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "warn",
+                      "info"
+                    ],
+                    "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                  },
+                  "subject": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "recipe_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "related": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Full sentence for the model and UI, from the notice registry."
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group_key": {
+                    "type": "string"
+                  },
+                  "group_label": {
+                    "type": "string"
+                  },
+                  "dot_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "detail_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "can_dismiss": {
+                    "type": "boolean"
+                  },
+                  "dismiss_label": {
+                    "type": "string"
+                  },
+                  "dismiss": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "subject_kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "subject_id": {
+                            "type": "string"
+                          },
+                          "related_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "subject_kind",
+                          "subject_id",
+                          "related_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "severity",
+                  "subject",
+                  "related",
+                  "message",
+                  "action",
+                  "title",
+                  "detail",
+                  "group_key",
+                  "group_label",
+                  "dot_tone",
+                  "detail_tone",
+                  "can_dismiss",
+                  "dismiss_label",
+                  "dismiss"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit",
+            "products",
+            "effective",
+            "quality",
+            "notices"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "link_product": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "product_food_id": {
+              "type": "string"
+            },
+            "food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "product_food_id",
+            "food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "product_food_id": {
+              "type": "string"
+            },
+            "food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "product_food_id",
+            "food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "list_usuals": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "restock_weekday": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "restock_weekday_name": {
+              "type": "string"
+            },
+            "today": {
+              "type": "string"
+            },
+            "is_restock_day": {
+              "type": "boolean"
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "usuals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "food_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "food",
+                      "supply"
+                    ]
+                  },
+                  "product_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "products": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "is_usual": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "is_usual"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "store_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "store_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "weekly",
+                          "every_n_weeks",
+                          "monthly"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "every_weeks": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "last_restocked_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "restock_when_low": {
+                    "type": "boolean"
+                  },
+                  "low_level": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "due": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": [
+                              "schedule",
+                              "low"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "trigger"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "on_list": {
+                    "type": "boolean"
+                  },
+                  "dismissed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "food_id",
+                  "name",
+                  "kind",
+                  "product_name",
+                  "products",
+                  "store_id",
+                  "store_name",
+                  "amount",
+                  "unit",
+                  "schedule",
+                  "every_weeks",
+                  "last_restocked_on",
+                  "restock_when_low",
+                  "low_level",
+                  "paused",
+                  "due",
+                  "on_list",
+                  "dismissed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "restock_weekday",
+            "restock_weekday_name",
+            "today",
+            "is_restock_day",
+            "restock_enabled",
+            "usuals"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "restock_weekday": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "restock_weekday_name": {
+              "type": "string"
+            },
+            "today": {
+              "type": "string"
+            },
+            "is_restock_day": {
+              "type": "boolean"
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "usuals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "food_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "food",
+                      "supply"
+                    ]
+                  },
+                  "product_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "products": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "is_usual": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "is_usual"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "store_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "store_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "weekly",
+                          "every_n_weeks",
+                          "monthly"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "every_weeks": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "last_restocked_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "restock_when_low": {
+                    "type": "boolean"
+                  },
+                  "low_level": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "due": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": [
+                              "schedule",
+                              "low"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "trigger"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "on_list": {
+                    "type": "boolean"
+                  },
+                  "dismissed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "food_id",
+                  "name",
+                  "kind",
+                  "product_name",
+                  "products",
+                  "store_id",
+                  "store_name",
+                  "amount",
+                  "unit",
+                  "schedule",
+                  "every_weeks",
+                  "last_restocked_on",
+                  "restock_when_low",
+                  "low_level",
+                  "paused",
+                  "due",
+                  "on_list",
+                  "dismissed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "restock_weekday",
+            "restock_weekday_name",
+            "today",
+            "is_restock_day",
+            "restock_enabled",
+            "usuals"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "lookup_barcode": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "barcode": {
+              "type": "string",
+              "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "barcode",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "barcode": {
+              "type": "string",
+              "description": "Product barcode digits (EAN-8/13, UPC-A/E, or GTIN-14). Spaces and separators are ignored."
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "barcode"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "merge_foods": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "keep_id": {
+              "type": "string"
+            },
+            "drop_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "keep_id",
+            "drop_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "keep_id": {
+              "type": "string"
+            },
+            "drop_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "keep_id",
+            "drop_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "rate_product": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "description": "Household catalog food id.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "barcode": {
+              "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+              "type": "string"
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "user_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "product": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "barcode",
+                "name",
+                "brand"
+              ],
+              "additionalProperties": false
+            },
+            "score": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "enum": [
+                "good",
+                "middling",
+                "poor",
+                "not_enough_data"
+              ]
+            },
+            "preset": {
+              "type": "string"
+            },
+            "preset_label": {
+              "type": "string"
+            },
+            "breakdown": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "processing",
+                      "additives",
+                      "environment"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "weight": {
+                    "type": "number"
+                  },
+                  "known": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "good",
+                          "warn",
+                          "over"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "part",
+                  "value",
+                  "weight",
+                  "known",
+                  "source",
+                  "label",
+                  "display",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "parts_used": {
+              "type": "number"
+            },
+            "parts_total": {
+              "type": "number"
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "nutrition",
+                  "processing",
+                  "additives",
+                  "environment"
+                ]
+              }
+            },
+            "info_rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "sugars",
+                      "saturated-fat"
+                    ]
+                  },
+                  "per_100g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "level": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "moderate",
+                          "high"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "good",
+                      "warn",
+                      "over"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "per_100g",
+                  "level",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "fridge.expired",
+                            "fridge.expiring",
+                            "grocery.allergen",
+                            "recipe.allergen",
+                            "recipe.no_food",
+                            "recipe.no_amount",
+                            "recipe.no_nutrition",
+                            "recipe.partial_nutrition",
+                            "recipe.unknown_unit",
+                            "recipe.missing_grams_per_each",
+                            "recipe.missing_grams_per_ml",
+                            "food.possible_duplicate",
+                            "food.product_allergen",
+                            "food.product_trace",
+                            "food.product_gluten",
+                            "food.product_goal",
+                            "food.product_dislike",
+                            "grocery.restocked",
+                            "grocery.running_low",
+                            "plan.missing_ingredient",
+                            "nutrition.weigh_in_due"
+                          ]
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "block",
+                            "warn",
+                            "info"
+                          ],
+                          "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                        },
+                        "subject": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "recipe_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "recipe_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "related": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Full sentence for the model and UI, from the notice registry."
+                        },
+                        "action": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "detail": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "group_key": {
+                          "type": "string"
+                        },
+                        "group_label": {
+                          "type": "string"
+                        },
+                        "dot_tone": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "over",
+                                "warn",
+                                "dim"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "detail_tone": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "over",
+                                "warn",
+                                "dim"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "can_dismiss": {
+                          "type": "boolean"
+                        },
+                        "dismiss_label": {
+                          "type": "string"
+                        },
+                        "dismiss": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "subject_kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "subject_id": {
+                                  "type": "string"
+                                },
+                                "related_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "subject_kind",
+                                "subject_id",
+                                "related_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "severity",
+                        "subject",
+                        "related",
+                        "message",
+                        "action",
+                        "title",
+                        "detail",
+                        "group_key",
+                        "group_label",
+                        "dot_tone",
+                        "detail_tone",
+                        "can_dismiss",
+                        "dismiss_label",
+                        "dismiss"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "verdict": {
+                    "type": "string",
+                    "enum": [
+                      "good",
+                      "careful",
+                      "avoid"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "name",
+                  "notices",
+                  "verdict",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "found",
+            "product",
+            "score",
+            "label",
+            "preset",
+            "preset_label",
+            "breakdown",
+            "parts_used",
+            "parts_total",
+            "missing",
+            "info_rows",
+            "checks"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "description": "Household catalog food id.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "barcode": {
+              "description": "Product barcode digits. Uses the household food when linked, otherwise a read-only Open Food Facts lookup.",
+              "type": "string"
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "product": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "barcode",
+                "name",
+                "brand"
+              ],
+              "additionalProperties": false
+            },
+            "score": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "enum": [
+                "good",
+                "middling",
+                "poor",
+                "not_enough_data"
+              ]
+            },
+            "preset": {
+              "type": "string"
+            },
+            "preset_label": {
+              "type": "string"
+            },
+            "breakdown": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "processing",
+                      "additives",
+                      "environment"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "weight": {
+                    "type": "number"
+                  },
+                  "known": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "good",
+                          "warn",
+                          "over"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "part",
+                  "value",
+                  "weight",
+                  "known",
+                  "source",
+                  "label",
+                  "display",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "parts_used": {
+              "type": "number"
+            },
+            "parts_total": {
+              "type": "number"
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "nutrition",
+                  "processing",
+                  "additives",
+                  "environment"
+                ]
+              }
+            },
+            "info_rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "sugars",
+                      "saturated-fat"
+                    ]
+                  },
+                  "per_100g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "level": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "moderate",
+                          "high"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "good",
+                      "warn",
+                      "over"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "per_100g",
+                  "level",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "fridge.expired",
+                            "fridge.expiring",
+                            "grocery.allergen",
+                            "recipe.allergen",
+                            "recipe.no_food",
+                            "recipe.no_amount",
+                            "recipe.no_nutrition",
+                            "recipe.partial_nutrition",
+                            "recipe.unknown_unit",
+                            "recipe.missing_grams_per_each",
+                            "recipe.missing_grams_per_ml",
+                            "food.possible_duplicate",
+                            "food.product_allergen",
+                            "food.product_trace",
+                            "food.product_gluten",
+                            "food.product_goal",
+                            "food.product_dislike",
+                            "grocery.restocked",
+                            "grocery.running_low",
+                            "plan.missing_ingredient",
+                            "nutrition.weigh_in_due"
+                          ]
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "block",
+                            "warn",
+                            "info"
+                          ],
+                          "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                        },
+                        "subject": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "food",
+                                "recipe",
+                                "recipe_ingredient",
+                                "fridge_item",
+                                "grocery_line",
+                                "member"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "recipe_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "recipe_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "related": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "food",
+                                  "recipe",
+                                  "recipe_ingredient",
+                                  "fridge_item",
+                                  "grocery_line",
+                                  "member"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Full sentence for the model and UI, from the notice registry."
+                        },
+                        "action": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "detail": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "group_key": {
+                          "type": "string"
+                        },
+                        "group_label": {
+                          "type": "string"
+                        },
+                        "dot_tone": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "over",
+                                "warn",
+                                "dim"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "detail_tone": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "over",
+                                "warn",
+                                "dim"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "can_dismiss": {
+                          "type": "boolean"
+                        },
+                        "dismiss_label": {
+                          "type": "string"
+                        },
+                        "dismiss": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "subject_kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "food",
+                                    "recipe",
+                                    "recipe_ingredient",
+                                    "fridge_item",
+                                    "grocery_line",
+                                    "member"
+                                  ]
+                                },
+                                "subject_id": {
+                                  "type": "string"
+                                },
+                                "related_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "subject_kind",
+                                "subject_id",
+                                "related_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "severity",
+                        "subject",
+                        "related",
+                        "message",
+                        "action",
+                        "title",
+                        "detail",
+                        "group_key",
+                        "group_label",
+                        "dot_tone",
+                        "detail_tone",
+                        "can_dismiss",
+                        "dismiss_label",
+                        "dismiss"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "verdict": {
+                    "type": "string",
+                    "enum": [
+                      "good",
+                      "careful",
+                      "avoid"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "name",
+                  "notices",
+                  "verdict",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "found",
+            "product",
+            "score",
+            "label",
+            "preset",
+            "preset_label",
+            "breakdown",
+            "parts_used",
+            "parts_total",
+            "missing",
+            "info_rows",
+            "checks"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "remove_usual": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "products_removed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "food_id",
+            "name",
+            "changed",
+            "products_removed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "products_removed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "food_id",
+            "name",
+            "changed",
+            "products_removed"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "search_food": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "query"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "barcode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "serving": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "default_unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "generic_food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "generic_food_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "food_id",
+                  "name",
+                  "brand",
+                  "source",
+                  "barcode",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "serving",
+                  "default_unit",
+                  "generic_food_id",
+                  "generic_food_name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "foods"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "query"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "barcode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "serving": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "default_unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "generic_food_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "generic_food_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "food_id",
+                  "name",
+                  "brand",
+                  "source",
+                  "barcode",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "serving",
+                  "default_unit",
+                  "generic_food_id",
+                  "generic_food_name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "foods"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "set_usual_product": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            },
+            "product_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "food_id",
+            "product_food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            },
+            "product_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "food_id",
+            "product_food_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "barcodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "upsert_food": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            },
+            "generic_food_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "openfoodfacts",
+                    "manual",
+                    "estimate",
+                    "recipe"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "barcode": {
+              "type": "string"
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on_similar": {
+              "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+              "type": "string",
+              "enum": [
+                "ask",
+                "create"
+              ]
+            },
+            "new_food": {
+              "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+              "type": "boolean"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "similar_foods"
+              ]
+            },
+            "similar_foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "same_words",
+                            "contains_words",
+                            "word_match"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "brand",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "aliases": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "barcodes": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "archived": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "similar_foods",
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "food_id": {
+              "type": "string"
+            },
+            "generic_food_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": "string"
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "openfoodfacts",
+                    "manual",
+                    "estimate",
+                    "recipe"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "allergens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "barcode": {
+              "type": "string"
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on_similar": {
+              "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+              "type": "string",
+              "enum": [
+                "ask",
+                "create"
+              ]
+            },
+            "new_food": {
+              "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+              "type": "boolean"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "similar_foods"
+              ]
+            },
+            "similar_foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "same_words",
+                            "contains_words",
+                            "word_match"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "brand",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "grams_per_each": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "grams_per_ml": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "calories": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sugar_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "alcohol_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "caffeine_mg": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "nutrition_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allergens": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "aliases": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "barcodes": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "archived": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "generic_food_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_product_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usual_amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "usual_unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "similar_foods",
+            "id",
+            "kind",
+            "name",
+            "brand",
+            "default_unit",
+            "grams_per_each",
+            "grams_per_ml",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "sugar_g",
+            "alcohol_g",
+            "caffeine_mg",
+            "nutrition_source",
+            "allergens",
+            "aliases",
+            "barcodes",
+            "archived",
+            "generic_food_id",
+            "usual_product_id",
+            "usual_store_id",
+            "usual_amount",
+            "usual_unit"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

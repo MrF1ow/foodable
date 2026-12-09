@@ -1,0 +1,1132 @@
+{
+  "calls": [
+    {
+      "args": {
+        "id": "{{id:create_recipe#1/0}}",
+        "notes": "Use almond milk to make it vegan."
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Overnight oats",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": null,
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft_expires_at": null,
+            "id": "{{id:create_recipe#1/0}}",
+            "instructions": "Mix and chill.",
+            "name": "Overnight oats",
+            "notes": "Use almond milk to make it vegan.",
+            "prep_minutes": 5,
+            "source_url": null,
+            "tags": [
+              "breakfast"
+            ],
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "recipes": {
+          "updated": [
+            {
+              "changes": {
+                "notes": [
+                  null,
+                  "Use almond milk to make it vegan."
+                ]
+              },
+              "key": "{{id:create_recipe#1/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_recipe#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$ref": "recipe"
+        },
+        "notes": "Use almond milk to make it vegan."
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-06000001869f",
+        "notes": "x"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_recipe#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "notes": "x"
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002",
+        "tags": [
+          "Dinner",
+          "dinner",
+          "Quick",
+          " quick "
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Pasta pomodoro",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "instructions": "1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.",
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "prep_minutes": 5,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "recipes": {
+          "updated": [
+            {
+              "changes": {
+                "tags": [
+                  [
+                    "dinner",
+                    "vegetarian"
+                  ],
+                  [
+                    "dinner",
+                    "quick"
+                  ]
+                ],
+                "updated_at": [
+                  "{{ts:-20d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_recipe#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "tags": [
+          "Dinner",
+          "dinner",
+          "Quick",
+          " quick "
+        ]
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002",
+        "notes": "   "
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Pasta pomodoro",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "instructions": "1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.",
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "prep_minutes": 5,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_recipe#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "notes": "   "
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002",
+        "instructions": "１. Boil the pasta.\n２. Toss with the sauce."
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_recipe#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Pasta pomodoro",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "instructions": "１. Boil the pasta.\n２. Toss with the sauce.",
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "prep_minutes": 5,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "recipes": {
+          "updated": [
+            {
+              "changes": {
+                "instructions": [
+                  "1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.",
+                  "１. Boil the pasta.\n２. Toss with the sauce."
+                ]
+              },
+              "key": "00000000-0000-4000-8000-090000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_recipe#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "instructions": "１. Boil the pasta.\n２. Toss with the sauce."
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "update_recipe",
+      "title": "Update Recipe",
+      "description": "Update a recipe's name, yield, instructions, source URL, tags, notes, or prep and cook times.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display. null clears them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "update_recipe",
+      "title": "Update Recipe",
+      "description": "Update a recipe's name, yield, instructions, source URL, tags, notes, or prep and cook times.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display. null clears them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "update_recipe",
+      "title": "Update Recipe",
+      "description": "Update a recipe's name, yield, instructions, source URL, tags, notes, or prep and cook times.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display. null clears them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "update_recipe",
+      "title": "Update Recipe",
+      "description": "Update a recipe's name, yield, instructions, source URL, tags, notes, or prep and cook times.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display. null clears them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "update_recipe",
+      "title": "Update Recipe",
+      "description": "Update a recipe's name, yield, instructions, source URL, tags, notes, or prep and cook times.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display. null clears them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "update_recipe"
+}

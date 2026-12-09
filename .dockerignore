@@ -1,11 +1,17 @@
-node_modules
-.env
-.env.*
+**/node_modules
+**/.env
+**/.env.*
 .git
 .gitignore
 .idea
 .DS_Store
 tmp/
+apps/web/tmp/
 .claude/
 *.md
 LICENSE
+# The api's Python environment and tool caches stay out of every image build
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache

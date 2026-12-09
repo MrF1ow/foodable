@@ -1,0 +1,755 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_rules#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Costco: Buy eggs in 5 dozen packs [store_id: 00000000-0000-4000-8000-030000000001]\n\nAdam Admin — no rules — allergens: milk — no dislikes [user_id: 00000000-0000-4000-8000-010000000002]\nAlice Owner — rules: No dairy after 8pm; Prefer leftovers on Thursdays — no allergens — dislikes: Cilantro [user_id: 00000000-0000-4000-8000-010000000001]\nMia Member — no rules — allergens: peanut — no dislikes [user_id: 00000000-0000-4000-8000-010000000003]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "person": [
+              {
+                "allergens": [
+                  {
+                    "allergen": "milk",
+                    "other_label": null
+                  }
+                ],
+                "dislikes": [],
+                "display_name": "Adam Admin",
+                "rules": [],
+                "user_id": "00000000-0000-4000-8000-010000000002"
+              },
+              {
+                "allergens": [],
+                "dislikes": [
+                  "Cilantro"
+                ],
+                "display_name": "Alice Owner",
+                "rules": [
+                  {
+                    "body": "No dairy after 8pm",
+                    "id": "00000000-0000-4000-8000-140000000001"
+                  },
+                  {
+                    "body": "Prefer leftovers on Thursdays",
+                    "id": "00000000-0000-4000-8000-140000000002"
+                  }
+                ],
+                "user_id": "00000000-0000-4000-8000-010000000001"
+              },
+              {
+                "allergens": [
+                  {
+                    "allergen": "peanut",
+                    "other_label": null
+                  }
+                ],
+                "dislikes": [],
+                "display_name": "Mia Member",
+                "rules": [],
+                "user_id": "00000000-0000-4000-8000-010000000003"
+              }
+            ],
+            "store_rules": [
+              {
+                "body": "Buy eggs in 5 dozen packs",
+                "id": "00000000-0000-4000-8000-100000000001",
+                "store_id": "00000000-0000-4000-8000-030000000001",
+                "store_name": "Costco"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_household_rules#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_household_rules#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:get_household_rules#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_household_rules",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "rules",
+  "list": {
+    "admin": {
+      "name": "get_household_rules",
+      "title": "Get Household Rules",
+      "description": "List store rules plus each member's free-text rules, allergens, and dislikes. Honor these as constraints before proposing grocery lines, recipes, or meals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "store_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "store_id": {
+                  "type": "string"
+                },
+                "store_name": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "store_id",
+                "store_name",
+                "id",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "person": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allergen": {
+                        "type": "string"
+                      },
+                      "other_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "allergen",
+                      "other_label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "dislikes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "user_id",
+                "display_name",
+                "rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "store_rules",
+          "person"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_household_rules",
+      "title": "Get Household Rules",
+      "description": "List store rules plus each member's free-text rules, allergens, and dislikes. Honor these as constraints before proposing grocery lines, recipes, or meals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "store_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "store_id": {
+                  "type": "string"
+                },
+                "store_name": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "store_id",
+                "store_name",
+                "id",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "person": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allergen": {
+                        "type": "string"
+                      },
+                      "other_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "allergen",
+                      "other_label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "dislikes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "user_id",
+                "display_name",
+                "rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "store_rules",
+          "person"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_household_rules",
+      "title": "Get Household Rules",
+      "description": "List store rules plus each member's free-text rules, allergens, and dislikes. Honor these as constraints before proposing grocery lines, recipes, or meals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "store_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "store_id": {
+                  "type": "string"
+                },
+                "store_name": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "store_id",
+                "store_name",
+                "id",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "person": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allergen": {
+                        "type": "string"
+                      },
+                      "other_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "allergen",
+                      "other_label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "dislikes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "user_id",
+                "display_name",
+                "rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "store_rules",
+          "person"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_household_rules",
+      "title": "Get Household Rules",
+      "description": "List store rules plus each member's free-text rules, allergens, and dislikes. Honor these as constraints before proposing grocery lines, recipes, or meals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "store_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "store_id": {
+                  "type": "string"
+                },
+                "store_name": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "store_id",
+                "store_name",
+                "id",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "person": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allergen": {
+                        "type": "string"
+                      },
+                      "other_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "allergen",
+                      "other_label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "dislikes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "user_id",
+                "display_name",
+                "rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "store_rules",
+          "person"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_household_rules",
+      "title": "Get Household Rules",
+      "description": "List store rules plus each member's free-text rules, allergens, and dislikes. Honor these as constraints before proposing grocery lines, recipes, or meals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "store_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "store_id": {
+                  "type": "string"
+                },
+                "store_name": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "store_id",
+                "store_name",
+                "id",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "person": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allergen": {
+                        "type": "string"
+                      },
+                      "other_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "allergen",
+                      "other_label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "dislikes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "user_id",
+                "display_name",
+                "rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "store_rules",
+          "person"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_household_rules"
+}

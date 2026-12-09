@@ -1,0 +1,858 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_config#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Parity Household\nTimezone: America/New_York\nRestock: off\nPlural names: kept as separate foods.\nPlaces: (none)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "effective_timezone": "America/New_York",
+            "name": "Parity Household",
+            "plurals_same_food": false,
+            "preferences": {
+              "budget": null,
+              "constraints": [],
+              "shopping_cadence": null,
+              "social_readers": {
+                "facebook": false,
+                "tiktok": false
+              }
+            },
+            "recipe_search_places": [],
+            "restock_enabled": false,
+            "restock_last_run_on": null,
+            "restock_time": "07:00",
+            "restock_weekday": 6,
+            "timezone": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_household_config#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_config",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_config#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Parity Household\nTimezone: America/New_York\nRestock: off\nPlural names: kept as separate foods.\nPlaces: (none)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "effective_timezone": "America/New_York",
+            "name": "Parity Household",
+            "plurals_same_food": false,
+            "preferences": {
+              "budget": null,
+              "constraints": [],
+              "shopping_cadence": null,
+              "social_readers": {
+                "facebook": false,
+                "tiktok": false
+              }
+            },
+            "recipe_search_places": [],
+            "restock_enabled": false,
+            "restock_last_run_on": null,
+            "restock_time": "07:00",
+            "restock_weekday": 6,
+            "timezone": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_household_config#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_config",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_household_config#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:get_household_config#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_household_config",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_household_config#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Parity Home (admin)\nTimezone: America/New_York\nRestock: off\nPlural names: treated as the same food.\nPlaces: (none)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "effective_timezone": "America/New_York",
+            "name": "Parity Home (admin)",
+            "plurals_same_food": true,
+            "preferences": {
+              "budget": null,
+              "constraints": [],
+              "shopping_cadence": null,
+              "social_readers": {
+                "facebook": false,
+                "tiktok": false
+              }
+            },
+            "recipe_search_places": [],
+            "restock_enabled": false,
+            "restock_last_run_on": null,
+            "restock_time": "07:00",
+            "restock_weekday": 6,
+            "timezone": "America/New_York"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_household_config#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_household_config",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "household",
+  "list": {
+    "admin": {
+      "name": "get_household_config",
+      "title": "Get Household Config",
+      "description": "Read the household name, recipe search places, shared preferences, IANA timezone, effective timezone, restock schedule (enabled, weekday, local time, last run date), and whether singular and plural food names count as one food. A household bot token and any household member may call this. Writes are household-scoped, not a person user_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "grocery",
+                    "recipe_site",
+                    "meal_kit",
+                    "other"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shopping_cadence": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "constraints",
+              "budget",
+              "shopping_cadence"
+            ],
+            "additionalProperties": false
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_timezone": {
+            "type": "string"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "restock_weekday": {
+            "type": "number"
+          },
+          "restock_time": {
+            "type": "string"
+          },
+          "restock_last_run_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plurals_same_food": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "recipe_search_places",
+          "preferences",
+          "timezone",
+          "effective_timezone",
+          "restock_enabled",
+          "restock_weekday",
+          "restock_time",
+          "restock_last_run_on",
+          "plurals_same_food"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_household_config",
+      "title": "Get Household Config",
+      "description": "Read the household name, recipe search places, shared preferences, IANA timezone, effective timezone, restock schedule (enabled, weekday, local time, last run date), and whether singular and plural food names count as one food. A household bot token and any household member may call this. Writes are household-scoped, not a person user_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "grocery",
+                    "recipe_site",
+                    "meal_kit",
+                    "other"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shopping_cadence": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "constraints",
+              "budget",
+              "shopping_cadence"
+            ],
+            "additionalProperties": false
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_timezone": {
+            "type": "string"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "restock_weekday": {
+            "type": "number"
+          },
+          "restock_time": {
+            "type": "string"
+          },
+          "restock_last_run_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plurals_same_food": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "recipe_search_places",
+          "preferences",
+          "timezone",
+          "effective_timezone",
+          "restock_enabled",
+          "restock_weekday",
+          "restock_time",
+          "restock_last_run_on",
+          "plurals_same_food"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_household_config",
+      "title": "Get Household Config",
+      "description": "Read the household name, recipe search places, shared preferences, IANA timezone, effective timezone, restock schedule (enabled, weekday, local time, last run date), and whether singular and plural food names count as one food. A household bot token and any household member may call this. Writes are household-scoped, not a person user_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "grocery",
+                    "recipe_site",
+                    "meal_kit",
+                    "other"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shopping_cadence": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "constraints",
+              "budget",
+              "shopping_cadence"
+            ],
+            "additionalProperties": false
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_timezone": {
+            "type": "string"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "restock_weekday": {
+            "type": "number"
+          },
+          "restock_time": {
+            "type": "string"
+          },
+          "restock_last_run_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plurals_same_food": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "recipe_search_places",
+          "preferences",
+          "timezone",
+          "effective_timezone",
+          "restock_enabled",
+          "restock_weekday",
+          "restock_time",
+          "restock_last_run_on",
+          "plurals_same_food"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_household_config",
+      "title": "Get Household Config",
+      "description": "Read the household name, recipe search places, shared preferences, IANA timezone, effective timezone, restock schedule (enabled, weekday, local time, last run date), and whether singular and plural food names count as one food. A household bot token and any household member may call this. Writes are household-scoped, not a person user_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "grocery",
+                    "recipe_site",
+                    "meal_kit",
+                    "other"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shopping_cadence": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "constraints",
+              "budget",
+              "shopping_cadence"
+            ],
+            "additionalProperties": false
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_timezone": {
+            "type": "string"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "restock_weekday": {
+            "type": "number"
+          },
+          "restock_time": {
+            "type": "string"
+          },
+          "restock_last_run_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plurals_same_food": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "recipe_search_places",
+          "preferences",
+          "timezone",
+          "effective_timezone",
+          "restock_enabled",
+          "restock_weekday",
+          "restock_time",
+          "restock_last_run_on",
+          "plurals_same_food"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_household_config",
+      "title": "Get Household Config",
+      "description": "Read the household name, recipe search places, shared preferences, IANA timezone, effective timezone, restock schedule (enabled, weekday, local time, last run date), and whether singular and plural food names count as one food. A household bot token and any household member may call this. Writes are household-scoped, not a person user_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "grocery",
+                    "recipe_site",
+                    "meal_kit",
+                    "other"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shopping_cadence": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "constraints",
+              "budget",
+              "shopping_cadence"
+            ],
+            "additionalProperties": false
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_timezone": {
+            "type": "string"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "restock_weekday": {
+            "type": "number"
+          },
+          "restock_time": {
+            "type": "string"
+          },
+          "restock_last_run_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plurals_same_food": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "recipe_search_places",
+          "preferences",
+          "timezone",
+          "effective_timezone",
+          "restock_enabled",
+          "restock_weekday",
+          "restock_time",
+          "restock_last_run_on",
+          "plurals_same_food"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_household_config"
+}

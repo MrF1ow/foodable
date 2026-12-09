@@ -1,0 +1,90 @@
+[project]
+name = "foodable-api"
+# A placeholder: the version lives only in the root package.json, and
+# foodable_api/version.py reads it from there.
+version = "0.0.0"
+description = "The Foodable api: FastAPI /api/v1 and FastMCP /mcp over one Postgres."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi>=0.165.0,<0.166",
+    "uvicorn>=0.55.0,<0.56",
+    # FastMCP 4.x changes fast (docs/agents/mcp-server.md): an exact pin.
+    "fastmcp==4.2.6",
+    "psycopg[binary,pool]>=3.3.9,<3.4",
+    "pydantic>=2.14.4,<3",
+    "argon2-cffi>=25.1.0,<26",
+    "bcrypt>=5.0.0,<6",
+    "httpx>=0.29.0,<0.30",
+    "tzdata==2026.1",
+    # whatwg_url reads hosts through its UTS 46 tables: an exact pin, as tzdata.
+    "idna==3.20",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6,<0.18",
+    "pyright>=1.1.414,<1.2",
+    "pytest>=9.2.0,<10",
+    "pytest-asyncio>=1.5.0,<2",
+    "pytest-xdist>=3.8.0,<4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["foodable_api"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+extend-exclude = ["tests/parity/goldens", "tests/fixtures"]
+
+[tool.ruff.lint]
+# N is the naming rule: names inside Python code follow PEP 8. ASYNC and B catch the
+# mistakes an async api makes; S keeps secrets and shell calls honest.
+select = [
+    "E",
+    "F",
+    "W",
+    "I",
+    "N",
+    "UP",
+    "B",
+    "ASYNC",
+    "SIM",
+    "RUF",
+    "S",
+    "TID",
+    "PT",
+]
+# Line length is the formatter's job; it cannot wrap a docstring or a string, and a
+# long docstring line is not a defect.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, build throwaway secrets and start throwaway servers.
+"tests/**" = ["S101", "S105", "S106", "S603", "S607", "S104"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pyright]
+include = ["foodable_api", "tests"]
+exclude = ["tests/parity/goldens", "tests/fixtures", "**/__pycache__"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Tests mirror the source path (tests/core/test_http.py beside tests/mcp/test_http.py),
+# so basenames repeat: importlib mode needs no __init__.py files.
+addopts = ["--import-mode=importlib", "-ra"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = ["error"]

@@ -1,0 +1,6047 @@
+{
+  "calls": [
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Chicken fried rice yield 4, portion 1.5 [id: 00000000-0000-4000-8000-090000000001]\nPer portion: 352.8 kcal\nWhite rice 112.5 g (cooked and cooled) [ingredient_id: 00000000-0000-4000-8000-0a0000000001] [food_id: 00000000-0000-4000-8000-060000000003]\nChicken breast 150 g (diced) [ingredient_id: 00000000-0000-4000-8000-0a0000000002] [food_id: 00000000-0000-4000-8000-060000000004]\nEggs 1.1 each [ingredient_id: 00000000-0000-4000-8000-0a0000000003] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nSpinach 37.5 g [ingredient_id: 00000000-0000-4000-8000-0a0000000004] [food_id: 00000000-0000-4000-8000-060000000005]\nOlive oil 5.6 ml [ingredient_id: 00000000-0000-4000-8000-0a0000000005] [food_id: 00000000-0000-4000-8000-060000000008]\nMethod:\n1. Cook the rice and let it cool.\n2. Fry the chicken in olive oil until golden.\n3. Scramble the eggs into the pan, add spinach and rice, and toss until hot.\nVerification: verified\nCooking one portion takes from the fridge:\n- White rice 2000 → 1925 g [id: 00000000-0000-4000-8000-070000000004]\n- Chicken breast 900 → 800 g [id: 00000000-0000-4000-8000-070000000003]\n- Eggs 12 → 11.2 each [id: 00000000-0000-4000-8000-070000000001]\n- Spinach 200 → 175 g [id: 00000000-0000-4000-8000-070000000005]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 15,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1925,
+                  "before": 2000,
+                  "display_name": "White rice",
+                  "food_id": "00000000-0000-4000-8000-060000000003",
+                  "from_item_id": "00000000-0000-4000-8000-070000000004",
+                  "unit": "g"
+                },
+                {
+                  "after": 800,
+                  "before": 900,
+                  "display_name": "Chicken breast",
+                  "food_id": "00000000-0000-4000-8000-060000000004",
+                  "from_item_id": "00000000-0000-4000-8000-070000000003",
+                  "unit": "g"
+                },
+                {
+                  "after": 11.2,
+                  "before": 12,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 175,
+                  "before": 200,
+                  "display_name": "Spinach",
+                  "food_id": "00000000-0000-4000-8000-060000000005",
+                  "from_item_id": "00000000-0000-4000-8000-070000000005",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 3.8,
+                  "display_name": "Olive oil",
+                  "food_id": "00000000-0000-4000-8000-060000000008",
+                  "unit": "ml",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000001",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 300,
+                "change": null,
+                "display_name": "White rice",
+                "food_id": "00000000-0000-4000-8000-060000000003",
+                "id": "00000000-0000-4000-8000-0a0000000001",
+                "missing": false,
+                "note": "cooked and cooled",
+                "per_portion_amount": 75,
+                "person_amount": 112.5,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 400,
+                "change": null,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "id": "00000000-0000-4000-8000-0a0000000002",
+                "missing": false,
+                "note": "diced",
+                "per_portion_amount": 100,
+                "person_amount": 150,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 3,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a0000000003",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.8,
+                "person_amount": 1.1,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 100,
+                "change": null,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "id": "00000000-0000-4000-8000-0a0000000004",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 25,
+                "person_amount": 37.5,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 15,
+                "change": null,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "id": "00000000-0000-4000-8000-0a0000000005",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 3.8,
+                "person_amount": 5.6,
+                "product": null,
+                "unit": "ml"
+              }
+            ],
+            "instructions": "1. Cook the rice and let it cool.\n2. Fry the chicken in olive oil until golden.\n3. Scramble the eggs into the pan, add spinach and rice, and toss until hot.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 352.8,
+              "carbs_g": 22.2,
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "incomplete": false,
+              "protein_g": 38.5,
+              "sugar_g": 0.3
+            },
+            "mention_warnings": [],
+            "name": "Chicken fried rice",
+            "notes": "Day-old rice works best.",
+            "notices": [],
+            "portion_count": 1.5,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Cook the rice and let it cool.",
+              "Fry the chicken in olive oil until golden.",
+              "Scramble the eggs into the pan, add spinach and rice, and toss until hot."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "variant": null,
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000001",
+        "member_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Chicken fried rice yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000001]\nPer portion: 314.6 kcal\nThis is that member's own version of the recipe (2 changes from the base); it leaves out Spinach [ingredient_id: 00000000-0000-4000-8000-0a0000000004].\nWhite rice 50 g (cooked and cooled) [ingredient_id: 00000000-0000-4000-8000-0a0000000001] [food_id: 00000000-0000-4000-8000-060000000003]\nChicken breast 100 g (diced) [ingredient_id: 00000000-0000-4000-8000-0a0000000002] [food_id: 00000000-0000-4000-8000-060000000004]\nEggs 0.8 each [ingredient_id: 00000000-0000-4000-8000-0a0000000003] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nOlive oil 3.8 ml [ingredient_id: 00000000-0000-4000-8000-0a0000000005] [food_id: 00000000-0000-4000-8000-060000000008]\nMethod:\n1. Cook the rice and let it cool.\n2. Fry the chicken in olive oil until golden.\n3. Scramble the eggs into the pan, add spinach and rice, and toss until hot.\nVerification: verified\nCooking one portion takes from the fridge:\n- White rice 2000 → 1950 g [id: 00000000-0000-4000-8000-070000000004]\n- Chicken breast 900 → 800 g [id: 00000000-0000-4000-8000-070000000003]\n- Eggs 12 → 11.2 each [id: 00000000-0000-4000-8000-070000000001]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 15,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1950,
+                  "before": 2000,
+                  "display_name": "White rice",
+                  "food_id": "00000000-0000-4000-8000-060000000003",
+                  "from_item_id": "00000000-0000-4000-8000-070000000004",
+                  "unit": "g"
+                },
+                {
+                  "after": 800,
+                  "before": 900,
+                  "display_name": "Chicken breast",
+                  "food_id": "00000000-0000-4000-8000-060000000004",
+                  "from_item_id": "00000000-0000-4000-8000-070000000003",
+                  "unit": "g"
+                },
+                {
+                  "after": 11.2,
+                  "before": 12,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 3.8,
+                  "display_name": "Olive oil",
+                  "food_id": "00000000-0000-4000-8000-060000000008",
+                  "unit": "ml",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000001",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 200,
+                "change": "amount",
+                "display_name": "White rice",
+                "food_id": "00000000-0000-4000-8000-060000000003",
+                "id": "00000000-0000-4000-8000-0a0000000001",
+                "missing": false,
+                "note": "cooked and cooled",
+                "per_portion_amount": 50,
+                "person_amount": 50,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 400,
+                "change": null,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "id": "00000000-0000-4000-8000-0a0000000002",
+                "missing": false,
+                "note": "diced",
+                "per_portion_amount": 100,
+                "person_amount": 100,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 3,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a0000000003",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.8,
+                "person_amount": 0.8,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 15,
+                "change": null,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "id": "00000000-0000-4000-8000-0a0000000005",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 3.8,
+                "person_amount": 3.8,
+                "product": null,
+                "unit": "ml"
+              }
+            ],
+            "instructions": "1. Cook the rice and let it cool.\n2. Fry the chicken in olive oil until golden.\n3. Scramble the eggs into the pan, add spinach and rice, and toss until hot.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 314.6,
+              "carbs_g": 14.3,
+              "fat_g": 10.8,
+              "fiber_g": 0.2,
+              "incomplete": false,
+              "protein_g": 37.1,
+              "sugar_g": 0.2
+            },
+            "mention_warnings": [],
+            "name": "Chicken fried rice",
+            "notes": "Day-old rice works best.",
+            "notices": [],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Cook the rice and let it cool.",
+              "Fry the chicken in olive oil until golden.",
+              "Scramble the eggs into the pan, add spinach and rice, and toss until hot."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": [
+                {
+                  "display_name": "Spinach",
+                  "id": "00000000-0000-4000-8000-0a0000000004"
+                }
+              ]
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000004"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Garlic noodles yield 2, portion 1 [id: 00000000-0000-4000-8000-090000000004]\nPer portion: 371 kcal\nPasta 100 g [ingredient_id: 00000000-0000-4000-8000-0a000000000d] [food_id: 00000000-0000-4000-8000-060000000006]\nMethod:\n1. Boil the noodles.\n2. Toss with garlic butter.\nVerification: unverified\nImport: website https://recipes.parity.test/garlic-noodles by Parity Kitchen\nUnresolved lines:\n- 4 cloves garlic, minced\nDraft: it passes the check and is ready to save. It is deleted on {{date:+5}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.\nThe steps mention foods that are not ingredients. This never blocks anything: ask the user whether to add each one, and call add_recipe_ingredient only if they say yes.\n- The steps mention noodle, which isn't an ingredient. (\"Boil the noodles.\")\n- The steps mention garlic, which isn't an ingredient. (\"Toss with garlic butter.\")\n- The steps mention butter, which isn't an ingredient. (\"Toss with garlic butter.\") [food_id: 00000000-0000-4000-8000-06000000000a]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": null,
+            "cook_preview": null,
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": true,
+            "draft_expires_at": "{{ts:+5d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "id": "00000000-0000-4000-8000-090000000004",
+            "import": {
+              "credit": "Parity Kitchen",
+              "imported_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "source_kind": "website",
+              "source_text": null,
+              "source_text_origin": null,
+              "source_url": "https://recipes.parity.test/garlic-noodles",
+              "transcript": null,
+              "unresolved_lines": [
+                "4 cloves garlic, minced"
+              ]
+            },
+            "ingredients": [
+              {
+                "amount": 200,
+                "change": null,
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "id": "00000000-0000-4000-8000-0a000000000d",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 100,
+                "person_amount": 100,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Boil the noodles.\n2. Toss with garlic butter.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 371,
+              "carbs_g": 75,
+              "fat_g": 1.5,
+              "fiber_g": 3.2,
+              "incomplete": false,
+              "protein_g": 13,
+              "sugar_g": 2.7
+            },
+            "mention_warnings": [
+              {
+                "amount": null,
+                "excerpt": "Boil the noodles.",
+                "food": "noodle",
+                "food_id": null,
+                "key": "noodle",
+                "message": "The steps mention noodle, which isn't an ingredient.",
+                "note": null
+              },
+              {
+                "amount": null,
+                "excerpt": "Toss with garlic butter.",
+                "food": "garlic",
+                "food_id": null,
+                "key": "garlic",
+                "message": "The steps mention garlic, which isn't an ingredient.",
+                "note": null
+              },
+              {
+                "amount": null,
+                "excerpt": "Toss with garlic butter.",
+                "food": "butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "key": "butter",
+                "message": "The steps mention butter, which isn't an ingredient.",
+                "note": null
+              }
+            ],
+            "name": "Garlic noodles",
+            "notes": null,
+            "notices": [],
+            "portion_count": 1,
+            "prep_minutes": null,
+            "problems": [],
+            "ready_to_save": true,
+            "source_url": "https://recipes.parity.test/garlic-noodles",
+            "steps": [
+              "Boil the noodles.",
+              "Toss with garlic butter."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [],
+            "variant": null,
+            "verification": "unverified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-09000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_recipe#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:get_recipe#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002",
+        "member_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pasta pomodoro yield 2, portion 1 [id: 00000000-0000-4000-8000-090000000002]\nPer portion: 284 kcal, incomplete (Butter: set grams per millilitre)\nThis is that member's own version of the recipe (4 changes from the base); it leaves out Canned tomatoes [ingredient_id: 00000000-0000-4000-8000-0a0000000007].\nPasta 75 g [ingredient_id: 00000000-0000-4000-8000-0a0000000006] [food_id: 00000000-0000-4000-8000-060000000006]\nButter 10 ml [ingredient_id: 00000000-0000-4000-8000-0a0000000008] [food_id: 00000000-0000-4000-8000-06000000000a]\nSpinach 25 g [override_id: {{id:set_recipe_variant#7/0}}] [food_id: 00000000-0000-4000-8000-060000000005]\nMethod:\n1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.\nVerification: verified\nCooking one portion takes from the fridge:\n- Pasta 100 → 25 g [id: 00000000-0000-4000-8000-070000000008]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 25,
+                  "before": 100,
+                  "display_name": "Pasta",
+                  "food_id": "00000000-0000-4000-8000-060000000006",
+                  "from_item_id": "00000000-0000-4000-8000-070000000008",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 10,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "unit": "ml",
+                  "unknown_factor": true
+                },
+                {
+                  "amount": 25,
+                  "display_name": "Spinach",
+                  "food_id": "00000000-0000-4000-8000-060000000005",
+                  "unit": "g",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 150,
+                "change": "amount",
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "id": "00000000-0000-4000-8000-0a0000000006",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 75,
+                "person_amount": 75,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 20,
+                "change": "food",
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a0000000008",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 10,
+                "person_amount": 10,
+                "product": null,
+                "unit": "ml"
+              },
+              {
+                "amount": 50,
+                "change": "add",
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "id": "{{id:set_recipe_variant#7/0}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 25,
+                "person_amount": 25,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Boil the pasta.\n2. Simmer the tomatoes with olive oil, then toss with the pasta.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 284,
+              "carbs_g": 57.2,
+              "fat_g": 1.2,
+              "fiber_g": 3,
+              "incomplete": true,
+              "protein_g": 10.5,
+              "sugar_g": 2.1
+            },
+            "mention_warnings": [],
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.missing_grams_per_ml",
+                "detail": "missing conversion — Recipe",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Recipes",
+                "message": "Butter: set grams per millilitre",
+                "related": [],
+                "severity": "warn",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-0a0000000008",
+                  "kind": "recipe_ingredient",
+                  "recipe_id": "00000000-0000-4000-8000-090000000002"
+                },
+                "title": "Butter"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 5,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "steps": [
+              "Boil the pasta.",
+              "Simmer the tomatoes with olive oil, then toss with the pasta."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "dinner",
+              "vegetarian"
+            ],
+            "variant": {
+              "override_count": 4,
+              "removed": [
+                {
+                  "display_name": "Canned tomatoes",
+                  "id": "00000000-0000-4000-8000-0a0000000007"
+                }
+              ]
+            },
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000003",
+        "member_id": "00000000-0000-4000-8000-010000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 10.9 → 10.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 10,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1440,
+                  "before": 1500,
+                  "display_name": "Milk",
+                  "food_id": "00000000-0000-4000-8000-060000000002",
+                  "from_item_id": "00000000-0000-4000-8000-070000000002",
+                  "unit": "ml"
+                },
+                {
+                  "after": 10.4,
+                  "before": 10.9,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 242.5,
+                  "before": 250,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "from_item_id": "00000000-0000-4000-8000-070000000006",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 0.1,
+                  "display_name": "Flour",
+                  "food_id": "00000000-0000-4000-8000-060000000009",
+                  "unit": "lb",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000003",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 0.5,
+                "change": "amount",
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "id": "00000000-0000-4000-8000-0a0000000009",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 0.1,
+                "person_amount": 0.1,
+                "product": null,
+                "unit": "lb"
+              },
+              {
+                "amount": 1,
+                "change": "amount",
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "id": "00000000-0000-4000-8000-0a000000000a",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.3,
+                "person_amount": 0.3,
+                "product": null,
+                "unit": "cup"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a000000000b",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.5,
+                "person_amount": 0.5,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 30,
+                "change": null,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a000000000c",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 7.5,
+                "person_amount": 7.5,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "incomplete": false,
+              "protein_g": 10.8,
+              "sugar_g": 3.3
+            },
+            "mention_warnings": [],
+            "name": "Pancakes",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.allergen",
+                "detail": "Adam Admin",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "over",
+                "group_key": "household",
+                "group_label": "Household",
+                "message": "Contains milk — Adam Admin.",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ],
+                "severity": "block",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-090000000003",
+                  "kind": "recipe",
+                  "recipe_id": null
+                },
+                "title": "milk"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Whisk flour, milk and eggs.",
+              "Fry in butter until golden on both sides."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "breakfast"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": []
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        },
+        "member_id": {
+          "$id": [
+            "user",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 10.9 → 10.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 10,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1440,
+                  "before": 1500,
+                  "display_name": "Milk",
+                  "food_id": "00000000-0000-4000-8000-060000000002",
+                  "from_item_id": "00000000-0000-4000-8000-070000000002",
+                  "unit": "ml"
+                },
+                {
+                  "after": 10.4,
+                  "before": 10.9,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 242.5,
+                  "before": 250,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "from_item_id": "00000000-0000-4000-8000-070000000006",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 0.1,
+                  "display_name": "Flour",
+                  "food_id": "00000000-0000-4000-8000-060000000009",
+                  "unit": "lb",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000003",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 0.5,
+                "change": "amount",
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "id": "00000000-0000-4000-8000-0a0000000009",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 0.1,
+                "person_amount": 0.1,
+                "product": null,
+                "unit": "lb"
+              },
+              {
+                "amount": 1,
+                "change": "amount",
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "id": "00000000-0000-4000-8000-0a000000000a",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.3,
+                "person_amount": 0.3,
+                "product": null,
+                "unit": "cup"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a000000000b",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.5,
+                "person_amount": 0.5,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 30,
+                "change": null,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a000000000c",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 7.5,
+                "person_amount": 7.5,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "incomplete": false,
+              "protein_g": 10.8,
+              "sugar_g": 3.3
+            },
+            "mention_warnings": [],
+            "name": "Pancakes",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.allergen",
+                "detail": "Adam Admin",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "over",
+                "group_key": "household",
+                "group_label": "Household",
+                "message": "Contains milk — Adam Admin.",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ],
+                "severity": "block",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-090000000003",
+                  "kind": "recipe",
+                  "recipe_id": null
+                },
+                "title": "milk"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Whisk flour, milk and eggs.",
+              "Fry in butter until golden on both sides."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "breakfast"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": []
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pasta pomodoro yield 2, portion 1 [id: 00000000-0000-4000-8000-090000000002]\nPer portion: 363.5 kcal, incomplete (Butter has no amount (to taste), so it isn't counted.; Fresh basil: no nutrition — add it, or pick a usual product)\nThis is that member's own version of the recipe (4 changes from the base); it leaves out Canned tomatoes [ingredient_id: 00000000-0000-4000-8000-0a0000000007].\nPasta 75 g [ingredient_id: 00000000-0000-4000-8000-0a0000000006] [food_id: 00000000-0000-4000-8000-060000000006]\nButter to taste [ingredient_id: 00000000-0000-4000-8000-0a0000000008] [food_id: 00000000-0000-4000-8000-06000000000a]\nFresh basil 2.5 g [ingredient_id: {{id:add_recipe_ingredient#4/1}}] [food_id: {{id:add_recipe_ingredient#4/0}}]\nBread 1 each [ingredient_id: {{id:add_recipe_ingredient#5/0}}] [food_id: 00000000-0000-4000-8000-06000000000b]\nSpinach 25 g [override_id: {{id:set_recipe_variant#7/0}}] [food_id: 00000000-0000-4000-8000-060000000005]\nMethod:\n1. １. Boil the pasta.\n2. ２. Toss with the sauce.\nVerification: verified\nCooking one portion takes from the fridge:\n- Pasta 100 → 25 g [id: 00000000-0000-4000-8000-070000000008]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 20,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 25,
+                  "before": 100,
+                  "display_name": "Pasta",
+                  "food_id": "00000000-0000-4000-8000-060000000006",
+                  "from_item_id": "00000000-0000-4000-8000-070000000008",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 2.5,
+                  "display_name": "Fresh basil",
+                  "food_id": "{{id:add_recipe_ingredient#4/0}}",
+                  "unit": "g",
+                  "unknown_factor": false
+                },
+                {
+                  "amount": 1,
+                  "display_name": "Bread",
+                  "food_id": "00000000-0000-4000-8000-06000000000b",
+                  "unit": "each",
+                  "unknown_factor": false
+                },
+                {
+                  "amount": 25,
+                  "display_name": "Spinach",
+                  "food_id": "00000000-0000-4000-8000-060000000005",
+                  "unit": "g",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": [
+                {
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a"
+                }
+              ]
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000002",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000002",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 150,
+                "change": "amount",
+                "display_name": "Pasta",
+                "food_id": "00000000-0000-4000-8000-060000000006",
+                "id": "00000000-0000-4000-8000-0a0000000006",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 75,
+                "person_amount": 75,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": null,
+                "change": "food",
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a0000000008",
+                "missing": false,
+                "note": "to taste",
+                "per_portion_amount": null,
+                "person_amount": null,
+                "product": null,
+                "unit": null
+              },
+              {
+                "amount": 5,
+                "change": null,
+                "display_name": "Fresh basil",
+                "food_id": "{{id:add_recipe_ingredient#4/0}}",
+                "id": "{{id:add_recipe_ingredient#4/1}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 2.5,
+                "person_amount": 2.5,
+                "product": null,
+                "unit": "g"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Bread",
+                "food_id": "00000000-0000-4000-8000-06000000000b",
+                "id": "{{id:add_recipe_ingredient#5/0}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 1,
+                "person_amount": 1,
+                "product": null,
+                "unit": "each"
+              },
+              {
+                "amount": 50,
+                "change": "add",
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "id": "{{id:set_recipe_variant#7/0}}",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 25,
+                "person_amount": 25,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "１. Boil the pasta.\n２. Toss with the sauce.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 363.5,
+              "carbs_g": 71.9,
+              "fat_g": 2.2,
+              "fiber_g": 3.8,
+              "incomplete": true,
+              "protein_g": 13.2,
+              "sugar_g": 3.6
+            },
+            "mention_warnings": [],
+            "name": "Pasta pomodoro",
+            "notes": null,
+            "notices": [
+              {
+                "action": {
+                  "label": "Pick usual product"
+                },
+                "can_dismiss": false,
+                "code": "recipe.no_nutrition",
+                "detail": "Recipe",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "warn",
+                "group_key": "recipe_gaps",
+                "group_label": "Recipes",
+                "message": "Fresh basil: no nutrition — add it, or pick a usual product",
+                "related": [],
+                "severity": "warn",
+                "subject": {
+                  "id": "{{id:add_recipe_ingredient#4/1}}",
+                  "kind": "recipe_ingredient",
+                  "recipe_id": "00000000-0000-4000-8000-090000000002"
+                },
+                "title": "Fresh basil"
+              },
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.no_amount",
+                "detail": "to taste — Recipe",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "dim",
+                "group_key": "recipe_gaps",
+                "group_label": "Recipes",
+                "message": "Butter has no amount (to taste), so it isn't counted.",
+                "related": [],
+                "severity": "info",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-0a0000000008",
+                  "kind": "recipe_ingredient",
+                  "recipe_id": "00000000-0000-4000-8000-090000000002"
+                },
+                "title": "Butter"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 5,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": "https://recipes.parity.test/pomodoro",
+            "steps": [
+              "１. Boil the pasta.",
+              "２. Toss with the sauce."
+            ],
+            "suggested_meal_type": "breakfast",
+            "tags": [
+              "dinner",
+              "quick"
+            ],
+            "variant": {
+              "override_count": 4,
+              "removed": [
+                {
+                  "display_name": "Canned tomatoes",
+                  "id": "00000000-0000-4000-8000-0a0000000007"
+                }
+              ]
+            },
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_recipe#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1440 → 1368 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 9.9 → 9.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 242.5 → 235 g [id: 00000000-0000-4000-8000-070000000006]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": 10,
+            "cook_preview": {
+              "cookable": false,
+              "lines": [
+                {
+                  "after": 1368,
+                  "before": 1440,
+                  "display_name": "Milk",
+                  "food_id": "00000000-0000-4000-8000-060000000002",
+                  "from_item_id": "00000000-0000-4000-8000-070000000002",
+                  "unit": "ml"
+                },
+                {
+                  "after": 9.4,
+                  "before": 9.9,
+                  "display_name": "Eggs",
+                  "food_id": "00000000-0000-4000-8000-060000000001",
+                  "from_item_id": "00000000-0000-4000-8000-070000000001",
+                  "unit": "each"
+                },
+                {
+                  "after": 235,
+                  "before": 242.5,
+                  "display_name": "Butter",
+                  "food_id": "00000000-0000-4000-8000-06000000000a",
+                  "from_item_id": "00000000-0000-4000-8000-070000000006",
+                  "unit": "g"
+                }
+              ],
+              "shortfalls": [
+                {
+                  "amount": 0.1,
+                  "display_name": "Flour",
+                  "food_id": "00000000-0000-4000-8000-060000000009",
+                  "unit": "lb",
+                  "unknown_factor": false
+                }
+              ],
+              "total_portions": 1,
+              "unmeasured": []
+            },
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft": false,
+            "draft_expires_at": null,
+            "id": "00000000-0000-4000-8000-090000000003",
+            "import": null,
+            "ingredients": [
+              {
+                "amount": 0.5,
+                "change": "amount",
+                "display_name": "Flour",
+                "food_id": "00000000-0000-4000-8000-060000000009",
+                "id": "00000000-0000-4000-8000-0a0000000009",
+                "missing": true,
+                "note": null,
+                "per_portion_amount": 0.1,
+                "person_amount": 0.1,
+                "product": null,
+                "unit": "lb"
+              },
+              {
+                "amount": 1,
+                "change": "amount",
+                "display_name": "Milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "id": "00000000-0000-4000-8000-0a000000000a",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.3,
+                "person_amount": 0.3,
+                "product": null,
+                "unit": "cup"
+              },
+              {
+                "amount": 2,
+                "change": null,
+                "display_name": "Eggs",
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "id": "00000000-0000-4000-8000-0a000000000b",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 0.5,
+                "person_amount": 0.5,
+                "product": {
+                  "food_id": "00000000-0000-4000-8000-06000000000f",
+                  "name": "Kirkland Large Eggs"
+                },
+                "unit": "each"
+              },
+              {
+                "amount": 30,
+                "change": null,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "00000000-0000-4000-8000-0a000000000c",
+                "missing": false,
+                "note": null,
+                "per_portion_amount": 7.5,
+                "person_amount": 7.5,
+                "product": null,
+                "unit": "g"
+              }
+            ],
+            "instructions": "1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.",
+            "macros_per_portion": {
+              "alcohol_g": null,
+              "calories": 332.5,
+              "carbs_g": 46.2,
+              "fat_g": 11,
+              "fiber_g": 1.5,
+              "incomplete": false,
+              "protein_g": 10.8,
+              "sugar_g": 3.3
+            },
+            "mention_warnings": [],
+            "name": "Pancakes",
+            "notes": null,
+            "notices": [
+              {
+                "action": null,
+                "can_dismiss": false,
+                "code": "recipe.allergen",
+                "detail": "Adam Admin",
+                "detail_tone": null,
+                "dismiss": null,
+                "dismiss_label": "Dismiss",
+                "dot_tone": "over",
+                "group_key": "household",
+                "group_label": "Household",
+                "message": "Contains milk — Adam Admin.",
+                "related": [
+                  {
+                    "id": "00000000-0000-4000-8000-010000000002",
+                    "kind": "member",
+                    "name": "Adam Admin"
+                  }
+                ],
+                "severity": "block",
+                "subject": {
+                  "id": "00000000-0000-4000-8000-090000000003",
+                  "kind": "recipe",
+                  "recipe_id": null
+                },
+                "title": "milk"
+              }
+            ],
+            "portion_count": 1,
+            "prep_minutes": 10,
+            "problems": [],
+            "ready_to_save": false,
+            "source_url": null,
+            "steps": [
+              "Whisk flour, milk and eggs.",
+              "Fry in butter until golden on both sides."
+            ],
+            "suggested_meal_type": "lunch",
+            "tags": [
+              "breakfast"
+            ],
+            "variant": {
+              "override_count": 2,
+              "removed": []
+            },
+            "verification": "verified",
+            "yield_portions": 4
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_recipe#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "get_recipe",
+      "title": "Get Recipe",
+      "description": "Get a recipe as viewed by a household member, including per-portion and per-person amounts. `notices` surface allergens and recipe gaps in one place; when macros are incomplete, `macros_per_portion.incomplete` is true. `mention_warnings` lists foods an imported recipe's steps use that its ingredients lack; they never block anything, so ask the user and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/recipe-card.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/recipe-card.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "instructions split into steps, as the recipe page numbers them"
+          },
+          "portion_count": {
+            "type": "number"
+          },
+          "macros_per_portion": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "protein_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carbs_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fat_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fiber_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sugar_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "incomplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "incomplete"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "per_portion_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "person_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "change": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "amount",
+                        "food",
+                        "add"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "missing": {
+                  "type": "boolean",
+                  "description": "true when the fridge cannot cover this ingredient for one serving; false when it can or when cook_preview is null"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "food_id",
+                "per_portion_amount",
+                "person_amount",
+                "change",
+                "product",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "override_count": {
+                    "type": "number"
+                  },
+                  "removed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "override_count",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the viewing member's own version: ingredients are then theirs, removed are the base ingredients it leaves out"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "import": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text_origin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transcript": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "credit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unresolved_lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "imported_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_kind",
+                  "source_url",
+                  "source_text",
+                  "source_text_origin",
+                  "transcript",
+                  "credit",
+                  "unresolved_lines",
+                  "imported_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "foods the steps name that the ingredients do not; advice only, it never changes verification"
+          },
+          "cook_preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "total_portions": {
+                    "type": "number"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "from_item_id": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "after": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "from_item_id",
+                        "unit",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "shortfalls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "description": "null for an ingredient not linked to a food",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "unknown_factor": {
+                          "type": "boolean",
+                          "description": "some stock of this food could not be counted, so the real shortfall may be smaller"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "unknown_factor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "unmeasured": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cookable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "total_portions",
+                  "lines",
+                  "shortfalls",
+                  "unmeasured",
+                  "cookable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what cooking one serving takes from the fridge; null when the recipe cannot be previewed"
+          },
+          "suggested_meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "description": "the meal slot it is now for the viewing member (their timezone, UTC when unset); pass it as meal_type to log_recipe_portion"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at",
+          "steps",
+          "portion_count",
+          "macros_per_portion",
+          "notices",
+          "ingredients",
+          "variant",
+          "draft",
+          "ready_to_save",
+          "problems",
+          "import",
+          "mention_warnings",
+          "cook_preview",
+          "suggested_meal_type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_recipe",
+      "title": "Get Recipe",
+      "description": "Get a recipe as viewed by a household member, including per-portion and per-person amounts. `notices` surface allergens and recipe gaps in one place; when macros are incomplete, `macros_per_portion.incomplete` is true. `mention_warnings` lists foods an imported recipe's steps use that its ingredients lack; they never block anything, so ask the user and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/recipe-card.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/recipe-card.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "instructions split into steps, as the recipe page numbers them"
+          },
+          "portion_count": {
+            "type": "number"
+          },
+          "macros_per_portion": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "protein_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carbs_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fat_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fiber_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sugar_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "incomplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "incomplete"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "per_portion_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "person_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "change": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "amount",
+                        "food",
+                        "add"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "missing": {
+                  "type": "boolean",
+                  "description": "true when the fridge cannot cover this ingredient for one serving; false when it can or when cook_preview is null"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "food_id",
+                "per_portion_amount",
+                "person_amount",
+                "change",
+                "product",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "override_count": {
+                    "type": "number"
+                  },
+                  "removed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "override_count",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the viewing member's own version: ingredients are then theirs, removed are the base ingredients it leaves out"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "import": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text_origin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transcript": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "credit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unresolved_lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "imported_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_kind",
+                  "source_url",
+                  "source_text",
+                  "source_text_origin",
+                  "transcript",
+                  "credit",
+                  "unresolved_lines",
+                  "imported_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "foods the steps name that the ingredients do not; advice only, it never changes verification"
+          },
+          "cook_preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "total_portions": {
+                    "type": "number"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "from_item_id": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "after": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "from_item_id",
+                        "unit",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "shortfalls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "description": "null for an ingredient not linked to a food",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "unknown_factor": {
+                          "type": "boolean",
+                          "description": "some stock of this food could not be counted, so the real shortfall may be smaller"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "unknown_factor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "unmeasured": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cookable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "total_portions",
+                  "lines",
+                  "shortfalls",
+                  "unmeasured",
+                  "cookable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what cooking one serving takes from the fridge; null when the recipe cannot be previewed"
+          },
+          "suggested_meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "description": "the meal slot it is now for the viewing member (their timezone, UTC when unset); pass it as meal_type to log_recipe_portion"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at",
+          "steps",
+          "portion_count",
+          "macros_per_portion",
+          "notices",
+          "ingredients",
+          "variant",
+          "draft",
+          "ready_to_save",
+          "problems",
+          "import",
+          "mention_warnings",
+          "cook_preview",
+          "suggested_meal_type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_recipe",
+      "title": "Get Recipe",
+      "description": "Get a recipe as viewed by a household member, including per-portion and per-person amounts. `notices` surface allergens and recipe gaps in one place; when macros are incomplete, `macros_per_portion.incomplete` is true. `mention_warnings` lists foods an imported recipe's steps use that its ingredients lack; they never block anything, so ask the user and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/recipe-card.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/recipe-card.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "instructions split into steps, as the recipe page numbers them"
+          },
+          "portion_count": {
+            "type": "number"
+          },
+          "macros_per_portion": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "protein_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carbs_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fat_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fiber_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sugar_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "incomplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "incomplete"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "per_portion_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "person_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "change": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "amount",
+                        "food",
+                        "add"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "missing": {
+                  "type": "boolean",
+                  "description": "true when the fridge cannot cover this ingredient for one serving; false when it can or when cook_preview is null"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "food_id",
+                "per_portion_amount",
+                "person_amount",
+                "change",
+                "product",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "override_count": {
+                    "type": "number"
+                  },
+                  "removed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "override_count",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the viewing member's own version: ingredients are then theirs, removed are the base ingredients it leaves out"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "import": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text_origin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transcript": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "credit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unresolved_lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "imported_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_kind",
+                  "source_url",
+                  "source_text",
+                  "source_text_origin",
+                  "transcript",
+                  "credit",
+                  "unresolved_lines",
+                  "imported_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "foods the steps name that the ingredients do not; advice only, it never changes verification"
+          },
+          "cook_preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "total_portions": {
+                    "type": "number"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "from_item_id": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "after": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "from_item_id",
+                        "unit",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "shortfalls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "description": "null for an ingredient not linked to a food",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "unknown_factor": {
+                          "type": "boolean",
+                          "description": "some stock of this food could not be counted, so the real shortfall may be smaller"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "unknown_factor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "unmeasured": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cookable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "total_portions",
+                  "lines",
+                  "shortfalls",
+                  "unmeasured",
+                  "cookable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what cooking one serving takes from the fridge; null when the recipe cannot be previewed"
+          },
+          "suggested_meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "description": "the meal slot it is now for the viewing member (their timezone, UTC when unset); pass it as meal_type to log_recipe_portion"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at",
+          "steps",
+          "portion_count",
+          "macros_per_portion",
+          "notices",
+          "ingredients",
+          "variant",
+          "draft",
+          "ready_to_save",
+          "problems",
+          "import",
+          "mention_warnings",
+          "cook_preview",
+          "suggested_meal_type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_recipe",
+      "title": "Get Recipe",
+      "description": "Get a recipe as viewed by a household member, including per-portion and per-person amounts. `notices` surface allergens and recipe gaps in one place; when macros are incomplete, `macros_per_portion.incomplete` is true. `mention_warnings` lists foods an imported recipe's steps use that its ingredients lack; they never block anything, so ask the user and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "instructions split into steps, as the recipe page numbers them"
+          },
+          "portion_count": {
+            "type": "number"
+          },
+          "macros_per_portion": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "protein_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carbs_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fat_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fiber_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sugar_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "incomplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "incomplete"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "per_portion_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "person_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "change": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "amount",
+                        "food",
+                        "add"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "missing": {
+                  "type": "boolean",
+                  "description": "true when the fridge cannot cover this ingredient for one serving; false when it can or when cook_preview is null"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "food_id",
+                "per_portion_amount",
+                "person_amount",
+                "change",
+                "product",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "override_count": {
+                    "type": "number"
+                  },
+                  "removed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "override_count",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the viewing member's own version: ingredients are then theirs, removed are the base ingredients it leaves out"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "import": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text_origin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transcript": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "credit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unresolved_lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "imported_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_kind",
+                  "source_url",
+                  "source_text",
+                  "source_text_origin",
+                  "transcript",
+                  "credit",
+                  "unresolved_lines",
+                  "imported_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "foods the steps name that the ingredients do not; advice only, it never changes verification"
+          },
+          "cook_preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "total_portions": {
+                    "type": "number"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "from_item_id": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "after": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "from_item_id",
+                        "unit",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "shortfalls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "description": "null for an ingredient not linked to a food",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "unknown_factor": {
+                          "type": "boolean",
+                          "description": "some stock of this food could not be counted, so the real shortfall may be smaller"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "unknown_factor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "unmeasured": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cookable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "total_portions",
+                  "lines",
+                  "shortfalls",
+                  "unmeasured",
+                  "cookable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what cooking one serving takes from the fridge; null when the recipe cannot be previewed"
+          },
+          "suggested_meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "description": "the meal slot it is now for the viewing member (their timezone, UTC when unset); pass it as meal_type to log_recipe_portion"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at",
+          "steps",
+          "portion_count",
+          "macros_per_portion",
+          "notices",
+          "ingredients",
+          "variant",
+          "draft",
+          "ready_to_save",
+          "problems",
+          "import",
+          "mention_warnings",
+          "cook_preview",
+          "suggested_meal_type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_recipe",
+      "title": "Get Recipe",
+      "description": "Get a recipe as viewed by a household member, including per-portion and per-person amounts. `notices` surface allergens and recipe gaps in one place; when macros are incomplete, `macros_per_portion.incomplete` is true. `mention_warnings` lists foods an imported recipe's steps use that its ingredients lack; they never block anything, so ask the user and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/recipe-card.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/recipe-card.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "instructions split into steps, as the recipe page numbers them"
+          },
+          "portion_count": {
+            "type": "number"
+          },
+          "macros_per_portion": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "protein_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carbs_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fat_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fiber_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sugar_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "incomplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "incomplete"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "fridge.expired",
+                    "fridge.expiring",
+                    "grocery.allergen",
+                    "recipe.allergen",
+                    "recipe.no_food",
+                    "recipe.no_amount",
+                    "recipe.no_nutrition",
+                    "recipe.partial_nutrition",
+                    "recipe.unknown_unit",
+                    "recipe.missing_grams_per_each",
+                    "recipe.missing_grams_per_ml",
+                    "food.possible_duplicate",
+                    "food.product_allergen",
+                    "food.product_trace",
+                    "food.product_gluten",
+                    "food.product_goal",
+                    "food.product_dislike",
+                    "grocery.restocked",
+                    "grocery.running_low",
+                    "plan.missing_ingredient",
+                    "nutrition.weigh_in_due"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "warn",
+                    "info"
+                  ],
+                  "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                },
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "food",
+                        "recipe",
+                        "recipe_ingredient",
+                        "fridge_item",
+                        "grocery_line",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "recipe_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "recipe_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Full sentence for the model and UI, from the notice registry."
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_key": {
+                  "type": "string"
+                },
+                "group_label": {
+                  "type": "string"
+                },
+                "dot_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail_tone": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "warn",
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "can_dismiss": {
+                  "type": "boolean"
+                },
+                "dismiss_label": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "subject_kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string"
+                        },
+                        "related_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "subject_kind",
+                        "subject_id",
+                        "related_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "severity",
+                "subject",
+                "related",
+                "message",
+                "action",
+                "title",
+                "detail",
+                "group_key",
+                "group_label",
+                "dot_tone",
+                "detail_tone",
+                "can_dismiss",
+                "dismiss_label",
+                "dismiss"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "per_portion_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "person_amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "change": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "amount",
+                        "food",
+                        "add"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "product": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "missing": {
+                  "type": "boolean",
+                  "description": "true when the fridge cannot cover this ingredient for one serving; false when it can or when cook_preview is null"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "food_id",
+                "per_portion_amount",
+                "person_amount",
+                "change",
+                "product",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "override_count": {
+                    "type": "number"
+                  },
+                  "removed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "override_count",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the viewing member's own version: ingredients are then theirs, removed are the base ingredients it leaves out"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "import": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_text_origin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transcript": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "credit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unresolved_lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "imported_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_kind",
+                  "source_url",
+                  "source_text",
+                  "source_text_origin",
+                  "transcript",
+                  "credit",
+                  "unresolved_lines",
+                  "imported_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "foods the steps name that the ingredients do not; advice only, it never changes verification"
+          },
+          "cook_preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "total_portions": {
+                    "type": "number"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "from_item_id": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "after": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "from_item_id",
+                        "unit",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "shortfalls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "description": "null for an ingredient not linked to a food",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "unknown_factor": {
+                          "type": "boolean",
+                          "description": "some stock of this food could not be counted, so the real shortfall may be smaller"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "unknown_factor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "unmeasured": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cookable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "total_portions",
+                  "lines",
+                  "shortfalls",
+                  "unmeasured",
+                  "cookable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what cooking one serving takes from the fridge; null when the recipe cannot be previewed"
+          },
+          "suggested_meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "description": "the meal slot it is now for the viewing member (their timezone, UTC when unset); pass it as meal_type to log_recipe_portion"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at",
+          "steps",
+          "portion_count",
+          "macros_per_portion",
+          "notices",
+          "ingredients",
+          "variant",
+          "draft",
+          "ready_to_save",
+          "problems",
+          "import",
+          "mention_warnings",
+          "cook_preview",
+          "suggested_meal_type"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_recipe"
+}

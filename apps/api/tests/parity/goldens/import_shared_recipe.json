@@ -1,0 +1,944 @@
+{
+  "calls": [
+    {
+      "args": {
+        "document": "{\"version\":1,\"name\":\"Lentil soup\",\"portions\":4,\"instructions\":\"1. Rinse.\\n2. Simmer.\",\"tags\":[\"dinner\"],\"ingredients\":[{\"food_name\":\"Red lentils\",\"amount\":300,\"unit\":\"g\",\"food\":{\"calories\":352,\"protein_g\":24.6,\"carbs_g\":63,\"fat_g\":null,\"fiber_g\":10.7,\"sugar_g\":2,\"saturated_fat_g\":0.4,\"alcohol_g\":null,\"caffeine_mg\":null,\"grams_per_ml\":0.85,\"grams_per_each\":null}}]}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_shared_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported \"Lentil soup\" as a recipe [recipe_id: {{id:import_shared_recipe#1/1}}]: 0 ingredients matched foods the household already had, 1 ingredient added as new foods.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "created": 1,
+            "error_code": null,
+            "ingredients": [
+              {
+                "food_id": "{{id:import_shared_recipe#1/0}}",
+                "name": "Red lentils",
+                "status": "created"
+              }
+            ],
+            "matched": 0,
+            "message": "Imported \"Lentil soup\" as a recipe [recipe_id: {{id:import_shared_recipe#1/1}}]: 0 ingredients matched foods the household already had, 1 ingredient added as new foods.",
+            "recipe_id": "{{id:import_shared_recipe#1/1}}",
+            "recipe_name": "Lentil soup",
+            "renamed_from": null,
+            "status": "imported"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 352,
+              "carbs_g": 63,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": 10.7,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": 0.85,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#1/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Red lentils",
+              "normalized_name": "red lentils",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": "manual",
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 24.6,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": 0.4,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": 2,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 300,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Red lentils",
+              "food_id": "{{id:import_shared_recipe#1/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#1/2}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_shared_recipe#1/1}}",
+              "sort_order": 0,
+              "unit": "g"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#1/1}}",
+              "instructions": "1. Rinse.\n2. Simmer.",
+              "name": "Lentil soup",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [
+                "dinner"
+              ],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "verified",
+              "yield_portions": 4
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_shared_recipe#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_shared_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "document": "{\"version\":1,\"name\":\"Lentil soup\",\"portions\":4,\"instructions\":\"1. Rinse.\\n2. Simmer.\",\"tags\":[\"dinner\"],\"ingredients\":[{\"food_name\":\"Red lentils\",\"amount\":300,\"unit\":\"g\",\"food\":{\"calories\":352,\"protein_g\":24.6,\"carbs_g\":63,\"fat_g\":null,\"fiber_g\":10.7,\"sugar_g\":2,\"saturated_fat_g\":0.4,\"alcohol_g\":null,\"caffeine_mg\":null,\"grams_per_ml\":0.85,\"grams_per_each\":null}}]}"
+      }
+    },
+    {
+      "args": {
+        "document": "not json"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "import_shared_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "That isn't a Foodable share link. Paste a link that looks like https://…/s/… or the recipe's JSON.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "created": 0,
+            "error_code": "not_share_link",
+            "ingredients": [],
+            "matched": 0,
+            "message": "That isn't a Foodable share link. Paste a link that looks like https://…/s/… or the recipe's JSON.",
+            "recipe_id": null,
+            "recipe_name": null,
+            "renamed_from": null,
+            "status": "failed"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "not_share_link",
+              "id": "{{id:import_shared_recipe#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "import_shared_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "document": "not json"
+      }
+    },
+    {
+      "args": {
+        "document": "{\"version\":1,\"name\":\"Milky tea\",\"portions\":2,\"instructions\":null,\"tags\":[],\"ingredients\":[{\"food_name\":\"Oat milk\",\"amount\":200,\"unit\":\"ml\",\"food\":{\"calories\":46,\"protein_g\":1,\"carbs_g\":6.7,\"fat_g\":1.5,\"fiber_g\":0.8,\"sugar_g\":4,\"saturated_fat_g\":0.2,\"alcohol_g\":null,\"caffeine_mg\":null,\"grams_per_ml\":1.03,\"grams_per_each\":null,\"nutrition_basis\":\"100ml\"}},{\"food_name\":\"Tea leaves\",\"amount\":null,\"unit\":null,\"food\":{\"calories\":null,\"protein_g\":null,\"carbs_g\":null,\"fat_g\":null,\"fiber_g\":null,\"sugar_g\":null,\"saturated_fat_g\":null,\"alcohol_g\":null,\"caffeine_mg\":null,\"grams_per_ml\":null,\"grams_per_each\":null}}]}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_shared_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported \"Milky tea\" as a recipe [recipe_id: {{id:import_shared_recipe#3/2}}]: 0 ingredients matched foods the household already had, 2 ingredients added as new foods.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "created": 2,
+            "error_code": null,
+            "ingredients": [
+              {
+                "food_id": "{{id:import_shared_recipe#3/0}}",
+                "name": "Oat milk",
+                "status": "created"
+              },
+              {
+                "food_id": "{{id:import_shared_recipe#3/1}}",
+                "name": "Tea leaves",
+                "status": "created"
+              }
+            ],
+            "matched": 0,
+            "message": "Imported \"Milky tea\" as a recipe [recipe_id: {{id:import_shared_recipe#3/2}}]: 0 ingredients matched foods the household already had, 2 ingredients added as new foods.",
+            "recipe_id": "{{id:import_shared_recipe#3/2}}",
+            "recipe_name": "Milky tea",
+            "renamed_from": null,
+            "status": "imported"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 46,
+              "carbs_g": 6.7,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": 1.5,
+              "fiber_g": 0.8,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": 1.03,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#3/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Oat milk",
+              "normalized_name": "oat milk",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": "100ml",
+              "nutrition_source": "manual",
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 1,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": 0.2,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": 4,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            },
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#3/1}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Tea leaves",
+              "normalized_name": "tea leaves",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 200,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Oat milk",
+              "food_id": "{{id:import_shared_recipe#3/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#3/3}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_shared_recipe#3/2}}",
+              "sort_order": 0,
+              "unit": "ml"
+            },
+            {
+              "amount": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Tea leaves",
+              "food_id": "{{id:import_shared_recipe#3/1}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#3/4}}",
+              "kind": "food",
+              "note": "to taste",
+              "recipe_id": "{{id:import_shared_recipe#3/2}}",
+              "sort_order": 1,
+              "unit": null
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_shared_recipe#3/2}}",
+              "instructions": null,
+              "name": "Milky tea",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "verified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_shared_recipe#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_shared_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "document": "{\"version\":1,\"name\":\"Milky tea\",\"portions\":2,\"instructions\":null,\"tags\":[],\"ingredients\":[{\"food_name\":\"Oat milk\",\"amount\":200,\"unit\":\"ml\",\"food\":{\"calories\":46,\"protein_g\":1,\"carbs_g\":6.7,\"fat_g\":1.5,\"fiber_g\":0.8,\"sugar_g\":4,\"saturated_fat_g\":0.2,\"alcohol_g\":null,\"caffeine_mg\":null,\"grams_per_ml\":1.03,\"grams_per_each\":null,\"nutrition_basis\":\"100ml\"}},{\"food_name\":\"Tea leaves\",\"amount\":null,\"unit\":null,\"food\":{\"calories\":null,\"protein_g\":null,\"carbs_g\":null,\"fat_g\":null,\"fiber_g\":null,\"sugar_g\":null,\"saturated_fat_g\":null,\"alcohol_g\":null,\"caffeine_mg\":null,\"grams_per_ml\":null,\"grams_per_each\":null}}]}"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "import_shared_recipe",
+      "title": "Import Shared Recipe",
+      "description": "Import a recipe that another Foodable household shared, as a new copy in this household (later edits on either side do not sync). Give either url (the share link, https://…/s/…, which Foodable fetches) or document (the recipe's JSON, pasted). Each ingredient is matched by name to a food the household already has, which is never changed, or created with the nutrition the document ships; a value the document leaves out stays unknown, so the recipe can show as incomplete until it is filled in. A recipe whose name is already taken is saved as \"Name (2)\". Returns status imported with the new recipe id, its name and how many ingredients matched or were created, or status failed with an error_code and a message saying what to fix; nothing is written when it fails.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "description": "A share link another Foodable made, https://…/s/<token>. Not both url and document.",
+            "type": "string"
+          },
+          "document": {
+            "description": "The shared recipe's JSON, as text. Not both url and document.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "failed"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renamed_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "matched",
+                    "created"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "food_id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_share_link",
+                  "not_found",
+                  "unreachable",
+                  "too_large",
+                  "not_recipe",
+                  "unsupported_version",
+                  "invalid_input"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "renamed_from",
+          "matched",
+          "created",
+          "ingredients",
+          "error_code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": null,
+    "household": {
+      "name": "import_shared_recipe",
+      "title": "Import Shared Recipe",
+      "description": "Import a recipe that another Foodable household shared, as a new copy in this household (later edits on either side do not sync). Give either url (the share link, https://…/s/…, which Foodable fetches) or document (the recipe's JSON, pasted). Each ingredient is matched by name to a food the household already has, which is never changed, or created with the nutrition the document ships; a value the document leaves out stays unknown, so the recipe can show as incomplete until it is filled in. A recipe whose name is already taken is saved as \"Name (2)\". Returns status imported with the new recipe id, its name and how many ingredients matched or were created, or status failed with an error_code and a message saying what to fix; nothing is written when it fails.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "description": "A share link another Foodable made, https://…/s/<token>. Not both url and document.",
+            "type": "string"
+          },
+          "document": {
+            "description": "The shared recipe's JSON, as text. Not both url and document.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "failed"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renamed_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "matched",
+                    "created"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "food_id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_share_link",
+                  "not_found",
+                  "unreachable",
+                  "too_large",
+                  "not_recipe",
+                  "unsupported_version",
+                  "invalid_input"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "renamed_from",
+          "matched",
+          "created",
+          "ingredients",
+          "error_code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "import_shared_recipe",
+      "title": "Import Shared Recipe",
+      "description": "Import a recipe that another Foodable household shared, as a new copy in this household (later edits on either side do not sync). Give either url (the share link, https://…/s/…, which Foodable fetches) or document (the recipe's JSON, pasted). Each ingredient is matched by name to a food the household already has, which is never changed, or created with the nutrition the document ships; a value the document leaves out stays unknown, so the recipe can show as incomplete until it is filled in. A recipe whose name is already taken is saved as \"Name (2)\". Returns status imported with the new recipe id, its name and how many ingredients matched or were created, or status failed with an error_code and a message saying what to fix; nothing is written when it fails.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "description": "A share link another Foodable made, https://…/s/<token>. Not both url and document.",
+            "type": "string"
+          },
+          "document": {
+            "description": "The shared recipe's JSON, as text. Not both url and document.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "failed"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renamed_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "matched",
+                    "created"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "food_id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_share_link",
+                  "not_found",
+                  "unreachable",
+                  "too_large",
+                  "not_recipe",
+                  "unsupported_version",
+                  "invalid_input"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "renamed_from",
+          "matched",
+          "created",
+          "ingredients",
+          "error_code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "import_shared_recipe",
+      "title": "Import Shared Recipe",
+      "description": "Import a recipe that another Foodable household shared, as a new copy in this household (later edits on either side do not sync). Give either url (the share link, https://…/s/…, which Foodable fetches) or document (the recipe's JSON, pasted). Each ingredient is matched by name to a food the household already has, which is never changed, or created with the nutrition the document ships; a value the document leaves out stays unknown, so the recipe can show as incomplete until it is filled in. A recipe whose name is already taken is saved as \"Name (2)\". Returns status imported with the new recipe id, its name and how many ingredients matched or were created, or status failed with an error_code and a message saying what to fix; nothing is written when it fails.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "description": "A share link another Foodable made, https://…/s/<token>. Not both url and document.",
+            "type": "string"
+          },
+          "document": {
+            "description": "The shared recipe's JSON, as text. Not both url and document.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "failed"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renamed_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "matched",
+                    "created"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "food_id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_share_link",
+                  "not_found",
+                  "unreachable",
+                  "too_large",
+                  "not_recipe",
+                  "unsupported_version",
+                  "invalid_input"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "renamed_from",
+          "matched",
+          "created",
+          "ingredients",
+          "error_code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "import_shared_recipe"
+}

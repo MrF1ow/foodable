@@ -1,0 +1,4 @@
+{
+    // Everything under apps/web: src/, scripts/ and the widget tests in public/.
+    "extends": "../../tsconfig.base.json"
+}

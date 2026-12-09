@@ -1,0 +1,301 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 400,
+        "id": "{{id:add_fridge_item#1/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_fridge_item#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated fridge item {{id:add_fridge_item#1/0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  500,
+                  400
+                ]
+              },
+              "key": "{{id:add_fridge_item#1/0}}"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -100,
+              "food_id": "{{id:upsert_food#1/0}}",
+              "fridge_item_id": "{{id:add_fridge_item#1/0}}",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_fridge_item#1/0}}",
+              "meal_id": null,
+              "reason": "adjust",
+              "recipe_id": null,
+              "unit": "g"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_fridge_item#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 400,
+        "id": {
+          "$ref": "item"
+        }
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_fridge_item#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: No fridge item found with id 00000000-0000-4000-8000-06000001869f.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_fridge_item#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_fridge_item",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 1,
+        "id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "update_fridge_item",
+      "title": "Update Fridge Item",
+      "description": "Change a fridge item's quantity and/or move it to another location.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "update_fridge_item",
+      "title": "Update Fridge Item",
+      "description": "Change a fridge item's quantity and/or move it to another location.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "update_fridge_item",
+      "title": "Update Fridge Item",
+      "description": "Change a fridge item's quantity and/or move it to another location.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "update_fridge_item",
+      "title": "Update Fridge Item",
+      "description": "Change a fridge item's quantity and/or move it to another location.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "update_fridge_item",
+      "title": "Update Fridge Item",
+      "description": "Change a fridge item's quantity and/or move it to another location.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "update_fridge_item"
+}

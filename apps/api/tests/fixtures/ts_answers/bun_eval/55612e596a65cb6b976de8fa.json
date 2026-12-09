@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const out = {};",
+ "run": {
+  "real_began": "2026-12-06T01:55:28.869406+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:55:28.869712+00:00",
+   "2026-12-06T01:55:29.113752+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.244000+00:00"
+  ]
+ },
+ "stdout": "{\"refused\":\"ECONNREFUSED: Unable to connect. Is the computer able to access the url?\",\"closed\":\"ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()\",\"read timeout\":\"The operation timed out.\"}"
+}

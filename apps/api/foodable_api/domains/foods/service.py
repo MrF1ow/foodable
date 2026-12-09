@@ -1,0 +1,5642 @@
+"""The foods domain: pure rules plus the flows the tools and routes adapt.
+
+A port of ``domain/foods.ts`` (the catalog rules), the parts of ``foods.ts`` that
+read an Open Food Facts hit, ``domain/product-score.ts`` and the usual-list rules.
+One ``foods`` row is a food's identity: matching compares ``id`` alone
+(``same_food``), names resolve through ``normalize_food_name``, and ``merge_foods``
+repoints every reference. Nutrition is per 100 g (per 100 ml when
+``nutrition_basis`` says so) and ``None`` is unknown, never zero. The Open Food
+Facts quality columns are written only through ``set_food_quality``, where ``[]``
+means OFF listed none and ``None`` that it said nothing.
+
+The flows take a ``FoodsStore`` (``repository.py``) bound to one transaction.
+"""
+
+import copy
+import re
+from calendar import monthrange
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Generator,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from datetime import date
+from functools import cmp_to_key, lru_cache
+from typing import Any, Literal, NoReturn, cast
+
+from psycopg import errors as pg_errors
+
+from foodable_api.core import clock, food_source
+from foodable_api.core import product_score as ps
+from foodable_api.core.actor import Actor
+from foodable_api.core.collation import locale_compare, sort_key
+from foodable_api.core.db import (
+    DatabaseError,
+    Tx,
+    advisory_xact_lock,
+    lock_until_stable,
+    run,
+)
+from foodable_api.core.dismissals import DismissalKey, key_string, lookup_dismissal_key
+from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.ids import is_pg_uuid, new_id
+from foodable_api.core.js_date import parse as parse_date
+from foodable_api.core.js_number import (
+    math_round,
+    number_to_string,
+    string_to_number,
+    to_number,
+)
+from foodable_api.core.js_text import (
+    JS_SPACE_RUN,
+    JS_WS,
+    JS_WS_BODY,
+    js_length,
+    js_trim,
+)
+from foodable_api.core.notify import NotificationEvent, Notify
+from foodable_api.core.quantity import (
+    ConversionRow,
+    Factors,
+    Refused,
+    ResolvedFactors,
+    ServingLine,
+    canonical_unit_text,
+    convert_amount,
+    convert_quantity,
+    dimension_of,
+    from_grams,
+    is_quantity_unit,
+    resolve_factors,
+    resolve_quantity_unit,
+    to_grams,
+)
+from foodable_api.domains.foods import repository as repo
+from foodable_api.domains.foods.repository import FoodLock, FoodsStore
+from foodable_api.domains.goals import service as goals_service
+from foodable_api.domains.household import repository as household_repo
+from foodable_api.domains.nutrition import service as nutrition
+from foodable_api.domains.profile import service as profile
+from foodable_api.domains.rules import repository as rules_repo
+from foodable_api.domains.rules.service import ALLERGEN_OTHER, NAMED_ALLERGENS
+
+type FoodKind = Literal["food", "supply"]
+type NutritionBasis = Literal["100g", "100ml"]
+
+NUTRITION_SOURCES = ("openfoodfacts", "manual", "estimate", "recipe")
+RESTOCK_SCHEDULES = ("weekly", "every_n_weeks", "monthly")
+RESTOCK_MAX_EVERY_WEEKS = 104
+
+
+class FoodsInputError(ApiError):
+    """A catalog rule refused the input; the message is the person's to read."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(Code.invalid_input, message)
+
+
+def js(value: float | int) -> str:
+    """A number as a JS template literal writes it."""
+    return number_to_string(float(value))
+
+
+def iso_now() -> str:
+    """``new Date().toISOString()`` on the api's clock."""
+    at = clock.now()
+    return at.strftime("%Y-%m-%dT%H:%M:%S.") + f"{at.microsecond // 1000:03d}Z"
+
+
+# ---------------------------------------------------------------------------
+# The food
+
+
+@dataclass(slots=True)
+class Additive:
+    tag: str
+    risk: str | None
+
+
+@dataclass(slots=True)
+class FoodQuality:
+    nutriscore_grade: str | None = None
+    nova_group: int | None = None
+    ecoscore_grade: str | None = None
+    additives: list[Additive] | None = None
+    allergens_tags: list[str] | None = None
+    traces_tags: list[str] | None = None
+    ingredients_analysis_tags: list[str] | None = None
+    labels_tags: list[str] | None = None
+    fetched_at: str = ""
+
+
+@dataclass(slots=True)
+class UsualAmount:
+    amount: float
+    unit: str
+
+
+@dataclass(slots=True)
+class Food:
+    id: str
+    household_id: str
+    kind: FoodKind
+    name: str
+    normalized_name: str
+    brand: str | None = None
+    default_unit: str = "g"
+    grams_per_each: float | None = None
+    grams_per_ml: float | None = None
+    serving: ServingLine | None = None
+    nutrition_basis: NutritionBasis | None = None
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    saturated_fat_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+    nutrition_source: str | None = None
+    off_nutrient_levels: dict[str, str] | None = None
+    allergens: list[str] = field(default_factory=lambda: [])
+    off_source_id: str | None = None
+    generic_food_id: str | None = None
+    usual_product_id: str | None = None
+    usual_store_id: str | None = None
+    usual_amount: UsualAmount | None = None
+    restock_schedule: str | None = None
+    restock_every_weeks: int | None = None
+    restock_paused: bool = False
+    restock_when_low: bool = False
+    restock_low_level: float | None = None
+    last_restocked_on: str | None = None
+    usual_added_at: str | None = None
+    off_quality: FoodQuality | None = None
+    created_by: str | None = None
+    archived_at: str | None = None
+    created_at: str = ""
+    updated_at: str = ""
+
+
+@dataclass(slots=True)
+class ProductRef:
+    id: str
+    name: str
+    brand: str | None
+
+
+@dataclass(slots=True)
+class EffectiveFood:
+    """The food as recipes, stock, groceries and logs read it."""
+
+    food: Food
+    product: ProductRef | None
+
+
+NUTRITION_BLOCK_KEYS = (
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+)
+# The macros an OFF refresh fills (``OFF_FILL_KEYS``).
+OFF_FILL_KEYS = (
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+)
+
+
+def copy_food(row: Food) -> Food:
+    """A deep copy, field by field: ``copy.deepcopy`` costs three times as much, and
+    a catalog read copies every food (the serving line is frozen, so it is shared)."""
+    out = copy.copy(row)
+    out.allergens = list(row.allergens)
+    if row.off_nutrient_levels is not None:
+        out.off_nutrient_levels = dict(row.off_nutrient_levels)
+    if row.usual_amount is not None:
+        out.usual_amount = UsualAmount(row.usual_amount.amount, row.usual_amount.unit)
+    if row.off_quality is not None:
+        out.off_quality = copy.deepcopy(row.off_quality)
+    return out
+
+
+def same_food(a: Food | str, b: Food | str) -> bool:
+    """Whether two rows (or ids) are one food: ``food_id`` alone decides."""
+    left = a if isinstance(a, str) else a.id
+    right = b if isinstance(b, str) else b.id
+    return left == right
+
+
+def family_of(food: Food) -> str:
+    return food.generic_food_id or food.id
+
+
+def basis_of(food: Food) -> NutritionBasis:
+    return food.nutrition_basis or "100g"
+
+
+def has_any_nutrient(food: Food) -> bool:
+    return any(getattr(food, key) is not None for key in NUTRITION_BLOCK_KEYS)
+
+
+def basis_adoptable(food: Food) -> bool:
+    """The food's per-100 values are OFF's own or absent, never typed-in numbers."""
+    return food.nutrition_source == "openfoodfacts" or (
+        food.saturated_fat_g is None
+        and all(getattr(food, key) is None for key in OFF_FILL_KEYS)
+    )
+
+
+# ---------------------------------------------------------------------------
+# Names
+
+
+_SPACE_RUN = JS_SPACE_RUN
+
+
+def normalize_food_name(raw: str) -> str:
+    """Trimmed, inner spaces collapsed, lower case: the name's identity key."""
+    return _SPACE_RUN.sub(" ", js_trim(raw)).lower()
+
+
+def normalize_brand(brand: str | None) -> str | None:
+    if brand is None:
+        return None
+    trimmed = js_trim(brand)
+    return trimmed or None
+
+
+@lru_cache(maxsize=16384)
+def _prepare_for_tokens(text: str) -> str:
+    """Pure and called a few times per food on every duplicates read, so cached."""
+    return normalize_food_name(text).replace("'", "").replace("&", " and ")
+
+
+_NOT_ALNUM = re.compile(r"[^a-z0-9]+")
+
+
+def loose_food_key(name: str) -> str:
+    """The name with punctuation and case aside: "All-purpose flour" is
+    "all purpose flour"."""
+    return js_trim(_NOT_ALNUM.sub(" ", _prepare_for_tokens(name)))
+
+
+def singularize_token(token: str) -> str:
+    if len(token) > 3 and token.endswith("s"):
+        return token[:-1]
+    return token
+
+
+_PLURAL_FREE_SS_ES_SINGULAR = frozenset({"molasses"})
+_SS_US = re.compile(r"(ss|us)\Z")
+_CONSONANT_Y = re.compile(r"[^aeiou]y\Z")
+_SIBILANT_ES = re.compile(r"(ch|sh|x|z|ss|o)es\Z")
+_SIBILANT_E = re.compile(r"(ch|sh|x|z|ss|o)e\Z")
+
+
+def _plural_free_token(token: str) -> str:
+    if _SS_US.search(token):
+        return token
+    if token in _PLURAL_FREE_SS_ES_SINGULAR:
+        return token
+    if token.endswith("ies") and len(token) > 4:
+        return token[:-3] + "i"
+    if len(token) > 3 and token.endswith("ie"):
+        return token[:-1]
+    if _CONSONANT_Y.search(token):
+        return token[:-1] + "i"
+    if _SIBILANT_ES.search(token):
+        return token[:-2]
+    if _SIBILANT_E.search(token):
+        return token[:-1]
+    if len(token) <= 3:
+        return token
+    single = singularize_token(token)
+    return token if single == token else _plural_free_token(single)
+
+
+def plural_free_food_key(name: str) -> str:
+    """``loose_food_key`` with each word's plural ending removed ("Eggs" is "egg")."""
+    loose = loose_food_key(name)
+    if not loose:
+        return ""
+    return " ".join(_plural_free_token(token) for token in loose.split(" "))
+
+
+def food_name_tokens(text: str) -> list[str]:
+    """The words of a name, singular, for word matching."""
+    prepared = _NOT_ALNUM.sub(" ", _prepare_for_tokens(text))
+    return [singularize_token(t) for t in js_trim(prepared).split(" ") if t]
+
+
+def food_display_name(food: Food) -> str:
+    """A food's name with its brand, as lists show it: "Milk (Horizon)"."""
+    return f"{food.name} ({food.brand})" if food.brand else food.name
+
+
+# ---------------------------------------------------------------------------
+# Rows
+
+
+def _text_array(value: object) -> list[str] | None:
+    if value is None or not isinstance(value, list):
+        return None
+    return [str(item) for item in cast("list[object]", value)]
+
+
+def _grade(value: object) -> str | None:
+    if value is None:
+        return None
+    g = str(value).strip().lower()
+    return g if g in ("a", "b", "c", "d", "e") else None
+
+
+def _ecoscore(value: object) -> str | None:
+    if value is None:
+        return None
+    g = str(value).strip().lower()
+    return g if g in ("a-plus", "a", "b", "c", "d", "e", "f") else None
+
+
+def _nova(value: object) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        n = float(value)  # pyright: ignore[reportArgumentType]
+    except TypeError, ValueError:
+        return None
+    return int(n) if n in (1, 2, 3, 4) else None
+
+
+def _number(value: object) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return float(value)
+    if isinstance(value, int | float):
+        return value  # pyright: ignore[reportReturnType]
+    try:
+        return float(str(value))
+    except ValueError:
+        return float("nan")
+
+
+def off_quality_from_row(row: Mapping[str, Any]) -> FoodQuality | None:
+    raw_at = row.get("off_quality_fetched_at")
+    fetched_at = None if raw_at is None or not str(raw_at).strip() else str(raw_at)
+    if fetched_at is None:
+        return None
+    tags = _text_array(row.get("additives_tags"))
+    return FoodQuality(
+        nutriscore_grade=_grade(row.get("nutriscore_grade")),
+        nova_group=_nova(row.get("nova_group")),
+        ecoscore_grade=_ecoscore(row.get("ecoscore_grade")),
+        additives=None
+        if tags is None
+        else [Additive(tag, additive_risk(tag)) for tag in tags],
+        allergens_tags=_text_array(row.get("allergens_tags")),
+        traces_tags=_text_array(row.get("traces_tags")),
+        ingredients_analysis_tags=_text_array(row.get("ingredients_analysis_tags")),
+        labels_tags=_text_array(row.get("labels_tags")),
+        fetched_at=fetched_at,
+    )
+
+
+def off_quality_row_fields(q: FoodQuality | None) -> dict[str, Any]:
+    if q is None:
+        return {
+            "nutriscore_grade": None,
+            "nova_group": None,
+            "ecoscore_grade": None,
+            "additives_tags": None,
+            "allergens_tags": None,
+            "traces_tags": None,
+            "ingredients_analysis_tags": None,
+            "labels_tags": None,
+            "off_quality_fetched_at": None,
+        }
+    return {
+        "nutriscore_grade": q.nutriscore_grade,
+        "nova_group": q.nova_group,
+        "ecoscore_grade": q.ecoscore_grade,
+        "additives_tags": None if q.additives is None else [a.tag for a in q.additives],
+        "allergens_tags": q.allergens_tags,
+        "traces_tags": q.traces_tags,
+        "ingredients_analysis_tags": q.ingredients_analysis_tags,
+        "labels_tags": q.labels_tags,
+        "off_quality_fetched_at": q.fetched_at,
+    }
+
+
+_NUTRIENT_LEVELS = frozenset({"low", "moderate", "high"})
+
+
+def filter_off_nutrient_levels(raw: object) -> dict[str, str] | None:
+    """Only OFF's low/moderate/high values; empty or invalid input is ``None``."""
+    if not isinstance(raw, dict):
+        return None
+    out: dict[str, str] = {}
+    for key, value in raw.items():  # pyright: ignore[reportUnknownVariableType]
+        if not isinstance(value, str):
+            continue
+        level = js_trim(value).lower()
+        if level in _NUTRIENT_LEVELS:
+            out[str(key)] = level  # pyright: ignore[reportUnknownArgumentType]
+    return out or None
+
+
+def _serving_from_row(row: Mapping[str, Any]) -> ServingLine | None:
+    raw = row.get("serving_amount")
+    amount = float("nan") if raw is None else _number(raw)
+    unit = row.get("serving_unit")
+    if amount is None or not (amount > 0) or unit not in ("g", "ml"):
+        return None
+    label = row.get("serving_label")
+    text = (
+        label if isinstance(label, str) and js_trim(label) else f"{js(amount)} {unit}"
+    )
+    return ServingLine(text, amount, unit)
+
+
+def _schedule_from_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    schedule = row.get("restock_schedule")
+    every = _number(row.get("restock_every_weeks"))
+    low = _number(row.get("restock_low_level"))
+    last = row.get("last_restocked_on")
+    return {
+        "restock_schedule": schedule if schedule in RESTOCK_SCHEDULES else None,
+        "restock_every_weeks": int(every)
+        if every is not None and every == every and every.is_integer() and every > 0
+        else None,
+        "restock_paused": row.get("restock_paused") is True,
+        "restock_when_low": row.get("restock_when_low") is True,
+        "restock_low_level": low
+        if low is not None and low == low and abs(low) != float("inf")
+        else None,
+        "last_restocked_on": None if last in (None, "") else str(last)[:10],
+    }
+
+
+def _text_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def food_from_row(row: Mapping[str, Any]) -> Food:
+    source = row.get("nutrition_source")
+    usual_unit_raw = row.get("usual_unit")
+    usual_amt = (
+        _number(row.get("usual_amount"))
+        if row.get("usual_amount") is not None
+        and usual_unit_raw is not None
+        and js_trim(str(usual_unit_raw)) != ""
+        else None
+    )
+    usual = (
+        UsualAmount(usual_amt, js_trim(str(usual_unit_raw)))
+        if usual_amt is not None
+        and usual_amt == usual_amt
+        and abs(usual_amt) != float("inf")
+        and usual_amt > 0
+        else None
+    )
+    allergens = row.get("allergens")
+    basis = row.get("nutrition_basis")
+    return Food(
+        id=str(row["id"]),
+        household_id=str(row["household_id"]),
+        kind="supply" if row.get("kind") == "supply" else "food",
+        name=str(row["name"]),
+        normalized_name=str(row["normalized_name"]),
+        brand=_text_or_none(row.get("brand")),
+        default_unit=str(
+            row.get("default_unit") if row.get("default_unit") is not None else "g"
+        ),
+        grams_per_each=_number(row.get("grams_per_each")),
+        grams_per_ml=_number(row.get("grams_per_ml")),
+        serving=_serving_from_row(row),
+        nutrition_basis=basis if basis in ("100g", "100ml") else None,
+        calories=_number(row.get("calories")),
+        protein_g=_number(row.get("protein_g")),
+        carbs_g=_number(row.get("carbs_g")),
+        fat_g=_number(row.get("fat_g")),
+        fiber_g=_number(row.get("fiber_g")),
+        sugar_g=_number(row.get("sugar_g")),
+        saturated_fat_g=_number(row.get("saturated_fat_g")),
+        alcohol_g=_number(row.get("alcohol_g")),
+        caffeine_mg=_number(row.get("caffeine_mg")),
+        nutrition_source=source if source in NUTRITION_SOURCES else None,
+        off_nutrient_levels=filter_off_nutrient_levels(row.get("off_nutrient_levels")),
+        allergens=[str(a) for a in cast("list[object]", allergens)]
+        if isinstance(allergens, list)
+        else [],
+        off_source_id=_text_or_none(row.get("off_source_id")),
+        generic_food_id=_text_or_none(row.get("generic_food_id")),
+        usual_product_id=_text_or_none(row.get("usual_product_id")),
+        usual_store_id=_text_or_none(row.get("usual_store_id")),
+        usual_amount=usual,
+        **_schedule_from_row(row),
+        usual_added_at=_text_or_none(row.get("usual_added_at")),
+        off_quality=off_quality_from_row(row),
+        created_by=_text_or_none(row.get("created_by")),
+        archived_at=_text_or_none(row.get("archived_at")),
+        created_at=str(row.get("created_at") or ""),
+        updated_at=str(row.get("updated_at") or ""),
+    )
+
+
+def food_to_row(food: Food) -> dict[str, Any]:
+    """Every column a write sets, the quality columns from ``off_quality``."""
+    return {
+        "id": food.id,
+        "household_id": food.household_id,
+        "kind": food.kind,
+        "name": food.name,
+        "normalized_name": food.normalized_name,
+        "brand": food.brand,
+        "default_unit": food.default_unit,
+        "grams_per_each": food.grams_per_each,
+        "grams_per_ml": food.grams_per_ml,
+        "serving_label": food.serving.label if food.serving else None,
+        "serving_amount": food.serving.amount if food.serving else None,
+        "serving_unit": food.serving.unit if food.serving else None,
+        "nutrition_basis": food.nutrition_basis,
+        "calories": food.calories,
+        "protein_g": food.protein_g,
+        "carbs_g": food.carbs_g,
+        "fat_g": food.fat_g,
+        "fiber_g": food.fiber_g,
+        "sugar_g": food.sugar_g,
+        "saturated_fat_g": food.saturated_fat_g,
+        "alcohol_g": food.alcohol_g,
+        "caffeine_mg": food.caffeine_mg,
+        "nutrition_source": food.nutrition_source,
+        "off_nutrient_levels": food.off_nutrient_levels,
+        "allergens": list(food.allergens),
+        "off_source_id": food.off_source_id,
+        "generic_food_id": food.generic_food_id,
+        "usual_product_id": food.usual_product_id,
+        "usual_store_id": food.usual_store_id,
+        "usual_amount": food.usual_amount.amount if food.usual_amount else None,
+        "usual_unit": food.usual_amount.unit if food.usual_amount else None,
+        "restock_schedule": food.restock_schedule,
+        "restock_every_weeks": food.restock_every_weeks,
+        "restock_paused": food.restock_paused,
+        "restock_when_low": food.restock_when_low,
+        "restock_low_level": food.restock_low_level,
+        "last_restocked_on": food.last_restocked_on,
+        "usual_added_at": food.usual_added_at,
+        **off_quality_row_fields(food.off_quality),
+        "created_by": food.created_by,
+        "archived_at": food.archived_at,
+        "created_at": food.created_at,
+        "updated_at": food.updated_at,
+    }
+
+
+def new_food(household_id: str, kind: FoodKind, name: str, **fields: Any) -> Food:
+    """A new row: a fresh id, the name trimmed, the brand trimmed or ``None``."""
+    trimmed = js_trim(name)
+    stamp = iso_now()
+    brand = fields.pop("brand", None)
+    return Food(
+        id=new_id(),
+        household_id=household_id,
+        kind=kind,
+        name=trimmed,
+        normalized_name=normalize_food_name(trimmed),
+        brand=normalize_brand(brand),
+        created_at=stamp,
+        updated_at=stamp,
+        **fields,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Additives (``domain/additive-risk.ts``, generated from OFF's taxonomy)
+
+_ADDITIVE_HIGH = (
+    "155 200 202 210 211 212 213 220 221 222 223 224 226 227 228 250 251 252 338 "
+    "339 340 341 343 407 407a 450 451 452 459 473 481 482 491 492 493 494 495 621"
+)
+_ADDITIVE_MODERATE = "131 133 142 150c 432 433 434 435 436 507 508 509 511 960"
+_ADDITIVE_NONE = "122 123 129 132 150a 150b 150d 151 1520 170i 315 316 951"
+ADDITIVE_RISK: Mapping[str, str] = {
+    **{f"en:e{code}": "high" for code in _ADDITIVE_HIGH.split()},
+    **{f"en:e{code}": "moderate" for code in _ADDITIVE_MODERATE.split()},
+    **{f"en:e{code}": "none" for code in _ADDITIVE_NONE.split()},
+}
+
+
+def additive_risk(tag: str) -> str | None:
+    return ADDITIVE_RISK.get(js_trim(tag).lower())
+
+
+# ---------------------------------------------------------------------------
+# The effective food (``effectiveFood``)
+
+
+def merge_allergens(plain: Sequence[str], usual: Sequence[str]) -> list[str]:
+    out = list(plain)
+    seen = set(plain)
+    for code in usual:
+        if code not in seen:
+            seen.add(code)
+            out.append(code)
+    return out
+
+
+def _nutrition_block(source: Food) -> dict[str, Any]:
+    return {
+        **{key: getattr(source, key) for key in NUTRITION_BLOCK_KEYS},
+        "saturated_fat_g": source.saturated_fat_g,
+        "nutrition_source": source.nutrition_source,
+        "nutrition_basis": source.nutrition_basis,
+    }
+
+
+def conversion_row(food: Food) -> ConversionRow:
+    return ConversionRow(
+        food.id, food.name, food.grams_per_ml, food.grams_per_each, food.serving
+    )
+
+
+def _effective_nutrition(food: Food, catalog: Mapping[str, Food]) -> EffectiveFood:
+    if food.generic_food_id or not food.usual_product_id:
+        return EffectiveFood(copy_food(food), None)
+    u = catalog.get(food.usual_product_id)
+    if u is None or u.archived_at or u.generic_food_id != food.id:
+        return EffectiveFood(copy_food(food), None)
+    block = _nutrition_block(u if has_any_nutrient(u) else food)
+    block_basis = block["nutrition_basis"] or "100g"
+    saturated = block["saturated_fat_g"]
+    if saturated is None and basis_of(u) == block_basis:
+        saturated = u.saturated_fat_g
+    if saturated is None and basis_of(food) == block_basis:
+        saturated = food.saturated_fat_g
+    usual_amount = u.usual_amount or food.usual_amount
+    eff = replace(
+        copy_food(food),
+        **block,
+        grams_per_each=u.grams_per_each
+        if u.grams_per_each is not None
+        else food.grams_per_each,
+        grams_per_ml=u.grams_per_ml
+        if u.grams_per_ml is not None
+        else food.grams_per_ml,
+        allergens=merge_allergens(food.allergens, u.allergens),
+        usual_store_id=u.usual_store_id or food.usual_store_id,
+        usual_amount=None
+        if usual_amount is None
+        else UsualAmount(usual_amount.amount, usual_amount.unit),
+    )
+    eff.saturated_fat_g = saturated
+    return EffectiveFood(eff, ProductRef(u.id, u.name, u.brand))
+
+
+def effective_food(food: Food, catalog: Mapping[str, Food]) -> EffectiveFood:
+    """The usual product's nutrition where it has any, and the conversion factors
+    ``resolve_factors`` reads (the product's first, then the plain food's)."""
+    eff = _effective_nutrition(food, catalog)
+    usual = catalog.get(eff.product.id) if eff.product else None
+    factors = resolve_factors(
+        conversion_row(food), conversion_row(usual) if usual else None
+    )
+    eff.food.grams_per_ml = factors.grams_per_ml.value if factors.grams_per_ml else None
+    eff.food.grams_per_each = (
+        factors.grams_per_each.value if factors.grams_per_each else None
+    )
+    return eff
+
+
+def conversion_factors(plain: Food, usual: Food | None) -> ResolvedFactors:
+    return resolve_factors(
+        conversion_row(plain), conversion_row(usual) if usual else None
+    )
+
+
+# ---------------------------------------------------------------------------
+# Merging two foods' fields (``mergedFoodFields``)
+
+
+def _merge_tags(keep: list[str] | None, drop: list[str] | None) -> list[str] | None:
+    if keep is not None:
+        return list(keep)
+    if drop is not None:
+        return list(drop)
+    return None
+
+
+def merge_off_quality(
+    keep: FoodQuality | None, drop: FoodQuality | None
+) -> FoodQuality | None:
+    if keep is None and drop is None:
+        return None
+    if keep is None:
+        return copy.deepcopy(drop)
+    if drop is None:
+        return copy.deepcopy(keep)
+    additives = keep.additives if keep.additives is not None else drop.additives
+    return FoodQuality(
+        nutriscore_grade=keep.nutriscore_grade or drop.nutriscore_grade,
+        nova_group=keep.nova_group or drop.nova_group,
+        ecoscore_grade=keep.ecoscore_grade or drop.ecoscore_grade,
+        additives=None if additives is None else copy.deepcopy(additives),
+        allergens_tags=_merge_tags(keep.allergens_tags, drop.allergens_tags),
+        traces_tags=_merge_tags(keep.traces_tags, drop.traces_tags),
+        ingredients_analysis_tags=_merge_tags(
+            keep.ingredients_analysis_tags, drop.ingredients_analysis_tags
+        ),
+        labels_tags=_merge_tags(keep.labels_tags, drop.labels_tags),
+        fetched_at=keep.fetched_at,
+    )
+
+
+def _merged_schedule(keep: Food, drop: Food) -> dict[str, Any]:
+    take_drop = keep.restock_schedule is None and drop.restock_schedule is not None
+    neither = keep.restock_schedule is None and drop.restock_schedule is None
+    if neither:
+        paused = keep.restock_paused or drop.restock_paused
+        when_low = keep.restock_when_low or drop.restock_when_low
+    else:
+        side = drop if take_drop else keep
+        paused, when_low = side.restock_paused, side.restock_when_low
+    days = sorted(d for d in (keep.last_restocked_on, drop.last_restocked_on) if d)
+    low = keep.restock_low_level
+    if low is None and keep.usual_amount is None:
+        low = drop.restock_low_level
+    return {
+        "restock_schedule": drop.restock_schedule
+        if take_drop
+        else keep.restock_schedule,
+        "restock_every_weeks": drop.restock_every_weeks
+        if take_drop
+        else keep.restock_every_weeks,
+        "restock_paused": paused,
+        "restock_when_low": when_low,
+        "restock_low_level": low,
+        "last_restocked_on": days[-1] if days else None,
+    }
+
+
+def merged_food_fields(keep: Food, drop: Food) -> dict[str, Any]:
+    """The kept food's fields with its unknowns filled from the dropped one."""
+    block_food = drop if not has_any_nutrient(keep) and has_any_nutrient(drop) else keep
+    block = _nutrition_block(block_food)
+    block_basis = block["nutrition_basis"] or "100g"
+    saturated = keep.saturated_fat_g if basis_of(keep) == block_basis else None
+    if saturated is None and basis_of(drop) == block_basis:
+        saturated = drop.saturated_fat_g
+    block_unit = "ml" if block_basis == "100ml" else "g"
+    serving = next(
+        (
+            s
+            for s in (block_food.serving, keep.serving, drop.serving)
+            if s is not None and s.unit == block_unit
+        ),
+        None,
+    )
+    usual_amount = keep.usual_amount or drop.usual_amount
+    return {
+        **block,
+        "saturated_fat_g": saturated,
+        "serving": serving,
+        "grams_per_each": keep.grams_per_each
+        if keep.grams_per_each is not None
+        else drop.grams_per_each,
+        "grams_per_ml": keep.grams_per_ml
+        if keep.grams_per_ml is not None
+        else drop.grams_per_ml,
+        "default_unit": keep.default_unit
+        if js_trim(keep.default_unit)
+        else drop.default_unit,
+        "allergens": merge_allergens(keep.allergens, drop.allergens),
+        "usual_store_id": keep.usual_store_id or drop.usual_store_id,
+        "usual_amount": None
+        if usual_amount is None
+        else UsualAmount(usual_amount.amount, usual_amount.unit),
+        **_merged_schedule(keep, drop),
+        "usual_added_at": keep.usual_added_at or drop.usual_added_at,
+        "off_quality": merge_off_quality(keep.off_quality, drop.off_quality),
+        "off_nutrient_levels": keep.off_nutrient_levels or drop.off_nutrient_levels,
+    }
+
+
+def usual_low_level(food: Food) -> float | None:
+    if food.restock_low_level is not None:
+        return food.restock_low_level
+    if food.usual_amount is not None:
+        return food.usual_amount.amount / 4
+    return None
+
+
+def by_name_locale(items: Iterable[Food]) -> list[Food]:
+    return sorted(items, key=lambda f: sort_key(f.name))
+
+
+# ---------------------------------------------------------------------------
+# Word matching and similar foods
+
+
+def _token_set(food: Food, aliases: Sequence[str]) -> tuple[set[str], list[str]]:
+    tokens: list[str] = []
+    for part in (food.name, food.brand or "", *aliases):
+        tokens.extend(food_name_tokens(part))
+    return set(tokens), tokens
+
+
+def _query_matches(query: Sequence[str], tokens: tuple[set[str], list[str]]) -> bool:
+    if not query:
+        return False
+    found, listed = tokens
+    if any(token not in found for token in query[:-1]):
+        return False
+    last = query[-1]
+    return last in found or any(token.startswith(last) for token in listed)
+
+
+def match_foods_by_words(
+    query: str, foods: Sequence[Food], aliases: Mapping[str, Sequence[str]]
+) -> list[Food]:
+    """Live foods every query word names (the last may be a prefix), best first:
+    an exact name, then no prefix needed, then fewer extra words, a shorter name,
+    the name as ``localeCompare`` sorts it, the id."""
+    query_tokens = food_name_tokens(query)
+    if not query_tokens:
+        return []
+    query_norm = normalize_food_name(query)
+    query_loose = loose_food_key(query)
+    query_set = set(query_tokens)
+    hits: list[Food] = []
+    needs_prefix: dict[str, int] = {}
+    for food in foods:
+        if food.archived_at:
+            continue
+        tokens = _token_set(food, aliases.get(food.id, ()))
+        if not _query_matches(query_tokens, tokens):
+            continue
+        hits.append(food)
+        needs_prefix[food.id] = 0 if all(t in tokens[0] for t in query_tokens) else 1
+
+    def rank(food: Food) -> tuple[Any, ...]:
+        exact = (
+            0
+            if normalize_food_name(food.name) == query_norm
+            or loose_food_key(food.name) == query_loose
+            else 1
+        )
+        extra = sum(1 for t in food_name_tokens(food.name) if t not in query_set)
+        return (
+            exact,
+            needs_prefix.get(food.id, 1),
+            extra,
+            js_length(food.name),
+            sort_key(food.name),
+            sort_key(food.id),
+        )
+
+    return sorted(hits, key=rank)
+
+
+SIMILAR_FOODS_LIMIT = 3
+
+type SimilarWhy = Literal["same_words", "contains_words", "word_match"]
+
+
+@dataclass(slots=True)
+class SimilarCandidate:
+    food: Food
+    why: SimilarWhy
+
+
+@dataclass(slots=True)
+class SimilarEntry:
+    name: str
+    candidates: list[SimilarCandidate]
+
+
+class SimilarFoodsError(Exception):
+    def __init__(self, entries: list[SimilarEntry]) -> None:
+        parts = [
+            f'"{e.name}" may be {e.candidates[0].food.name}'
+            if e.candidates
+            else f'"{e.name}"'
+            for e in entries
+        ]
+        super().__init__(f"Similar foods: {'; '.join(parts)}.")
+        self.entries = entries
+
+
+def _resolves_to_name(name: str, food: Food, aliases: Sequence[str]) -> bool:
+    norm = normalize_food_name(name)
+    if normalize_food_name(food.name) == norm or loose_food_key(
+        food.name
+    ) == loose_food_key(name):
+        return True
+    return any(normalize_food_name(alias) == norm for alias in aliases)
+
+
+def similar_foods(
+    name: str,
+    foods: Sequence[Food],
+    aliases: Mapping[str, Sequence[str]],
+    *,
+    kind: FoodKind,
+    branded: bool = False,
+    keep_resolved: bool = False,
+) -> list[SimilarCandidate]:
+    """Up to three live plain foods a new name may mean: the same words, then a
+    name the new one strictly contains (not for a branded name), then word
+    matches."""
+
+    def resolved(food: Food) -> bool:
+        return not keep_resolved and _resolves_to_name(
+            name, food, aliases.get(food.id, ())
+        )
+
+    query = food_name_tokens(name)
+    if not query:
+        return []
+    eligible = [
+        f
+        for f in foods
+        if f.archived_at is None and f.kind == kind and f.generic_food_id is None
+    ]
+    seen: set[str] = set()
+    result: list[SimilarCandidate] = []
+
+    def push(food: Food, why: SimilarWhy) -> bool:
+        if food.id not in seen and not resolved(food):
+            seen.add(food.id)
+            result.append(SimilarCandidate(food, why))
+        return len(result) >= SIMILAR_FOODS_LIMIT
+
+    def by_name_id(food: Food) -> tuple[Any, ...]:
+        return (sort_key(food.name), sort_key(food.id))
+
+    query_set = set(query)
+    same = [
+        f
+        for f in eligible
+        if not resolved(f)
+        and any(
+            len(tokens) == len(query) and all(t in query_set for t in tokens)
+            for tokens in (
+                food_name_tokens(label) for label in (f.name, *aliases.get(f.id, ()))
+            )
+        )
+    ]
+    for food in sorted(same, key=by_name_id):
+        if push(food, "same_words"):
+            return result
+    if not branded:
+        contains = [
+            f
+            for f in eligible
+            if not resolved(f)
+            and any(
+                0 < len(tokens) < len(query) and all(t in query_set for t in tokens)
+                for tokens in (
+                    food_name_tokens(label)
+                    for label in (f.name, *aliases.get(f.id, ()))
+                )
+            )
+        ]
+        for food in sorted(contains, key=by_name_id):
+            if push(food, "contains_words"):
+                return result
+    for food in match_foods_by_words(name, eligible, aliases):
+        if push(food, "word_match"):
+            return result
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Usuals
+
+
+@dataclass(slots=True)
+class UsualProductRow:
+    food: Food
+    products: list[Food]
+    usual: Food | None
+
+
+def usual_product_rows(
+    foods: Sequence[Food], barcoded_food_ids: frozenset[str] | set[str] = frozenset()
+) -> tuple[list[UsualProductRow], list[Food]]:
+    """The one rule for what is a usual: a live plain food with a live product, or
+    one added to Usuals by hand (``usual_added_at``). Rows and the addable rest,
+    each sorted by name as ``localeCompare`` sorts it."""
+    live = [f for f in foods if not f.archived_at]
+    products_by_plain: dict[str, list[Food]] = {}
+    for row in live:
+        if row.generic_food_id:
+            products_by_plain.setdefault(row.generic_food_id, []).append(row)
+    rows: list[UsualProductRow] = []
+    addable: list[Food] = []
+    for food in (f for f in live if not f.generic_food_id):
+        products = sorted(
+            products_by_plain.get(food.id, []), key=lambda p: sort_key(p.name)
+        )
+        if not products:
+            if food.usual_added_at is not None:
+                rows.append(UsualProductRow(food, [], None))
+            elif food.id not in barcoded_food_ids and not food.off_source_id:
+                addable.append(food)
+            continue
+        usual = next((p for p in products if p.id == food.usual_product_id), None)
+        rows.append(UsualProductRow(food, products, usual))
+    rows.sort(key=lambda r: sort_key(r.food.name))
+    addable.sort(key=lambda f: sort_key(f.name))
+    return rows, addable
+
+
+def is_usual_in(food: Food, listed: Sequence[Food]) -> bool:
+    """Whether a plain food is on the Usuals list (``usual_product_rows``' rule)."""
+    if food.archived_at or food.generic_food_id:
+        return False
+    if food.usual_added_at is not None:
+        return True
+    return any(row.generic_food_id == food.id and not row.archived_at for row in listed)
+
+
+def effective_foods_from_listed(
+    listed: Sequence[Food],
+) -> Mapping[str, EffectiveFood]:
+    """Each listed food's effective food, by id, in the listing's order. Each is
+    resolved when first read, so a caller that looks a few up (the running-low
+    usuals, a plan's ingredients) does not pay for the whole catalog."""
+    memo = _listing.get()
+    if memo is not None:
+        for household_id, (foods, resolved) in memo.items():
+            if len(listed) == len(foods) and all(
+                a is b for a, b in zip(listed, foods, strict=True)
+            ):
+                if resolved is None:
+                    resolved = EffectiveCatalog(listed)
+                    memo[household_id] = (foods, resolved)
+                return resolved
+    return EffectiveCatalog(listed)
+
+
+class EffectiveCatalog(Mapping[str, EffectiveFood]):
+    """``{food.id: effective_food(food, catalog)}`` for a listing, read-only, each
+    value resolved on first read and kept."""
+
+    def __init__(self, listed: Sequence[Food]) -> None:
+        self._catalog = {food.id: food for food in listed}
+        self._resolved: dict[str, EffectiveFood] = {}
+
+    def __getitem__(self, food_id: str) -> EffectiveFood:
+        found = self._resolved.get(food_id)
+        if found is None:
+            found = effective_food(self._catalog[food_id], self._catalog)
+            self._resolved[food_id] = found
+        return found
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._catalog)
+
+    def __len__(self) -> int:
+        return len(self._catalog)
+
+    def __contains__(self, food_id: object) -> bool:
+        return food_id in self._catalog
+
+
+# A household's catalog, read and resolved once per read-only scope:
+# household id -> (its foods, their effective foods once asked for).
+type _Listing = dict[str, tuple[list[Food], EffectiveCatalog | None]]
+_listing: ContextVar[_Listing | None] = ContextVar("foods_listing", default=None)
+# household id -> its possible-duplicate pairs, dismissed ones included, once asked.
+_duplicates: ContextVar[dict[str, list[PossibleDuplicate]] | None] = ContextVar(
+    "foods_duplicates", default=None
+)
+
+
+@contextmanager
+def read_only_listing() -> Generator[None]:
+    """Inside, ``list_foods`` reads each household's catalog once and
+    ``effective_foods_from_listed`` resolves it once: for a request that only
+    reads the catalog, such as the shell view's notices. So are the catalog's
+    possible duplicates (``open_possible_duplicates``). Each caller still gets
+    its own list and dict; the foods in them are shared, so nothing inside may
+    change one."""
+    token = _listing.set({})
+    pairs = _duplicates.set({})
+    try:
+        yield
+    finally:
+        _duplicates.reset(pairs)
+        _listing.reset(token)
+
+
+# ---------------------------------------------------------------------------
+# Reading the catalog through a store
+
+
+async def get_food(store: FoodsStore, household_id: str, food_id: str) -> Food | None:
+    row = await store.get_food(household_id, food_id)
+    return None if row is None else food_from_row(row)
+
+
+async def list_foods(store: FoodsStore, household_id: str) -> list[Food]:
+    memo = _listing.get()
+    if memo is not None and household_id in memo:
+        return list(memo[household_id][0])
+    listed = [food_from_row(row) for row in await store.list_foods(household_id)]
+    if memo is not None:
+        memo[household_id] = (listed, None)
+        return list(listed)
+    return listed
+
+
+async def find_food_by_id(store: FoodsStore, household_id: str, food_id: str) -> Food:
+    """A live food of the household, or "Unknown food."."""
+    food = await get_food(store, household_id, food_id)
+    if food is None or food.archived_at:
+        raise FoodsInputError("Unknown food.")
+    return food
+
+
+require_live_food = find_food_by_id
+
+
+async def foods_by_ids(
+    store: FoodsStore, household_id: str, ids: Iterable[str | None]
+) -> dict[str, Food]:
+    unique = [i for i in dict.fromkeys(ids) if i and js_trim(i)]
+    if not unique:
+        return {}
+    rows = await store.get_foods_by_ids(household_id, unique)
+    return {str(row["id"]): food_from_row(row) for row in rows}
+
+
+async def effective_foods_by_ids(
+    store: FoodsStore, household_id: str, ids: Iterable[str | None]
+) -> dict[str, EffectiveFood]:
+    loaded = await foods_by_ids(store, household_id, ids)
+    extra = {
+        f.usual_product_id
+        for f in loaded.values()
+        if f.usual_product_id and f.usual_product_id not in loaded
+    }
+    catalog = {**loaded, **(await foods_by_ids(store, household_id, extra))}
+    return {fid: effective_food(food, catalog) for fid, food in loaded.items()}
+
+
+async def save_food(store: FoodsStore, food: Food) -> Food:
+    """Writes the whole row with a fresh ``updated_at``."""
+    row = await store.update_food_row(food_to_row(replace(food, updated_at=iso_now())))
+    if row is None:
+        raise FoodsInputError("Unknown food.")
+    return food_from_row(row)
+
+
+async def write_food(store: FoodsStore, food: Food) -> Food | None:
+    row = await store.update_food_row(food_to_row(food))
+    return None if row is None else food_from_row(row)
+
+
+async def insert_food(store: FoodsStore, food: Food) -> Food:
+    return food_from_row(await store.insert_food(food_to_row(food)))
+
+
+def is_name_taken(err: BaseException) -> bool:
+    """Whether a failed write lost ``foods_household_name_uniq`` (one live food per
+    kind, name and brand) to another write made at once, which has committed (or
+    this write would still be waiting on it)."""
+    cause = err.__cause__
+    return (
+        isinstance(err, DatabaseError)
+        and isinstance(cause, pg_errors.UniqueViolation)
+        and cause.diag.constraint_name == "foods_household_name_uniq"
+    )
+
+
+@contextmanager
+def name_race_refused(text: str | None = None) -> Generator[None]:
+    """A write that lost the name key to another one made at once is refused in
+    place: in ``text``, else in the words TS gave that failure (``pgError``'s
+    "Failed to add food: duplicate key …"), never as a server fault."""
+    try:
+        yield
+    except DatabaseError as err:
+        if is_name_taken(err):
+            raise FoodsInputError(text or str(err)) from err
+        raise
+
+
+async def file_barcode(
+    store: FoodsStore, household_id: str, barcode: str, food_id: str
+) -> None:
+    """Files a barcode under a food, holding the food (key share, step 0 of the
+    lock order) so a merge of it waits or is waited for; a food merged away
+    meanwhile is refused as unknown, as filing it afterwards is."""
+    if not (await store.lock_foods(household_id, {food_id: "key share"})).get(food_id):
+        raise FoodsInputError("Unknown food.")
+    await store.set_barcode(household_id, barcode, food_id)
+
+
+# ---------------------------------------------------------------------------
+# Input rules
+
+
+def parse_optional_nutrient(value: float | None) -> float | None:
+    if value is None:
+        return None
+    if value != value or abs(value) == float("inf") or value < 0:
+        raise FoodsInputError("Nutrition values cannot be negative.")
+    return value
+
+
+def parse_positive_factor(value: float | None) -> float | None:
+    if value is None:
+        return None
+    if value != value or abs(value) == float("inf") or value <= 0:
+        raise FoodsInputError(
+            "Grams per item and grams per millilitre must be greater than zero."
+        )
+    return value
+
+
+_ABSENT: Any = object()
+ABSENT: Any = _ABSENT
+
+
+@dataclass(slots=True)
+class UsualPurchase:
+    """What a write says about the usual store and amount; ``_ABSENT`` keys are
+    left as they are."""
+
+    usual_store_id: Any = _ABSENT
+    usual_amount: Any = _ABSENT  # None, or (amount, unit)
+
+    @property
+    def empty(self) -> bool:
+        return self.usual_store_id is _ABSENT and self.usual_amount is _ABSENT
+
+
+async def parse_usual_purchase(
+    store: FoodsStore, household_id: str, patch: UsualPurchase
+) -> UsualPurchase:
+    out = UsualPurchase()
+    if patch.usual_store_id is not _ABSENT:
+        raw = patch.usual_store_id
+        if raw is None or (isinstance(raw, str) and js_trim(raw) == ""):
+            out.usual_store_id = None
+        else:
+            store_id = js_trim(str(raw))
+            # Kitchen owns the stores; imported here, as kitchen imports foods.
+            from foodable_api.domains.kitchen import service as kitchen
+
+            ids = {
+                str(s["id"]) for s in await kitchen.store_rows(store.tx, household_id)
+            }
+            if store_id not in ids:
+                raise FoodsInputError("Unknown store.")
+            out.usual_store_id = store_id
+    if patch.usual_amount is not _ABSENT:
+        amount, unit = patch.usual_amount or (None, None)
+        blank = patch.usual_amount is None or (
+            amount is None and js_trim(unit or "") == ""
+        )
+        if blank:
+            out.usual_amount = None
+        else:
+            unit_text = canonical_unit_text(unit or "")
+            has_amount = amount is not None
+            has_unit = unit_text != ""
+            if has_amount != has_unit:
+                raise FoodsInputError("Enter a usual amount with its unit.")
+            if not has_amount:
+                out.usual_amount = None
+            else:
+                if not is_quantity_unit(unit_text):
+                    raise FoodsInputError("Pick a known unit for the usual amount.")
+                if amount != amount or abs(amount) == float("inf") or amount <= 0:
+                    raise FoodsInputError("The usual amount must be greater than zero.")
+                out.usual_amount = UsualAmount(amount, unit_text)
+    return out
+
+
+async def hold_usual_store(store: FoodsStore, household_id: str, raw: Any) -> None:
+    """The usual store's key-share lock, taken just before the write that names it
+    (step 2 of the lock order, after the foods): a store deleted since
+    ``parse_usual_purchase`` checked it is refused as "Unknown store.", never the
+    foreign key's error. Blank or absent names no store."""
+    if raw is _ABSENT or raw is None:
+        return
+    store_id = js_trim(str(raw))
+    if not store_id:
+        return
+    # Kitchen owns the stores; imported here, as kitchen imports foods.
+    from foodable_api.domains.kitchen import service as kitchen
+
+    if not await kitchen.hold_store(store.tx, household_id, store_id):
+        raise FoodsInputError("Unknown store.")
+
+
+@dataclass(slots=True)
+class FoodPatch:
+    """An edit; a field left ``_ABSENT`` keeps its value (``undefined`` in TS)."""
+
+    name: Any = _ABSENT
+    brand: Any = _ABSENT
+    default_unit: Any = _ABSENT
+    grams_per_each: Any = _ABSENT
+    grams_per_ml: Any = _ABSENT
+    calories: Any = _ABSENT
+    protein_g: Any = _ABSENT
+    carbs_g: Any = _ABSENT
+    fat_g: Any = _ABSENT
+    fiber_g: Any = _ABSENT
+    sugar_g: Any = _ABSENT
+    alcohol_g: Any = _ABSENT
+    caffeine_mg: Any = _ABSENT
+    nutrition_source: Any = _ABSENT
+    allergens: Any = _ABSENT
+    aliases: Any = _ABSENT
+    archived: Any = _ABSENT
+    usual_store_id: Any = _ABSENT
+    usual_amount: Any = _ABSENT
+
+    def given(self, key: str) -> bool:
+        return getattr(self, key) is not _ABSENT
+
+
+_PATCH_NUTRIENTS = (
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+)
+
+
+def _allergen_codes(codes: Sequence[str]) -> list[str]:
+    return [c for c in codes if c in NAMED_ALLERGENS or c == ALLERGEN_OTHER]
+
+
+async def assert_barcode_free(
+    store: FoodsStore, household_id: str, barcode: str, target_id: str | None
+) -> None:
+    owner_id = await store.get_barcode_food_id(household_id, barcode)
+    if not owner_id or owner_id == target_id:
+        return
+    owner = await get_food(store, household_id, owner_id)
+    if owner is not None and not owner.archived_at:
+        raise FoodsInputError(f"That barcode already belongs to {owner.name}.")
+
+
+async def assert_food_patch_valid(
+    store: FoodsStore, household_id: str, food_id: str | None, patch: FoodPatch
+) -> None:
+    if patch.given("name") and patch.name is not None and not js_trim(patch.name):
+        raise FoodsInputError("Enter a food name.")
+    parse_positive_factor(
+        patch.grams_per_each if patch.given("grams_per_each") else None
+    )
+    parse_positive_factor(patch.grams_per_ml if patch.given("grams_per_ml") else None)
+    for key in _PATCH_NUTRIENTS:
+        if patch.given(key):
+            parse_optional_nutrient(getattr(patch, key))
+    aliases = cast("list[str]", patch.aliases) if patch.given("aliases") else []
+    for raw in aliases or []:
+        alias = normalize_food_name(raw)
+        if not alias:
+            continue
+        taken = await store.get_alias_food_id(household_id, alias)
+        if taken and taken != food_id:
+            raise FoodsInputError("That alias is already used.")
+
+
+# ---------------------------------------------------------------------------
+# Resolving a name (``findUpsertFoodByName``)
+
+
+async def find_food_by_name_and_brand(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    brand: str | None,
+    catalog: Sequence[Food] | None = None,
+) -> Food | None:
+    normalized = normalize_food_name(js_trim(name))
+    if not normalized:
+        return None
+    want = normalize_brand(brand)
+    listed = catalog if catalog is not None else await list_foods(store, household_id)
+    for food in listed:
+        if (
+            food.kind == kind
+            and food.normalized_name == normalized
+            and normalize_brand(food.brand) == want
+        ):
+            return copy_food(food)
+    return None
+
+
+def _loose_matches(
+    foods: Sequence[Food], kind: FoodKind, name: str, plurals: bool
+) -> list[Food]:
+    live = [f for f in foods if f.kind == kind and f.archived_at is None]
+    key = loose_food_key(name)
+    loose = [f for f in live if loose_food_key(f.name) == key]
+    if loose or not plurals:
+        return loose
+    plural_free = plural_free_food_key(name)
+    if not plural_free:
+        return []
+    return [f for f in live if plural_free_food_key(f.name) == plural_free]
+
+
+def _prefer_loose(food: Food) -> tuple[Any, ...]:
+    return (
+        0 if food.brand is None else 1,
+        sort_key(food.created_at),
+        sort_key(food.id),
+    )
+
+
+async def _find_by_loose_key(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    reject_branded: bool = False,
+    required_brand: Any = _ABSENT,
+) -> Food | None:
+    listed = await list_foods(store, household_id)
+    plurals = await store.plurals_same_food(household_id)
+    matches = _loose_matches(listed, kind, name, plurals)
+    if reject_branded:
+        matches = [f for f in matches if f.brand is None]
+    if required_brand is not _ABSENT:
+        want = normalize_brand(required_brand)
+        matches = [f for f in matches if normalize_brand(f.brand) == want]
+    if not matches:
+        return None
+    return copy_food(sorted(matches, key=_prefer_loose)[0])
+
+
+async def _existing_by_name_or_alias(
+    store: FoodsStore, household_id: str, kind: FoodKind, normalized: str
+) -> Food | None:
+    row = await store.get_by_normalized_name(household_id, kind, normalized)
+    if row is not None:
+        return food_from_row(row)
+    alias_id = await store.get_alias_food_id(household_id, normalized)
+    if not alias_id:
+        return None
+    aliased = await get_food(store, household_id, alias_id)
+    if aliased is None or aliased.kind != kind or aliased.archived_at:
+        return None
+    return aliased
+
+
+@dataclass(slots=True)
+class Resolved:
+    """The name found a food (``food``), or it names a new one (``name``,
+    ``brand``)."""
+
+    food: Food | None
+    name: str = ""
+    brand: str | None = None
+
+
+async def find_upsert_food_by_name(
+    store: FoodsStore, household_id: str, kind: FoodKind, name: str, brand: str | None
+) -> Resolved:
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise FoodsInputError(
+            "Enter a supply name." if kind == "supply" else "Enter a food name."
+        )
+    key_brand = normalize_brand(brand)
+    exact = await find_food_by_name_and_brand(
+        store, household_id, kind, trimmed, key_brand
+    )
+    if exact is not None:
+        return Resolved(exact)
+    if key_brand is None:
+        existing = await _existing_by_name_or_alias(
+            store, household_id, kind, normalize_food_name(trimmed)
+        )
+        if existing is not None and not existing.brand:
+            return Resolved(existing)
+        loose = await _find_by_loose_key(
+            store, household_id, kind, trimmed, reject_branded=True
+        )
+    else:
+        loose = await _find_by_loose_key(
+            store, household_id, kind, trimmed, required_brand=key_brand
+        )
+    if loose is not None:
+        return Resolved(loose)
+    return Resolved(None, trimmed, key_brand)
+
+
+async def similar_foods_for_new_name(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    branded: bool = False,
+) -> list[SimilarEntry]:
+    trimmed = js_trim(name)
+    if not trimmed:
+        return []
+    foods = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    candidates = similar_foods(
+        trimmed, foods, aliases, kind=kind, branded=branded, keep_resolved=True
+    )
+    return [SimilarEntry(trimmed, candidates)] if candidates else []
+
+
+def store_of(tx: Tx) -> FoodsStore:
+    """The catalog store bound to ``tx``, for another domain's flow that resolves
+    foods inside its own transaction (a meal's items)."""
+    return FoodsStore(tx)
+
+
+async def find_manual_food(
+    store: FoodsStore, household_id: str, kind: FoodKind, name: str
+) -> Food | None:
+    """``findManualFood``: the food ``find_or_create_manual_food`` would return
+    without creating one."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        return None
+    existing = await _existing_by_name_or_alias(
+        store, household_id, kind, normalize_food_name(trimmed)
+    )
+    if existing is not None:
+        return existing
+    return await _find_by_loose_key(store, household_id, kind, trimmed)
+
+
+async def find_or_create_manual_food(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    on_similar: Literal["ask", "create"] = "create",
+) -> Food:
+    """``findOrCreateManualFood``: the household's food by that name (or alias, or
+    loose key), else a new one; with ``ask``, a name close to existing foods is
+    refused with ``SimilarFoodsError`` instead."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise FoodsInputError(
+            "Enter a supply name." if kind == "supply" else "Enter a food name."
+        )
+    found = await find_manual_food(store, household_id, kind, trimmed)
+    if found is not None:
+        return found
+    if on_similar == "ask":
+        entries = await similar_foods_for_names(store, household_id, kind, [trimmed])
+        if entries:
+            raise SimilarFoodsError(entries)
+    try:
+        # A savepoint: losing the name to another write made at once leaves the
+        # transaction usable, and the food that write made is this one's answer, as
+        # it is for a submit made a moment later.
+        async with store.tx.connection.transaction():
+            return await insert_food(store, new_food(household_id, kind, trimmed))
+    except DatabaseError as err:
+        if not is_name_taken(err):
+            raise
+        raced = await find_manual_food(store, household_id, kind, trimmed)
+        if raced is None:
+            raise
+        return raced
+
+
+# ---- recipe import's name lookup (``ingredientLookupVariants``)
+
+_LOOKUP_SIZE_WORDS = frozenset(
+    {
+        "extra",
+        "extra-large",
+        "jumbo",
+        "large",
+        "lg",
+        "md",
+        "med",
+        "medium",
+        "sm",
+        "small",
+        "x-large",
+        "xl",
+    }
+)
+_LOOKUP_PREP_WORDS = frozenset(
+    {
+        "beaten",
+        "chopped",
+        "crushed",
+        "cubed",
+        "diced",
+        "drained",
+        "fresh",
+        "grated",
+        "halved",
+        "julienned",
+        "melted",
+        "minced",
+        "peeled",
+        "quartered",
+        "rinsed",
+        "seeded",
+        "shredded",
+        "sliced",
+        "softened",
+        "thawed",
+        "trimmed",
+    }
+)
+_PARENTHETICAL = re.compile(r"\([^()]*\)")
+_WS = JS_WS_BODY
+# JS: no "." matches a line break; "\\w" is ASCII.
+_COMMA_PREP = re.compile(
+    rf"^([^\n\r\u2028\u2029]+?),[{_WS}]*([A-Za-z0-9_-]+)[{_WS}]*\Z"
+)
+
+
+def _strip_parentheticals(name: str) -> str:
+    s = name
+    prev = ""
+    while s != prev:
+        prev = s
+        s = _PARENTHETICAL.sub(" ", s)
+    return js_trim(JS_SPACE_RUN.sub(" ", s))
+
+
+def _lookup_token_key(token: str) -> str:
+    return re.sub(r"[,.;:]+\Z", "", token.lower())
+
+
+def _size_or_prep(token: str) -> bool:
+    key = _lookup_token_key(token)
+    return key in _LOOKUP_SIZE_WORDS or key in _LOOKUP_PREP_WORDS
+
+
+def _strip_leading(tokens: list[str]) -> list[str] | None:
+    if not tokens:
+        return None
+    if _size_or_prep(tokens[0]):
+        return tokens[1:]
+    if (
+        len(tokens) >= 2
+        and _lookup_token_key(tokens[0]) == "extra"
+        and _size_or_prep(tokens[1])
+    ):
+        return tokens[2:]
+    return None
+
+
+def _strip_trailing(tokens: list[str]) -> list[str] | None:
+    if not tokens:
+        return None
+    return tokens[:-1] if _size_or_prep(tokens[-1]) else None
+
+
+def _strip_comma_prep(name: str) -> str | None:
+    found = _COMMA_PREP.match(name)
+    if not found:
+        return None
+    prep = _lookup_token_key(found.group(2))
+    if prep not in _LOOKUP_PREP_WORDS and prep not in _LOOKUP_SIZE_WORDS:
+        return None
+    return js_trim(found.group(1))
+
+
+def _gradual_variants(name: str) -> list[str]:
+    variants: list[str] = []
+    seen: set[str] = set()
+
+    def push(text: str) -> None:
+        t = js_trim(text)
+        if not t or t in seen:
+            return
+        seen.add(t)
+        variants.append(t)
+
+    comma = _strip_comma_prep(name)
+    if comma:
+        push(comma)
+    base = comma if comma is not None else name
+    tokens = [t for t in JS_SPACE_RUN.split(base) if t]
+    while True:
+        nxt = _strip_leading(tokens)
+        if nxt is None:
+            nxt = _strip_trailing(tokens)
+        if not nxt:
+            break
+        tokens = nxt
+        push(" ".join(tokens))
+    return variants
+
+
+def ingredient_lookup_variants(raw: str, *, plurals: bool) -> list[str]:
+    """``ingredientLookupVariants``: the names recipe import tries, narrowest last."""
+    trimmed = js_trim(raw)
+    if not trimmed:
+        return []
+    variants: list[str] = []
+
+    def push(name: str) -> None:
+        t = js_trim(name)
+        if t and t not in variants:
+            variants.append(t)
+
+    push(trimmed)
+    no_parens = _strip_parentheticals(trimmed)
+    push(no_parens)
+    for step in _gradual_variants(no_parens):
+        push(step)
+    most = variants[-1] if variants else no_parens
+    if plurals:
+        free = plural_free_food_key(most)
+        if free:
+            push(free)
+    return variants
+
+
+async def find_or_create_manual_food_for_recipe_import(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    on_similar: Literal["ask", "create"] = "create",
+) -> Food:
+    """``findOrCreateManualFoodForRecipeImport``: an import's line links to an
+    existing food by its narrowed names before it creates one."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise FoodsInputError(
+            "Enter a supply name." if kind == "supply" else "Enter a food name."
+        )
+    plurals = await store.plurals_same_food(household_id)
+    for variant in ingredient_lookup_variants(trimmed, plurals=plurals):
+        found = await find_manual_food(store, household_id, kind, variant)
+        if found is not None:
+            return found
+    return await find_or_create_manual_food(
+        store, household_id, kind, trimmed, on_similar=on_similar
+    )
+
+
+def _manual_food_in_listed(
+    listed: Sequence[Food],
+    aliases: Mapping[str, Sequence[str]],
+    kind: FoodKind,
+    name: str,
+    plurals: bool,
+) -> Food | None:
+    """``findManualFoodInListed``: ``find_manual_food`` over a catalog already read."""
+    trimmed = js_trim(name)
+    if not trimmed:
+        return None
+    normalized = normalize_food_name(trimmed)
+    for food in listed:
+        if (
+            food.kind == kind
+            and not food.archived_at
+            and food.normalized_name == normalized
+        ):
+            return food
+    for food in listed:
+        if food.kind != kind or food.archived_at:
+            continue
+        if any(normalize_food_name(a) == normalized for a in aliases.get(food.id, ())):
+            return food
+    matches = _loose_matches(listed, kind, trimmed, plurals)
+    if not matches:
+        return None
+    return copy_food(sorted(matches, key=_prefer_loose)[0])
+
+
+async def similar_foods_for_names(
+    store: FoodsStore, household_id: str, kind: FoodKind, names: Sequence[str]
+) -> list[SimilarEntry]:
+    """``similarFoodsForNames``: the names that would create a new food and have
+    similar ones in the catalog. Writes nothing."""
+    listed = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    plurals = await store.plurals_same_food(household_id)
+    seen: set[str] = set()
+    entries: list[SimilarEntry] = []
+    for raw in names:
+        trimmed = js_trim(raw)
+        if not trimmed:
+            continue
+        norm = normalize_food_name(trimmed)
+        if norm in seen:
+            continue
+        seen.add(norm)
+        if _manual_food_in_listed(listed, aliases, kind, trimmed, plurals):
+            continue
+        candidates = similar_foods(trimmed, listed, aliases, kind=kind)
+        if candidates:
+            entries.append(SimilarEntry(trimmed, candidates))
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# Products and usuals
+
+
+async def announce_new_usual(
+    notify: Notify | None, food: Food, product_name: str | None
+) -> None:
+    if notify is not None:
+        await notify(
+            NotificationEvent(
+                kind="new_usuals",
+                subject_kind="food",
+                subject_id=food.id,
+                payload={"foodName": food.name, "productName": product_name},
+            )
+        )
+
+
+def _assert_same_kind(a: Food, b: Food, a_id: str, b_id: str) -> None:
+    if a_id == b_id:
+        raise FoodsInputError("Pick two different foods.")
+    if a.kind != b.kind:
+        raise FoodsInputError("A product must be the same kind as its food.")
+
+
+async def lock_foods_until_stable(
+    store: FoodsStore,
+    household_id: str,
+    plan: Callable[[], Awaitable[Mapping[str, FoodLock]]],
+) -> dict[str, FoodLock]:
+    """Step 0 for a write that reads which foods to lock before it locks them
+    (``plan``, read without a lock): they are locked by id, ``plan`` is read again,
+    and a food that joined meanwhile is taken with all of them again in id order,
+    never late (``lock_until_stable``)."""
+
+    async def planned() -> dict[str, FoodLock]:
+        return dict(await plan())
+
+    async def lock(modes: dict[str, FoodLock]) -> None:
+        await store.lock_foods(household_id, modes)
+
+    return await lock_until_stable(store.tx, planned, lock, repo.widen_locks)
+
+
+async def filing_locks(
+    store: FoodsStore,
+    household_id: str,
+    product_id: str,
+    food_id: str | None,
+    food_lock: FoodLock = "key share",
+) -> dict[str, FoodLock]:
+    """Step 0 of the lock order for filing a product under a plain food (or taking
+    it out with ``food_id=None``): the product, rewritten; the plain food it leaves,
+    whose usual link is cleared; and the food it goes under, ``food_lock`` (key
+    share to file under it, ``no key update`` when the write then makes it the
+    usual, so the lock is never raised later). The product's plain food is read
+    without a lock, to know what to lock."""
+    locks: dict[str, FoodLock] = {product_id: "no key update"}
+    before = (
+        await get_food(store, household_id, product_id)
+        if is_pg_uuid(product_id)
+        else None
+    )
+    if before is not None and before.generic_food_id not in (None, food_id):
+        locks[before.generic_food_id] = "no key update"
+    if food_id is not None:
+        locks.setdefault(food_id, food_lock)
+    return locks
+
+
+async def link_product(
+    store: FoodsStore,
+    household_id: str,
+    product_id: str,
+    food_id: str | None,
+    notify: Notify | None = None,
+) -> Food:
+    """Files a product under a plain food, or takes it out with ``food_id=None``.
+    The product is locked to be rewritten and the food it goes under key-share
+    (step 0 of the lock order), so a merge of either waits or is waited for, and a
+    food merged away meanwhile is refused as unknown. The plain food the product
+    leaves is locked with them, as its usual link is cleared (only that column)."""
+    await lock_foods_until_stable(
+        store,
+        household_id,
+        lambda: filing_locks(store, household_id, product_id, food_id),
+    )
+    product = await require_live_food(store, household_id, product_id)
+    if food_id is None:
+        if not product.generic_food_id:
+            return product
+        await store.clear_usual_product(
+            household_id, product.generic_food_id, product_id, iso_now()
+        )
+        return await save_food(store, replace(product, generic_food_id=None))
+    if product_id == food_id:
+        raise FoodsInputError("Pick two different foods.")
+    food = await require_live_food(store, household_id, food_id)
+    listed = await list_foods(store, household_id)
+    children = [row for row in listed if row.generic_food_id == product_id]
+    if product.generic_food_id:
+        if product.usual_product_id or children:
+            raise FoodsInputError("A product can't have its own products.")
+    else:
+        if product.usual_product_id:
+            raise FoodsInputError("That food already has a usual product.")
+        if children:
+            raise FoodsInputError("A product can't have its own products.")
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    _assert_same_kind(product, food, product_id, food_id)
+    filed = (
+        replace(product, usual_added_at=None)
+        if product.usual_added_at is not None
+        else product
+    )
+    if product.generic_food_id == food_id:
+        return product if filed is product else await save_food(store, filed)
+    if product.generic_food_id and product.generic_food_id != food_id:
+        # Only the old plain food's usual link, so an edit of it made meanwhile is
+        # kept (the Saved edit locks it at step 0, as a food linked to the product).
+        await store.clear_usual_product(
+            household_id, product.generic_food_id, product_id, iso_now()
+        )
+    was_usual = is_usual_in(food, listed)
+    saved = await save_food(store, replace(filed, generic_food_id=food_id))
+    if not was_usual:
+        await announce_new_usual(notify, food, saved.name)
+    return saved
+
+
+async def set_usual_purchase(
+    store: FoodsStore, household_id: str, food_id: str, patch: UsualPurchase
+) -> Food:
+    await store.lock_foods(household_id, {food_id: "no key update"})
+    parsed = await parse_usual_purchase(store, household_id, patch)
+    await hold_usual_store(store, household_id, parsed.usual_store_id)
+    current = await find_food_by_id(store, household_id, food_id)
+    if parsed.usual_store_id is not _ABSENT:
+        current.usual_store_id = parsed.usual_store_id
+    if parsed.usual_amount is not _ABSENT:
+        current.usual_amount = parsed.usual_amount
+    return await save_food(store, current)
+
+
+async def set_restock_when_low(
+    store: FoodsStore, household_id: str, food_id: str, when_low: bool
+) -> Food:
+    """``setUsualSchedule``'s add-when-low switch: it lives on the plain food, so a
+    product is refused; an unchanged value writes nothing."""
+    await store.lock_foods(household_id, {food_id: "no key update"})
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    if food.restock_when_low == when_low:
+        return food
+    return await save_food(store, replace(food, restock_when_low=when_low))
+
+
+def _blank(raw: str | None) -> bool:
+    return raw is None or js_trim(raw) == ""
+
+
+def _restock_schedule_of(raw: str | None) -> str | None:
+    if _blank(raw):
+        return None
+    value = js_trim(cast(str, raw))
+    if value in RESTOCK_SCHEDULES:
+        return value
+    raise FoodsInputError("Pick weekly, every N weeks, monthly, or no schedule.")
+
+
+def _restock_every_weeks_of(raw: str | None) -> int | None:
+    if _blank(raw):
+        return None
+    n = string_to_number(js_trim(cast(str, raw)))
+    whole = n == n and abs(n) != float("inf") and n == int(n)
+    if not whole or not 1 <= n <= RESTOCK_MAX_EVERY_WEEKS:
+        raise FoodsInputError(
+            f"Enter a whole number of weeks from 1 to {RESTOCK_MAX_EVERY_WEEKS}."
+        )
+    return int(n)
+
+
+def _restock_low_level_of(raw: str | None) -> float | None:
+    if _blank(raw):
+        return None
+    n = string_to_number(js_trim(cast(str, raw)))
+    if n != n or abs(n) == float("inf") or n < 0:
+        raise FoodsInputError("The low level must be zero or more.")
+    return n
+
+
+async def set_restock_schedule(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    *,
+    schedule: str | None,
+    every_weeks: str | None,
+    paused: bool,
+    low_level: str | None,
+) -> Food:
+    """``setUsualSchedule`` with the Restock sheet's whole form (the schedule, its
+    weeks, paused and the low level; "Add when it runs low" is the edit sheet's).
+    It lives on the plain food, so a product is refused; an unchanged schedule
+    writes nothing. The food is locked before it is read (step 0 of the lock
+    order), so the whole row written back is the one read."""
+    await store.lock_foods(household_id, {food_id: "no key update"})
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    parsed = _restock_schedule_of(schedule)
+    weeks = _restock_every_weeks_of(every_weeks)
+    if parsed == "every_n_weeks":
+        if weeks is None:
+            raise FoodsInputError("Enter how many weeks between restocks.")
+    elif weeks is not None:
+        raise FoodsInputError("Only an every N weeks schedule takes a number of weeks.")
+    nxt = replace(
+        food,
+        restock_schedule=parsed,
+        restock_every_weeks=weeks,
+        restock_paused=paused,
+        restock_low_level=_restock_low_level_of(low_level),
+    )
+    keys = ("restock_schedule", "restock_every_weeks", "restock_paused",
+            "restock_low_level")  # fmt: skip
+    if all(getattr(food, k) == getattr(nxt, k) for k in keys):
+        return food
+    return await save_food(store, nxt)
+
+
+async def set_usual_product(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    product_id: str | None,
+    purchase: UsualPurchase | None = None,
+    notify: Notify | None = None,
+) -> Food:
+    """Makes a product the food's usual, or clears it with ``None``; ``purchase``
+    goes on the product (on the food when clearing). Both are locked first, to be
+    rewritten (step 0 of the lock order)."""
+    await store.lock_foods(
+        household_id,
+        dict.fromkeys(
+            [food_id, *([product_id] if product_id else [])], "no key update"
+        ),
+    )
+    if purchase is not None:
+        await parse_usual_purchase(store, household_id, purchase)
+        await hold_usual_store(store, household_id, purchase.usual_store_id)
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    if product_id is None:
+        if not food.usual_product_id and purchase is None:
+            return food
+        if food.usual_product_id:
+            await save_food(store, replace(food, usual_product_id=None))
+        if purchase is not None:
+            await set_usual_purchase(store, household_id, food_id, purchase)
+        return await require_live_food(store, household_id, food_id)
+    if product_id == food_id:
+        raise FoodsInputError("Pick two different foods.")
+    product = await require_live_food(store, household_id, product_id)
+    _assert_same_kind(food, product, food_id, product_id)
+
+    async def announce() -> None:
+        if food.usual_product_id != product_id:
+            await announce_new_usual(notify, food, product.name)
+
+    if product.generic_food_id == food_id:
+        await save_food(store, replace(food, usual_product_id=product_id))
+    elif product.generic_food_id:
+        raise FoodsInputError(
+            "That product belongs to another food. Link it here first."
+        )
+    else:
+        await link_product(store, household_id, product_id, food_id)
+        refreshed = await require_live_food(store, household_id, food_id)
+        await save_food(store, replace(refreshed, usual_product_id=product_id))
+    if purchase is not None:
+        await set_usual_purchase(store, household_id, product_id, purchase)
+    await announce()
+    return await require_live_food(store, household_id, food_id)
+
+
+async def is_usual_food(store: FoodsStore, household_id: str, food: Food) -> bool:
+    if food.archived_at or food.generic_food_id:
+        return False
+    if food.usual_added_at is not None or food.usual_product_id is not None:
+        return True
+    return is_usual_in(food, await list_foods(store, household_id))
+
+
+async def create_product(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    name: str,
+    fields: Mapping[str, Any],
+    notify: Notify | None = None,
+    *,
+    make_usual: bool = False,
+) -> Food:
+    """A new product under a plain food, with hand-entered nutrition; with
+    ``make_usual`` it becomes the food's usual (which tells the household). The
+    plain food is locked first (step 0 of the lock order): a merge of it waits or is
+    waited for, and two products typed under it at once are made one at a time."""
+    await store.lock_foods(household_id, {food_id: "no key update"})
+    plain = await require_live_food(store, household_id, food_id)
+    if plain.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    trimmed = js_trim(name)
+    if not trimmed:
+        raise FoodsInputError("Enter a food name.")
+    nutrients = {k: parse_optional_nutrient(fields.get(k)) for k in _PATCH_NUTRIENTS}
+    has_nutrient = any(v is not None for v in nutrients.values())
+    allergens = _allergen_codes(fields.get("allergens") or [])
+    # Only a product that is not made the usual needs this: ``set_usual_product``
+    # tells it, and says it once.
+    was_usual = (
+        await is_usual_food(store, household_id, plain)
+        if notify is not None and not make_usual
+        else True
+    )
+    default_unit = fields.get("default_unit")
+    source = fields.get("nutrition_source")
+    with name_race_refused():
+        created = await insert_food(
+            store,
+            new_food(
+                household_id,
+                plain.kind,
+                trimmed,
+                brand=fields.get("brand"),
+                default_unit=default_unit
+                if default_unit is not None
+                else plain.default_unit,
+                grams_per_each=parse_positive_factor(fields.get("grams_per_each")),
+                grams_per_ml=parse_positive_factor(fields.get("grams_per_ml")),
+                **nutrients,
+                saturated_fat_g=None,
+                nutrition_source=source
+                if source is not None
+                else ("manual" if has_nutrient else None),
+                allergens=allergens,
+                generic_food_id=food_id,
+            ),
+        )
+    if make_usual:
+        await set_usual_product(store, household_id, food_id, created.id, None, notify)
+    elif not was_usual:
+        await announce_new_usual(notify, plain, created.name)
+    return created
+
+
+async def add_product(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    product_id: str,
+    notify: Notify | None = None,
+) -> tuple[Food, bool]:
+    """``addProduct``: files the product under the plain food; the first one
+    becomes its usual. Returns the product and whether it was made the usual. The
+    plain food is locked to be rewritten from the start, as it may become the
+    usual's food."""
+    await lock_foods_until_stable(
+        store,
+        household_id,
+        lambda: filing_locks(store, household_id, product_id, food_id, "no key update"),
+    )
+    food = await require_live_food(store, household_id, food_id)
+    if food.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    product = await link_product(store, household_id, product_id, food_id)
+    refreshed = await require_live_food(store, household_id, food_id)
+    if refreshed.usual_product_id:
+        return product, False
+    await set_usual_product(store, household_id, food_id, product_id, None, notify)
+    return product, True
+
+
+async def remove_product(
+    store: FoodsStore, household_id: str, food_id: str, product_id: str
+) -> Food:
+    """``removeProduct``: off the plain food's list; it stays as its own food."""
+    product = await require_live_food(store, household_id, product_id)
+    if product.generic_food_id != food_id:
+        raise FoodsInputError("That product is not on this food's list.")
+    return await link_product(store, household_id, product_id, None)
+
+
+# ---------------------------------------------------------------------------
+# Editing a food (``buildFoodUpdate``, ``updateFood``)
+
+
+async def build_food_update(
+    store: FoodsStore, household_id: str, food_id: str, patch: FoodPatch
+) -> Food:
+    current = await find_food_by_id(store, household_id, food_id)
+    name = (
+        js_trim(patch.name)
+        if patch.given("name") and patch.name is not None
+        else current.name
+    )
+    if not name:
+        raise FoodsInputError("Enter a food name.")
+    if patch.given("brand"):
+        brand = js_trim(patch.brand) if patch.brand and js_trim(patch.brand) else None
+    else:
+        brand = current.brand
+    default_unit = (
+        (js_trim(patch.default_unit) or "g")
+        if patch.given("default_unit") and patch.default_unit is not None
+        else current.default_unit
+    )
+    allergens = (
+        _allergen_codes(patch.allergens)
+        if patch.given("allergens") and patch.allergens is not None
+        else current.allergens
+    )
+    archived = patch.archived if patch.given("archived") else _ABSENT
+    archiving = archived is True and current.archived_at is None
+    unarchiving = archived is False and current.archived_at is not None
+    if archived is _ABSENT:
+        archived_at = current.archived_at
+    elif archived:
+        archived_at = current.archived_at or iso_now()
+    else:
+        archived_at = None
+    normalized = normalize_food_name(name)
+    if archived_at is None:
+        for row in await list_foods(store, household_id):
+            if (
+                row.id != food_id
+                and row.kind == current.kind
+                and row.normalized_name == normalized
+                and (row.brand or "") == (brand or "")
+            ):
+                raise FoodsInputError("That food already exists.")
+    if patch.given("aliases") and patch.aliases:
+        for raw in patch.aliases:
+            alias = normalize_food_name(raw)
+            if not alias or alias == normalized:
+                continue
+            taken = await store.get_alias_food_id(household_id, alias)
+            if taken and taken != food_id:
+                raise FoodsInputError("That alias is already used.")
+    usual = UsualPurchase(
+        usual_store_id=patch.usual_store_id,
+        usual_amount=None
+        if patch.given("usual_amount") and patch.usual_amount is None
+        else patch.usual_amount,
+    )
+    parsed = (
+        await parse_usual_purchase(store, household_id, usual)
+        if not usual.empty
+        else UsualPurchase()
+    )
+
+    def pick(key: str, parse: Any) -> Any:
+        return parse(getattr(patch, key)) if patch.given(key) else getattr(current, key)
+
+    nxt = replace(
+        current,
+        name=name,
+        normalized_name=normalized,
+        brand=brand,
+        default_unit=default_unit,
+        grams_per_each=pick("grams_per_each", parse_positive_factor),
+        grams_per_ml=pick("grams_per_ml", parse_positive_factor),
+        **{k: pick(k, parse_optional_nutrient) for k in _PATCH_NUTRIENTS},
+        nutrition_source=patch.nutrition_source
+        if patch.given("nutrition_source")
+        else current.nutrition_source,
+        allergens=list(allergens),
+        archived_at=archived_at,
+        generic_food_id=None if archiving or unarchiving else current.generic_food_id,
+        usual_product_id=None if archiving or unarchiving else current.usual_product_id,
+        usual_store_id=parsed.usual_store_id
+        if parsed.usual_store_id is not _ABSENT
+        else current.usual_store_id,
+        usual_amount=parsed.usual_amount
+        if parsed.usual_amount is not _ABSENT
+        else copy.deepcopy(current.usual_amount),
+        updated_at=iso_now(),
+    )
+    if any(getattr(nxt, k) != getattr(current, k) for k in OFF_FILL_KEYS):
+        nxt.nutrition_basis = None
+        if (
+            not patch.given("nutrition_source")
+            and current.nutrition_source == "openfoodfacts"
+        ):
+            nxt.nutrition_source = "manual"
+    return nxt
+
+
+async def archive_locks(
+    store: FoodsStore, household_id: str, food_ids: Iterable[str]
+) -> dict[str, FoodLock]:
+    """Step 0 of the lock order for archiving these foods: each of them ``for
+    update`` (a write filing a row under one waits, then finds it archived, as after
+    a merge) and every food linked to them (their plain food, products and usual
+    product) ``no key update``, since archiving rewrites those links. The links are
+    read without a lock, to know what to lock; the caller reads again once it holds
+    them all."""
+    ids = list(dict.fromkeys(food_ids))
+    modes: dict[str, FoodLock] = {}
+    for food_id in ids:
+        for linked in await store.linked_food_ids(household_id, food_id):
+            modes[linked] = "no key update"
+    for food_id in ids:
+        modes[food_id] = "update"
+    return modes
+
+
+async def update_food(
+    store: FoodsStore, household_id: str, food_id: str, patch: FoodPatch
+) -> Food:
+    archiving = patch.given("archived") and patch.archived is True
+
+    # Held already when the caller took them at step 0 (the PATCH route, a bulk
+    # delete); otherwise taken here before the read the edit is built from, and a
+    # food linked since is taken with them again in order (an archived food is held
+    # ``for update``, so none can be linked to it after that).
+    async def plan() -> dict[str, FoodLock]:
+        if archiving:
+            return await archive_locks(store, household_id, [food_id])
+        return {food_id: "no key update"}
+
+    await lock_foods_until_stable(store, household_id, plan)
+    current = await find_food_by_id(store, household_id, food_id)
+    archiving = archiving and current.archived_at is None
+    nxt = await build_food_update(store, household_id, food_id, patch)
+    if patch.given("usual_store_id"):
+        await hold_usual_store(store, household_id, nxt.usual_store_id)
+    if archiving:
+        # Only the link is written, and only while it still names this food, so an
+        # edit, re-filing or merge of the linked food made meanwhile is kept.
+        stamp = iso_now()
+        if current.generic_food_id:
+            await store.clear_usual_product(
+                household_id, current.generic_food_id, current.id, stamp
+            )
+        else:
+            await store.unfile_products(household_id, current.id, stamp)
+    # A rename (or unarchive) racing another write to the same name loses the name
+    # key once that write commits: refused in the words the check above gives.
+    with name_race_refused("That food already exists."):
+        saved = await write_food(store, nxt)
+    if saved is None:
+        raise FoodsInputError("Unknown food.")
+    if patch.given("aliases") and patch.aliases is not None:
+        for alias in await store.list_aliases(household_id, food_id):
+            await store.delete_alias(household_id, alias)
+        for raw in patch.aliases:
+            alias = normalize_food_name(raw)
+            if not alias or alias == saved.normalized_name:
+                continue
+            taken = await store.get_alias_food_id(household_id, alias)
+            if taken and taken != food_id:
+                raise FoodsInputError("That alias is already used.")
+            await store.set_alias(household_id, alias, food_id)
+    return saved
+
+
+# ---------------------------------------------------------------------------
+# Merging (``mergeFoods``)
+
+
+def assert_mergeable(keep: Food, drop: Food, listed: Sequence[Food]) -> None:
+    if keep.id == drop.id:
+        raise FoodsInputError("Pick two different foods to merge.")
+    if drop.archived_at:
+        raise FoodsInputError("Unknown food.")
+    if drop.kind != keep.kind:
+        raise FoodsInputError("Foods must be the same kind to merge.")
+    if family_of(keep) == family_of(drop):
+        raise FoodsInputError("Those are already the same food. Use Set usual instead.")
+    if keep.generic_food_id and drop.generic_food_id:
+        raise FoodsInputError("Those belong to different foods. Unlink one first.")
+    products = sum(1 for r in listed if r.generic_food_id in (drop.id, keep.id))
+    generic = keep.generic_food_id or drop.generic_food_id
+    usual = keep.usual_product_id or drop.usual_product_id
+    if generic and (products > 0 or usual):
+        raise FoodsInputError("Merging those would nest products two deep.")
+
+
+async def lock_merge(
+    store: FoodsStore, household_id: str, keep_id: str, drop_id: str
+) -> None:
+    """Step 0 of the lock order for a merge, before any read the merge plans from:
+    the kept and the dropped food ``for update``; every food the merge rewrites a
+    link of (the dropped food's products, a food whose usual product it is) ``no
+    key update``; and the foods the two name (plain food, usual product) ``key
+    share``, as the kept row is written with them. All by id. Two merges sharing a
+    food, crossed or not, then run one after the other, and so does an edit of any
+    of those foods. A text that is not a uuid names no food: "Unknown food.", as a
+    food that is gone."""
+    if not is_pg_uuid(keep_id) or not is_pg_uuid(drop_id):
+        raise FoodsInputError("Unknown food.")
+
+    async def plan() -> dict[str, FoodLock]:
+        modes = await store.merge_lock_plan(household_id, keep_id, drop_id)
+        modes[keep_id] = modes[drop_id] = "update"
+        return modes
+
+    # Once the dropped food is held ``for update`` nothing can come to name it (the
+    # foreign key key-shares it), and what named it meanwhile has committed; the
+    # kept and dropped rows' own links cannot change either. So the plan read again
+    # under the locks is the whole set, and one that grew is taken again in order.
+    await lock_foods_until_stable(store, household_id, plan)
+
+
+async def merge_foods(
+    store: FoodsStore, household_id: str, keep_id: str, drop_id: str
+) -> Food:
+    """Moves the dropped food's barcodes, aliases (its name too), references and
+    products onto the kept one, fills the kept one's unknowns, and archives the
+    dropped one. Deletes nothing. Both foods are locked first (``lock_merge``), so
+    a second merge of either waits and then finds its food merged away, and a write
+    filing a row under the dropped food waits and then finds it archived."""
+    await lock_merge(store, household_id, keep_id, drop_id)
+    keep = await find_food_by_id(store, household_id, keep_id)
+    drop = await get_food(store, household_id, drop_id)
+    if drop is None:
+        raise FoodsInputError("Unknown food.")
+    listed = await list_foods(store, household_id)
+    assert_mergeable(keep, drop, listed)
+    merged = merged_food_fields(keep, drop)
+    generic = keep.generic_food_id or drop.generic_food_id
+    keep_next = replace(
+        keep,
+        **merged,
+        generic_food_id=generic,
+        usual_product_id=keep.usual_product_id or drop.usual_product_id,
+        updated_at=iso_now(),
+    )
+    if generic:
+        keep_next.usual_added_at = None
+    for barcode in await store.delete_barcodes_for_food(household_id, drop_id):
+        if not await store.get_barcode_food_id(household_id, barcode):
+            await store.set_barcode(household_id, barcode, keep_id)
+    aliases = await store.delete_aliases_for_food(household_id, drop_id)
+    extra = normalize_food_name(drop.name)
+    if extra and extra != keep.normalized_name:
+        aliases.append(extra)
+    for alias in aliases:
+        if not await store.get_alias_food_id(household_id, alias):
+            await store.set_alias(household_id, alias, keep_id)
+    await store.repoint_food_refs(household_id, drop_id, keep_id)
+    await write_food(store, keep_next)
+    # Only the link of each food naming the dropped one, so an edit of it made
+    # meanwhile is kept.
+    stamp = iso_now()
+    await store.refile_products(household_id, drop_id, keep_id, stamp)
+    await store.repoint_usual_products(household_id, drop_id, keep_id, stamp)
+    await write_food(
+        store,
+        replace(
+            drop,
+            generic_food_id=None,
+            usual_product_id=None,
+            archived_at=iso_now(),
+            updated_at=iso_now(),
+        ),
+    )
+    saved = await get_food(store, household_id, keep_id)
+    if saved is None:
+        raise FoodsInputError("Unknown food.")
+    return saved
+
+
+# ---------------------------------------------------------------------------
+# Search (``searchFoodCatalog``)
+
+
+def search_hit(
+    food: Food, barcode: str | None, names: Mapping[str, str]
+) -> dict[str, Any]:
+    return {
+        "food_id": food.id,
+        "name": food.name,
+        "brand": food.brand,
+        "barcode": barcode,
+        "source": "household",
+        "calories": food.calories,
+        "protein_g": food.protein_g,
+        "carbs_g": food.carbs_g,
+        "fat_g": food.fat_g,
+        "fiber_g": food.fiber_g,
+        "sugar_g": food.sugar_g,
+        "serving": "100 g",
+        "default_unit": food.default_unit,
+        **_generic_fields(food, names),
+    }
+
+
+def _generic_fields(food: Food | None, names: Mapping[str, str]) -> dict[str, Any]:
+    if food is None or not food.generic_food_id:
+        return {"generic_food_id": None, "generic_food_name": None}
+    return {
+        "generic_food_id": food.generic_food_id,
+        "generic_food_name": names.get(food.generic_food_id),
+    }
+
+
+async def search_food_catalog(
+    store: FoodsStore,
+    household_id: str,
+    query: str,
+    off_hits: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Household foods by words first, then Open Food Facts hits the household
+    does not hold under their barcode."""
+    listed = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    household = match_foods_by_words(query, listed, aliases)
+    names = {row.id: row.name for row in listed}
+    by_id = {row.id: row for row in listed}
+    barcodes_by_food = await store.list_barcodes_for_foods(
+        household_id, [food.id for food in household]
+    )
+    held: set[str] = set()
+    hits: list[dict[str, Any]] = []
+    for food in household:
+        barcodes = barcodes_by_food.get(food.id, [])
+        held.update(barcodes)
+        hits.append(search_hit(food, barcodes[0] if barcodes else None, names))
+    to_resolve = [hit for hit in off_hits if hit["barcode"] not in held]
+    owners = await store.get_barcode_food_ids(
+        household_id, [str(h["barcode"]) for h in to_resolve]
+    )
+    for hit in to_resolve:
+        existing_id = owners.get(str(hit["barcode"]))
+        existing = None
+        if existing_id is not None:
+            existing = by_id.get(existing_id) or await get_food(
+                store, household_id, existing_id
+            )
+        hits.append(
+            {
+                "food_id": existing_id,
+                "name": hit["name"],
+                "brand": hit.get("brand"),
+                "barcode": hit["barcode"],
+                "source": hit["source"],
+                "calories": hit.get("calories"),
+                "protein_g": hit.get("protein_g"),
+                "carbs_g": hit.get("carbs_g"),
+                "fat_g": hit.get("fat_g"),
+                "fiber_g": hit.get("fiber_g"),
+                "sugar_g": hit.get("sugar_g"),
+                "serving": hit.get("serving"),
+                "default_unit": None,
+                **_generic_fields(existing, names),
+            }
+        )
+    return hits
+
+
+# ---------------------------------------------------------------------------
+# An Open Food Facts hit on a household food
+
+
+def food_quality_from_hit(hit: Mapping[str, Any]) -> FoodQuality | None:
+    q = hit.get("quality")
+    if q is None:
+        return None
+    tags = q.get("additives_tags")
+    return FoodQuality(
+        nutriscore_grade=q.get("nutriscore_grade"),
+        nova_group=q.get("nova_group"),
+        ecoscore_grade=q.get("ecoscore_grade"),
+        additives=None
+        if tags is None
+        else [Additive(t, additive_risk(t)) for t in tags],
+        allergens_tags=_text_array(q.get("allergens_tags")),
+        traces_tags=_text_array(q.get("traces_tags")),
+        ingredients_analysis_tags=_text_array(q.get("ingredients_analysis_tags")),
+        labels_tags=_text_array(q.get("labels_tags")),
+        fetched_at=str(q.get("fetched_at")),
+    )
+
+
+def _ms(iso: str) -> float:
+    return parse_date(iso)
+
+
+def _hit_quality_newer(food: Food, hit: Mapping[str, Any]) -> bool:
+    nxt = food_quality_from_hit(hit)
+    if nxt is None:
+        return False
+    if food.off_quality is None:
+        return True
+    return _ms(nxt.fetched_at) > _ms(food.off_quality.fetched_at)
+
+
+def _non_negative(value: float | None) -> float | None:
+    return None if value is not None and value < 0 else value
+
+
+def catalog_nutrition_from_off(hit: Mapping[str, Any]) -> dict[str, float | None]:
+    per100 = hit.get("per_100")
+    keys = {
+        "calories": "calories",
+        "protein_g": "protein_g",
+        "carbs_g": "carbs_g",
+        "fat_g": "fat_g",
+        "fiber_g": "fiber_g",
+        "sugar_g": "sugar_g",
+        "saturated_fat_g": "saturated_fat_g",
+        "alcohol_g": "alcohol_g",
+    }
+    if per100 is not None:
+        return {k: _non_negative(per100.get(v)) for k, v in keys.items()}
+    serving = JS_SPACE_RUN.sub("", js_trim(str(hit.get("serving") or "")).lower())
+    if serving == "100g":
+        out = {k: hit.get(v) for k, v in keys.items()}
+        out["saturated_fat_g"] = _non_negative(hit.get("saturated_fat_g"))
+        return out
+    return dict.fromkeys(keys)
+
+
+def serving_from_off(hit: Mapping[str, Any]) -> ServingLine | None:
+    label = js_trim(str(hit.get("serving_size") or ""))
+    if not label:
+        return None
+    amount = hit.get("serving_quantity")
+    if amount is None or amount != amount or abs(amount) == float("inf") or amount <= 0:
+        return None
+    raw = js_trim(str(hit.get("serving_quantity_unit") or "")).lower()
+    if raw in ("g", "gr", "gram", "grams"):
+        return ServingLine(label, amount, "g")
+    if raw == "ml":
+        return ServingLine(label, amount, "ml")
+    return None
+
+
+def off_nutrition_patch_from_hit(
+    food: Food, hit: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    patch: dict[str, Any] = {}
+    nutrition = catalog_nutrition_from_off(hit)
+    hit_basis = hit.get("nutrition_basis") or "100g"
+    adopt = (
+        food.nutrition_basis is None
+        and hit.get("per_100") is not None
+        and basis_adoptable(food)
+    )
+    matches = (
+        food.nutrition_basis == hit_basis
+        if food.nutrition_basis is not None
+        else adopt or hit_basis == "100g"
+    )
+    if adopt:
+        patch["nutrition_basis"] = hit_basis
+    if matches:
+        if food.saturated_fat_g is None and nutrition["saturated_fat_g"] is not None:
+            patch["saturated_fat_g"] = nutrition["saturated_fat_g"]
+        if hit.get("per_100") is not None and food.nutrition_source == "openfoodfacts":
+            for key in OFF_FILL_KEYS:
+                if getattr(food, key) is None and nutrition[key] is not None:
+                    patch[key] = nutrition[key]
+    serving = serving_from_off(hit)
+    if food.serving is None and serving is not None:
+        patch["serving"] = serving
+    levels = filter_off_nutrient_levels(hit.get("nutrient_levels"))
+    if levels is not None and (
+        food.off_nutrient_levels is None or _hit_quality_newer(food, hit)
+    ):
+        patch["off_nutrient_levels"] = levels
+    return patch or None
+
+
+async def set_food_quality(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    quality: FoodQuality,
+    *,
+    only_if_unset: bool = False,
+) -> Food | None:
+    """The only way the OFF quality columns are written (``[]`` is OFF listing
+    none, ``None`` OFF saying nothing)."""
+    row = await store.set_food_quality(
+        household_id,
+        food_id,
+        off_quality_row_fields(quality),
+        only_if_unset=only_if_unset,
+    )
+    return None if row is None else food_from_row(row)
+
+
+async def apply_hit_quality(
+    store: FoodsStore, food: Food, hit: Mapping[str, Any]
+) -> Food:
+    current = food
+    patch = off_nutrition_patch_from_hit(current, hit)
+    if patch:
+        row = await store.set_food_off_nutrition(
+            current.household_id, current.id, patch
+        )
+        if row is not None:
+            current = food_from_row(row)
+    if not _hit_quality_newer(current, hit):
+        return current
+    quality = food_quality_from_hit(hit)
+    if quality is None:
+        return current
+    updated = await set_food_quality(store, current.household_id, current.id, quality)
+    if updated is not None:
+        return updated
+    return await get_food(store, current.household_id, current.id) or current
+
+
+async def refresh_food_quality_by_barcode(
+    store: FoodsStore, household_id: str, barcode: str, hit: Mapping[str, Any]
+) -> Food | None:
+    food_id = await store.get_barcode_food_id(household_id, barcode)
+    if not food_id:
+        return None
+    food = await get_food(store, household_id, food_id)
+    if food is None or food.archived_at:
+        return None
+    return await apply_hit_quality(store, food, hit)
+
+
+# ---------------------------------------------------------------------------
+# A food from a barcode (``findOrCreateFoodByBarcode*``)
+
+_OFF_ALLERGEN_MAP = {
+    "peanut": "peanut",
+    "peanuts": "peanut",
+    "tree-nut": "tree_nut",
+    "tree-nuts": "tree_nut",
+    "nuts": "tree_nut",
+    "nut": "tree_nut",
+    "milk": "milk",
+    "lactose": "milk",
+    "egg": "egg",
+    "eggs": "egg",
+    "wheat": "wheat",
+    "gluten": "wheat",
+    "soy": "soy",
+    "soya": "soy",
+    "soybean": "soy",
+    "soybeans": "soy",
+    "fish": "fish",
+    "shellfish": "shellfish",
+    "crustaceans": "shellfish",
+    "crustacean": "shellfish",
+    "molluscs": "shellfish",
+    "mollusks": "shellfish",
+    "sesame": "sesame",
+    "sesame-seeds": "sesame",
+}
+_OFF_COUNT_UNITS = frozenset(
+    {
+        "",
+        "each",
+        "unit",
+        "units",
+        "pcs",
+        "pc",
+        "piece",
+        "pieces",
+        "serving",
+        "servings",
+        "x",
+        "count",
+        "counts",
+        "item",
+        "items",
+        "egg",
+        "eggs",
+    }
+)
+_COUNT_SERVING_WORD = re.compile(
+    r"\b(egg|eggs|cookie|cookies|slice|slices|piece|pieces|each|unit|capsule"
+    r"|tablet|bar|bars)\b",
+    re.IGNORECASE | re.ASCII,
+)
+_LEADING_NUMBER = re.compile(r"^([0-9]+(?:\.[0-9]+)?)")
+_GRAMS_IN_LABEL = re.compile(
+    rf"([0-9]+(?:\.[0-9]+)?){JS_WS}*g\b", re.IGNORECASE | re.ASCII
+)
+
+
+def map_off_allergen_tags(tags: object) -> list[str]:
+    """``mapOffAllergenTags``: OFF's allergen tags as the household's codes."""
+    if not isinstance(tags, list):
+        return []
+    seen: dict[str, None] = {}
+    for tag in cast(list[object], tags):
+        if not isinstance(tag, str):
+            continue
+        slug = js_trim(tag).lower()
+        slug = slug.removeprefix("en:").replace("_", "-")
+        mapped = _OFF_ALLERGEN_MAP.get(slug)
+        if mapped:
+            seen[mapped] = None
+    return list(seen)
+
+
+def _count_from_serving_label(serving: str | None) -> float | None:
+    if not serving or not _COUNT_SERVING_WORD.search(serving):
+        return None
+    match = _LEADING_NUMBER.match(js_trim(serving))
+    return float(match.group(1)) if match else 1.0
+
+
+def _grams_from_serving_label(serving: str | None) -> float | None:
+    if not serving:
+        return None
+    match = _GRAMS_IN_LABEL.search(serving)
+    if not match:
+        return None
+    grams = float(match.group(1))
+    return grams if grams > 0 else None
+
+
+def grams_per_each_from_off(hit: Mapping[str, Any]) -> float | None:
+    """``gramsPerEachFromOff``: a count serving's grams per piece, else None."""
+    unit = js_trim(str(hit.get("serving_quantity_unit") or "")).lower()
+    raw = hit.get("serving_quantity")
+    qty = (
+        float(raw)
+        if isinstance(raw, int | float)
+        and not isinstance(raw, bool)
+        and raw == raw
+        and abs(raw) != float("inf")
+        else None
+    )
+    serving = hit.get("serving")
+    count = _count_from_serving_label(serving if isinstance(serving, str) else None)
+    if count is None or not count > 0:
+        return None
+    if unit in ("g", "gr", "gram", "grams") and qty is not None and qty > 0:
+        return math_round((qty / count) * 10) / 10
+    if unit in _OFF_COUNT_UNITS and qty is not None and qty > 0 and qty >= 5:
+        return math_round((qty / count) * 10) / 10
+    labeled = _grams_from_serving_label(serving if isinstance(serving, str) else None)
+    if labeled is None:
+        return None
+    return math_round((labeled / count) * 10) / 10
+
+
+def off_quality_miss_stamp(fetched_at: str) -> FoodQuality:
+    """``offQualityMissStamp``: OFF was asked and had no product."""
+    return FoodQuality(fetched_at=fetched_at)
+
+
+def off_quality_is_empty_miss(q: FoodQuality) -> bool:
+    return (
+        q.nutriscore_grade is None
+        and q.nova_group is None
+        and q.ecoscore_grade is None
+        and q.additives is None
+        and q.allergens_tags is None
+        and q.traces_tags is None
+        and q.ingredients_analysis_tags is None
+        and q.labels_tags is None
+    )
+
+
+type BarcodeLookup = Callable[[str], Awaitable[Mapping[str, Any] | None]]
+
+
+async def find_or_create_food_by_barcode_from_hit(
+    store: FoodsStore,
+    household_id: str,
+    normalized: str,
+    hit: Mapping[str, Any],
+    *,
+    name_match: bool = True,
+) -> tuple[Food, bool]:
+    """``findOrCreateFoodByBarcodeFromHit``: the household's food for this barcode,
+    its OFF id, or its name (and brand, for a branded product of its own), else a
+    new food from the hit. Returns the food and whether it was created."""
+    existing_id = await store.get_barcode_food_id(household_id, normalized)
+    if existing_id:
+        existing = await get_food(store, household_id, existing_id)
+        if existing is not None and not existing.archived_at:
+            return await apply_hit_quality(store, existing, hit), False
+    by_off_row = await store.get_by_off_source_id(household_id, normalized)
+    if by_off_row is not None:
+        by_off = food_from_row(by_off_row)
+        await file_barcode(store, household_id, normalized, by_off.id)
+        return await apply_hit_quality(store, by_off, hit), False
+    name = str(hit.get("name") or "")
+    brand = hit.get("brand")
+    branded_own_row = name_match is False and normalize_brand(brand) is not None
+    by_name = (
+        await find_food_by_name_and_brand(store, household_id, "food", name, brand)
+        if branded_own_row
+        else await _existing_by_name_or_alias(
+            store, household_id, "food", normalize_food_name(name)
+        )
+    )
+    if by_name is not None:
+        await file_barcode(store, household_id, normalized, by_name.id)
+        return await apply_hit_quality(store, by_name, hit), False
+    allergens = hit.get("allergens")
+    created = await insert_food(
+        store,
+        new_food(
+            household_id,
+            "food",
+            name,
+            brand=brand,
+            **catalog_nutrition_from_off(hit),
+            off_nutrient_levels=filter_off_nutrient_levels(hit.get("nutrient_levels")),
+            grams_per_each=grams_per_each_from_off(hit),
+            serving=serving_from_off(hit),
+            nutrition_basis=hit.get("nutrition_basis")
+            if hit.get("per_100") is not None
+            else None,
+            nutrition_source="openfoodfacts",
+            allergens=[str(a) for a in cast(list[object], allergens)]
+            if isinstance(allergens, list)
+            else map_off_allergen_tags(hit.get("allergens_tags")),
+            off_source_id=normalized,
+            off_quality=food_quality_from_hit(hit),
+        ),
+    )
+    await store.set_barcode(household_id, normalized, created.id)
+    return created, True
+
+
+async def find_or_create_food_by_barcode(
+    store: FoodsStore,
+    household_id: str,
+    barcode: str,
+    lookup: BarcodeLookup | None = None,
+) -> Food:
+    """``findOrCreateFoodByBarcode``: a known barcode's food (filling its OFF
+    quality once when it has none), else the food the OFF hit makes."""
+
+    async def default_lookup(code: str) -> Mapping[str, Any] | None:
+        return await food_source.lookup_barcode(code, household_id)
+
+    look = lookup or default_lookup
+    normalized = food_source.normalize_barcode(barcode)
+    if not normalized:
+        raise FoodsInputError("Enter a valid barcode.")
+    existing_id = await store.get_barcode_food_id(household_id, normalized)
+    if existing_id:
+        existing = await get_food(store, household_id, existing_id)
+        if existing is not None and not existing.archived_at:
+            return await _refresh_known_barcode(store, existing, normalized, look)
+    try:
+        hit = await look(normalized)
+    except Exception as err:
+        raise FoodsInputError(
+            "Couldn't reach Open Food Facts. Try again in a moment, or add the "
+            "food by name."
+        ) from err
+    if hit is None:
+        raise FoodsInputError("Unknown barcode.")
+    food, _created = await find_or_create_food_by_barcode_from_hit(
+        store, household_id, normalized, hit
+    )
+    return food
+
+
+async def _refresh_known_barcode(
+    store: FoodsStore, existing: Food, normalized: str, look: BarcodeLookup
+) -> Food:
+    """A food made before the serving and basis columns asks OFF once."""
+    needs_fill = (
+        existing.off_nutrient_levels is None
+        or existing.saturated_fat_g is None
+        or (existing.nutrition_basis is None and basis_adoptable(existing))
+    )
+    needs_lookup = existing.off_quality is None or (
+        needs_fill and not off_quality_is_empty_miss(existing.off_quality)
+    )
+    if not needs_lookup:
+        return existing
+    try:
+        hit = await look(normalized)
+        if hit is not None:
+            return await apply_hit_quality(store, existing, hit)
+        if existing.off_quality is None:
+            stamped = await set_food_quality(
+                store,
+                existing.household_id,
+                existing.id,
+                off_quality_miss_stamp(iso_now()),
+                only_if_unset=True,
+            )
+            return (
+                stamped
+                or await get_food(store, existing.household_id, existing.id)
+                or existing
+            )
+        return existing
+    except Exception:
+        return await get_food(store, existing.household_id, existing.id) or existing
+
+
+# ---------------------------------------------------------------------------
+# Restock stamps (``markUsualRestocked``)
+
+_CALENDAR_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})\Z", re.ASCII)
+
+
+def _calendar_day(raw: str) -> str | None:
+    text = js_trim(raw)
+    match = _CALENDAR_DAY.match(text) if text.isascii() else None
+    if match is None:
+        return None
+    try:
+        date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    except ValueError:
+        return None
+    return text
+
+
+async def mark_usual_restocked(
+    store: FoodsStore, household_id: str, food_id: str, on: str
+) -> Food | None:
+    """``markUsualRestocked``: stamps the plain food's last restock day, which
+    only moves forward. None when the food is gone."""
+    day = _calendar_day(on)
+    if day is None:
+        raise FoodsInputError("Enter the date as YYYY-MM-DD.")
+    food = await get_food(store, household_id, food_id)
+    if food is None or food.archived_at:
+        return None
+    plain_id = food.generic_food_id or food.id
+    # The plain food, locked before it is read again (step 0 of the lock order):
+    # the whole row written back is never one a merge or an edit changed meanwhile.
+    await store.lock_foods(household_id, {plain_id: "no key update"})
+    plain = await get_food(store, household_id, plain_id)
+    if plain is None or plain.archived_at:
+        return None
+    if plain.last_restocked_on is not None and plain.last_restocked_on >= day:
+        return plain
+    return await save_food(store, replace(plain, last_restocked_on=day))
+
+
+# ---------------------------------------------------------------------------
+# Possible duplicates (``duplicatePairs``, ``possibleDuplicates``)
+
+
+def duplicate_brand_key(brand: str | None) -> str | None:
+    return js_trim(brand) if brand and js_trim(brand) else None
+
+
+def ledger_default_unit(food: Food) -> str:
+    return js_trim(food.default_unit) or "g"
+
+
+_DUPLICATE_NUTRITION_LABELS = {
+    "calories": "calories",
+    "protein_g": "protein",
+    "carbs_g": "carbs",
+    "fat_g": "fat",
+    "fiber_g": "fiber",
+    "sugar_g": "sugar",
+    "alcohol_g": "alcohol",
+    "caffeine_mg": "caffeine",
+}
+
+
+def _nutrient_text(value: float | None) -> str:
+    return "unknown" if value is None else number_to_string(value)
+
+
+def _basis_words(food: Food) -> str:
+    return "100 ml" if basis_of(food) == "100ml" else "100 g"
+
+
+def nutrition_block_conflict(keep: Food, drop: Food) -> str | None:
+    if not has_any_nutrient(keep) or not has_any_nutrient(drop):
+        return None
+    if basis_of(keep) != basis_of(drop):
+        return (
+            f"nutrition basis differs: per {_basis_words(keep)} vs per "
+            f"{_basis_words(drop)}"
+        )
+    for key in NUTRITION_BLOCK_KEYS:
+        a, b = getattr(keep, key), getattr(drop, key)
+        if a != b:
+            label = _DUPLICATE_NUTRITION_LABELS.get(key, key)
+            return f"{label} differ: {_nutrient_text(a)} vs {_nutrient_text(b)}"
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class DuplicateMerge:
+    keep_id: str
+    drop_id: str
+
+
+def duplicate_group_sort_key(group: tuple[str, str, str, str | None]) -> Any:
+    household, kind, loose, brand = group
+    return (
+        sort_key(household),
+        sort_key(kind),
+        sort_key(loose),
+        0 if brand is None else 1,
+        sort_key(brand or ""),
+    )
+
+
+def duplicate_merges(
+    foods: Sequence[Food],
+    ref_counts: Mapping[str, int],
+    aliases: Mapping[str, Sequence[str]],
+    *,
+    plurals: bool = False,
+) -> list[DuplicateMerge]:
+    """The merges the duplicate job would make (``duplicatePairs(...).merges``)."""
+    group_key = plural_free_food_key if plurals else loose_food_key
+    alias_owner: dict[str, str] = {}
+    for food_id, texts in aliases.items():
+        for raw in texts:
+            norm = normalize_food_name(raw)
+            if norm:
+                alias_owner[norm] = food_id
+    planned: dict[str, str] = {}
+    live = [row for row in foods if row.archived_at is None]
+    live_plain = [row for row in live if row.generic_food_id is None]
+
+    def has_products(food_id: str) -> bool:
+        return any(row.generic_food_id == food_id for row in live)
+
+    by_key: dict[tuple[str, str, str, str | None], list[Food]] = {}
+    for row in live_plain:
+        loose = group_key(row.name)
+        if not loose:
+            continue
+        key = (row.household_id, row.kind, loose, duplicate_brand_key(row.brand))
+        by_key.setdefault(key, []).append(row)
+    groups = sorted(
+        ((k, rows) for k, rows in by_key.items() if len(rows) >= 2),
+        key=lambda item: duplicate_group_sort_key(item[0]),
+    )
+    merges: list[DuplicateMerge] = []
+    for _, rows in groups:
+        ordered = sorted(
+            rows,
+            key=lambda r: (
+                -ref_counts.get(r.id, 0),
+                sort_key(r.created_at),
+                sort_key(r.id),
+            ),
+        )
+        keep_original = ordered[0]
+        state = copy_food(keep_original)
+        accepted: list[str] = []
+        for drop in ordered[1:]:
+            if state.id == drop.id or family_of(state) == family_of(drop):
+                continue
+            if state.kind != drop.kind:
+                continue
+            if any(has_products(i) for i in [state.id, *accepted]) and has_products(
+                drop.id
+            ):
+                continue
+            if state.usual_product_id is not None and drop.usual_product_id is not None:
+                continue
+            drop_norm = normalize_food_name(drop.name)
+            owner = alias_owner.get(drop_norm)
+            if owner is None:
+                owner = planned.get(f"{drop.household_id}\0{drop_norm}")
+            if owner is not None and owner not in {
+                keep_original.id,
+                drop.id,
+                *accepted,
+            }:
+                continue
+            if (
+                state.grams_per_each is not None
+                and drop.grams_per_each is not None
+                and state.grams_per_each != drop.grams_per_each
+            ):
+                continue
+            if (
+                state.grams_per_ml is not None
+                and drop.grams_per_ml is not None
+                and state.grams_per_ml != drop.grams_per_ml
+            ):
+                continue
+            if ledger_default_unit(state) != ledger_default_unit(drop):
+                continue
+            if nutrition_block_conflict(state, drop):
+                continue
+            fields = merged_food_fields(state, drop)
+            generic = state.generic_food_id or drop.generic_food_id
+            state = replace(
+                state,
+                **fields,
+                usual_product_id=state.usual_product_id or drop.usual_product_id,
+                generic_food_id=generic,
+            )
+            if generic:
+                state.usual_added_at = None
+            merges.append(DuplicateMerge(keep_original.id, drop.id))
+            accepted.append(drop.id)
+            if (
+                drop_norm
+                and drop_norm != keep_original.normalized_name
+                and drop_norm not in alias_owner
+            ):
+                planned.setdefault(
+                    f"{drop.household_id}\0{drop_norm}", keep_original.id
+                )
+    return merges
+
+
+def duplicates_need_ref_counts(foods: Sequence[Food]) -> bool:
+    sizes: dict[tuple[str, str, str, str | None], int] = {}
+    for row in foods:
+        if row.archived_at is not None or row.generic_food_id is not None:
+            continue
+        loose = loose_food_key(row.name)
+        if not loose:
+            continue
+        key = (row.household_id, row.kind, loose, duplicate_brand_key(row.brand))
+        sizes[key] = sizes.get(key, 0) + 1
+        if sizes[key] >= 2:
+            return True
+    return False
+
+
+def _pair_key(a: str, b: str) -> str:
+    return f"{a}\0{b}" if a < b else f"{b}\0{a}"
+
+
+def _job_merged_pair_keys(
+    foods: Sequence[Food],
+    ref_counts: Mapping[str, int],
+    aliases: Mapping[str, Sequence[str]],
+) -> set[str]:
+    merges = duplicate_merges(foods, ref_counts, aliases)
+    parent: dict[str, str] = {}
+
+    def find(i: str) -> str:
+        p = parent.get(i, i)
+        if p != i:
+            p = find(p)
+            parent[i] = p
+        return p
+
+    for m in merges:
+        ra, rb = find(m.keep_id), find(m.drop_id)
+        if ra != rb:
+            parent[rb] = ra
+    clusters: dict[str, list[str]] = {}
+    for m in merges:
+        for i in (m.keep_id, m.drop_id):
+            ids = clusters.setdefault(find(i), [])
+            if i not in ids:
+                ids.append(i)
+    keys: set[str] = set()
+    for ids in clusters.values():
+        for i, a in enumerate(ids):
+            for b in ids[i + 1 :]:
+                keys.add(_pair_key(a, b))
+    return keys
+
+
+PossibleDuplicateRule = Literal["same_words", "contains_words"]
+
+
+@dataclass(frozen=True, slots=True)
+class PossibleDuplicate:
+    subject: Food
+    related: Food
+    rule: PossibleDuplicateRule
+
+
+def _pair_rule(a: Food, b: Food, set_a: set[str], set_b: set[str]) -> str | None:
+    if len(set_a) == len(set_b) and set_a:
+        return "same_words" if set_a == set_b else None
+    large_food = a if len(set_a) > len(set_b) else b
+    small, large = (set_a, set_b) if len(set_a) < len(set_b) else (set_b, set_a)
+    if not (len(small) < len(large) and small <= large):
+        return None
+    if duplicate_brand_key(large_food.brand) is not None:
+        return None
+    return "contains_words"
+
+
+def possible_duplicates(
+    foods: Sequence[Food],
+    aliases: Mapping[str, Sequence[str]],
+    barcoded_ids: set[str],
+    dismissed: set[str],
+    ref_counts: Mapping[str, int] | None = None,
+) -> list[PossibleDuplicate]:
+    job_merged = _job_merged_pair_keys(foods, ref_counts or {}, aliases)
+    ordered_tokens = {
+        row.id: dict.fromkeys(food_name_tokens(row.name))
+        for row in foods
+        if row.archived_at is None
+    }
+    tokens = {food_id: set(words) for food_id, words in ordered_tokens.items()}
+    candidates = [
+        row
+        for row in foods
+        if row.archived_at is None
+        and row.generic_food_id is None
+        and row.id not in barcoded_ids
+        and not row.off_source_id
+        and tokens.get(row.id)
+    ]
+    buckets: dict[tuple[str, str, str], list[Food]] = {}
+    for food in candidates:
+        for token in tokens[food.id]:
+            buckets.setdefault((food.household_id, food.kind, token), []).append(food)
+    seen: set[str] = set()
+    pairs: list[PossibleDuplicate] = []
+    for b in candidates:
+        b_tokens = tokens[b.id]
+        rarest: str | None = None
+        rarest_size = float("inf")
+        # A Set iterates in insertion order: the name's token order.
+        for token in ordered_tokens[b.id]:
+            size = len(buckets.get((b.household_id, b.kind, token), []))
+            if size < rarest_size:
+                rarest_size, rarest = size, token
+        if rarest is None:
+            continue
+        for a in buckets.get((b.household_id, b.kind, rarest), []):
+            if a.id == b.id or a.kind != b.kind or a.household_id != b.household_id:
+                continue
+            a_tokens = tokens[a.id]
+            if not b_tokens <= a_tokens:
+                continue
+            rule = _pair_rule(a, b, a_tokens, b_tokens)
+            if rule is None:
+                continue
+            ba, bb = duplicate_brand_key(a.brand), duplicate_brand_key(b.brand)
+            if ba is not None and bb is not None and ba != bb:
+                continue
+            subject, related = (a, b) if a.id < b.id else (b, a)
+            key = _pair_key(subject.id, related.id)
+            if key in seen or key in job_merged:
+                continue
+            dkey = lookup_dismissal_key(
+                "food.possible_duplicate", "food", subject.id, related.id, pair=True
+            )
+            if key_string(dkey) in dismissed:
+                continue
+            seen.add(key)
+            pairs.append(PossibleDuplicate(subject, related, rule))  # type: ignore[arg-type]
+
+    def order(p: PossibleDuplicate, q: PossibleDuplicate) -> int:
+        for x, y in (
+            (p.subject.name, q.subject.name),
+            (p.related.name, q.related.name),
+            (p.subject.id, q.subject.id),
+            (p.related.id, q.related.id),
+        ):
+            c = locale_compare(x, y)
+            if c:
+                return c
+        return 0
+
+    return sorted(pairs, key=cmp_to_key(order))
+
+
+def possible_duplicate_wire(pair: PossibleDuplicate) -> dict[str, Any]:
+    """``noticeToWire`` of a ``food.possible_duplicate`` notice."""
+    name = food_display_name(pair.subject)
+    related = food_display_name(pair.related)
+    return {
+        "code": "food.possible_duplicate",
+        "severity": "info",
+        "subject": {"kind": "food", "id": pair.subject.id, "recipe_id": None},
+        "related": [{"kind": "food", "id": pair.related.id, "name": related}],
+        "message": f"{name} may be the same as {related}",
+        "action": {"label": "Review"},
+        "title": name,
+        "detail": f"may be the same as {related}",
+        "group_key": "household",
+        "group_label": "Household",
+        "dot_tone": "dim",
+        "detail_tone": None,
+        "can_dismiss": True,
+        "dismiss_label": "Keep separate",
+        "dismiss": {
+            "code": "food.possible_duplicate",
+            "subject_kind": "food",
+            "subject_id": pair.subject.id,
+            "related_id": pair.related.id,
+        },
+    }
+
+
+def notice_id_tags(notice: Mapping[str, Any]) -> str:
+    """``noticeIdTags`` for a food notice."""
+    seen: set[str] = set()
+    tags: list[str] = []
+
+    def add(value: str, label: str) -> None:
+        if value in seen:
+            return
+        seen.add(value)
+        tags.append(id_tag(value, label))
+
+    dismiss = notice.get("dismiss")
+    if dismiss:
+        tags.append(
+            f" [code: {dismiss['code']}] [subject_kind: {dismiss['subject_kind']}]"
+        )
+        add(dismiss["subject_id"], "subject_id")
+        if dismiss.get("related_id"):
+            add(dismiss["related_id"], "related_id")
+    else:
+        add(notice["subject"]["id"], _KIND_INPUT.get(notice["subject"]["kind"], "id"))
+    if notice["subject"].get("recipe_id"):
+        add(notice["subject"]["recipe_id"], "recipe_id")
+    for rel in notice["related"]:
+        add(rel["id"], _KIND_INPUT.get(rel["kind"], "id"))
+    return "".join(tags)
+
+
+_KIND_INPUT = {
+    "food": "food_id",
+    "recipe": "recipe_id",
+    "recipe_ingredient": "ingredient_id",
+    "fridge_item": "id",
+    "grocery_line": "id",
+    "member": "user_id",
+}
+
+
+def id_tag(value: str, param: str = "id") -> str:
+    return f" [{param}: {value}]"
+
+
+async def food_duplicate_notices(
+    store: FoodsStore, household_id: str, food_id: str, dismissed: set[str]
+) -> list[dict[str, Any]]:
+    """The open ``food.possible_duplicate`` notices with the food on either side."""
+    listed = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    barcoded = await store.list_barcoded_food_ids(household_id)
+    refs = (
+        await store.count_food_refs(household_id)
+        if duplicates_need_ref_counts(listed)
+        else {}
+    )
+    return [
+        possible_duplicate_wire(p)
+        for p in possible_duplicates(listed, aliases, barcoded, dismissed, refs)
+        if food_id in (p.subject.id, p.related.id)
+    ]
+
+
+async def open_possible_duplicates(
+    store: FoodsStore, household_id: str
+) -> list[PossibleDuplicate]:
+    """Every possible-duplicate pair of the catalog, dismissed ones included
+    (``noticesFor`` with ``includeDismissed``); found once per read-only scope."""
+    memo = _duplicates.get()
+    if memo is not None and household_id in memo:
+        return list(memo[household_id])
+    listed = await list_foods(store, household_id)
+    aliases = await store.list_all_aliases(household_id)
+    barcoded = await store.list_barcoded_food_ids(household_id)
+    refs = (
+        await store.count_food_refs(household_id)
+        if duplicates_need_ref_counts(listed)
+        else {}
+    )
+    found = possible_duplicates(listed, aliases, barcoded, set(), refs)
+    if memo is not None:
+        memo[household_id] = found
+        return list(found)
+    return found
+
+
+# ---------------------------------------------------------------------------
+# What the tools and routes send
+
+
+def n(value: float | int | None) -> float | int | None:
+    """A number as JSON.stringify writes it: a whole double has no ``.0``."""
+    if isinstance(value, float) and value.is_integer() and abs(value) < 2**53:
+        return int(value)
+    return value
+
+
+def food_payload(
+    food: Food, aliases: Sequence[str], barcodes: Sequence[str]
+) -> dict[str, Any]:
+    return {
+        "id": food.id,
+        "kind": food.kind,
+        "name": food.name,
+        "brand": food.brand,
+        "default_unit": food.default_unit,
+        "grams_per_each": n(food.grams_per_each),
+        "grams_per_ml": n(food.grams_per_ml),
+        "calories": n(food.calories),
+        "protein_g": n(food.protein_g),
+        "carbs_g": n(food.carbs_g),
+        "fat_g": n(food.fat_g),
+        "fiber_g": n(food.fiber_g),
+        "sugar_g": n(food.sugar_g),
+        "alcohol_g": n(food.alcohol_g),
+        "caffeine_mg": n(food.caffeine_mg),
+        "nutrition_source": food.nutrition_source,
+        "allergens": list(food.allergens),
+        "aliases": list(aliases),
+        "barcodes": list(barcodes),
+        "archived": food.archived_at is not None,
+        "generic_food_id": food.generic_food_id,
+        "usual_product_id": food.usual_product_id,
+        "usual_store_id": food.usual_store_id,
+        "usual_amount": n(food.usual_amount.amount) if food.usual_amount else None,
+        "usual_unit": food.usual_amount.unit if food.usual_amount else None,
+    }
+
+
+async def food_payload_of(
+    store: FoodsStore, household_id: str, food: Food
+) -> dict[str, Any]:
+    aliases = await store.list_aliases(household_id, food.id)
+    barcodes = await store.list_barcodes(household_id, food.id)
+    return food_payload(food, aliases, barcodes)
+
+
+def food_reference_tags(payload: Mapping[str, Any]) -> str:
+    out = ""
+    if payload["generic_food_id"]:
+        out += id_tag(payload["generic_food_id"], "generic_food_id")
+    if payload["usual_store_id"]:
+        out += id_tag(payload["usual_store_id"], "store_id")
+    if payload["usual_product_id"]:
+        out += f"\nUsual product{id_tag(payload['usual_product_id'], 'food_id')}"
+    return out
+
+
+def quality_payload(q: FoodQuality | None) -> dict[str, Any] | None:
+    if q is None:
+        return None
+    return {
+        "nutriscore_grade": q.nutriscore_grade,
+        "nova_group": q.nova_group,
+        "ecoscore_grade": q.ecoscore_grade,
+        "additives": None
+        if q.additives is None
+        else [{"tag": a.tag, "risk": a.risk} for a in q.additives],
+        "allergens_tags": q.allergens_tags,
+        "traces_tags": q.traces_tags,
+        "ingredients_analysis_tags": q.ingredients_analysis_tags,
+        "labels_tags": q.labels_tags,
+        "fetched_at": q.fetched_at,
+    }
+
+
+def effective_payload(eff: EffectiveFood) -> dict[str, Any]:
+    f = eff.food
+    return {
+        "calories": n(f.calories),
+        "protein_g": n(f.protein_g),
+        "carbs_g": n(f.carbs_g),
+        "fat_g": n(f.fat_g),
+        "fiber_g": n(f.fiber_g),
+        "sugar_g": n(f.sugar_g),
+        "alcohol_g": n(f.alcohol_g),
+        "caffeine_mg": n(f.caffeine_mg),
+        "nutrition_source": f.nutrition_source,
+        "grams_per_each": n(f.grams_per_each),
+        "grams_per_ml": n(f.grams_per_ml),
+        "allergens": list(f.allergens),
+        "product": None
+        if eff.product is None
+        else {
+            "id": eff.product.id,
+            "name": eff.product.name,
+            "brand": eff.product.brand,
+        },
+        "usual_store_id": f.usual_store_id,
+        "usual_amount": n(f.usual_amount.amount) if f.usual_amount else None,
+        "usual_unit": f.usual_amount.unit if f.usual_amount else None,
+    }
+
+
+def family_products(food: Food, catalog: Sequence[Food]) -> list[dict[str, Any]]:
+    family = family_of(food)
+    plain = food
+    if food.generic_food_id:
+        plain = next((r for r in catalog if r.id == food.generic_food_id), food)
+    usual_id = plain.usual_product_id
+    return [
+        {"id": r.id, "name": r.name, "brand": r.brand, "usual": r.id == usual_id}
+        for r in catalog
+        if not r.archived_at and r.generic_food_id == family
+    ]
+
+
+def get_food_text(payload: Mapping[str, Any]) -> str:
+    stores = list(
+        dict.fromkeys(
+            i
+            for i in (payload["usual_store_id"], payload["effective"]["usual_store_id"])
+            if i is not None
+        )
+    )
+    head = f"{payload['name']}{id_tag(payload['id'], 'food_id')}"
+    if payload["generic_food_id"]:
+        head += id_tag(payload["generic_food_id"], "generic_food_id")
+    head += "".join(id_tag(i, "store_id") for i in stores)
+    lines = [head]
+    if payload["products"]:
+        lines.append(
+            "Products: "
+            + ", ".join(
+                f"{p['name']}{' (usual)' if p['usual'] else ''}{id_tag(p['id'], 'food_id')}"
+                for p in payload["products"]
+            )
+        )
+    lines.extend(f"{x['message']}{notice_id_tags(x)}" for x in payload["notices"])
+    return "\n".join(lines)
+
+
+async def get_food_payload(
+    store: FoodsStore, household_id: str, food_id: str, dismissed: set[str]
+) -> dict[str, Any]:
+    food = await find_food_by_id(store, household_id, food_id)
+    aliases = await store.list_aliases(household_id, food.id)
+    barcodes = await store.list_barcodes(household_id, food.id)
+    listed = await list_foods(store, household_id)
+    effective = await effective_foods_by_ids(store, household_id, [food.id])
+    catalog = {row.id: row for row in listed}
+    eff = effective.get(food.id) or effective_food(food, catalog)
+    notices = await food_duplicate_notices(store, household_id, food.id, dismissed)
+    return {
+        **food_payload(food, aliases, barcodes),
+        "products": family_products(food, listed),
+        "effective": effective_payload(eff),
+        "quality": quality_payload(food.off_quality),
+        "notices": notices,
+    }
+
+
+def format_search_hit(hit: Mapping[str, Any]) -> str:
+    bits = [str(hit["name"])]
+    if hit.get("brand"):
+        bits.append(str(hit["brand"]))
+    if hit.get("barcode"):
+        bits.append(str(hit["barcode"]))
+    if hit.get("calories") is not None:
+        bits.append(f"{js(hit['calories'])} kcal")
+    if hit.get("generic_food_name"):
+        tag = (
+            id_tag(hit["generic_food_id"], "food_id")
+            if hit.get("generic_food_id")
+            else ""
+        )
+        bits.append(f"product of {hit['generic_food_name']}{tag}")
+    bits.append(str(hit["source"]))
+    return " · ".join(bits) + (
+        id_tag(hit["food_id"], "food_id") if hit.get("food_id") else ""
+    )
+
+
+def similar_foods_wire(entries: Sequence[SimilarEntry]) -> list[dict[str, Any]]:
+    return [
+        {
+            "name": e.name,
+            "candidates": [
+                {
+                    "food_id": c.food.id,
+                    "name": c.food.name,
+                    "brand": c.food.brand,
+                    "why": c.why,
+                }
+                for c in e.candidates
+            ],
+        }
+        for e in entries
+    ]
+
+
+def similar_foods_text(entries: Sequence[SimilarEntry]) -> str:
+    parts = [
+        f'"{e.name}" → '
+        + ", ".join(
+            f"{c.food.name}{id_tag(c.food.id, 'food_id')}" for c in e.candidates
+        )
+        for e in entries
+    ]
+    return (
+        f"Nothing saved. Did you mean: {'; '.join(parts)}? Ask the person, then call "
+        "again with that food_id, or with new_food: true if it is a new food."
+    )
+
+
+UPSERT_SIMILAR_PAYLOAD_KEYS = (
+    "id",
+    "kind",
+    "name",
+    "brand",
+    "default_unit",
+    "grams_per_each",
+    "grams_per_ml",
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+    "nutrition_source",
+    "allergens",
+    "aliases",
+    "barcodes",
+    "archived",
+    "generic_food_id",
+    "usual_product_id",
+    "usual_store_id",
+    "usual_amount",
+    "usual_unit",
+)
+
+
+# ---------------------------------------------------------------------------
+# convert_quantity
+
+
+async def _conversion_rows(
+    store: FoodsStore, household_id: str, food_id: str
+) -> tuple[Food, Food | None]:
+    food = await find_food_by_id(store, household_id, food_id)
+    catalog = {row.id: row for row in await list_foods(store, household_id)}
+    if food.generic_food_id:
+        plain = catalog.get(food.generic_food_id)
+        return (plain, food) if plain else (food, None)
+    product = effective_food(food, catalog).product
+    return food, (catalog.get(product.id) if product else None)
+
+
+async def convert_quantity_payload(
+    store: FoodsStore,
+    household_id: str,
+    amount: float,
+    unit: str,
+    to_unit: str,
+    food_id: str | None,
+) -> dict[str, Any]:
+    source = {"amount": n(amount), "unit": js_trim(unit)}
+    base: dict[str, Any] = {"from": source, "food_id": food_id, "factors_used": []}
+    if amount != amount or abs(amount) == float("inf"):
+        raise FoodsInputError("amount must be a number.")
+    factors = ResolvedFactors()
+    food_name = "This food"
+    if food_id:
+        plain, usual = await _conversion_rows(store, household_id, food_id)
+        factors = conversion_factors(plain, usual)
+        food_name = plain.name
+    from_unit = resolve_quantity_unit(unit)
+    to = resolve_quantity_unit(to_unit)
+    if (
+        not food_id
+        and from_unit is not None
+        and to is not None
+        and dimension_of(from_unit) != dimension_of(to)
+    ):
+        return {
+            **base,
+            "ok": False,
+            "amount": None,
+            "unit": None,
+            "reason": "needs_food",
+            "message": f"Converting {from_unit} to {to} depends on the food: pass food_id.",
+        }
+    result = convert_amount(amount, unit, to_unit, factors, food_name)
+    if isinstance(result, Refused):
+        return {
+            **base,
+            "ok": False,
+            "amount": None,
+            "unit": None,
+            "reason": result.reason,
+            "message": result.message,
+        }
+    used: dict[str, dict[str, Any]] = {}
+    for step in result.steps:
+        if step.kind == "table" or step.factor is None:
+            continue
+        used[step.kind] = {
+            "factor": step.kind,
+            "value": n(step.factor.value),
+            "source": step.factor.source,
+            "from_food_id": step.factor.food_id,
+            "from_food_name": step.factor.food_name,
+            "serving_label": step.factor.serving_label,
+        }
+
+    def describe(f: Mapping[str, Any]) -> str:
+        what = (
+            f"{js(f['value'])} g per ml"
+            if f["factor"] == "grams_per_ml"
+            else f"{js(f['value'])} g per item"
+        )
+        where = (
+            f'{f["from_food_name"]}\'s serving "{f["serving_label"]}"'
+            if f["serving_label"]
+            else f["from_food_name"]
+        )
+        return f"{what} from {where}{id_tag(f['from_food_id'], 'food_id')}"
+
+    factor_text = "; ".join(describe(f) for f in used.values())
+    from_text = (
+        f"{js(amount)} {resolve_quantity_unit(str(source['unit'])) or source['unit']}"
+    )
+    suffix = f" ({factor_text})" if factor_text else ""
+    return {
+        **base,
+        "factors_used": list(used.values()),
+        "ok": True,
+        "amount": n(result.amount),
+        "unit": result.unit,
+        "reason": None,
+        "message": f"{from_text} = {js(result.amount)} {result.unit}{suffix}.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# lookup_barcode's household answer
+
+
+def _catalog_macro(value: float | None, unit: str) -> str:
+    return "unknown" if value is None else f"{js(value)} {unit}"
+
+
+def format_household_barcode_hit(
+    food: Food, barcode: str, alcohol_line: str | None
+) -> str:
+    title = f"{food.name} ({food.brand})" if food.brand else food.name
+    lines = [
+        title,
+        "Serving: 100 g",
+        f"Calories: {_catalog_macro(food.calories, 'kcal')} · Protein: "
+        f"{_catalog_macro(food.protein_g, 'g')} · Carbs: "
+        f"{_catalog_macro(food.carbs_g, 'g')} · Fat: {_catalog_macro(food.fat_g, 'g')}",
+        f"Fiber: {_catalog_macro(food.fiber_g, 'g')} · Sugar (total): "
+        f"{_catalog_macro(food.sugar_g, 'g')}",
+    ]
+    if alcohol_line is not None and food.alcohol_g is not None:
+        lines.append(f"Alcohol: {alcohol_line}")
+    lines.append(f"Source: household catalog (barcode {barcode})")
+    return "\n".join(lines)
+
+
+async def household_barcode_hit(
+    store: FoodsStore, household_id: str, barcode: str
+) -> tuple[Food, str] | None:
+    """The household food filed under a barcode, as it reads (its usual product's
+    nutrition), with its id; for lookup_barcode while online lookups are paused."""
+    food_id = await store.get_barcode_food_id(household_id, barcode)
+    if not food_id:
+        return None
+    listed = await list_foods(store, household_id)
+    catalog = {row.id: row for row in listed}
+    row = await find_food_by_id(store, household_id, food_id)
+    return effective_food(row, catalog).food, food_id
+
+
+# ---------------------------------------------------------------------------
+# Taking a food off the Usuals list (``removeUsual``)
+
+_NO_USUAL_SCHEDULE: dict[str, Any] = {
+    "restock_schedule": None,
+    "restock_every_weeks": None,
+    "restock_paused": False,
+    "restock_when_low": False,
+    "restock_low_level": None,
+    "last_restocked_on": None,
+}
+
+
+class UsualChangedError(FoodsInputError):
+    pass
+
+
+def live_product_ids(listed: Sequence[Food], food_id: str) -> list[str]:
+    return [r.id for r in listed if r.generic_food_id == food_id and not r.archived_at]
+
+
+async def remove_usual(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    expected_products: Sequence[str] | None = None,
+) -> Food:
+    """Every product comes off the food's list (which clears the usual product),
+    the added-by-hand stamp goes, and the schedule resets. Safe to repeat.
+    ``expected_products`` refuses the call when the products listed now differ.
+    The food and every food linked to it are locked first (step 0 of the lock
+    order), as its products' and usual links are rewritten."""
+
+    async def plan() -> dict[str, FoodLock]:
+        locks: dict[str, FoodLock] = dict.fromkeys(
+            await store.linked_food_ids(household_id, food_id), "no key update"
+        )
+        locks[food_id] = "no key update"
+        return locks
+
+    await lock_foods_until_stable(store, household_id, plan)
+    food = await require_live_food(store, household_id, food_id)
+    listed = await list_foods(store, household_id)
+    products = live_product_ids(listed, food.id)
+    if expected_products is not None and sorted(products) != sorted(expected_products):
+        raise UsualChangedError(
+            f"{food.name} changed while it was being removed from Usuals: a product "
+            "was filed under it or taken off it. Nothing was changed. Try again."
+        )
+    for product_id in products:
+        product = await require_live_food(store, household_id, product_id)
+        if product.generic_food_id != food.id:
+            raise FoodsInputError("That product is not on this food's list.")
+        await link_product(store, household_id, product_id, None)
+    current = await require_live_food(store, household_id, food_id)
+    if current.usual_added_at is not None:
+        current = await save_food(store, replace(current, usual_added_at=None))
+    current = await require_live_food(store, household_id, food_id)
+    if current.generic_food_id:
+        raise FoodsInputError("That food is a product of another food.")
+    if all(getattr(current, k) == v for k, v in _NO_USUAL_SCHEDULE.items()):
+        return current
+    return await save_food(store, replace(current, **_NO_USUAL_SCHEDULE))
+
+
+def same_but_updated_at(a: Food, b: Food) -> bool:
+    return replace(a, updated_at="") == replace(b, updated_at="")
+
+
+# ---------------------------------------------------------------------------
+# The Usuals list with what is due (``usualsList``, ``restock.ts``)
+
+WEEKDAY_NAMES = (
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+)
+TICKED_COVERS_LOW_DAYS = 7
+
+
+@dataclass(frozen=True, slots=True)
+class StockRow:
+    """A fridge item as the restock rules read it."""
+
+    kind: str
+    food_id: str | None
+    amount: float
+    unit: str
+
+
+@dataclass(frozen=True, slots=True)
+class ListLine:
+    food_id: str | None
+    checked: bool
+
+
+def _parse_day(iso: str) -> int | None:
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", iso, re.ASCII)
+    if not m:
+        return None
+    try:
+        return date(int(m[1]), int(m[2]), int(m[3])).toordinal()
+    except ValueError:
+        # Date.UTC rolls an out-of-range day over; the stored days are valid ones.
+        return None
+
+
+def _days_between(start: str, end: str) -> int | None:
+    a, b = _parse_day(start), _parse_day(end)
+    return None if a is None or b is None else b - a
+
+
+def _add_calendar_month(iso: str) -> str | None:
+    day = _parse_day(iso)
+    if day is None:
+        return None
+    d = date.fromordinal(day)
+    year, month = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return date(year, month, min(d.day, monthrange(year, month)[1])).isoformat()
+
+
+def is_restock_day_on(today: str, weekday: int) -> bool:
+    day = _parse_day(today)
+    # toordinal 1 is a Monday; JS getUTCDay counts from Sunday.
+    return day is not None and day % 7 == weekday
+
+
+def _schedule_reason(label: str, since: int | None) -> str:
+    if since is None:
+        return f"{label}, not bought yet"
+    return f"{label}, last bought {since} day{'' if since == 1 else 's'} ago"
+
+
+def _schedule_due_reason(food: Food, today: str) -> str | None:
+    last = food.last_restocked_on
+    since = None if last is None else _days_between(last, today)
+    if last is not None and since is None:
+        return None
+    schedule = food.restock_schedule
+    if schedule == "weekly":
+        return (
+            _schedule_reason("weekly", since) if since is None or since >= 7 else None
+        )
+    if schedule == "every_n_weeks":
+        weeks = food.restock_every_weeks
+        if weeks is None or weeks < 1:
+            return None
+        label = f"every {weeks} week{'' if weeks == 1 else 's'}"
+        return (
+            _schedule_reason(label, since)
+            if since is None or since >= 7 * weeks
+            else None
+        )
+    if schedule == "monthly":
+        if last is None:
+            return _schedule_reason("monthly", None)
+        nxt = _add_calendar_month(last)
+        return (
+            _schedule_reason("monthly", since)
+            if nxt is not None and today >= nxt
+            else None
+        )
+    return None
+
+
+def _format_amount(amount: float) -> str:
+    return number_to_string(math_round(amount * 100) / 100)
+
+
+def convert_stock_amount(
+    amount: float, from_unit: str, to_unit: str, factors: Factors
+) -> float | None:
+    """``convertStockAmount``: same unit, same dimension, then through grams."""
+    if amount != amount or abs(amount) == float("inf"):
+        return None
+    source, to = js_trim(from_unit), js_trim(to_unit)
+    if not source or not to:
+        return None
+    if source == to or source.lower() == to.lower():
+        return math_round(amount * 10) / 10
+    if not is_quantity_unit(source) or not is_quantity_unit(to):
+        return None
+    if dimension_of(source) == dimension_of(to):
+        return convert_quantity(amount, source, to)
+    grams = to_grams(amount, source, factors)
+    return None if grams is None else from_grams(grams, to, factors)
+
+
+def _low_reason(
+    food: Food, stock: Sequence[StockRow], foods_by_id: Mapping[str, EffectiveFood]
+) -> str | None:
+    level = usual_low_level(food)
+    if level is None:
+        return None
+    unit = food.usual_amount.unit if food.usual_amount else food.default_unit
+    if not unit:
+        return None
+    total = 0.0
+    for item in stock:
+        if item.kind not in ("food", "supply") or not item.food_id:
+            continue
+        row = foods_by_id.get(item.food_id)
+        family = family_of(row.food) if row else item.food_id
+        if family != food.id:
+            continue
+        r = row.food if row else None
+        factors = Factors(
+            grams_per_each=r.grams_per_each
+            if r is not None and r.grams_per_each is not None
+            else food.grams_per_each,
+            grams_per_ml=r.grams_per_ml
+            if r is not None and r.grams_per_ml is not None
+            else food.grams_per_ml,
+        )
+        converted = convert_stock_amount(item.amount, item.unit, unit, factors)
+        if converted is None:
+            return None
+        total += converted
+    total = math_round(total * 1000) / 1000
+    if not total < level:
+        return None
+    return f"{_format_amount(total)} left, below {_format_amount(level)}"
+
+
+def _running_low_dismissed(food: Food, dismissed: set[str]) -> bool:
+    key = DismissalKey(
+        "grocery.running_low", "food", food.id, food.last_restocked_on or ""
+    )
+    return key_string(key) in dismissed
+
+
+def usuals_list(
+    listed: Sequence[Food],
+    stock: Sequence[StockRow],
+    stores: Mapping[str, str],
+    lines: Sequence[ListLine],
+    dismissed: set[str],
+    today: str,
+    restock_day: int,
+) -> list[dict[str, Any]]:
+    """Every usual with its products, schedule and low settings and whether it is
+    due today and why; due ones first, then by name."""
+    foods_by_id = effective_foods_from_listed(listed)
+    family_by_id = {i: family_of(e.food) for i, e in foods_by_id.items()}
+    open_families: set[str] = set()
+    ticked: set[str] = set()
+    for line in lines:
+        if not line.food_id:
+            continue
+        family = family_by_id.get(line.food_id, line.food_id)
+        (ticked if line.checked else open_families).add(family)
+    product_rows = {r.food.id: r for r in usual_product_rows(listed)[0]}
+    usuals = [
+        foods_by_id[f.id]
+        for f in listed
+        if (
+            (not f.generic_food_id and not f.archived_at)
+            and (f.restock_schedule is not None or f.restock_when_low)
+        )
+        or f.id in product_rows
+    ]
+    restock_day_today = is_restock_day_on(today, restock_day)
+    rows: list[dict[str, Any]] = []
+    for eff in usuals:
+        food = eff.food
+        due: dict[str, str] | None = None
+        if _parse_day(today) is not None and not (
+            food.restock_paused or food.archived_at or food.generic_food_id
+        ):
+            reason = _schedule_due_reason(food, today) if restock_day_today else None
+            if reason is not None:
+                due = {"reason": reason, "trigger": "schedule"}
+            elif food.restock_when_low:
+                low = _low_reason(food, stock, foods_by_id)
+                if low is not None:
+                    due = {"reason": low, "trigger": "low"}
+        trigger = due["trigger"] if due else "schedule"
+        family = family_of(food)
+        recent = food.last_restocked_on is None or (
+            (since := _days_between(food.last_restocked_on, today)) is not None
+            and since < TICKED_COVERS_LOW_DAYS
+        )
+        on_list = family in open_families or (
+            trigger == "low" and family in ticked and recent
+        )
+        product_row = product_rows.get(food.id)
+        rows.append(
+            {
+                "food_id": food.id,
+                "name": food.name,
+                "kind": "supply" if food.kind == "supply" else "food",
+                "product_name": food_display_name_of(eff.product)
+                if eff.product
+                else None,
+                "products": [
+                    {
+                        "food_id": p.id,
+                        "name": food_display_name(p),
+                        "is_usual": p.id == food.usual_product_id,
+                    }
+                    for p in (product_row.products if product_row else [])
+                ],
+                "store_id": food.usual_store_id,
+                "store_name": stores.get(food.usual_store_id)
+                if food.usual_store_id is not None
+                else None,
+                "amount": n(food.usual_amount.amount) if food.usual_amount else None,
+                "unit": food.usual_amount.unit
+                if food.usual_amount
+                else food.default_unit,
+                "schedule": food.restock_schedule,
+                "every_weeks": food.restock_every_weeks,
+                "last_restocked_on": food.last_restocked_on,
+                "restock_when_low": food.restock_when_low,
+                "low_level": n(usual_low_level(food))
+                if food.restock_when_low
+                else None,
+                "paused": food.restock_paused,
+                "due": due,
+                "on_list": on_list,
+                "dismissed": due is not None
+                and due["trigger"] == "low"
+                and _running_low_dismissed(food, dismissed),
+            }
+        )
+
+    def order(a: dict[str, Any], b: dict[str, Any]) -> int:
+        by_due = int(b["due"] is not None) - int(a["due"] is not None)
+        return by_due or locale_compare(a["name"], b["name"])
+
+    return sorted(rows, key=cmp_to_key(order))
+
+
+@dataclass(frozen=True, slots=True)
+class DueUsual:
+    """A usual due for the list (``DueUsual``): why, in words, and what made it due."""
+
+    food: EffectiveFood
+    reason: str
+    trigger: Literal["schedule", "low"]
+
+
+def is_restock_usual(food: Food) -> bool:
+    """``isUsualFood``: a plain, live food with a schedule or added when low."""
+    return (
+        not food.generic_food_id
+        and not food.archived_at
+        and (food.restock_schedule is not None or food.restock_when_low)
+    )
+
+
+def usuals_due(
+    usuals: Sequence[EffectiveFood],
+    stock: Sequence[StockRow],
+    today: str,
+    restock_day: int,
+    foods_by_id: Mapping[str, EffectiveFood],
+) -> list[DueUsual]:
+    """``usualsDue``: by schedule on the restock day, or any day because stock is low
+    (only for a usual added when low). Paused usuals are never due; a schedule wins
+    over low. The rules ``usuals_list`` reads too."""
+    if _parse_day(today) is None:
+        return []
+    restock_day_today = is_restock_day_on(today, restock_day)
+    out: list[DueUsual] = []
+    for eff in usuals:
+        food = eff.food
+        if food.restock_paused or food.archived_at or food.generic_food_id:
+            continue
+        if restock_day_today:
+            reason = _schedule_due_reason(food, today)
+            if reason is not None:
+                out.append(DueUsual(eff, reason, "schedule"))
+                continue
+        if food.restock_when_low:
+            low = _low_reason(food, stock, foods_by_id)
+            if low is not None:
+                out.append(DueUsual(eff, low, "low"))
+    return out
+
+
+def running_low_dismissed(food: Food, dismissed: set[str]) -> bool:
+    """Whether the usual's running-low notice is dismissed (until its next restock)."""
+    return _running_low_dismissed(food, dismissed)
+
+
+def days_between(start: str, end: str) -> int | None:
+    """Whole calendar days from ``start`` to ``end`` (``daysBetween``)."""
+    return _days_between(start, end)
+
+
+def food_display_name_of(product: ProductRef) -> str:
+    brand = js_trim(product.brand) if product.brand else ""
+    return f"{product.name} ({brand})" if brand else product.name
+
+
+def usual_line(row: Mapping[str, Any]) -> str:
+    how: list[str] = []
+    if row["schedule"] is not None:
+        if row["schedule"] == "every_n_weeks":
+            how.append(
+                "every few weeks (not set)"
+                if row["every_weeks"] is None
+                else f"every {row['every_weeks']} weeks"
+            )
+        else:
+            how.append(str(row["schedule"]))
+    if row["restock_when_low"]:
+        how.append(
+            "add when low (no level set)"
+            if row["low_level"] is None
+            else f"add when below {js(row['low_level'])} {row['unit']}"
+        )
+    if row["paused"]:
+        how.append("paused")
+    what = f"{row['name']}{id_tag(row['food_id'], 'food_id')}"
+    if row["product_name"]:
+        what += f" → {row['product_name']}"
+    if row["due"]:
+        extra = (
+            ", already on the list"
+            if row["on_list"]
+            else (", dismissed" if row["dismissed"] else "")
+        )
+        status = f"DUE ({row['due']['reason']}){extra}"
+    else:
+        status = "not due"
+    settings = ", ".join(how) if how else "no restock schedule"
+    products = ""
+    if row["products"]:
+        products = "; products: " + ", ".join(
+            f"{p['name'] + ' (usual)' if p['is_usual'] else p['name']}"
+            f"{id_tag(p['food_id'], 'food_id')}"
+            for p in row["products"]
+        )
+    store = id_tag(row["store_id"], "store_id") if row["store_id"] else ""
+    return f"- {what}: {settings}; {status}{store}{products}"
+
+
+# ---------------------------------------------------------------------------
+# rate_product (``mcp/tools/product-score.ts``)
+
+
+def score_quality_of(quality: FoodQuality | None) -> ps.ScoreQuality | None:
+    if quality is None:
+        return None
+    return ps.ScoreQuality(
+        nutriscore_grade=quality.nutriscore_grade,
+        nova_group=quality.nova_group,
+        ecoscore_grade=quality.ecoscore_grade,
+        additives=None
+        if quality.additives is None
+        else [ps.ScoreAdditive(a.tag, a.risk) for a in quality.additives],
+    )
+
+
+def allergen_tags_for_food(food: Food) -> list[str] | None:
+    """OFF's allergen tags plus the food's own named allergens; a wheat allergen
+    that OFF only calls gluten stays a possible-wheat warning."""
+    off_tags = (food.off_quality.allergens_tags if food.off_quality else None) or []
+    tags = list(dict.fromkeys(off_tags))
+    wheat_from_gluten = "en:gluten" in off_tags and "en:wheat" not in off_tags
+    for code in food.allergens:
+        if code == "other" or (code == "wheat" and wheat_from_gluten):
+            continue
+        tag = ps.OFF_TAG_FOR_NAMED.get(code)
+        if tag and tag not in tags:
+            tags.append(tag)
+    return tags or None
+
+
+def _food_per_100g(food: Food) -> dict[str, float | None]:
+    return {k: getattr(food, k) for k in ps.SERVING_NUTRIENTS}
+
+
+def product_check_from_food(food: Food) -> ps.ProductCheckInput:
+    q = food.off_quality
+    return ps.ProductCheckInput(
+        id=food.id,
+        name=food.name,
+        allergens_tags=allergen_tags_for_food(food),
+        traces_tags=q.traces_tags if q else None,
+        per_100g=_food_per_100g(food),
+        serving_grams=food.grams_per_each,
+    )
+
+
+def _serving_grams_from_hit(hit: Mapping[str, Any]) -> float | None:
+    unit = js_trim(str(hit.get("serving_quantity_unit") or "")).lower()
+    qty = hit.get("serving_quantity")
+    if not isinstance(qty, int | float) or isinstance(qty, bool):
+        return None
+    if qty != qty or qty in (float("inf"), float("-inf")) or qty <= 0:
+        return None
+    return float(qty) if unit in ("g", "gram", "grams") else None
+
+
+def _off_hit_is_per_100g(hit: Mapping[str, Any]) -> bool:
+    serving = JS_SPACE_RUN.sub("", js_trim(str(hit.get("serving") or "")).lower())
+    return serving == "100g"
+
+
+def product_check_from_hit(
+    hit: Mapping[str, Any], check_id: str
+) -> ps.ProductCheckInput:
+    q = cast("Mapping[str, Any]", hit.get("quality") or {})
+    per100 = catalog_nutrition_from_off(hit)
+    per100["caffeine_mg"] = None
+    serving: dict[str, float | None] | None = None
+    if not _off_hit_is_per_100g(hit):
+        # A hit that is not per 100 g carries every value per serving.
+        serving = {
+            "calories": hit.get("calories"),
+            "protein_g": hit.get("protein_g"),
+            "carbs_g": hit.get("carbs_g"),
+            "fat_g": hit.get("fat_g"),
+            "fiber_g": hit.get("fiber_g"),
+            "sugar_g": hit.get("sugar_g"),
+            "alcohol_g": hit.get("alcohol_g"),
+            "caffeine_mg": None,
+        }
+    return ps.ProductCheckInput(
+        id=check_id,
+        name=str(hit.get("name")),
+        allergens_tags=q.get("allergens_tags"),
+        traces_tags=q.get("traces_tags"),
+        per_100g={k: per100.get(k) for k in ps.SERVING_NUTRIENTS},
+        serving_nutrition=serving,
+        serving_grams=_serving_grams_from_hit(hit),
+    )
+
+
+def lacks_serving_nutrition(check: ps.ProductCheckInput) -> bool:
+    """``catalogFoodLacksServingNutrition``: no per-serving value at all."""
+    if check.serving_nutrition is not None:
+        return all(v is None for v in check.serving_nutrition.values())
+    if (
+        check.per_100g is not None
+        and check.serving_grams is not None
+        and check.serving_grams > 0
+    ):
+        scaled = ps.scaled_serving(check.per_100g, check.serving_grams)
+        return all(v is None for v in scaled.values())
+    return True
+
+
+def with_hit_serving(
+    base: ps.ProductCheckInput, hit: Mapping[str, Any]
+) -> ps.ProductCheckInput:
+    from_hit = product_check_from_hit(hit, base.id)
+    return replace(
+        base,
+        serving_nutrition=from_hit.serving_nutrition,
+        serving_grams=base.serving_grams
+        if base.serving_grams is not None
+        else from_hit.serving_grams,
+    )
+
+
+_GOAL_REMAINING = (
+    ("calories", "daily_calories"),
+    ("protein_g", "daily_protein_g"),
+    ("carbs_g", "daily_carbs_g"),
+    ("fat_g", "daily_fat_g"),
+    ("fiber_g", "daily_fiber_g"),
+    ("sugar_g", "daily_sugar_g"),
+    ("alcohol_g", "daily_alcohol_g"),
+    ("caffeine_mg", "daily_caffeine_mg"),
+)
+
+
+def todays_remaining(
+    goals: Mapping[str, float | None] | None,
+    totals: Mapping[str, float],
+    show_alcohol: bool,
+) -> dict[str, float]:
+    """What each daily goal leaves today, never below zero; alcohol only when shown."""
+    if goals is None:
+        return {}
+    out: dict[str, float] = {}
+    for nutrient, goal in _GOAL_REMAINING:
+        if nutrient == "alcohol_g" and not show_alcohol:
+            continue
+        target = goals.get(goal)
+        if target is None:
+            continue
+        out[nutrient] = max(0.0, target - totals[nutrient])
+    return out
+
+
+def _empty_breakdown() -> list[dict[str, Any]]:
+    return [
+        {
+            "part": part,
+            "value": None,
+            "weight": 0,
+            "known": False,
+            "source": None,
+            "label": ps.SCORE_PART_LABELS[part],
+            "display": None,
+            "status": None,
+        }
+        for part in ps.SCORE_PARTS
+    ]
+
+
+def rate_product_not_found(product: dict[str, Any], preset: str) -> dict[str, Any]:
+    return {
+        "found": False,
+        "product": product,
+        "score": None,
+        "label": "not_enough_data",
+        "preset": preset,
+        "preset_label": ps.SCORE_PRESET_LABELS[preset],
+        "breakdown": _empty_breakdown(),
+        "parts_used": 0,
+        "parts_total": len(ps.SCORE_PARTS),
+        "missing": list(ps.SCORE_PARTS),
+        "info_rows": [],
+        "checks": [],
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class RatedProduct:
+    product: dict[str, Any]
+    quality: ps.ScoreQuality | None
+    sugar_g: float | None
+    saturated_fat_g: float | None
+    off_levels: Mapping[str, str] | None
+    check: ps.ProductCheckInput
+
+
+def rate_product_output(
+    rated: RatedProduct,
+    members: Sequence[tuple[ps.ProductCheckMember, Mapping[str, float]]],
+    preset: str,
+    weights: Mapping[str, float],
+) -> dict[str, Any]:
+    """``buildOutputAsync``: the score, its breakdown and each member's check."""
+    quality = rated.quality
+    scored = ps.score_product(quality, weights) if quality is not None else None
+    if scored is not None and quality is not None:
+        breakdown: list[dict[str, Any]] = []
+        for row in scored.breakdown:
+            shown = ps.breakdown_value(row.part, quality, scored)
+            breakdown.append(
+                {
+                    "part": row.part,
+                    "value": n(row.value),
+                    "weight": n(row.weight),
+                    "known": row.known,
+                    "source": row.source,
+                    "label": ps.SCORE_PART_LABELS[row.part],
+                    "display": shown[0] if shown else None,
+                    "status": shown[1] if shown else None,
+                }
+            )
+    else:
+        breakdown = _empty_breakdown()
+    info_rows = [
+        {
+            "kind": kind,
+            "per_100g": n(per),
+            "level": level,
+            "status": ps.level_status(level),
+        }
+        for kind, per, level in ps.product_info_rows(
+            rated.sugar_g, rated.saturated_fat_g, rated.off_levels
+        )
+    ]
+    checks: list[dict[str, Any]] = []
+    for member, remaining in members:
+        notices = ps.check_product_for_member(rated.check, member, remaining)
+        checks.append(
+            {
+                "user_id": member.id,
+                "name": member.name,
+                "notices": [ps.notice_wire(x) for x in notices],
+                "verdict": ps.member_product_verdict(notices),
+                "reason": ps.member_reason_line(notices),
+            }
+        )
+    return {
+        "found": True,
+        "product": rated.product,
+        "score": scored.score if scored else None,
+        "label": scored.label if scored else "not_enough_data",
+        "preset": preset,
+        "preset_label": ps.SCORE_PRESET_LABELS[preset],
+        "breakdown": breakdown,
+        "parts_used": scored.parts_used if scored else 0,
+        "parts_total": scored.parts_total if scored else len(ps.SCORE_PARTS),
+        "missing": list(scored.missing) if scored else list(ps.SCORE_PARTS),
+        "info_rows": info_rows,
+        "checks": checks,
+    }
+
+
+def rate_product_text(out: Mapping[str, Any], asked_by_food: bool) -> str:
+    """``formatContent``: the food's id is named only for a barcode lookup."""
+    food_id = out["product"]["food_id"]
+    tag = id_tag(food_id, "food_id") if food_id and not asked_by_food else ""
+    if not out["found"]:
+        barcode = out["product"]["barcode"]
+        what = f"barcode {barcode}" if barcode is not None else "product"
+        return f"No product found for {what}.{tag}"
+    scored = (
+        f"Score {out['score']}/100 ({out['label']})"
+        if out["score"] is not None
+        else f"Not enough data to score ({out['label']})"
+    )
+    parts = f"scored on {out['parts_used']} of {out['parts_total']}"
+    blocks = " ".join(
+        notice["message"]
+        for row in out["checks"]
+        for notice in row["notices"]
+        if notice["severity"] == "block"
+    )
+    checked = (
+        " Checked: "
+        + ", ".join(
+            f"{row['name']} ({row['verdict']}){id_tag(row['user_id'], 'user_id')}"
+            for row in out["checks"]
+        )
+        + "."
+        if out["checks"]
+        else ""
+    )
+    if blocks:
+        return f"{scored}, {parts}. {blocks}{checked}{tag}"
+    return f"{scored}, {parts}.{checked}{tag}"
+
+
+async def _rate_members(
+    tx: Tx, household_id: str, only_member: str | None
+) -> list[ps.ProductCheckMember]:
+    rows = await household_repo.list_members(tx, household_id)
+    if only_member is not None:
+        rows = [r for r in rows if str(r["user_id"]) == only_member]
+    members: list[ps.ProductCheckMember] = []
+    for row in rows:
+        member_id = str(row["user_id"])
+        allergens = await rules_repo.list_allergens(tx, household_id, member_id)
+        dislikes = await rules_repo.list_dislikes(tx, household_id, member_id)
+        switches = await repo.member_score_settings(tx, household_id, member_id)
+        members.append(
+            ps.ProductCheckMember(
+                id=member_id,
+                name=str(row["display_name"]),
+                allergens=[str(a["allergen"]) for a in allergens],
+                dislikes=[str(d["display_name"]) for d in dislikes],
+                warn_traces=switches is None or switches["warn_traces"] is not False,
+                compare_goals=switches is None
+                or switches["compare_goals"] is not False,
+            )
+        )
+    return members
+
+
+async def _member_remaining(
+    actor: Actor, member_id: str, caller_shows_alcohol: bool
+) -> dict[str, float]:
+    """What the member's goals leave today, in their own timezone."""
+    found = await profile.get_profile(actor, member_id)
+    tz = profile.timezone_of(found) or "UTC"
+    day = profile.today_in_tz(tz)
+    totals = await nutrition.day_totals(actor, member_id, day, tz)
+    goals = await goals_service.goals_for_date(actor, member_id, day)
+    show_alcohol = caller_shows_alcohol and profile.alcohol_enabled_of(found)
+    return todays_remaining(goals, totals, show_alcohol)
+
+
+async def _food_rating(
+    household_id: str, food: Food, barcode: str | None
+) -> RatedProduct:
+    """``productCheckForHouseholdFood``: the catalog row, with the serving read
+    from Open Food Facts only when the row has none."""
+    check = product_check_from_food(food)
+    normalized = food_source.normalize_barcode(barcode) if barcode else None
+    if lacks_serving_nutrition(check) and normalized:
+        try:
+            hit = await food_source.lookup_barcode(
+                normalized, household_id, food_source.Notice()
+            )
+        except Exception:
+            hit = None
+        if hit is not None:
+            check = with_hit_serving(check, hit)
+    return RatedProduct(
+        product={
+            "food_id": food.id,
+            "barcode": barcode,
+            "name": food.name,
+            "brand": food.brand,
+        },
+        quality=score_quality_of(food.off_quality),
+        sugar_g=food.sugar_g,
+        saturated_fat_g=food.saturated_fat_g,
+        off_levels=food.off_nutrient_levels,
+        check=check,
+    )
+
+
+async def _live_food(store: FoodsStore, household_id: str, food_id: str) -> Food | None:
+    food = await get_food(store, household_id, food_id)
+    return None if food is None or food.archived_at else food
+
+
+async def rate_product(
+    actor: Actor,
+    household_id: str,
+    *,
+    food_id: str | None,
+    barcode: str | None,
+    score_for: str | None,
+    only_member: str | None,
+    shows_alcohol: bool,
+) -> dict[str, Any]:
+    """The ``rate_product`` payload: a household food by id, or a barcode (the
+    household food filed under it, else a read-only Open Food Facts lookup).
+    ``score_for`` picks the weights; ``None`` is the household default."""
+    async with run(actor) as tx:
+        members = await _rate_members(tx, household_id, only_member)
+        row = (
+            await repo.member_score_settings(tx, household_id, score_for)
+            if score_for is not None
+            else None
+        )
+        default = ps.parse_score_choice(
+            await repo.household_score_default(tx, household_id)
+        )
+    settings = ps.viewer_score_settings(
+        ps.member_score_settings_from_row(row) if row else None, default
+    )
+
+    async def output(rated: RatedProduct) -> dict[str, Any]:
+        checked = [
+            (m, await _member_remaining(actor, m.id, shows_alcohol)) for m in members
+        ]
+        return rate_product_output(rated, checked, settings.preset, settings.weights)
+
+    if food_id is not None:
+        async with run(actor) as tx:
+            store = FoodsStore(tx)
+            food = await _live_food(store, household_id, food_id)
+            barcodes = await store.list_barcodes(household_id, food.id) if food else []
+        if food is None:
+            return rate_product_not_found(
+                {"food_id": food_id, "barcode": None, "name": "", "brand": None},
+                settings.preset,
+            )
+        return await output(
+            await _food_rating(household_id, food, barcodes[0] if barcodes else None)
+        )
+
+    raw = str(barcode)
+    normalized = food_source.normalize_barcode(raw)
+    if not normalized:
+        raise FoodsInputError(
+            f'"{raw}" is not a valid barcode (expected 8\u201314 digits).'
+        )
+    async with run(actor) as tx:
+        store = FoodsStore(tx)
+        linked = await store.get_barcode_food_id(household_id, normalized)
+        food = await _live_food(store, household_id, linked) if linked else None
+    if food is not None:
+        return await output(await _food_rating(household_id, food, normalized))
+    hit = await food_source.lookup_barcode(
+        normalized, household_id, food_source.Notice()
+    )
+    if hit is None:
+        return rate_product_not_found(
+            {"food_id": None, "barcode": normalized, "name": "", "brand": None},
+            settings.preset,
+        )
+    catalog = catalog_nutrition_from_off(hit)
+    return await output(
+        RatedProduct(
+            product={
+                "food_id": None,
+                "barcode": normalized,
+                "name": hit["name"],
+                "brand": hit.get("brand"),
+            },
+            quality=score_quality_of(food_quality_from_hit(hit)),
+            sugar_g=catalog["sugar_g"],
+            saturated_fat_g=catalog["saturated_fat_g"],
+            off_levels=filter_off_nutrient_levels(hit.get("nutrient_levels")),
+            check=product_check_from_hit(hit, f"off:{normalized}"),
+        )
+    )
+
+
+# Kitchen > Usuals > Add a usual (``domain/usual-add.ts``): a scanned barcode
+# resolved to a product, a product made a usual under the plain food it is, and a
+# usual typed by hand with its four macros.
+#
+# Each write runs inside the caller's transaction, so a refusal leaves nothing
+# behind (TS archived the food it had made; here it is never committed).
+
+
+# ``add_usual_from_product`` takes a ``new_food`` flag.
+_new_food_row = new_food
+
+
+class UsualInputError(FoodsInputError):
+    """A refusal the Add a usual sheet shows under one input (``field``: ``name``,
+    ``calories``, ``protein_g``, ``carbs_g``, ``fat_g``, ``basis``,
+    ``serving_amount``, ``serving_unit``, ``barcode``, ``food``), or under the whole
+    entry (``None``)."""
+
+    def __init__(self, message: str, field: str | None = None) -> None:
+        super().__init__(message)
+        self.ext = {"field": field}
+        self.field = field
+
+
+def _under_food_field(err: Exception) -> Exception:
+    """A refusal from the shared food rules, shown under the food input."""
+    if isinstance(err, FoodsInputError) and not isinstance(err, UsualInputError):
+        return UsualInputError(str(err.detail), "food")
+    return err
+
+
+def _reraise_under_food(err: FoodsInputError) -> NoReturn:
+    mapped = _under_food_field(err)
+    if mapped is err:
+        raise err
+    raise mapped from err
+
+
+def collapse_spaces(text: str) -> str:
+    return js_trim(JS_SPACE_RUN.sub(" ", text))
+
+
+def is_plain_food_row(food: Food) -> bool:
+    """Not filed under another food, not branded, not scanned from Open Food Facts:
+    only such a row can be a usual as it is."""
+    return not food.generic_food_id and food.brand is None and not food.off_source_id
+
+
+async def _found_food(store: FoodsStore, household_id: str, food_id: str) -> Food:
+    return await find_food_by_id(store, household_id, food_id)
+
+
+async def find_plain_food_by_name(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    catalog: list[Food] | None = None,
+) -> Food | None:
+    """The live plain food that goes by this name (or alias), or ``None``."""
+    by_name = await find_food_by_name_and_brand(
+        store, household_id, kind, name, None, catalog
+    )
+    if by_name is not None and not by_name.archived_at:
+        return by_name
+    alias_id = await store.get_alias_food_id(household_id, normalize_food_name(name))
+    if not alias_id:
+        return None
+    aliased = await get_food(store, household_id, alias_id)
+    if aliased is None or aliased.archived_at or aliased.kind != kind:
+        return None
+    return aliased
+
+
+# ---- a scanned barcode
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open
+    Food Facts was unreachable, ``paused`` when lookups are off); or ``found``, the
+    product row the household now has for it."""
+
+    kind: Literal["invalid", "miss", "found"]
+    code: str
+    product_id: str | None = None
+    lookup_failed: bool = False
+    paused: bool = False
+
+
+async def resolve_scan(store: FoodsStore, household_id: str, raw: str) -> Scan:
+    """A product the household already has (checked first), else Open Food Facts,
+    whose hit becomes a product row of its own (never folded into a food that only
+    goes by its name)."""
+    code = food_source.normalize_barcode(raw)
+    if not code:
+        return Scan("invalid", raw)
+    known_id = await store.get_barcode_food_id(household_id, code)
+    known = await get_food(store, household_id, known_id) if known_id else None
+    if known is not None and not known.archived_at:
+        return Scan("found", code, product_id=known.id)
+    notice = food_source.Notice()
+    try:
+        hit = await food_source.lookup_barcode(code, household_id, notice)
+    except Exception:
+        return Scan("miss", code, lookup_failed=True)
+    if hit is None:
+        return Scan("miss", code, paused=notice.message is not None)
+    food, _created = await find_or_create_food_by_barcode_from_hit(
+        store, household_id, code, hit, name_match=False
+    )
+    return Scan("found", code, product_id=food.id)
+
+
+# ---- a product made a usual
+
+
+async def add_usual_from_product(
+    store: FoodsStore,
+    household_id: str,
+    *,
+    product_id: str,
+    food_id: str | None,
+    new_food_name: str | None,
+    new_food: bool,
+    purchase: UsualPurchase | None,
+    created_by: str | None,
+    notify: Notify | None,
+) -> Food:
+    """``addUsualFromProduct``: the product is filed under the plain food it is and
+    becomes its usual product; a plain product with no food named is the usual as
+    it is (stamped). Returns the plain food."""
+    product = await _found_food(store, household_id, product_id)
+    if purchase is not None:
+        await parse_usual_purchase(store, household_id, purchase)
+    wanted = js_trim(food_id or "") or None
+    new_name = collapse_spaces(new_food_name or "") or None
+    try:
+        if wanted:
+            target = await _found_food(store, household_id, wanted)
+        elif new_food and not new_name:
+            raise UsualInputError("Name the new food.", "food")
+        elif new_name:
+            existing = await find_plain_food_by_name(
+                store, household_id, product.kind, new_name
+            )
+            target = existing or await insert_food(
+                store,
+                _new_food_row(
+                    household_id, product.kind, new_name, created_by=created_by
+                ),
+            )
+        elif product.generic_food_id:
+            target = await _found_food(store, household_id, product.generic_food_id)
+        elif is_plain_food_row(product):
+            target = product
+        else:
+            raise UsualInputError(
+                "Pick the food this product is, or type a name for it.", "food"
+            )
+    except FoodsInputError as err:
+        _reraise_under_food(err)
+    is_self = target.id == product.id
+    if is_self:
+        # The food this stamps (and gives its usual store), before it is read again.
+        await store.lock_foods(household_id, {target.id: "no key update"})
+    try:
+        if is_self:
+            if target.generic_food_id:
+                raise FoodsInputError("That food is a product of another food.")
+            # A scanned branded product is never a usual by itself.
+            if target.off_source_id and target.brand is not None:
+                raise UsualInputError(
+                    "Pick the food this product is, or type a name for it.", "food"
+                )
+            if purchase is not None:
+                await set_usual_purchase(store, household_id, target.id, purchase)
+        else:
+            # Every food this rewrites, at step 0, before filing (which would take
+            # the target key share only) and making it the usual.
+            await lock_foods_until_stable(
+                store,
+                household_id,
+                lambda: filing_locks(
+                    store, household_id, product.id, target.id, "no key update"
+                ),
+            )
+            await link_product(store, household_id, product.id, target.id)
+            await set_usual_product(
+                store, household_id, target.id, product.id, purchase, notify
+            )
+    except FoodsInputError as err:
+        _reraise_under_food(err)
+    refreshed = await _found_food(store, household_id, target.id)
+    # A product made the usual told the household (``set_usual_product``); only
+    # the added-by-hand stamp is left to tell: one Add a usual never sends two.
+    if not is_self:
+        return refreshed
+    try:
+        is_new = notify is not None and not await is_usual_food(
+            store, household_id, refreshed
+        )
+    except Exception:
+        is_new = False
+    saved = await write_food(
+        store,
+        replace(
+            refreshed,
+            usual_added_at=iso_now(),
+            updated_at=iso_now(),
+        ),
+    )
+    if saved is None:
+        raise FoodsInputError("Unknown food.")
+    if is_new:
+        await announce_new_usual(notify, saved, None)
+    return saved
+
+
+# ---- a usual typed by hand
+
+type Basis = Literal["per_100g", "per_100ml", "per_serving"]
+
+_MACROS: tuple[tuple[str, str, str], ...] = (
+    ("calories", "calories", "calories"),
+    ("protein_g", "protein_g", "protein"),
+    ("carbs_g", "carbs_g", "carbs"),
+    ("fat_g", "fat_g", "fat"),
+)
+
+
+def _macro_blank(raw: str | float | None) -> bool:
+    return raw is None or (isinstance(raw, str) and js_trim(raw) == "")
+
+
+def _macro_number(raw: str | float) -> float:
+    return to_number(js_trim(raw)) if isinstance(raw, str) else float(raw)
+
+
+def _finite(n: float) -> bool:
+    return n == n and abs(n) != float("inf")
+
+
+def parse_macro(raw: str | float | None, field: str, label: str) -> float:
+    if raw is None or _macro_blank(raw):
+        raise UsualInputError(f"Enter the {label}.", field)
+    n = _macro_number(raw)
+    if not _finite(n) or n < 0:
+        raise UsualInputError(f"The {label} must be a number, zero or more.", field)
+    return n
+
+
+def parse_serving(
+    amount: str | float | None, unit: str | None, required: bool
+) -> ServingLine | None:
+    unit_raw = js_trim(unit or "").lower()
+    if _macro_blank(amount) and unit_raw == "" and not required:
+        return None
+    if amount is None or _macro_blank(amount):
+        raise UsualInputError(
+            "Enter the serving size, more than zero.", "serving_amount"
+        )
+    n = _macro_number(amount)
+    if not _finite(n) or n <= 0:
+        raise UsualInputError(
+            "The serving size must be more than zero.", "serving_amount"
+        )
+    if unit_raw == "":
+        raise UsualInputError("Pick the serving unit.", "serving_unit")
+    if unit_raw not in ("g", "ml"):
+        raise UsualInputError(
+            "Enter the serving in g or ml. Anything else (each, cup) needs a weight "
+            "or volume Foodable would have to guess, so use per 100 g or per 100 ml "
+            "instead.",
+            "serving_unit",
+        )
+    return ServingLine(f"{number_to_string(n)} {unit_raw}", n, unit_raw)  # type: ignore[arg-type]
+
+
+def _round4(n: float) -> float:
+    return math_round(n * 10_000) / 10_000
+
+
+def _same_macro(a: float, b: float) -> bool:
+    return abs(a - b) <= max(0.01, 0.005 * max(abs(a), abs(b)))
+
+
+@dataclass(frozen=True, slots=True)
+class ByHand:
+    name: str
+    basis: str
+    serving_amount: str | float | None
+    serving_unit: str | None
+    calories: str | float | None
+    protein_g: str | float | None
+    carbs_g: str | float | None
+    fat_g: str | float | None
+    barcode: str | None
+    purchase: UsualPurchase | None
+    created_by: str | None
+    kind: FoodKind = "food"
+
+
+async def add_usual_by_hand(
+    store: FoodsStore, household_id: str, entry: ByHand, notify: Notify | None
+) -> Food:
+    """``addUsualByHand``: a name, its four macros and the basis they are per. A
+    plain food of that name is reused (missing macros filled, equal ones kept,
+    different ones refuse); an optional barcode is attached. Returns the food."""
+    name = collapse_spaces(entry.name or "")
+    if not name:
+        raise UsualInputError("Enter a food name.", "name")
+    if entry.basis not in ("per_100g", "per_100ml", "per_serving"):
+        raise UsualInputError(
+            "Pick what the macros are per: 100 g, 100 ml or a serving.", "basis"
+        )
+    entered = {
+        key: parse_macro(getattr(entry, key), field, label)
+        for key, field, label in _MACROS
+    }
+    serving = parse_serving(
+        entry.serving_amount, entry.serving_unit, entry.basis == "per_serving"
+    )
+    scale = 1.0
+    if entry.basis == "per_serving" and serving is not None:
+        # parse_serving requires a serving for this basis.
+        basis = "100ml" if serving.unit == "ml" else "100g"
+        scale = 100 / serving.amount
+    else:
+        basis = "100ml" if entry.basis == "per_100ml" else "100g"
+        if serving is not None and serving.unit != ("ml" if basis == "100ml" else "g"):
+            raise UsualInputError(
+                f"The serving must be in {'ml' if basis == '100ml' else 'g'} to match "
+                "the macros.",
+                "serving_unit",
+            )
+    per100 = {key: _round4(value * scale) for key, value in entered.items()}
+    purchase = (
+        await parse_usual_purchase(store, household_id, entry.purchase)
+        if entry.purchase is not None
+        else UsualPurchase()
+    )
+    barcode: str | None = None
+    if entry.barcode is not None and js_trim(entry.barcode) != "":
+        barcode = food_source.normalize_barcode(entry.barcode)
+        if not barcode:
+            raise UsualInputError(
+                "That is not a barcode. Barcodes are 8 to 14 digits.", "barcode"
+            )
+    catalog = await list_foods(store, household_id)
+    existing = await find_plain_food_by_name(
+        store, household_id, entry.kind, name, catalog
+    )
+    if existing is not None:
+        # The food this rewrites, at step 0 before the store below, then read again:
+        # a store delete clearing its usual store meanwhile is not written back.
+        await store.lock_foods(household_id, {existing.id: "no key update"})
+        existing = await get_food(store, household_id, existing.id)
+        if existing is None or existing.archived_at:
+            raise FoodsInputError("Unknown food.")
+    if existing is not None and existing.generic_food_id:
+        raise UsualInputError(
+            f"{existing.name} is a product of another food. Pick a different name.",
+            "name",
+        )
+    if barcode:
+        try:
+            await assert_barcode_free(
+                store, household_id, barcode, existing.id if existing else None
+            )
+        except UsualInputError:
+            raise
+        except FoodsInputError as err:
+            raise UsualInputError(str(err.detail), "barcode") from err
+    stamp = iso_now()
+    is_new = notify is not None and (
+        existing is None or not await is_usual_food(store, household_id, existing)
+    )
+    store_given = purchase.usual_store_id is not ABSENT
+    amount_given = purchase.usual_amount is not ABSENT
+    if store_given:
+        await hold_usual_store(store, household_id, purchase.usual_store_id)
+    if existing is None:
+        food = await insert_food(
+            store,
+            new_food(
+                household_id,
+                entry.kind,
+                name,
+                nutrition_basis=basis,
+                **per100,
+                serving=serving,
+                nutrition_source="manual",
+                usual_store_id=purchase.usual_store_id if store_given else None,
+                usual_amount=purchase.usual_amount if amount_given else None,
+                usual_added_at=stamp,
+                created_by=entry.created_by,
+            ),
+        )
+    else:
+        stored = [key for key, _f, _l in _MACROS if getattr(existing, key) is not None]
+        if stored:
+            stored_basis = existing.nutrition_basis or "100g"
+            same = stored_basis == basis and all(
+                _same_macro(float(getattr(existing, key)), per100[key])
+                for key in stored
+            )
+            if not same:
+                raise UsualInputError(
+                    f"{existing.name} is already in your foods with different "
+                    "nutrition. Use that food, or change its nutrition in Items "
+                    "first.",
+                    None,
+                )
+        changes: dict[str, Any] = {"usual_added_at": stamp, "updated_at": stamp}
+        if len(stored) < len(_MACROS):
+            for key, _f, _l in _MACROS:
+                if getattr(existing, key) is None:
+                    changes[key] = per100[key]
+            changes["nutrition_basis"] = basis
+            if existing.nutrition_source is None:
+                changes["nutrition_source"] = "manual"
+        if serving is not None and existing.serving is None:
+            changes["serving"] = serving
+        if store_given:
+            changes["usual_store_id"] = purchase.usual_store_id
+        if amount_given:
+            changes["usual_amount"] = purchase.usual_amount
+        saved = await write_food(store, replace(existing, **changes))
+        if saved is None:
+            raise FoodsInputError("Unknown food.")
+        food = saved
+    if barcode:
+        await file_barcode(store, household_id, barcode, food.id)
+    if is_new:
+        await announce_new_usual(notify, food, None)
+    return food
+
+
+def scan_out(scan: Scan) -> Mapping[str, Any]:
+    return {
+        "kind": scan.kind,
+        "code": scan.code,
+        "product_id": scan.product_id,
+        "lookup_failed": scan.lookup_failed,
+        "paused": scan.paused,
+    }
+
+
+# ---------------------------------------------------------------------------
+# The web's product page, barcode pages, Possible duplicates and Saved bulk
+# delete: ``loadProductScoreSection``, the ``/foods/by-barcode/:code``
+# routes, ``mergeFoodPair`` and the foods half of ``deleteSavedItems``.
+
+
+async def product_page_score(
+    actor: Actor,
+    household_id: str,
+    food: Food,
+    viewer_id: str,
+    shows_alcohol: bool,
+) -> dict[str, Any] | None:
+    """``loadProductScoreSection``: the viewer's weights, and each member's check from
+    the catalog row alone (no Open Food Facts read), with only the viewer's day held
+    against their goals. ``None`` when the food has too little to score."""
+    async with run(actor) as tx:
+        row = await repo.member_score_settings(tx, household_id, viewer_id)
+        default = ps.parse_score_choice(
+            await repo.household_score_default(tx, household_id)
+        )
+        settings = ps.viewer_score_settings(
+            ps.member_score_settings_from_row(row) if row else None, default
+        )
+        quality = score_quality_of(food.off_quality)
+        if quality is None:
+            return None
+        if ps.score_product(quality, settings.weights).label == "not_enough_data":
+            return None
+        members = await _rate_members(tx, household_id, None)
+    remaining = await _member_remaining(actor, viewer_id, shows_alcohol)
+    rated = RatedProduct(
+        product={
+            "food_id": food.id,
+            "barcode": None,
+            "name": food.name,
+            "brand": food.brand,
+        },
+        quality=quality,
+        sugar_g=food.sugar_g,
+        saturated_fat_g=food.saturated_fat_g,
+        off_levels=food.off_nutrient_levels,
+        check=product_check_from_food(food),
+    )
+    checked = [(m, remaining if m.id == viewer_id else {}) for m in members]
+    out = rate_product_output(rated, checked, settings.preset, settings.weights)
+    for row, (member, left) in zip(out["checks"], checked, strict=True):
+        notices = ps.check_product_for_member(rated.check, member, left)
+        row["short_reason"] = ps.member_reason_short(notices)
+    return out
+
+
+class BarcodeInputError(FoodsInputError):
+    """A barcode that is not 8 to 14 digits (``field``: ``barcode``): the web draws
+    its Invalid barcode page."""
+
+    def __init__(self) -> None:
+        super().__init__("Enter 8\u201314 digits.")
+        self.ext = {"field": "barcode"}
+
+
+def _barcode_or_refuse(raw: str) -> str:
+    normalized = food_source.normalize_barcode(raw)
+    if not normalized:
+        raise BarcodeInputError
+    return normalized
+
+
+def barcode_lock_key(household_id: str, barcode: str) -> str:
+    """One household's opens and adds of one barcode wait for each other, so two
+    tabs (or a double tap) make one food, not two."""
+    return f"barcode:{household_id}:{barcode}"
+
+
+@dataclass(frozen=True, slots=True)
+class BarcodeOpened:
+    """What a scanned barcode opens: a food (found or made from Open Food Facts),
+    ``unknown``, or ``lookup_failed`` with the failure's words."""
+
+    outcome: Literal["food", "unknown", "lookup_failed"]
+    barcode: str
+    food_id: str | None = None
+    error: str | None = None
+
+
+async def open_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeOpened:
+    """``GET /foods/by-barcode/:code``: Open Food Facts first (cache first, behind
+    ``off-lookups``); a hit opens the household's food for the barcode, made from
+    the hit when there is none."""
+    normalized = _barcode_or_refuse(raw)
+    try:
+        hit = await food_source.lookup_barcode(normalized, household_id)
+    except Exception as err:
+        return BarcodeOpened(
+            "lookup_failed",
+            normalized,
+            error=str(err) or "Could not look up this barcode.",
+        )
+    if hit is None:
+        return BarcodeOpened("unknown", normalized)
+    async with run(actor) as tx:
+        await advisory_xact_lock(tx, barcode_lock_key(household_id, normalized))
+        food = await find_or_create_food_by_barcode(
+            FoodsStore(tx), household_id, normalized
+        )
+    return BarcodeOpened("food", normalized, food_id=food.id)
+
+
+async def add_barcode_food(
+    store: FoodsStore, household_id: str, raw: str, name: str
+) -> tuple[str, str]:
+    """``POST /foods/by-barcode/:code``: the food the barcode already names, else the
+    food by that name (made when new) with the barcode filed under it. Returns the
+    food's id and the barcode."""
+    normalized = _barcode_or_refuse(raw)
+    await advisory_xact_lock(store.tx, barcode_lock_key(household_id, normalized))
+    existing = await store.get_barcode_food_id(household_id, normalized)
+    if existing:
+        return existing, normalized
+    food = await find_or_create_manual_food(store, household_id, "food", name)
+    await file_barcode(store, household_id, normalized, food.id)
+    return food.id, normalized
+
+
+async def duplicate_pairs(
+    store: FoodsStore, household_id: str, dismissed: set[str]
+) -> tuple[list[PossibleDuplicate], dict[str, int]]:
+    """The Possible duplicates pages: the pairs nobody has kept separate, and how
+    many rows use each food (``loadDuplicatesData``)."""
+    named = [food_from_row(row) for row in await store.list_food_names(household_id)]
+    full = await foods_by_ids(store, household_id, _duplicate_group_ids(named))
+    listed = [full.get(food.id, food) for food in named]
+    aliases = await store.list_all_aliases(household_id)
+    barcoded = await store.list_barcoded_food_ids(household_id)
+    refs = await store.count_food_refs(household_id)
+    pairs = possible_duplicates(listed, aliases, barcoded, dismissed, refs)
+    paired = {food.id for p in pairs for food in (p.subject, p.related)}
+    full |= await foods_by_ids(store, household_id, paired - full.keys())
+    return [
+        PossibleDuplicate(
+            full.get(p.subject.id, p.subject), full.get(p.related.id, p.related), p.rule
+        )
+        for p in pairs
+    ], refs
+
+
+def _duplicate_group_ids(foods: Sequence[Food]) -> list[str]:
+    """The foods ``duplicate_merges`` compares field by field: the live plain
+    foods sharing a loose name (and brand) with another. Every other food needs
+    only what ``list_food_names`` reads."""
+    groups: dict[tuple[str, str, str, str | None], list[str]] = {}
+    for row in foods:
+        if row.archived_at is not None or row.generic_food_id is not None:
+            continue
+        loose = loose_food_key(row.name)
+        if loose:
+            key = (row.household_id, row.kind, loose, duplicate_brand_key(row.brand))
+            groups.setdefault(key, []).append(row.id)
+    return [i for ids in groups.values() if len(ids) >= 2 for i in ids]
+
+
+MERGE_PAIR_PICK_FIELDS = (
+    "calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g",
+    "alcohol_g", "caffeine_mg", "grams_per_each", "grams_per_ml", "default_unit",
+)  # fmt: skip
+_MERGE_PICK_NUTRITION = frozenset(_PATCH_NUTRIENTS)
+
+
+def _merge_pick_value(food: Food, wire: str) -> Any:
+    if wire == "default_unit":
+        return ledger_default_unit(food)
+    return getattr(food, wire)
+
+
+def merge_pick_conflicts(a: Food, b: Food) -> list[str]:
+    """``mergePickFieldsConflict``: the fields the two foods disagree on, which the
+    compare page asks about. Nutrition counts only when both have some."""
+    both = has_any_nutrient(a) and has_any_nutrient(b)
+    out: list[str] = []
+    for wire in MERGE_PAIR_PICK_FIELDS:
+        if wire == "default_unit":
+            if ledger_default_unit(a) != ledger_default_unit(b):
+                out.append(wire)
+            continue
+        va, vb = getattr(a, wire), getattr(b, wire)
+        if wire in _MERGE_PICK_NUTRITION:
+            if both and va != vb:
+                out.append(wire)
+            continue
+        if va is not None and vb is not None and va != vb:
+            out.append(wire)
+    return out
+
+
+def _merge_pair_patch(keep: Food, drop: Food, picks: Mapping[str, str]) -> FoodPatch:
+    """``buildMergePairPatch``: each disagreeing field from the food picked for it
+    (the kept one when none is); a pick naming neither food is refused."""
+    patch = FoodPatch()
+    conflicts = merge_pick_conflicts(keep, drop)
+    both = has_any_nutrient(keep) and has_any_nutrient(drop)
+    nutrition = [w for w in conflicts if w in _MERGE_PICK_NUTRITION]
+    for wire in conflicts:
+        pick = picks.get(wire)
+        if pick is not None and pick not in (keep.id, drop.id):
+            raise FoodsInputError("Invalid field pick.")
+        source = drop if pick == drop.id else keep
+        value = _merge_pick_value(source, wire)
+        setattr(patch, wire, str(value) if wire == "default_unit" else value)
+    if both and nutrition and all(picks.get(w) == drop.id for w in nutrition):
+        patch.nutrition_source = drop.nutrition_source
+    return patch
+
+
+def _basis_after_picks(
+    keep: Food, drop: Food, picks: Mapping[str, str]
+) -> NutritionBasis | None:
+    """``basisAfterPicks``: values picked from two foods per different amounts would
+    be per neither, so they are refused."""
+    if basis_of(keep) == basis_of(drop):
+        return keep.nutrition_basis
+    conflicts = [
+        w for w in merge_pick_conflicts(keep, drop) if w in _MERGE_PICK_NUTRITION
+    ]
+    if not conflicts:
+        return keep.nutrition_basis
+    from_drop = [w for w in conflicts if picks.get(w) == drop.id]
+    if not from_drop:
+        return keep.nutrition_basis
+    if len(from_drop) == len(conflicts):
+        return drop.nutrition_basis
+    raise FoodsInputError(
+        "Pick the nutrition from one food: the two are per different amounts."
+    )
+
+
+async def merge_food_pair(
+    store: FoodsStore,
+    household_id: str,
+    keep_id: str,
+    drop_id: str,
+    picks: Mapping[str, str],
+) -> Food:
+    """``mergeFoodPair``: the kept food takes the picked values, then ``merge_foods``
+    moves everything of the dropped one onto it. Both rows are locked first, so a
+    second submit of the same merge waits and then finds the dropped food gone."""
+    if keep_id == drop_id:
+        raise FoodsInputError("Pick two different foods to merge.")
+    await lock_merge(store, household_id, keep_id, drop_id)
+    keep = await find_food_by_id(store, household_id, keep_id)
+    drop = await get_food(store, household_id, drop_id)
+    if drop is None or drop.archived_at:
+        raise FoodsInputError("Unknown food.")
+    assert_mergeable(keep, drop, await list_foods(store, household_id))
+    patch = _merge_pair_patch(keep, drop, picks)
+    nxt = await build_food_update(store, household_id, keep.id, patch)
+    nxt.nutrition_basis = _basis_after_picks(keep, drop, picks)
+    nxt.nutrition_source = (
+        patch.nutrition_source
+        if patch.given("nutrition_source")
+        else keep.nutrition_source
+    )
+    if basis_of(nxt) != basis_of(keep):
+        nxt.saturated_fat_g = drop.saturated_fat_g
+    await write_food(store, nxt)
+    return await merge_foods(store, household_id, keep.id, drop.id)
+
+
+BULK_MAX_IDS = 200
+BULK_STALE = "Some of those are no longer there. Reload the page and select again."
+
+
+def bulk_lock_key(household_id: str, action: str) -> str:
+    """``bulkLockKey``: the web's TS batches take the same lock, so a mixed batch
+    still on TS and a foods batch here wait for each other."""
+    return f"bulk:{household_id}:{action}"
+
+
+_UUID_SHAPE = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+
+
+def parse_bulk_ids(raw: Sequence[str]) -> list[str]:
+    """``parseBulkIds``: each id once, in order; anything that is not a uuid fails
+    the whole batch."""
+    ids: list[str] = []
+    for value in raw:
+        trimmed = js_trim(value)
+        if not _UUID_SHAPE.fullmatch(trimmed):
+            raise FoodsInputError("That selection is not valid.")
+        if trimmed not in ids:
+            ids.append(trimmed)
+    if not ids:
+        raise FoodsInputError("Select at least one item.")
+    if len(ids) > BULK_MAX_IDS:
+        raise FoodsInputError(f"Select {BULK_MAX_IDS} items or fewer at a time.")
+    return ids
+
+
+async def archive_saved_foods(
+    store: FoodsStore, household_id: str, raw_ids: Sequence[str]
+) -> tuple[Literal["applied", "already"], int]:
+    """The foods half of ``deleteSavedItems``: each food archived as its row's Delete
+    does. A food already archived counts as done, so a repeat answers ``already``;
+    a batch that mixes work with foods that are gone is refused whole."""
+    food_ids = parse_bulk_ids(raw_ids)
+    await advisory_xact_lock(store.tx, bulk_lock_key(household_id, "saved-delete"))
+    # The batch and the foods linked to it, all at step 0 before the read the plan
+    # comes from: a food merged away meanwhile then reads as archived (done).
+    await lock_foods_until_stable(
+        store, household_id, lambda: archive_locks(store, household_id, food_ids)
+    )
+    rows = await foods_by_ids(store, household_id, list(food_ids))
+    todo: list[str] = []
+    unknown = 0
+    for food_id in food_ids:
+        food = rows.get(food_id)
+        if food is None:
+            unknown += 1
+        elif food.archived_at is None:
+            todo.append(food_id)
+    if not todo:
+        return "already", 0
+    if unknown:
+        raise FoodsInputError(BULK_STALE)
+    for food_id in todo:
+        await update_food(store, household_id, food_id, FoodPatch(archived=True))
+    return "applied", len(todo)
+
+
+__all__ = [
+    "ByHand",
+    "Scan",
+    "UsualInputError",
+    "add_usual_by_hand",
+    "add_usual_from_product",
+    "collapse_spaces",
+    "find_plain_food_by_name",
+    "is_plain_food_row",
+    "resolve_scan",
+    "scan_out",
+]
+
+
+async def barcode_food_ids(
+    tx: Tx, household_id: str, barcodes: Sequence[str]
+) -> dict[str, str]:
+    """Which live food each of these barcodes is filed under."""
+    return await FoodsStore(tx).get_barcode_food_ids(household_id, barcodes)

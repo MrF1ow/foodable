@@ -1,0 +1,792 @@
+{
+  "calls": [
+    {
+      "args": {
+        "name": "Aldi",
+        "sections": [
+          "Produce",
+          "Dairy"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "create_store#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added store Aldi with 3 sections: Produce [section_id: {{id:create_store#1/1}}], Dairy [section_id: {{id:create_store#1/2}}], Other [section_id: {{id:create_store#1/3}}]. [store_id: {{id:create_store#1/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "id": "{{id:create_store#1/0}}",
+            "name": "Aldi",
+            "sections": [
+              {
+                "hidden": false,
+                "id": "{{id:create_store#1/1}}",
+                "is_other": false,
+                "line_count": 0,
+                "name": "Produce",
+                "position": 1
+              },
+              {
+                "hidden": false,
+                "id": "{{id:create_store#1/2}}",
+                "is_other": false,
+                "line_count": 0,
+                "name": "Dairy",
+                "position": 2
+              },
+              {
+                "hidden": false,
+                "id": "{{id:create_store#1/3}}",
+                "is_other": true,
+                "line_count": 0,
+                "name": "Other",
+                "position": 3
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "grocery_sections": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/1}}",
+              "is_other": false,
+              "name": "Produce",
+              "sort_order": 0,
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/2}}",
+              "is_other": false,
+              "name": "Dairy",
+              "sort_order": 1,
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/3}}",
+              "is_other": true,
+              "name": "Other",
+              "sort_order": 2,
+              "store_id": "{{id:create_store#1/0}}"
+            }
+          ]
+        },
+        "grocery_stores": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/0}}",
+              "name": "Aldi",
+              "sort_order": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:create_store#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "create_store",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "store": "id"
+      },
+      "spec": {
+        "name": "Aldi",
+        "sections": [
+          "Produce",
+          "Dairy"
+        ]
+      }
+    },
+    {
+      "args": {
+        "name": ""
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "create_store#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool create_store: name: Too small: expected string to have >=1 characters",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "name": ""
+      }
+    },
+    {
+      "args": {
+        "name": "Member Mart"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "create_store#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: only the household owner or an admin may call this",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:create_store#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "create_store",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Member Mart"
+      }
+    },
+    {
+      "args": {
+        "name": "Admin Aldi",
+        "sections": [
+          "Produce"
+        ]
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "create_store#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Added store Admin Aldi with 2 sections: Produce [section_id: {{id:create_store#4/1}}], Other [section_id: {{id:create_store#4/2}}]. [store_id: {{id:create_store#4/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "id": "{{id:create_store#4/0}}",
+            "name": "Admin Aldi",
+            "sections": [
+              {
+                "hidden": false,
+                "id": "{{id:create_store#4/1}}",
+                "is_other": false,
+                "line_count": 0,
+                "name": "Produce",
+                "position": 1
+              },
+              {
+                "hidden": false,
+                "id": "{{id:create_store#4/2}}",
+                "is_other": true,
+                "line_count": 0,
+                "name": "Other",
+                "position": 2
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "grocery_sections": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#4/1}}",
+              "is_other": false,
+              "name": "Produce",
+              "sort_order": 0,
+              "store_id": "{{id:create_store#4/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#4/2}}",
+              "is_other": true,
+              "name": "Other",
+              "sort_order": 1,
+              "store_id": "{{id:create_store#4/0}}"
+            }
+          ]
+        },
+        "grocery_stores": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#4/0}}",
+              "name": "Admin Aldi",
+              "sort_order": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:create_store#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "create_store",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "save": {
+        "adminStore": "id"
+      },
+      "spec": {
+        "name": "Admin Aldi",
+        "sections": [
+          "Produce"
+        ]
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "create_store",
+      "title": "Create Store",
+      "description": "Add a grocery store. Without `sections` it gets the app's default sections (Produce, Dairy, Meat & seafood, Bakery, Frozen, Pantry, Beverages, Household, Other). With `sections` it gets exactly those, in that order, and an Other section last. Owner or admin only, like the app.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sections": {
+            "description": "Section names in walk order. Leave out for the app's default sections.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "is_other": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "hidden",
+                "is_other",
+                "line_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "create_store",
+      "title": "Create Store",
+      "description": "Add a grocery store. Without `sections` it gets the app's default sections (Produce, Dairy, Meat & seafood, Bakery, Frozen, Pantry, Beverages, Household, Other). With `sections` it gets exactly those, in that order, and an Other section last. Owner or admin only, like the app.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sections": {
+            "description": "Section names in walk order. Leave out for the app's default sections.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "is_other": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "hidden",
+                "is_other",
+                "line_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "create_store",
+      "title": "Create Store",
+      "description": "Add a grocery store. Without `sections` it gets the app's default sections (Produce, Dairy, Meat & seafood, Bakery, Frozen, Pantry, Beverages, Household, Other). With `sections` it gets exactly those, in that order, and an Other section last. Owner or admin only, like the app.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sections": {
+            "description": "Section names in walk order. Leave out for the app's default sections.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "is_other": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "hidden",
+                "is_other",
+                "line_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "create_store",
+      "title": "Create Store",
+      "description": "Add a grocery store. Without `sections` it gets the app's default sections (Produce, Dairy, Meat & seafood, Bakery, Frozen, Pantry, Beverages, Household, Other). With `sections` it gets exactly those, in that order, and an Other section last. Owner or admin only, like the app.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sections": {
+            "description": "Section names in walk order. Leave out for the app's default sections.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "is_other": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "hidden",
+                "is_other",
+                "line_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "create_store",
+      "title": "Create Store",
+      "description": "Add a grocery store. Without `sections` it gets the app's default sections (Produce, Dairy, Meat & seafood, Bakery, Frozen, Pantry, Beverages, Household, Other). With `sections` it gets exactly those, in that order, and an Other section last. Owner or admin only, like the app.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sections": {
+            "description": "Section names in walk order. Leave out for the app's default sections.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "is_other": {
+                  "type": "boolean"
+                },
+                "line_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "hidden",
+                "is_other",
+                "line_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "create_store"
+}

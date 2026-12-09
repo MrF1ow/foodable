@@ -1,0 +1,33 @@
+{
+    "name": "@foodable/web",
+    "description": "The household web app: Bun and Hono pages over the Python api (apps/api), which owns the data, the MCP server and the background jobs. The version lives only in the root package.json.",
+    "type": "module",
+    "private": true,
+    "dependencies": {
+        "@foodable/contract": "workspace:*",
+        "@foodable/tokens": "workspace:*",
+        "@hotwired/turbo": "8.0.23",
+        "hono": "^4.13.19",
+        "parse-ingredient": "3.2.1",
+        "zod": "^4.6.7",
+        "zxing-wasm": "3.1.7"
+    },
+    "devDependencies": {
+        "@modelcontextprotocol/client": "^2.4.0",
+        "@modelcontextprotocol/server": "^2.4.0"
+    },
+    "scripts": {
+        "start": "bun --env-file=../../.env src/index.ts",
+        "dev": "bun run --cwd ../.. gen:all && bun --env-file=../../.env --watch src/index.ts",
+        "harness": "bun --env-file=../../.env scripts/widget-harness.ts",
+        "preview:app": "bun --env-file=../../.env scripts/app-preview.ts",
+        "preview:v2": "bun --env-file=../../.env scripts/v2-gallery.ts",
+        "preview:sheet": "bun --env-file=../../.env scripts/sheet-preview.ts",
+        "check:nav": "bun --env-file=../../.env scripts/nav-check.ts",
+        "e2e:agent": "bun --env-file=../../.env scripts/e2e-agent.ts",
+        "test": "bun test",
+        "db:dev": "bun --env-file=../../.env scripts/dev-db.ts",
+        "db:import-postgres": "bun --env-file=../../.env scripts/import-postgres-data.ts",
+        "gen:pages": "bun --no-env-file scripts/gen-login.ts"
+    }
+}

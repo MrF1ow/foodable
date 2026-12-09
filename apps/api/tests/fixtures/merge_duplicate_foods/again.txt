@@ -1,0 +1,84 @@
+{
+  "mode": "apply",
+  "households": [
+    {
+      "householdId": "00000000-0000-4000-8000-020000000001",
+      "pluralsSameFood": false,
+      "merges": [],
+      "skipped": [
+        {
+          "keep": {
+            "id": "00000000-0000-4000-8000-0f0000000011",
+            "householdId": "00000000-0000-4000-8000-020000000001",
+            "kind": "food",
+            "name": "Peanut butter",
+            "brand": null,
+            "references": 0,
+            "createdAt": "2026-06-01T00:00:00+00:00"
+          },
+          "drop": {
+            "id": "00000000-0000-4000-8000-0f0000000012",
+            "householdId": "00000000-0000-4000-8000-020000000001",
+            "kind": "food",
+            "name": "Peanut-butter",
+            "brand": null,
+            "references": 0,
+            "createdAt": "2026-06-02T00:00:00+00:00"
+          },
+          "reason": "default unit differs: g vs ml"
+        },
+        {
+          "keep": {
+            "id": "00000000-0000-4000-8000-0f0000000007",
+            "householdId": "00000000-0000-4000-8000-020000000001",
+            "kind": "food",
+            "name": "Salted butter",
+            "brand": null,
+            "references": 0,
+            "createdAt": "2026-04-01T00:00:00+00:00"
+          },
+          "drop": {
+            "id": "00000000-0000-4000-8000-0f0000000008",
+            "householdId": "00000000-0000-4000-8000-020000000001",
+            "kind": "food",
+            "name": "Salted-butter",
+            "brand": null,
+            "references": 0,
+            "createdAt": "2026-04-02T00:00:00+00:00"
+          },
+          "reason": "grams per each differ: 10 vs 12.5"
+        },
+        {
+          "keep": {
+            "id": "00000000-0000-4000-8000-0f0000000005",
+            "householdId": "00000000-0000-4000-8000-020000000001",
+            "kind": "food",
+            "name": "Whole milk",
+            "brand": "Horizon",
+            "references": 0,
+            "createdAt": "2026-03-01T00:00:00+00:00"
+          },
+          "drop": {
+            "id": "00000000-0000-4000-8000-0f0000000006",
+            "householdId": "00000000-0000-4000-8000-020000000001",
+            "kind": "food",
+            "name": "Whole-milk",
+            "brand": "Horizon",
+            "references": 0,
+            "createdAt": "2026-03-02T00:00:00+00:00"
+          },
+          "reason": "calories differ: 42 vs 60"
+        }
+      ]
+    },
+    {
+      "householdId": "00000000-0000-4000-8000-020000000002",
+      "pluralsSameFood": true,
+      "merges": [],
+      "skipped": []
+    }
+  ],
+  "mergedCount": 0,
+  "failedCount": 0,
+  "skippedCount": 3
+}

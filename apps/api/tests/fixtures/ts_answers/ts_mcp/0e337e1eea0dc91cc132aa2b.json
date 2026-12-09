@@ -1,0 +1,79 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "7 request(s) to /mcp",
+ "run": {
+  "real_began": "2026-12-06T02:02:36.786368+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:36.874472+00:00",
+   "2026-12-06T02:02:37.142948+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.088000+00:00",
+   "2026-12-05T12:00:00.356000+00:00"
+  ]
+ },
+ "stdout": "[req] POST /mcp 401 2ms ip=-\n[req] POST /mcp 401 0ms ip=-\n[req] POST /mcp 401 0ms ip=-\n[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[req] POST /mcp 401 14ms ip=-\n[req] POST /mcp 401 0ms ip=-\n[req] GET /mcp 401 1ms ip=-\n[req] POST /mcp 401 0ms ip=-\n[{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"unauthorized\\\",\\\"error_description\\\":\\\"Bearer token required\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"unauthorized\\\",\\\"error_description\\\":\\\"Bearer token required\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"unauthorized\\\",\\\"error_description\\\":\\\"Bearer token required\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"invalid_token\\\",\\\"error_description\\\":\\\"Token is invalid or expired\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"unauthorized\\\",\\\"error_description\\\":\\\"Bearer token required\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"unauthorized\\\",\\\"error_description\\\":\\\"Bearer token required\\\"}\"},{\"status\":401,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"www-authenticate\":\"Bearer resource_metadata=\\\"http://parity.local/.well-known/oauth-protected-resource/mcp\\\"\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"unauthorized\\\",\\\"error_description\\\":\\\"Bearer token required\\\"}\"}]",
+ "database": {
+  "household_members": "4:6559c8f6bdccf619",
+  "households": "2:2d3bf617f0c4ae18",
+  "users": "5:d4b43fc44150281e"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.053472-05:00",
+  "2026-12-05T07:00:00.049359-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "5b5403505f610236",
+    [
+     "2026-12-05T07:00:00.053472-05:00"
+    ]
+   ],
+   [
+    "faaefe99b113275d",
+    [
+     "2026-12-05T07:00:00.053472-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "10caf9955d1e118a",
+    [
+     "2026-12-05T07:00:00.049359-05:00",
+     "2026-12-05T07:00:00.049359-05:00"
+    ]
+   ],
+   [
+    "1864d8f5dd419d49",
+    [
+     "2026-12-05T07:00:00.049359-05:00",
+     "2026-12-05T07:00:00.049359-05:00"
+    ]
+   ],
+   [
+    "6510fa255d371d73",
+    [
+     "2026-12-05T07:00:00.049359-05:00",
+     "2026-12-05T07:00:00.049359-05:00"
+    ]
+   ],
+   [
+    "96e65914769e05af",
+    [
+     "2026-12-05T07:00:00.049359-05:00",
+     "2026-12-05T07:00:00.049359-05:00"
+    ]
+   ],
+   [
+    "f375a51d8d43eac7",
+    [
+     "2026-12-05T07:00:00.049359-05:00",
+     "2026-12-05T07:00:00.049359-05:00"
+    ]
+   ]
+  ]
+ }
+}

@@ -99,9 +99,11 @@ describe("sizesFromTree", () => {
         size,
     });
 
-    test("sums each skill folder, counts CLAUDE.md once", () => {
+    test("sums each skill folder, counts each CLAUDE.md once", () => {
         const sizes = sizesFromTree([
             blob("CLAUDE.md", 100),
+            blob("apps/api/CLAUDE.md", 60),
+            blob("apps/web/AGENTS.md", 9, "120000"),
             blob("AGENTS.md", 9, "120000"),
             blob(".agents/skills", 18, "120000"),
             blob("README.md", 5000),
@@ -114,6 +116,7 @@ describe("sizesFromTree", () => {
         ]);
         expect(sizes).toEqual({
             "CLAUDE.md": 100,
+            "apps/api/CLAUDE.md": 60,
             ".claude/skills/a": 15,
             ".claude/skills/b": 7,
         });
@@ -141,6 +144,8 @@ describe("sizesFromDisk", () => {
         git(root, "init", "-q");
         writeFileSync(join(root, "CLAUDE.md"), "x".repeat(30));
         symlinkSync("CLAUDE.md", join(root, "AGENTS.md"));
+        mkdirSync(join(root, "apps/web"), { recursive: true });
+        writeFileSync(join(root, "apps/web/CLAUDE.md"), "w".repeat(20));
         mkdirSync(join(root, ".claude/skills/a/refs"), { recursive: true });
         writeFileSync(join(root, ".claude/skills/a/SKILL.md"), "y".repeat(10));
         writeFileSync(join(root, ".claude/skills/a/refs/x.md"), "z".repeat(5));
@@ -161,8 +166,12 @@ describe("sizesFromDisk", () => {
             join(root, ".claude/skills/a/ignored.md"),
             "i".repeat(50),
         );
+        // An untracked nested CLAUDE.md does not count either.
+        mkdirSync(join(root, "apps/api"), { recursive: true });
+        writeFileSync(join(root, "apps/api/CLAUDE.md"), "n".repeat(70));
         expect(sizesFromDisk(root)).toEqual({
             "CLAUDE.md": 30,
+            "apps/web/CLAUDE.md": 20,
             ".claude/skills/a": 15,
         });
     });
@@ -254,5 +263,19 @@ describe("budgetCheck: only the keys the PR touches", () => {
         expect(budgetKey(".claude/skills/loose.md")).toBeNull();
         expect(budgetKey("AGENTS.md")).toBeNull();
         expect(budgetKey("docs/x.md")).toBeNull();
+    });
+
+    test("a nested CLAUDE.md is its own budget entry", () => {
+        expect(budgetKey("apps/api/CLAUDE.md")).toBe("apps/api/CLAUDE.md");
+        expect(budgetKey("apps/web/CLAUDE.md")).toBe("apps/web/CLAUDE.md");
+        expect(budgetKey("apps/api/NOTCLAUDE.md")).toBeNull();
+        expect(
+            budgetCheck(
+                { "CLAUDE.md": 10, "apps/api/CLAUDE.md": 50 },
+                { "CLAUDE.md": 10, "apps/api/CLAUDE.md": 40 },
+                [],
+                new Set(["apps/api/CLAUDE.md"]),
+            ).over.map((o) => o.key),
+        ).toEqual(["apps/api/CLAUDE.md"]);
     });
 });

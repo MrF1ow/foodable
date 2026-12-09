@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { toGrams, formatWeight } = await import(src + \"/domain/units.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:02:10.497454+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:10.498493+00:00",
+   "2026-12-06T02:02:10.574021+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.001000+00:00",
+   "2026-12-05T12:00:00.076000+00:00"
+  ]
+ },
+ "stdout": "[[\"82500\",\"82.5 kg\",\"181.9 lb\",null],[\"82450\",\"82.5 kg\",\"181.8 lb\",null],[\"81647\",\"180 lb\",\"81.6 kg\",null],[\"83416\",\"183.9 lb\",\"83.4 kg\",null],[\"50\",\"0.1 kg\",\"0.1 lb\",\"0.1 kg is outside the plausible body-weight range (20–500 kg / 44–1102 lb). Double-check the number and unit.\"],[\"13608\",\"30 lb\",\"13.6 kg\",\"30 lb is outside the plausible body-weight range (20–500 kg / 44–1102 lb). Double-check the number and unit. If you meant 30 kg, pass unit: 'kg'.\"],[\"30000\",\"30 kg\",\"66.1 lb\",null],[\"600000\",\"600 kg\",\"1322.8 lb\",\"600 kg is outside the plausible body-weight range (20–500 kg / 44–1102 lb). Double-check the number and unit. If you meant 600 lb, pass unit: 'lb'.\"],[\"544311\",\"1200 lb\",\"544.3 kg\",\"1200 lb is outside the plausible body-weight range (20–500 kg / 44–1102 lb). Double-check the number and unit.\"],[\"20003\",\"44.1 lb\",\"20 kg\",null],[\"20000\",\"20 kg\",\"44.1 lb\",null],[\"1e+24\",\"1e+21 kg\",\"2.2046226218487754e+21 lb\",\"1e+21 kg is outside the plausible body-weight range (20–500 kg / 44–1102 lb). Double-check the number and unit.\"],[\"Infinity\",\"Infinity kg\",\"Infinity lb\",\"Invalid weight value: Infinity\"],[\"Infinity\",\"Infinity lb\",\"Infinity kg\",\"Invalid weight value: Infinity\"]]\n"
+}

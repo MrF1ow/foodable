@@ -1,0 +1,5735 @@
+{
+  "domain": "kitchen",
+  "tools": {
+    "add_fridge_item": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "location_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "amount": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "barcode": {
+              "type": "string"
+            },
+            "food_id": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "on_similar": {
+              "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+              "type": "string",
+              "enum": [
+                "ask",
+                "create"
+              ]
+            },
+            "new_food": {
+              "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "location_id",
+            "kind",
+            "amount"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "similar_foods"
+              ]
+            },
+            "similar_foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "same_words",
+                            "contains_words",
+                            "word_match"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "brand",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "similar_foods",
+            "id",
+            "display_name",
+            "amount",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "location_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "amount": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "barcode": {
+              "type": "string"
+            },
+            "food_id": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "on_similar": {
+              "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+              "type": "string",
+              "enum": [
+                "ask",
+                "create"
+              ]
+            },
+            "new_food": {
+              "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "location_id",
+            "kind",
+            "amount"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "similar_foods"
+              ]
+            },
+            "similar_foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "same_words",
+                            "contains_words",
+                            "word_match"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "brand",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "similar_foods",
+            "id",
+            "display_name",
+            "amount",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "add_fridge_location": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Location name"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Location name"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "add_grocery_line": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "amount": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "barcode": {
+              "type": "string"
+            },
+            "food_id": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "section_id": {
+              "type": "string"
+            },
+            "on_similar": {
+              "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+              "type": "string",
+              "enum": [
+                "ask",
+                "create"
+              ]
+            },
+            "new_food": {
+              "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "similar_foods"
+              ]
+            },
+            "similar_foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "same_words",
+                            "contains_words",
+                            "word_match"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "brand",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "already_on_list": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "already_have": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "fridge.expired",
+                      "fridge.expiring",
+                      "grocery.allergen",
+                      "recipe.allergen",
+                      "recipe.no_food",
+                      "recipe.no_amount",
+                      "recipe.no_nutrition",
+                      "recipe.partial_nutrition",
+                      "recipe.unknown_unit",
+                      "recipe.missing_grams_per_each",
+                      "recipe.missing_grams_per_ml",
+                      "food.possible_duplicate",
+                      "food.product_allergen",
+                      "food.product_trace",
+                      "food.product_gluten",
+                      "food.product_goal",
+                      "food.product_dislike",
+                      "grocery.restocked",
+                      "grocery.running_low",
+                      "plan.missing_ingredient",
+                      "nutrition.weigh_in_due"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "warn",
+                      "info"
+                    ],
+                    "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                  },
+                  "subject": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "recipe_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "related": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Full sentence for the model and UI, from the notice registry."
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group_key": {
+                    "type": "string"
+                  },
+                  "group_label": {
+                    "type": "string"
+                  },
+                  "dot_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "detail_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "can_dismiss": {
+                    "type": "boolean"
+                  },
+                  "dismiss_label": {
+                    "type": "string"
+                  },
+                  "dismiss": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "subject_kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "subject_id": {
+                            "type": "string"
+                          },
+                          "related_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "subject_kind",
+                          "subject_id",
+                          "related_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "severity",
+                  "subject",
+                  "related",
+                  "message",
+                  "action",
+                  "title",
+                  "detail",
+                  "group_key",
+                  "group_label",
+                  "dot_tone",
+                  "detail_tone",
+                  "can_dismiss",
+                  "dismiss_label",
+                  "dismiss"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "similar_foods",
+            "already_on_list",
+            "id",
+            "display_name",
+            "already_have",
+            "store_id",
+            "amount",
+            "unit",
+            "notices"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "supply"
+              ]
+            },
+            "amount": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "barcode": {
+              "type": "string"
+            },
+            "food_id": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "section_id": {
+              "type": "string"
+            },
+            "on_similar": {
+              "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+              "type": "string",
+              "enum": [
+                "ask",
+                "create"
+              ]
+            },
+            "new_food": {
+              "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "similar_foods"
+              ]
+            },
+            "similar_foods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "food_id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "same_words",
+                            "contains_words",
+                            "word_match"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "food_id",
+                        "name",
+                        "brand",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "already_on_list": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "already_have": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "fridge.expired",
+                      "fridge.expiring",
+                      "grocery.allergen",
+                      "recipe.allergen",
+                      "recipe.no_food",
+                      "recipe.no_amount",
+                      "recipe.no_nutrition",
+                      "recipe.partial_nutrition",
+                      "recipe.unknown_unit",
+                      "recipe.missing_grams_per_each",
+                      "recipe.missing_grams_per_ml",
+                      "food.possible_duplicate",
+                      "food.product_allergen",
+                      "food.product_trace",
+                      "food.product_gluten",
+                      "food.product_goal",
+                      "food.product_dislike",
+                      "grocery.restocked",
+                      "grocery.running_low",
+                      "plan.missing_ingredient",
+                      "nutrition.weigh_in_due"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "warn",
+                      "info"
+                    ],
+                    "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                  },
+                  "subject": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "food",
+                          "recipe",
+                          "recipe_ingredient",
+                          "fridge_item",
+                          "grocery_line",
+                          "member"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "recipe_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "recipe_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "related": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "recipe",
+                            "recipe_ingredient",
+                            "fridge_item",
+                            "grocery_line",
+                            "member"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Full sentence for the model and UI, from the notice registry."
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group_key": {
+                    "type": "string"
+                  },
+                  "group_label": {
+                    "type": "string"
+                  },
+                  "dot_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "detail_tone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "over",
+                          "warn",
+                          "dim"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "can_dismiss": {
+                    "type": "boolean"
+                  },
+                  "dismiss_label": {
+                    "type": "string"
+                  },
+                  "dismiss": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "subject_kind": {
+                            "type": "string",
+                            "enum": [
+                              "food",
+                              "recipe",
+                              "recipe_ingredient",
+                              "fridge_item",
+                              "grocery_line",
+                              "member"
+                            ]
+                          },
+                          "subject_id": {
+                            "type": "string"
+                          },
+                          "related_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "subject_kind",
+                          "subject_id",
+                          "related_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "severity",
+                  "subject",
+                  "related",
+                  "message",
+                  "action",
+                  "title",
+                  "detail",
+                  "group_key",
+                  "group_label",
+                  "dot_tone",
+                  "detail_tone",
+                  "can_dismiss",
+                  "dismiss_label",
+                  "dismiss"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "similar_foods",
+            "already_on_list",
+            "id",
+            "display_name",
+            "already_have",
+            "store_id",
+            "amount",
+            "unit",
+            "notices"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "check_grocery_line": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "checked": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "checked": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "clear_checked_grocery_lines": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      }
+    },
+    "clear_grocery_list": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "checked": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "unchecked": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "store": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "removed",
+            "checked",
+            "unchecked",
+            "store_id",
+            "store"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "checked": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "unchecked": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "store": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "removed",
+            "checked",
+            "unchecked",
+            "store_id",
+            "store"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "create_store": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "sections": {
+              "description": "Section names in walk order. Leave out for the app's default sections.",
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "is_other": {
+                    "type": "boolean"
+                  },
+                  "line_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position",
+                  "hidden",
+                  "is_other",
+                  "line_count"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "sections"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "sections": {
+              "description": "Section names in walk order. Leave out for the app's default sections.",
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "is_other": {
+                    "type": "boolean"
+                  },
+                  "line_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position",
+                  "hidden",
+                  "is_other",
+                  "line_count"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "sections"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "delete_fridge_item": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "delete_fridge_items": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "amount",
+                  "unit"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "deleted"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "amount",
+                  "unit"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "deleted"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "delete_fridge_location": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Location id"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Location id"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "delete_grocery_line": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "delete_grocery_lines": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "amount",
+                  "unit"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "deleted"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "amount",
+                  "unit"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "deleted"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "delete_store": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "lines": {
+              "description": "What to do with the store's grocery lines. Required when it has any.",
+              "type": "string",
+              "enum": [
+                "move",
+                "delete"
+              ]
+            },
+            "move_to": {
+              "description": "The store to move the lines to, with lines \"move\".",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "moved_lines": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "deleted_lines": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "moved_to": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cleared_default": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "deleted",
+            "id",
+            "name",
+            "moved_lines",
+            "deleted_lines",
+            "moved_to",
+            "cleared_default"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "lines": {
+              "description": "What to do with the store's grocery lines. Required when it has any.",
+              "type": "string",
+              "enum": [
+                "move",
+                "delete"
+              ]
+            },
+            "move_to": {
+              "description": "The store to move the lines to, with lines \"move\".",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "moved_lines": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "deleted_lines": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "moved_to": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cleared_default": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "deleted",
+            "id",
+            "name",
+            "moved_lines",
+            "deleted_lines",
+            "moved_to",
+            "cleared_default"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "discard_fridge_item": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "eat_fridge_item": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "meal_type": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack"
+              ]
+            },
+            "member_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "shortfall": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meal_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "shortfall",
+            "meal_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "meal_type": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack"
+              ]
+            },
+            "member_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "shortfall": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meal_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "shortfall",
+            "meal_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "get_fridge": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "locations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sort_order": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "location_id": {
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "supply"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "expires_on": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "days_left": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "fridge.expired",
+                                  "fridge.expiring",
+                                  "grocery.allergen",
+                                  "recipe.allergen",
+                                  "recipe.no_food",
+                                  "recipe.no_amount",
+                                  "recipe.no_nutrition",
+                                  "recipe.partial_nutrition",
+                                  "recipe.unknown_unit",
+                                  "recipe.missing_grams_per_each",
+                                  "recipe.missing_grams_per_ml",
+                                  "food.possible_duplicate",
+                                  "food.product_allergen",
+                                  "food.product_trace",
+                                  "food.product_gluten",
+                                  "food.product_goal",
+                                  "food.product_dislike",
+                                  "grocery.restocked",
+                                  "grocery.running_low",
+                                  "plan.missing_ingredient",
+                                  "nutrition.weigh_in_due"
+                                ]
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "block",
+                                  "warn",
+                                  "info"
+                                ],
+                                "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                              },
+                              "subject": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "recipe_id": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "recipe_id"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "related": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Full sentence for the model and UI, from the notice registry."
+                              },
+                              "action": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "group_key": {
+                                "type": "string"
+                              },
+                              "group_label": {
+                                "type": "string"
+                              },
+                              "dot_tone": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "over",
+                                      "warn",
+                                      "dim"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "detail_tone": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "over",
+                                      "warn",
+                                      "dim"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "can_dismiss": {
+                                "type": "boolean"
+                              },
+                              "dismiss_label": {
+                                "type": "string"
+                              },
+                              "dismiss": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string"
+                                      },
+                                      "subject_kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "food",
+                                          "recipe",
+                                          "recipe_ingredient",
+                                          "fridge_item",
+                                          "grocery_line",
+                                          "member"
+                                        ]
+                                      },
+                                      "subject_id": {
+                                        "type": "string"
+                                      },
+                                      "related_id": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "subject_kind",
+                                      "subject_id",
+                                      "related_id"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "severity",
+                              "subject",
+                              "related",
+                              "message",
+                              "action",
+                              "title",
+                              "detail",
+                              "group_key",
+                              "group_label",
+                              "dot_tone",
+                              "detail_tone",
+                              "can_dismiss",
+                              "dismiss_label",
+                              "dismiss"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "location_id",
+                        "location",
+                        "kind",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "expires_on",
+                        "days_left",
+                        "notices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "sort_order",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "locations"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "locations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sort_order": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "location_id": {
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "food",
+                            "supply"
+                          ]
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "expires_on": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "days_left": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "fridge.expired",
+                                  "fridge.expiring",
+                                  "grocery.allergen",
+                                  "recipe.allergen",
+                                  "recipe.no_food",
+                                  "recipe.no_amount",
+                                  "recipe.no_nutrition",
+                                  "recipe.partial_nutrition",
+                                  "recipe.unknown_unit",
+                                  "recipe.missing_grams_per_each",
+                                  "recipe.missing_grams_per_ml",
+                                  "food.possible_duplicate",
+                                  "food.product_allergen",
+                                  "food.product_trace",
+                                  "food.product_gluten",
+                                  "food.product_goal",
+                                  "food.product_dislike",
+                                  "grocery.restocked",
+                                  "grocery.running_low",
+                                  "plan.missing_ingredient",
+                                  "nutrition.weigh_in_due"
+                                ]
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "block",
+                                  "warn",
+                                  "info"
+                                ],
+                                "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                              },
+                              "subject": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "food",
+                                      "recipe",
+                                      "recipe_ingredient",
+                                      "fridge_item",
+                                      "grocery_line",
+                                      "member"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "recipe_id": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "recipe_id"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "related": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "food",
+                                        "recipe",
+                                        "recipe_ingredient",
+                                        "fridge_item",
+                                        "grocery_line",
+                                        "member"
+                                      ]
+                                    },
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Full sentence for the model and UI, from the notice registry."
+                              },
+                              "action": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "group_key": {
+                                "type": "string"
+                              },
+                              "group_label": {
+                                "type": "string"
+                              },
+                              "dot_tone": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "over",
+                                      "warn",
+                                      "dim"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "detail_tone": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "over",
+                                      "warn",
+                                      "dim"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "can_dismiss": {
+                                "type": "boolean"
+                              },
+                              "dismiss_label": {
+                                "type": "string"
+                              },
+                              "dismiss": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string"
+                                      },
+                                      "subject_kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "food",
+                                          "recipe",
+                                          "recipe_ingredient",
+                                          "fridge_item",
+                                          "grocery_line",
+                                          "member"
+                                        ]
+                                      },
+                                      "subject_id": {
+                                        "type": "string"
+                                      },
+                                      "related_id": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "subject_kind",
+                                      "subject_id",
+                                      "related_id"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "severity",
+                              "subject",
+                              "related",
+                              "message",
+                              "action",
+                              "title",
+                              "detail",
+                              "group_key",
+                              "group_label",
+                              "dot_tone",
+                              "detail_tone",
+                              "can_dismiss",
+                              "dismiss_label",
+                              "dismiss"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "location_id",
+                        "location",
+                        "kind",
+                        "display_name",
+                        "amount",
+                        "unit",
+                        "expires_on",
+                        "days_left",
+                        "notices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "sort_order",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "locations"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "list_expiring": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 365
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "expires_on": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "days_left": {
+                    "type": "number"
+                  },
+                  "recipe": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "expires_on",
+                  "location",
+                  "days_left",
+                  "recipe"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "featured": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "uses": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "calories": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "protein_g": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "carbs_g": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "fat_g": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "uses",
+                    "minutes",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "items",
+            "featured"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 365
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "expires_on": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "days_left": {
+                    "type": "number"
+                  },
+                  "recipe": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "amount",
+                  "unit",
+                  "expires_on",
+                  "location",
+                  "days_left",
+                  "recipe"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "featured": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "uses": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "calories": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "protein_g": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "carbs_g": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "fat_g": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "uses",
+                    "minutes",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "items",
+            "featured"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "list_grocery_lines": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "store_id": {
+                                "type": "string"
+                              },
+                              "section_id": {
+                                "type": "string"
+                              },
+                              "display_name": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "checked": {
+                                "type": "boolean"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "recipe",
+                                  "restock",
+                                  "notice",
+                                  "plan"
+                                ]
+                              },
+                              "source_fridge_item_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "already_have": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "store": {
+                                "type": "string"
+                              },
+                              "product_name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "usual": {
+                                "type": "boolean"
+                              },
+                              "product": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "food_id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "food_id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "notices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "enum": [
+                                        "fridge.expired",
+                                        "fridge.expiring",
+                                        "grocery.allergen",
+                                        "recipe.allergen",
+                                        "recipe.no_food",
+                                        "recipe.no_amount",
+                                        "recipe.no_nutrition",
+                                        "recipe.partial_nutrition",
+                                        "recipe.unknown_unit",
+                                        "recipe.missing_grams_per_each",
+                                        "recipe.missing_grams_per_ml",
+                                        "food.possible_duplicate",
+                                        "food.product_allergen",
+                                        "food.product_trace",
+                                        "food.product_gluten",
+                                        "food.product_goal",
+                                        "food.product_dislike",
+                                        "grocery.restocked",
+                                        "grocery.running_low",
+                                        "plan.missing_ingredient",
+                                        "nutrition.weigh_in_due"
+                                      ]
+                                    },
+                                    "severity": {
+                                      "type": "string",
+                                      "enum": [
+                                        "block",
+                                        "warn",
+                                        "info"
+                                      ],
+                                      "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                                    },
+                                    "subject": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "food",
+                                            "recipe",
+                                            "recipe_ingredient",
+                                            "fridge_item",
+                                            "grocery_line",
+                                            "member"
+                                          ]
+                                        },
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "recipe_id": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "id",
+                                        "recipe_id"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "related": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "food",
+                                              "recipe",
+                                              "recipe_ingredient",
+                                              "fridge_item",
+                                              "grocery_line",
+                                              "member"
+                                            ]
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "message": {
+                                      "type": "string",
+                                      "description": "Full sentence for the model and UI, from the notice registry."
+                                    },
+                                    "action": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "label"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "detail": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "group_key": {
+                                      "type": "string"
+                                    },
+                                    "group_label": {
+                                      "type": "string"
+                                    },
+                                    "dot_tone": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "over",
+                                            "warn",
+                                            "dim"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "detail_tone": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "over",
+                                            "warn",
+                                            "dim"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "can_dismiss": {
+                                      "type": "boolean"
+                                    },
+                                    "dismiss_label": {
+                                      "type": "string"
+                                    },
+                                    "dismiss": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "code": {
+                                              "type": "string"
+                                            },
+                                            "subject_kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "food",
+                                                "recipe",
+                                                "recipe_ingredient",
+                                                "fridge_item",
+                                                "grocery_line",
+                                                "member"
+                                              ]
+                                            },
+                                            "subject_id": {
+                                              "type": "string"
+                                            },
+                                            "related_id": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "code",
+                                            "subject_kind",
+                                            "subject_id",
+                                            "related_id"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "severity",
+                                    "subject",
+                                    "related",
+                                    "message",
+                                    "action",
+                                    "title",
+                                    "detail",
+                                    "group_key",
+                                    "group_label",
+                                    "dot_tone",
+                                    "detail_tone",
+                                    "can_dismiss",
+                                    "dismiss_label",
+                                    "dismiss"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "store_id",
+                              "section_id",
+                              "display_name",
+                              "amount",
+                              "unit",
+                              "checked",
+                              "source",
+                              "source_fridge_item_id",
+                              "note",
+                              "already_have",
+                              "store",
+                              "product_name",
+                              "usual",
+                              "product",
+                              "notices"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "lines"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "sections"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "stores"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "store_id": {
+                                "type": "string"
+                              },
+                              "section_id": {
+                                "type": "string"
+                              },
+                              "display_name": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "checked": {
+                                "type": "boolean"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "recipe",
+                                  "restock",
+                                  "notice",
+                                  "plan"
+                                ]
+                              },
+                              "source_fridge_item_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "already_have": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "store": {
+                                "type": "string"
+                              },
+                              "product_name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "usual": {
+                                "type": "boolean"
+                              },
+                              "product": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "food_id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "food_id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "notices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "enum": [
+                                        "fridge.expired",
+                                        "fridge.expiring",
+                                        "grocery.allergen",
+                                        "recipe.allergen",
+                                        "recipe.no_food",
+                                        "recipe.no_amount",
+                                        "recipe.no_nutrition",
+                                        "recipe.partial_nutrition",
+                                        "recipe.unknown_unit",
+                                        "recipe.missing_grams_per_each",
+                                        "recipe.missing_grams_per_ml",
+                                        "food.possible_duplicate",
+                                        "food.product_allergen",
+                                        "food.product_trace",
+                                        "food.product_gluten",
+                                        "food.product_goal",
+                                        "food.product_dislike",
+                                        "grocery.restocked",
+                                        "grocery.running_low",
+                                        "plan.missing_ingredient",
+                                        "nutrition.weigh_in_due"
+                                      ]
+                                    },
+                                    "severity": {
+                                      "type": "string",
+                                      "enum": [
+                                        "block",
+                                        "warn",
+                                        "info"
+                                      ],
+                                      "description": "block: raise with the person before acting; warn: something is wrong; info: a suggestion"
+                                    },
+                                    "subject": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "food",
+                                            "recipe",
+                                            "recipe_ingredient",
+                                            "fridge_item",
+                                            "grocery_line",
+                                            "member"
+                                          ]
+                                        },
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "recipe_id": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "id",
+                                        "recipe_id"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "related": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "food",
+                                              "recipe",
+                                              "recipe_ingredient",
+                                              "fridge_item",
+                                              "grocery_line",
+                                              "member"
+                                            ]
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "message": {
+                                      "type": "string",
+                                      "description": "Full sentence for the model and UI, from the notice registry."
+                                    },
+                                    "action": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "label"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "detail": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "group_key": {
+                                      "type": "string"
+                                    },
+                                    "group_label": {
+                                      "type": "string"
+                                    },
+                                    "dot_tone": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "over",
+                                            "warn",
+                                            "dim"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "detail_tone": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "over",
+                                            "warn",
+                                            "dim"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "can_dismiss": {
+                                      "type": "boolean"
+                                    },
+                                    "dismiss_label": {
+                                      "type": "string"
+                                    },
+                                    "dismiss": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "code": {
+                                              "type": "string"
+                                            },
+                                            "subject_kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "food",
+                                                "recipe",
+                                                "recipe_ingredient",
+                                                "fridge_item",
+                                                "grocery_line",
+                                                "member"
+                                              ]
+                                            },
+                                            "subject_id": {
+                                              "type": "string"
+                                            },
+                                            "related_id": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "code",
+                                            "subject_kind",
+                                            "subject_id",
+                                            "related_id"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "severity",
+                                    "subject",
+                                    "related",
+                                    "message",
+                                    "action",
+                                    "title",
+                                    "detail",
+                                    "group_key",
+                                    "group_label",
+                                    "dot_tone",
+                                    "detail_tone",
+                                    "can_dismiss",
+                                    "dismiss_label",
+                                    "dismiss"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "store_id",
+                              "section_id",
+                              "display_name",
+                              "amount",
+                              "unit",
+                              "checked",
+                              "source",
+                              "source_fridge_item_id",
+                              "note",
+                              "already_have",
+                              "store",
+                              "product_name",
+                              "usual",
+                              "product",
+                              "notices"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "lines"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "sections"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "stores"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "list_stores": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "default_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "use_usual_store": {
+              "type": "boolean"
+            },
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "is_default": {
+                    "type": "boolean"
+                  },
+                  "line_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "position": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        },
+                        "is_other": {
+                          "type": "boolean"
+                        },
+                        "line_count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "position",
+                        "hidden",
+                        "is_other",
+                        "line_count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position",
+                  "is_default",
+                  "line_count",
+                  "sections"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "default_store_id",
+            "use_usual_store",
+            "stores"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "default_store_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "use_usual_store": {
+              "type": "boolean"
+            },
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "is_default": {
+                    "type": "boolean"
+                  },
+                  "line_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "position": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        },
+                        "is_other": {
+                          "type": "boolean"
+                        },
+                        "line_count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "position",
+                        "hidden",
+                        "is_other",
+                        "line_count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position",
+                  "is_default",
+                  "line_count",
+                  "sections"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "default_store_id",
+            "use_usual_store",
+            "stores"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "move_fridge_items": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "location_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "ids",
+            "location_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "location_id": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "moved": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "from_location_id": {
+                    "type": "string"
+                  },
+                  "from_location": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "from_location_id",
+                  "from_location"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unchanged": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "location_id",
+            "location",
+            "moved",
+            "unchanged"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "location_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "ids",
+            "location_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "location_id": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "moved": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "from_location_id": {
+                    "type": "string"
+                  },
+                  "from_location": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "from_location_id",
+                  "from_location"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unchanged": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "location_id",
+            "location",
+            "moved",
+            "unchanged"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "move_grocery_lines": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "line_ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "section": {
+              "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "line_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "moved": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unchanged": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "not_found": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "moved",
+            "unchanged",
+            "not_found"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "line_ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "section": {
+              "description": "A section of the destination store (the line's own store when store_id is left out), by name or id.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "line_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "moved": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unchanged": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "not_found": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "moved",
+            "unchanged",
+            "not_found"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "put_away_grocery_lines": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "line_ids": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "location_id": {
+              "type": "string"
+            },
+            "product_food_ids": {
+              "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "amounts": {
+              "description": "Real purchased amount per line; required for to-taste grocery lines.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line_id",
+                  "amount"
+                ]
+              }
+            }
+          },
+          "required": [
+            "line_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "put_away": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "fridge_item_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "product_food_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line_id",
+                  "display_name",
+                  "fridge_item_id",
+                  "product_food_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "failed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line_id",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "put_away",
+            "failed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "line_ids": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "location_id": {
+              "type": "string"
+            },
+            "product_food_ids": {
+              "description": "Grocery line id → the product actually bought; defaults to the food's usual product.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "amounts": {
+              "description": "Real purchased amount per line; required for to-taste grocery lines.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line_id",
+                  "amount"
+                ]
+              }
+            }
+          },
+          "required": [
+            "line_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "put_away": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "fridge_item_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "product_food_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line_id",
+                  "display_name",
+                  "fridge_item_id",
+                  "product_food_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "failed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line_id",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "put_away",
+            "failed"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "reorder_stores": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ordered_ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "ordered_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "changed": {
+              "type": "boolean"
+            },
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "changed",
+            "stores"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "ordered_ids": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "ordered_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "changed": {
+              "type": "boolean"
+            },
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "changed",
+            "stores"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "set_store_sections": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "remove": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "add": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "rename": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "section",
+                  "name"
+                ]
+              }
+            },
+            "hide": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "show": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "order": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "store_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "store_id": {
+              "type": "string"
+            },
+            "store": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "renamed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "hidden": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "shown": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "moved_lines": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "moved_lines"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reordered": {
+              "type": "boolean"
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "is_other": {
+                    "type": "boolean"
+                  },
+                  "line_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position",
+                  "hidden",
+                  "is_other",
+                  "line_count"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "store_id",
+            "store",
+            "changed",
+            "added",
+            "renamed",
+            "hidden",
+            "shown",
+            "removed",
+            "reordered",
+            "sections"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "remove": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "add": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "rename": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "section",
+                  "name"
+                ]
+              }
+            },
+            "hide": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "show": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "order": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "store_id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "store_id": {
+              "type": "string"
+            },
+            "store": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "renamed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "hidden": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "shown": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "moved_lines": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "moved_lines"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reordered": {
+              "type": "boolean"
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "is_other": {
+                    "type": "boolean"
+                  },
+                  "line_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "position",
+                  "hidden",
+                  "is_other",
+                  "line_count"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "store_id",
+            "store",
+            "changed",
+            "added",
+            "renamed",
+            "hidden",
+            "shown",
+            "removed",
+            "reordered",
+            "sections"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "update_fridge_item": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "location_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "location_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "update_grocery_line": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "section": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "line": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "store_id": {
+                      "type": "string"
+                    },
+                    "store": {
+                      "type": "string"
+                    },
+                    "section_id": {
+                      "type": "string"
+                    },
+                    "section": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "display_name",
+                    "store_id",
+                    "store",
+                    "section_id",
+                    "section",
+                    "amount",
+                    "unit",
+                    "note",
+                    "checked"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "found",
+            "changed",
+            "line"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "section": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "line": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "store_id": {
+                      "type": "string"
+                    },
+                    "store": {
+                      "type": "string"
+                    },
+                    "section_id": {
+                      "type": "string"
+                    },
+                    "section": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "display_name",
+                    "store_id",
+                    "store",
+                    "section_id",
+                    "section",
+                    "amount",
+                    "unit",
+                    "note",
+                    "checked"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "found",
+            "changed",
+            "line"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "update_store": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "use_usual_store": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "use_usual_store": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "changed",
+            "is_default",
+            "use_usual_store"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "use_usual_store": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "boolean"
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "use_usual_store": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "changed",
+            "is_default",
+            "use_usual_store"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,978 @@
+{
+  "calls": [
+    {
+      "args": {
+        "query": "eggs"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "search_food#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Eggs · 143 kcal · household [food_id: 00000000-0000-4000-8000-060000000001]\nKirkland Large Eggs · Kirkland · 0096619000013 · 143 kcal · product of Eggs [food_id: 00000000-0000-4000-8000-060000000001] · household [food_id: 00000000-0000-4000-8000-06000000000f]\nSparkling Cola · Parity Beverages · 5449000000996 · 42 kcal · off:5449000000996\nHazelnut Spread · Parity Foods · 3017620422003 · 539 kcal · off:3017620422003",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "foods": [
+              {
+                "barcode": null,
+                "brand": null,
+                "calories": 143,
+                "carbs_g": 0.7,
+                "default_unit": "each",
+                "fat_g": 9.5,
+                "fiber_g": 0,
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "generic_food_id": null,
+                "generic_food_name": null,
+                "name": "Eggs",
+                "protein_g": 12.6,
+                "serving": "100 g",
+                "source": "household",
+                "sugar_g": 0.4
+              },
+              {
+                "barcode": "0096619000013",
+                "brand": "Kirkland",
+                "calories": 143,
+                "carbs_g": 0.7,
+                "default_unit": "each",
+                "fat_g": 9.5,
+                "fiber_g": 0,
+                "food_id": "00000000-0000-4000-8000-06000000000f",
+                "generic_food_id": "00000000-0000-4000-8000-060000000001",
+                "generic_food_name": "Eggs",
+                "name": "Kirkland Large Eggs",
+                "protein_g": 12.6,
+                "serving": "100 g",
+                "source": "household",
+                "sugar_g": 0.4
+              },
+              {
+                "barcode": "5449000000996",
+                "brand": "Parity Beverages",
+                "calories": 42,
+                "carbs_g": 10.6,
+                "default_unit": null,
+                "fat_g": 0,
+                "fiber_g": null,
+                "food_id": null,
+                "generic_food_id": null,
+                "generic_food_name": null,
+                "name": "Sparkling Cola",
+                "protein_g": 0,
+                "serving": "100 g",
+                "source": "off:5449000000996",
+                "sugar_g": 10.6
+              },
+              {
+                "barcode": "3017620422003",
+                "brand": "Parity Foods",
+                "calories": 539,
+                "carbs_g": 57.5,
+                "default_unit": null,
+                "fat_g": 30.9,
+                "fiber_g": null,
+                "food_id": null,
+                "generic_food_id": null,
+                "generic_food_name": null,
+                "name": "Hazelnut Spread",
+                "protein_g": 6.3,
+                "serving": "100 g",
+                "source": "off:3017620422003",
+                "sugar_g": 56.3
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "food_cache": {
+          "inserted": [
+            {
+              "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "payload": {
+                "alcohol_g": null,
+                "barcode": "3017620422003",
+                "brand": "Parity Foods",
+                "calories": 539,
+                "carbs_g": 57.5,
+                "fat_g": 30.9,
+                "fiber_g": null,
+                "name": "Hazelnut Spread",
+                "nova_group": null,
+                "nutrient_levels": null,
+                "nutriscore_grade": "e",
+                "nutrition_basis": "100g",
+                "per_100": {
+                  "alcohol_g": null,
+                  "calories": 539,
+                  "carbs_g": 57.5,
+                  "fat_g": 30.9,
+                  "fiber_g": null,
+                  "protein_g": 6.3,
+                  "saturated_fat_g": null,
+                  "sugar_g": 56.3
+                },
+                "protein_g": 6.3,
+                "quality": {
+                  "additives_tags": null,
+                  "allergens_tags": null,
+                  "ecoscore_grade": null,
+                  "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                  "ingredients_analysis_tags": null,
+                  "labels_tags": null,
+                  "nova_group": null,
+                  "nutriscore_grade": "e",
+                  "traces_tags": null
+                },
+                "saturated_fat_g": null,
+                "serving": "100 g",
+                "serving_quantity": null,
+                "serving_quantity_unit": null,
+                "serving_size": null,
+                "source": "off:3017620422003",
+                "source_name": "openfoodfacts",
+                "sugar_g": 56.3
+              },
+              "source": "openfoodfacts",
+              "source_id": "3017620422003"
+            },
+            {
+              "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "payload": {
+                "alcohol_g": null,
+                "barcode": "5449000000996",
+                "brand": "Parity Beverages",
+                "calories": 42,
+                "carbs_g": 10.6,
+                "fat_g": 0,
+                "fiber_g": null,
+                "name": "Sparkling Cola",
+                "nova_group": null,
+                "nutrient_levels": null,
+                "nutriscore_grade": "e",
+                "nutrition_basis": "100g",
+                "per_100": {
+                  "alcohol_g": null,
+                  "calories": 42,
+                  "carbs_g": 10.6,
+                  "fat_g": 0,
+                  "fiber_g": null,
+                  "protein_g": 0,
+                  "saturated_fat_g": null,
+                  "sugar_g": 10.6
+                },
+                "protein_g": 0,
+                "quality": {
+                  "additives_tags": null,
+                  "allergens_tags": null,
+                  "ecoscore_grade": null,
+                  "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+                  "ingredients_analysis_tags": null,
+                  "labels_tags": null,
+                  "nova_group": null,
+                  "nutriscore_grade": "e",
+                  "traces_tags": null
+                },
+                "saturated_fat_g": null,
+                "serving": "100 g",
+                "serving_quantity": null,
+                "serving_quantity_unit": null,
+                "serving_size": null,
+                "source": "off:5449000000996",
+                "source_name": "openfoodfacts",
+                "sugar_g": 10.6
+              },
+              "source": "openfoodfacts",
+              "source_id": "5449000000996"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:search_food#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "search_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "query": "eggs"
+      }
+    },
+    {
+      "args": {
+        "query": ""
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "search_food#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool search_food: query: Too small: expected string to have >=1 characters",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "query": ""
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "search_food",
+      "title": "Search Food",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "serving": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "brand",
+                "source",
+                "barcode",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "serving",
+                "default_unit",
+                "generic_food_id",
+                "generic_food_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "foods"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "search_food",
+      "title": "Search Food",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "serving": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "brand",
+                "source",
+                "barcode",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "serving",
+                "default_unit",
+                "generic_food_id",
+                "generic_food_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "foods"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "search_food",
+      "title": "Search Food",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "serving": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "brand",
+                "source",
+                "barcode",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "serving",
+                "default_unit",
+                "generic_food_id",
+                "generic_food_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "foods"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "search_food",
+      "title": "Search Food",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "serving": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "brand",
+                "source",
+                "barcode",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "serving",
+                "default_unit",
+                "generic_food_id",
+                "generic_food_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "foods"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "search_food",
+      "title": "Search Food",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fiber_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugar_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "serving": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default_unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "generic_food_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "brand",
+                "source",
+                "barcode",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "serving",
+                "default_unit",
+                "generic_food_id",
+                "generic_food_name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "foods"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "search_food"
+}

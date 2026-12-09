@@ -1,0 +1,800 @@
+{
+  "calls": [
+    {
+      "args": {
+        "instructions": "Mix and chill.",
+        "name": "Overnight oats",
+        "prep_minutes": 5,
+        "tags": [
+          "breakfast"
+        ],
+        "yield_portions": 2
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "create_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Created Overnight oats yield 2 [id: {{id:create_recipe#1/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cook_minutes": null,
+            "creator_id": "00000000-0000-4000-8000-010000000001",
+            "draft_expires_at": null,
+            "id": "{{id:create_recipe#1/0}}",
+            "instructions": "Mix and chill.",
+            "name": "Overnight oats",
+            "notes": null,
+            "prep_minutes": 5,
+            "source_url": null,
+            "tags": [
+              "breakfast"
+            ],
+            "verification": "verified",
+            "yield_portions": 2
+          }
+        }
+      },
+      "rows": {
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_recipe#1/0}}",
+              "instructions": "Mix and chill.",
+              "name": "Overnight oats",
+              "notes": null,
+              "prep_minutes": 5,
+              "source_url": null,
+              "tags": [
+                "breakfast"
+              ],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "verified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:create_recipe#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "create_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "recipe": "id"
+      },
+      "spec": {
+        "instructions": "Mix and chill.",
+        "name": "Overnight oats",
+        "prep_minutes": 5,
+        "tags": [
+          "breakfast"
+        ],
+        "yield_portions": 2
+      }
+    },
+    {
+      "args": {
+        "name": "",
+        "yield_portions": 0
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "create_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool create_recipe: name: Too small: expected string to have >=1 characters",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "name": "",
+        "yield_portions": 0
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "create_recipe",
+      "title": "Create Recipe",
+      "description": "Create a household recipe with a cook yield. The caller is the creator.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display.",
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "yield_portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "create_recipe",
+      "title": "Create Recipe",
+      "description": "Create a household recipe with a cook yield. The caller is the creator.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display.",
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "yield_portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "create_recipe",
+      "title": "Create Recipe",
+      "description": "Create a household recipe with a cook yield. The caller is the creator.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display.",
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "yield_portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "create_recipe",
+      "title": "Create Recipe",
+      "description": "Create a household recipe with a cook yield. The caller is the creator.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display.",
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "yield_portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "create_recipe",
+      "title": "Create Recipe",
+      "description": "Create a household recipe with a cook yield. The caller is the creator.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "instructions": {
+            "description": "Method steps, one per line. Leave a blank line between steps to write one step over several lines. Numbering (\"1.\", \"Step 2:\") is optional and stripped on display.",
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "yield_portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prep_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cook_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "yield_portions",
+          "creator_id",
+          "instructions",
+          "source_url",
+          "tags",
+          "notes",
+          "prep_minutes",
+          "cook_minutes",
+          "verification",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "create_recipe"
+}

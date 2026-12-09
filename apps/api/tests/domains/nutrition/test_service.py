@@ -1,0 +1,1161 @@
+"""The meal write path against real Postgres, and the TypeScript server reading
+what it writes (and the other way round); meal import's ``logged_at`` resolved as
+TypeScript resolves it over a generated corpus, and ``meals.csv`` exported,
+re-imported through either server and exported again, byte for byte."""
+
+import asyncio
+import io
+import itertools
+import json
+import zipfile
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.clock import PARITY_NOW_ENV
+from foodable_api.core.db import run
+from foodable_api.domains.foods import service as foods
+from foodable_api.domains.nutrition import repository, service
+from foodable_api.registry import DOMAINS
+from tests.core.conftest import (
+    ADMIN_ID,
+    HOUSEHOLD_ID,
+    MEMBER_ID,
+    OTHER_OWNER_ID,
+    OWNER_ID,
+    SECRET,
+    RealDb,
+    auth_app,
+    served,
+)
+from tests.domains.nutrition.conftest import EGGS, MILK, MYSTERY, ts
+from tests.domains.nutrition.test_tools import call_tool, text
+from tests.support.bun_eval import bun_eval, bun_live
+
+OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
+
+# Each kind of meal both servers write: free text with its own figures, items
+# from a per-100 g food, a per-100 ml food, and a known food with an unknown one.
+CASES: list[dict[str, Any]] = [
+    {
+        "name": "free text",
+        "description": "Toast and jam",
+        "totals": {"calories": 388.54, "protein_g": 9.25, "carbs_g": 61.1},
+        "items": None,
+    },
+    {
+        "name": "food-backed",
+        "description": "Eggs",
+        "totals": {},
+        "items": [{"foodId": EGGS, "amount": 3, "unit": "each"}],
+    },
+    {
+        "name": "per 100 ml",
+        "description": "Milk",
+        "totals": {},
+        "items": [{"foodId": MILK, "amount": 1, "unit": "cup"}],
+    },
+    {
+        "name": "mixed unknown",
+        "description": "Eggs and stew",
+        "totals": {"calories": 900},
+        "items": [
+            {"foodId": EGGS, "amount": 120, "unit": "g"},
+            {"foodId": MYSTERY, "amount": 1, "unit": "each"},
+        ],
+    },
+]
+
+_FIELDS = (*service.NUTRIENTS, "description", "meal_type", "servings")
+_ITEM_FIELDS = (
+    "food_id",
+    "recipe_id",
+    "label",
+    "amount",
+    "unit",
+    "grams",
+    "portions",
+    *service.NUTRIENTS,
+    "sort_order",
+)
+
+_TS_WRITE = """
+const { mealWriteFromItems } = await import(src + "/meal-write.ts");
+const { insertMeal } = await import(src + "/db/nutrition.ts");
+const ids = {};
+for (const c of input.cases) {
+    const base = {
+        description: c.description,
+        meal_type: "lunch",
+        logged_at: c.logged_at,
+    };
+    let write = { ...base, ...c.totals };
+    if (c.items) {
+        const built = await mealWriteFromItems(
+            input.householdId, c.items, "create", input.userId,
+        );
+        write = { ...base, ...built.totals, items: built.items,
+                  item_digest: built.item_digest };
+    }
+    ids[c.name] = (await insertMeal(input.userId, write)).meal.id;
+}
+return ids;
+"""
+
+_TS_READ = """
+const { getMealById } = await import(src + "/db/nutrition.ts");
+const out = {};
+for (const [name, id] of Object.entries(input.ids)) {
+    out[name] = await getMealById(input.userId, id);
+}
+return out;
+"""
+
+
+def _spec(item: dict[str, Any]) -> service.MealItemSpec:
+    return service.MealItemSpec(
+        food_id=item["foodId"], amount=item["amount"], unit=item["unit"]
+    )
+
+
+async def _api_write(case: dict[str, Any], logged_at: str) -> str:
+    async def household_id() -> str:
+        return HOUSEHOLD_ID
+
+    logged = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        service.MealWrite(
+            description=case["description"],
+            meal_type="lunch",
+            logged_at=logged_at,
+            **case["totals"],
+        ),
+        [_spec(i) for i in case["items"]] if case["items"] else None,
+        household_id,
+        "create",
+    )
+    return str(logged.meal["id"])
+
+
+def _content(meal: dict[str, Any]) -> dict[str, Any]:
+    """What a meal says, without its ids and stamps; numbers as JSON gives them."""
+    items: list[dict[str, Any]] = meal.get("items") or []
+    return {
+        **{f: meal.get(f) for f in _FIELDS},
+        "items": [{f: item.get(f) for f in _ITEM_FIELDS} for item in items],
+    }
+
+
+async def test_each_kind_of_meal_has_the_same_totals_written_by_either_server(
+    seeded: RealDb, tmp_path: Path
+) -> None:
+    cases = [{**c, "logged_at": f"2026-11-30T0{i}:00:00.000Z"} for i, c in
+             enumerate(CASES, start=1)]  # fmt: skip
+    api_ids = {c["name"]: await _api_write(c, c["logged_at"]) for c in cases}
+    later = [{**c, "logged_at": c["logged_at"].replace("-30T", "-29T")} for c in cases]
+    ts_ids = ts(seeded, tmp_path, _TS_WRITE, cases=later)
+
+    # Each server reads both servers' meals: the api's through TS's adapter and
+    # TS's through the api's, and the four kinds say the same either way.
+    ts_reads = ts(seeded, tmp_path, _TS_READ, ids={**{f"api {k}": v for k, v in
+                  api_ids.items()}, **{f"ts {k}": v for k, v in ts_ids.items()}})  # fmt: skip
+    for case in CASES:
+        name = case["name"]
+        api_meal = await service.get_meal(OWNER, OWNER_ID, api_ids[name])
+        ts_meal = await service.get_meal(OWNER, OWNER_ID, ts_ids[name])
+        assert api_meal is not None
+        assert ts_meal is not None
+        assert _content(api_meal) == _content(ts_meal), name
+        assert _content(ts_reads[f"api {name}"]) == _content(api_meal), name
+        assert _content(ts_reads[f"ts {name}"]) == _content(ts_meal), name
+
+    by_name = {
+        c["name"]: await service.get_meal(OWNER, OWNER_ID, api_ids[c["name"]])
+        for c in CASES
+    }
+    free = by_name["free text"]
+    assert free is not None
+    assert (free["calories"], free["protein_g"], free["fiber_g"]) == (389, 9.25, None)
+    eggs = by_name["food-backed"]
+    assert eggs is not None
+    # 3 eggs of 50 g, per 100 g: 1.5 x the label; fiber is not on it, so unknown.
+    assert (eggs["calories"], eggs["protein_g"], eggs["fiber_g"]) == (215, 18.9, None)
+    milk = by_name["per 100 ml"]
+    assert milk is not None
+    # A cup is 240 ml: counted by millilitres against the per-100 ml label.
+    assert (milk["calories"], milk["protein_g"], milk["fiber_g"]) == (154, 8.2, 0)
+    mixed = by_name["mixed unknown"]
+    assert mixed is not None
+    assert [i["calories"] for i in mixed["items"]][1] is None
+
+
+_TS_MEAL_SUM = """
+const { getMealsByDate } = await import(src + "/db/nutrition.ts");
+const { sumMeals } = await import(src + "/mcp/shared.ts");
+return sumMeals(await getMealsByDate(input.userId, "2026-11-30", "UTC")).protein_g;
+"""
+
+
+async def test_a_day_s_meals_are_summed_in_logged_order_as_typescript_sums_them(
+    seeded: RealDb, tmp_path: Path
+) -> None:
+    # Floats summed in another order differ in the last bit: logged first to last,
+    # 0.1 + 0.2 + 0.3 is 0.6000000000000001; stored last to first, 0.6.
+    for hour, protein in ((12, 0.3), (10, 0.2), (8, 0.1)):
+        seeded.execute(
+            "insert into public.meals (user_id, description, logged_at, protein_g) "
+            "values (%s, 'Snack', %s, %s)",
+            (OWNER_ID, f"2026-11-30T{hour:02d}:00:00Z", protein),
+        )
+    async with run(OWNER) as tx:
+        # Whatever plan Postgres picks: a heap scan reads the rows as stored.
+        await tx.execute("set local enable_indexscan = off")
+        await tx.execute("set local enable_bitmapscan = off")
+        totals = await service.day_totals(OWNER, OWNER_ID, "2026-11-30", "UTC")
+    assert (
+        totals["protein_g"]
+        == ts(seeded, tmp_path, _TS_MEAL_SUM)
+        == (0.6000000000000001)
+    )
+
+
+async def test_the_same_meal_twice_is_one_meal_found_the_second_time(
+    seeded: RealDb,
+) -> None:
+    write = service.MealWrite(
+        description="Porridge", meal_type="breakfast", calories=300,
+        logged_at="2026-11-30T07:00:00.000Z",
+    )  # fmt: skip
+    first = await service.insert_meal(OWNER, OWNER_ID, write)
+    again = await service.insert_meal(OWNER, OWNER_ID, write)
+    assert (first.deduplicated, again.deduplicated) == (False, True)
+    assert again.meal["id"] == first.meal["id"]
+    assert await service.count_meals(OWNER, OWNER_ID) == 1
+
+
+@pytest.mark.parametrize("bad", ["", "   "])
+async def test_an_item_without_a_food_or_name_is_refused(
+    seeded: RealDb, bad: str
+) -> None:
+    async def household_id() -> str:
+        return HOUSEHOLD_ID
+
+    with pytest.raises(service.MealItemsError):
+        await service.log_meal(
+            OWNER, OWNER_ID, service.MealWrite(description="?"),
+            [service.MealItemSpec(name=bad, amount=1, unit="each")], household_id,
+        )  # fmt: skip
+
+
+# ---- logged_at: parseLoggedAt and resolveLoggedAt, against Bun
+
+ZONES = [
+    "UTC",
+    "Europe/Kyiv",
+    "America/New_York",
+    "Pacific/Apia",  # skipped 2011-12-30 entirely
+    "Australia/Lord_Howe",  # a half-hour DST shift
+    "Asia/Kathmandu",  # +05:45
+    "America/St_Johns",  # -03:30
+    "Pacific/Kiritimati",  # +14
+]
+
+# Day and DST boundaries, a never-existed day, impossible dates, every accepted
+# shape (bare date, local time with and without seconds or fractions, offsets,
+# Z) and the refusals around them.
+STAMPS = [
+    "",
+    "   ",
+    "2026-11-30",
+    " 2026-11-30 ",
+    "2026-02-29",
+    "2024-02-29",
+    "2026-13-01",
+    "2026-11-31",
+    "2011-12-30",
+    "2011-12-30T12:00",
+    "2026-03-08T02:30",  # New York's spring gap
+    "2026-11-01T01:30",  # New York's fall overlap
+    "2026-03-29T03:30:00",  # Kyiv's spring gap
+    "2026-10-25T03:30:00",  # Kyiv's fall overlap
+    "2026-11-30T00:00",
+    "2026-11-30T23:59:59",
+    "2026-11-30T23:59:59.999",
+    "2026-11-30T24:00",
+    "2026-11-30T12:00:60",
+    "2026-11-30 08:15",
+    "2026-11-30T08:15:00Z",
+    "2026-11-30T08:15:00.5+05:45",
+    "2026-11-30T08:15-03:30",
+    "2026-11-30T08:15:00+14:00",
+    "2026-11-30T08:15:00+25:00",
+    "2026-11-30t08:15:00z",
+    "2006-11-30T12:00:00Z",
+    "2006-12-31T12:00:00Z",
+    "2026-12-02T09:00:00Z",
+    "2026-12-03T09:00:00Z",
+    "30/11/2026",
+    "Nov 30 2026",
+    "1764460800000",
+    "2026-11-30T08:15:00.123456789Z",
+]
+
+NOW_MS = 1_796_202_000_000  # 2026-12-01T09:00:00Z
+
+_TS_RESOLVE = """
+const src = server + "/src";
+const { parseLoggedAt } = await import(src + "/domain/tz.ts");
+const { resolveLoggedAt } = await import(src + "/domain/import.ts");
+return input.cases.map(([raw, tz]) => {
+    const parsed = parseLoggedAt(raw, tz);
+    const resolved = resolveLoggedAt(raw, tz, input.now);
+    return {
+        parsed: parsed.ok
+            ? { instant: parsed.value.instant.toISOString(),
+                fromBareDate: parsed.value.fromBareDate }
+            : parsed.reason,
+        resolved: resolved.ok
+            ? { iso: resolved.value.iso, fromBareDate: resolved.value.fromBareDate }
+            : resolved.error,
+    };
+});
+"""
+
+
+def _api_resolve(raw: str, tz: str) -> dict[str, Any]:
+    from foodable_api.domains.profile import service as profile
+
+    parsed = profile.parse_logged_at(raw, tz)
+    resolved = service.resolve_logged_at(raw, tz, NOW_MS)
+    return {
+        "parsed": parsed
+        if isinstance(parsed, str)
+        else {
+            "instant": profile.js_iso(parsed.instant),
+            "fromBareDate": parsed.from_bare_date,
+        },
+        "resolved": resolved
+        if isinstance(resolved, dict)
+        else {"iso": resolved.iso, "fromBareDate": resolved.from_bare_date},
+    }
+
+
+def test_every_timestamp_resolves_in_every_zone_as_typescript_resolves_it() -> None:
+    cases = list(itertools.product(STAMPS, ZONES))
+    want = bun_eval(_TS_RESOLVE, {"cases": cases, "now": NOW_MS})
+    got = [_api_resolve(raw, tz) for raw, tz in cases]
+    assert [(c, g) for c, g, w in zip(cases, got, want, strict=True) if g != w] == []
+
+
+# ---- meals.csv: export, re-import through either server, export again
+
+_TS_EXPORT = """
+const { getAllMeals } = await import(src + "/db/nutrition.ts");
+const { buildMealsCsv } = await import(src + "/domain/export.ts");
+return buildMealsCsv(await getAllMeals(input.userId), "Europe/Kyiv");
+"""
+
+# The widget's own mapping (csv.test.ts's reimport), every column the export has.
+_TS_ROWS = """
+const src = server + "/src";
+const csv = await import(src + "/domain/csv.ts");
+const { parseCsv, findColumn, isBlankCell, parseNumber } = csv;
+const t = parseCsv(input.csv);
+const col = (name) => findColumn(t.headers, [name]);
+const str = (row, i) => (i < 0 || isBlankCell(row[i]) ? undefined : row[i].trim());
+const num = (row, i) => {
+    if (i < 0) return undefined;
+    const v = parseNumber(row[i], t.decimalSeparator);
+    return v === null ? undefined : v;
+};
+const texts = ["logged_at", "timezone", "meal_type", "description", "notes"];
+const numbers = ["calories", "protein_g", "carbs_g", "fat_g", "fiber_g",
+                 "sugar_g", "alcohol_g", "caffeine_mg"];
+return t.rows.map((row, i) => {
+    const out = { source_line: t.sourceLines[i] };
+    for (const k of texts) { const v = str(row, col(k)); if (v !== undefined) out[k] = v; }
+    for (const k of numbers) { const v = num(row, col(k)); if (v !== undefined) out[k] = v; }
+    return out;
+});
+"""
+
+_TS_IMPORT = """
+const { handleMcp } = await import(src + "/mcp/server.ts");
+const body = JSON.stringify({
+    jsonrpc: "2.0", id: 1, method: "tools/call",
+    params: { name: "bulk_import_meals", arguments: input.args },
+});
+const headers = {
+    accept: "application/json, text/event-stream",
+    "content-type": "application/json",
+    "mcp-protocol-version": "2025-11-25",
+};
+const values = { authContext: { kind: "user", userId: input.userId } };
+const c = {
+    req: { method: "POST", raw: new Request("http://x/mcp", { method: "POST", headers, body }) },
+    get: (k) => values[k],
+    set: (k, v) => { values[k] = v; },
+};
+return await (await handleMcp(c)).text();
+"""
+
+# Near midnight in Kyiv, a DST day, quotes, commas and a newline in the text,
+# unknown nutrients, decimals, caffeine and alcohol.
+MEALS = [
+    ("2026-03-29T00:30:00Z", "breakfast", "Oats, \"steel cut\"", 300, 10.5, None,
+     "first\nline", None),
+    ("2026-11-29T21:59:59Z", "snack", "Tea — чай", 2, 0, 0.3, None, 45.5),
+    ("2026-11-29T22:00:00Z", "dinner", "Wine", 120, None, None, "a glass", None),
+    ("2026-11-30T09:15:30Z", "lunch", "Soup", 389, 12.25, 3, None, None),
+]  # fmt: skip
+
+
+def _seed(real: RealDb) -> None:
+    for user in (OWNER_ID, MEMBER_ID, ADMIN_ID):
+        real.execute(
+            "insert into public.profiles (user_id, timezone) values (%s, "
+            "'Europe/Kyiv')",
+            (user,),
+        )
+    for at, kind, desc, kcal, protein, fiber, notes, caffeine in MEALS:
+        real.execute(
+            "insert into public.meals (user_id, logged_at, meal_type, description, "
+            "calories, protein_g, fiber_g, alcohol_g, caffeine_mg, notes) "
+            "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (OWNER_ID, at, kind, desc, kcal, protein, fiber,
+             14 if desc == "Wine" else None, caffeine, notes),
+        )  # fmt: skip
+
+
+def _without_ids(csv: str) -> list[str]:
+    """Each line from its second field on: a re-imported meal is a new row (a
+    note's own line break has no id to drop and is kept whole)."""
+    return [line.split(",", 1)[1] if "," in line else line for line in csv.split("\n")]
+
+
+async def test_meals_csv_round_trips_byte_for_byte_through_either_server(
+    seeded: RealDb, tmp_path: Path
+) -> None:
+    _seed(seeded)
+    exported = ts(seeded, tmp_path, _TS_EXPORT)
+    rows = bun_eval(_TS_ROWS, {"csv": exported})
+    args = {
+        "meals": rows,
+        "expected_row_count": len(rows),
+        "expected_total_kcal": sum(r.get("calories", 0) for r in rows),
+    }
+    # The api imports into the member's account, TypeScript into the admin's.
+    by_api = await call_tool(
+        UserActor(MEMBER_ID, HOUSEHOLD_ID), "bulk_import_meals", args
+    )
+    assert by_api.get("isError") is not True, text(by_api)
+    by_ts = ts(seeded, tmp_path, _TS_IMPORT, user_id=ADMIN_ID, args=args)
+    assert '"isError":true' not in by_ts
+    via_api = ts(seeded, tmp_path, _TS_EXPORT, user_id=MEMBER_ID)
+    via_ts = ts(seeded, tmp_path, _TS_EXPORT, user_id=ADMIN_ID)
+    assert _without_ids(via_api) == _without_ids(exported)
+    assert _without_ids(via_api) == _without_ids(via_ts)
+    assert len(rows) == len(MEALS)
+
+
+_TS_VALIDATE = """
+const src = server + "/src";
+const { validateRow } = await import(src + "/domain/import.ts");
+return input.cases.map(([description, notes]) => {
+    const row = { source_line: 1, description, notes,
+                  logged_at: "2026-11-01T08:15:30Z", meal_type: "breakfast" };
+    if (notes === null) delete row.notes;
+    const checked = validateRow(row, 0, { tz: "UTC", nowMs: input.now }, undefined);
+    return checked.ok ? null : checked.error;
+});
+"""
+
+# Text as an import might carry it: plain and accented BMP, astral characters
+# (emoji, maths letters), lone surrogate halves, NUL, and each spelled as escapes.
+TEXTS = ["Oats", "caf\u00e9 cr\u00e8me", "\u65e5\u672c\u306e\u671d", "a\u2028b",
+         "\ufffd", "\U0001f600", "a\U0001f600b", "\U0001d518nicode",
+         "\U0001f1fa\U0001f1e6 borscht", "\ud83d", "x\ude00", "\ude00\ud83d",
+         "a\u0000b", "\\u{1F600}", "\\ud83d\\ude00", "\\ud83d", "\\u0000", "\\x00",
+         "\\u{110000}", "\\u00e9", "\\u{FFFF}"]  # fmt: skip
+
+
+def test_import_text_is_storable_exactly_when_typescript_says_so() -> None:
+    """``validateRow``'s storable-text rule as TS has it, ``/[\\uD800-\\uDFFF]/``
+    without the ``u`` flag: any UTF-16 surrogate half fails the row, so an astral
+    character (an emoji) does as well as a lone surrogate, in either field."""
+    cases = [(t, None) for t in TEXTS] + [("Oats", t) for t in TEXTS]
+    want = bun_eval(_TS_VALIDATE, {"cases": cases, "now": NOW_MS})
+    got: list[Any] = []
+    for description, notes in cases:
+        row = service.ImportRow(
+            source_line=1, description=description, notes=notes,
+            logged_at="2026-11-01T08:15:30Z", meal_type="breakfast",
+        )  # fmt: skip
+        checked = service.validate_row(row, 0, "UTC", NOW_MS, None)
+        got.append(getattr(checked, "error", None))  # a valid row carries none
+    assert [(c, g, w) for c, g, w in zip(cases, got, want, strict=True) if g != w] == []
+    assert sum(w is not None for w in want) > len(cases) // 3  # the rule is exercised
+
+
+# ---------------------------------------------------------------------------
+# The whole-account export
+#
+# The whole-account export against real Postgres and against TypeScript.
+#
+# The same rows give the same archive, byte for byte, from ``exportAllData`` and from
+# ``export.export_all_data`` at the same instant; a link TS signed downloads from the
+# api's ``GET /exports/{token}`` (same HMAC, same 60-minute expiry), and an expired,
+# tampered or never-exported link answers the same bare 404. Every CSV keeps the
+# shape ``docs/agents/data-export.md`` sets, and ``meals.csv`` re-imports as no-op.
+
+NOW = "2026-11-30T14:05:07.123Z"
+LIVE_UNTIL_MS = 4_102_444_800_000  # 2100-01-01
+MEAL_1 = "00000000-0000-4000-8000-0e0000000101"
+MEAL_2 = "00000000-0000-4000-8000-0e0000000102"
+
+
+def seed_history(real: RealDb, user: str = OWNER_ID) -> None:
+    """A little of everything, with text that needs quoting and a non-ASCII name."""
+    real.execute(
+        "insert into public.profiles (user_id, timezone, preferred_weight_unit, "
+        "alcohol_tracking_enabled, widgets_enabled, created_at, updated_at) values "
+        "(%s, 'America/New_York', 'lb', true, false, '2026-01-02T03:04:05Z', "
+        "'2026-11-01T12:00:00Z')",
+        (user,),
+    )
+    real.execute(
+        "insert into public.meals (id, user_id, description, meal_type, logged_at, "
+        "calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, alcohol_g, "
+        "caffeine_mg, notes) values "
+        "(%s, %s, 'Eggs, \"scrambled\"', 'breakfast', '2026-11-29T12:30:00Z', "
+        "286, 25.2, 1.4, 19, null, 0.8, 0, null, 'line one\nline two'), "
+        "(%s, %s, 'Crème brûlée', null, '2026-11-29T23:59:59.5Z', 310.5, 4, 30.25, "
+        "18, 0, 28, 14, 95, null)",
+        (MEAL_1, user, MEAL_2, user),
+    )
+    real.execute(
+        "insert into public.meal_items (id, meal_id, user_id, household_id, food_id, "
+        "label, amount, unit, grams, calories, protein_g, sort_order) values "
+        "('00000000-0000-4000-8000-0e0000000201', %s, %s, %s, %s, 'Eggs', 2, "
+        "'each', 100, 143, 12.6, 0), "
+        "('00000000-0000-4000-8000-0e0000000202', %s, %s, %s, %s, 'Eggs', 2, "
+        "'each', 100, 143, 12.6, 1)",
+        (MEAL_1, user, HOUSEHOLD_ID, EGGS, MEAL_1, user, HOUSEHOLD_ID, EGGS),
+    )
+    real.execute(
+        "insert into public.water_log (id, user_id, amount_ml, logged_at, notes) "
+        "values ('00000000-0000-4000-8000-0e0000000301', %s, 500, "
+        "'2026-11-29T15:00:00Z', 'after a run')",
+        (user,),
+    )
+    real.execute(
+        "insert into public.weight_log (id, user_id, weight_g, logged_at) values "
+        "('00000000-0000-4000-8000-0e0000000401', %s, 81647, '2026-11-28T11:00:00Z')",
+        (user,),
+    )
+    real.execute(
+        "insert into public.nutrition_goals (user_id, daily_calories, "
+        "daily_protein_g, daily_caffeine_mg, goal_name, goals_set_on) values "
+        "(%s, 2100, 140, 300, 'Cut, slowly', '2026-11-01')",
+        (user,),
+    )
+    real.execute(
+        "insert into public.nutrition_goal_days (id, household_id, user_id, date, "
+        "daily_calories) values "
+        "('00000000-0000-4000-8000-0e0000000502', %s, %s, '2026-12-25', 3000), "
+        "('00000000-0000-4000-8000-0e0000000501', %s, %s, '2026-11-27', 2600)",
+        (HOUSEHOLD_ID, user, HOUSEHOLD_ID, user),
+    )
+
+
+TS_EXPORT = """
+process.env.BUN_ENV = "test";
+process.env.FOODABLE_PARITY_NOW = input.now;
+process.env.SESSION_SECRET = input.secret;
+const { exportAllData } = await import(src + "/domain/export.ts");
+const out = await exportAllData(input.userId, undefined, "https://foodable.test");
+return { url: out.url ?? null, counts: out.counts };
+"""
+
+
+def archive_of(real: RealDb, user: str) -> bytes:
+    return bytes(
+        real.scalar(
+            "select archive from public.export_archives where user_id = %s", (user,)
+        )
+    )
+
+
+def files_of(archive: bytes) -> dict[str, str]:
+    with zipfile.ZipFile(io.BytesIO(archive)) as z:
+        assert z.testzip() is None
+        return {n: z.read(n).decode() for n in z.namelist()}
+
+
+@pytest.fixture
+def frozen(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, NOW)
+
+
+async def test_the_same_rows_give_the_same_archive_and_link_as_typescript(
+    seeded: RealDb, tmp_path: Path, frozen: None
+) -> None:
+    seed_history(seeded)
+    # The goals' own clock stamp, fixed: TS's archive is recorded (``ts_recorded``).
+    seeded.execute("update public.nutrition_goals set updated_at = %s", (NOW,))
+    from_ts = ts(seeded, tmp_path, TS_EXPORT, now=NOW, secret=SECRET)
+    ts_archive = archive_of(seeded, OWNER_ID)
+    seeded.execute("delete from public.export_archives")
+
+    result = await service.export_all_data(
+        UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET
+    )
+
+    assert archive_of(seeded, OWNER_ID) == ts_archive
+    assert from_ts["url"] == f"https://foodable.test{result.download_path}"
+    assert from_ts["counts"] == {
+        "meals": 2,
+        "water": 1,
+        "weight": 1,
+        "meal_items": 2,
+        "goal_days": 2,
+    }
+
+
+async def test_the_csvs_keep_their_shapes(seeded: RealDb, frozen: None) -> None:
+    """Each file pairs its timestamps with the zone; booleans are words, unknown is
+    empty, text with a delimiter is quoted; goal days come oldest first."""
+    seed_history(seeded)
+    await service.export_all_data(UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET)
+    files = files_of(archive_of(seeded, OWNER_ID))
+    assert list(files) == list(service.EXPORT_ARCHIVE_FILES)
+    assert files["meals.csv"].splitlines()[0] == ",".join(service.MEALS_CSV_COLUMNS)
+    assert files["meals.csv"].split("\n")[1:] == [
+        f"{MEAL_1},2026-11-29 07:30:00,America/New_York,breakfast,"
+        '"Eggs, ""scrambled""",286,25.2,1.4,19,,0.8,0,,"line one',
+        'line two"',
+        f"{MEAL_2},2026-11-29 18:59:59,America/New_York,,Crème brûlée,311,4,"
+        "30.25,18,0,28,14,95,",
+    ]
+    assert files["weight.csv"].split("\n")[1] == (
+        "00000000-0000-4000-8000-0e0000000401,2026-11-28 06:00:00,America/New_York,"
+        "81647,180,lb,"
+    )
+    assert files["goal_days.csv"].split("\n")[1].startswith("2026-11-27,2600,")
+    assert files["goal_days.csv"].split("\n")[2].startswith("2026-12-25,3000,")
+    assert files["profile.csv"].split("\n")[1] == (
+        "America/New_York,lb,,true,false,2026-01-01 22:04:05,2026-11-01 07:00:00"
+    )
+    assert (
+        files["goals.csv"]
+        .split("\n")[1]
+        .startswith('2100,140,,,,,,300,,,"Cut, slowly",,2026-11-01,')
+    )
+
+
+async def test_an_empty_account_gets_no_archive(seeded: RealDb, frozen: None) -> None:
+    result = await service.export_all_data(
+        UserActor(MEMBER_ID, HOUSEHOLD_ID), MEMBER_ID, SECRET
+    )
+    assert result.download_path is None
+    assert seeded.scalar("select count(*) from public.export_archives") == 0
+
+
+async def test_a_lone_profile_row_still_ships_every_file(
+    seeded: RealDb, frozen: None
+) -> None:
+    seeded.execute("insert into public.profiles (user_id) values (%s)", (MEMBER_ID,))
+    result = await service.export_all_data(
+        UserActor(MEMBER_ID, HOUSEHOLD_ID), MEMBER_ID, SECRET
+    )
+    assert result.download_path is not None
+    files = files_of(archive_of(seeded, MEMBER_ID))
+    assert files["meals.csv"] == ",".join(service.MEALS_CSV_COLUMNS)
+    assert "expressed in UTC" in files["README.txt"]
+
+
+# The parser the import widget inlines (packages/widgets import-meals.html), as the
+# web ships it now, and the widget's column mapping.
+WIDGET_PARSE = """
+const { parseCsv, findColumn, parseNumber, isBlankCell } = await import(
+    web + "/src/view/lib/csv.ts"
+);
+const t = parseCsv(input.csv);
+const col = (name) => findColumn(t.headers, [name]);
+const text = ["id", "logged_at", "timezone", "meal_type", "description", "notes"];
+const numbers = ["calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g",
+    "alcohol_g", "caffeine_mg"];
+return t.rows.map((row, i) => {
+    const out = { source_line: t.sourceLines[i] };
+    for (const name of text) {
+        const at = col(name);
+        if (at >= 0 && !isBlankCell(row[at])) {
+            out[name === "id" ? "source_id" : name] = row[at].trim();
+        }
+    }
+    for (const name of numbers) {
+        const v = parseNumber(row[col(name)], t.decimalSeparator);
+        if (v !== null) out[name] = v;
+    }
+    return out;
+});
+"""
+
+
+async def test_meals_csv_re_imports_as_a_no_op(seeded: RealDb, frozen: None) -> None:
+    """The widget's parse of the api's meals.csv, imported back by the api, finds
+    every meal already there by its id and writes nothing."""
+    seed_history(seeded)
+    await service.export_all_data(UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET)
+    meals_csv = files_of(archive_of(seeded, OWNER_ID))["meals.csv"]
+    rows = bun_live(WIDGET_PARSE, {"csv": meals_csv})
+    assert [r["source_id"] for r in rows] == [MEAL_1, MEAL_2]
+    assert rows[0]["notes"] == "line one\nline two"
+    before = seeded.rows("select * from public.meals order by id")
+    result = await service.import_meals(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.BulkImport(
+            meals=[service.ImportRow(**r) for r in rows],
+            expected_row_count=len(rows),
+        ),
+    )
+    assert isinstance(result, service.ImportResult)
+    assert result.summary["created"] == 0
+    assert result.summary["deduplicated"] == 2
+    assert seeded.rows("select * from public.meals order by id") == before
+
+
+async def test_a_bare_carriage_return_is_quoted_and_re_imports_whole(
+    seeded: RealDb, frozen: None
+) -> None:
+    """TS's ``csvEscape`` quoted a field holding ``/[",\\r\\n]/``, so a note with
+    a bare CR stays one field: the widget's parse reads it back whole and the
+    re-import finds the meal already there."""
+    seed_history(seeded)
+    seeded.execute(
+        "update public.meals set notes = %s where id = %s", ("one\rtwo", MEAL_1)
+    )
+    await service.export_all_data(UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET)
+    meals_csv = files_of(archive_of(seeded, OWNER_ID))["meals.csv"]
+    assert ',"one\rtwo"' in meals_csv
+    assert service.csv_escape("a\rb") == '"a\rb"'
+    rows = bun_live(WIDGET_PARSE, {"csv": meals_csv})
+    assert [r["source_id"] for r in rows] == [MEAL_1, MEAL_2]
+    assert rows[0]["notes"] == "one\rtwo"
+    before = seeded.rows("select * from public.meals order by id")
+    result = await service.import_meals(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.BulkImport(
+            meals=[service.ImportRow(**r) for r in rows],
+            expected_row_count=len(rows),
+        ),
+    )
+    assert isinstance(result, service.ImportResult)
+    assert result.summary["created"] == 0
+    assert seeded.rows("select * from public.meals order by id") == before
+
+
+async def test_the_household_token_exports_a_member_but_not_a_stranger(
+    seeded: RealDb, frozen: None
+) -> None:
+    seed_history(seeded, MEMBER_ID)
+    seeded.execute(
+        "insert into public.profiles (user_id) values (%s)", (OTHER_OWNER_ID,)
+    )
+    household = HouseholdActor(HOUSEHOLD_ID)
+    done = await service.export_all_data(household, MEMBER_ID, SECRET)
+    assert done.download_path is not None
+    assert archive_of(seeded, MEMBER_ID)[:4] == b"PK\x03\x04"
+    # Row level security hides a stranger's rows from the token: nothing to export.
+    stranger = await service.export_all_data(household, OTHER_OWNER_ID, SECRET)
+    assert stranger.download_path is None
+    # And the archive write itself refuses anyone outside the token's household.
+    with pytest.raises(RuntimeError, match="not a household member"):
+        await service.put_archive(household, OTHER_OWNER_ID, b"PK", 3600)
+    assert (
+        seeded.scalar(
+            "select count(*) from public.export_archives where user_id = %s",
+            (OTHER_OWNER_ID,),
+        )
+        == 0
+    )
+
+
+TS_SIGN = """
+process.env.SESSION_SECRET = input.secret;
+const { signExportToken } = await import(src + "/domain/export-link.ts");
+const { resolveSessionSigningSecret } = await import(src + "/site-session.ts");
+return input.users.map((u) => signExportToken(u.id, u.expires, resolveSessionSigningSecret()));
+"""
+
+
+async def test_a_link_typescript_signed_downloads_from_the_api(
+    seeded: RealDb, tmp_path: Path
+) -> None:
+    """Same HMAC and expiry: TS's live link serves the archive; its expired one, a
+    tampered one, a link for someone with no archive and a link for another
+    household's person all answer the same bare 404."""
+    seed_history(seeded)
+    seeded.execute(
+        "insert into public.profiles (user_id) values (%s)", (OTHER_OWNER_ID,)
+    )
+    for user in (OWNER_ID, OTHER_OWNER_ID):
+        await service.export_all_data(UserActor(user, None), user, SECRET)
+    owner_archive = archive_of(seeded, OWNER_ID)
+    # Fixed expiries, so TS's recorded links (``ts_recorded``) stay live and dead.
+    live, expired, nobody = ts(
+        seeded,
+        tmp_path,
+        TS_SIGN,
+        secret=SECRET,
+        users=[
+            {"id": OWNER_ID, "expires": LIVE_UNTIL_MS},
+            {"id": OWNER_ID, "expires": 1_700_000_000_000},
+            {"id": MEMBER_ID, "expires": LIVE_UNTIL_MS},
+        ],
+    )
+    tampered = live.replace(OWNER_ID, OTHER_OWNER_ID)
+    async with served(auth_app(seeded), seeded) as client:
+        ok = await client.get(f"/exports/{live}")
+        assert ok.status_code == 200
+        assert ok.content == owner_archive
+        assert ok.headers["content-type"] == "application/zip"
+        assert ok.headers["content-disposition"] == (
+            'attachment; filename="foodable-export.zip"'
+        )
+        assert ok.headers["cache-control"] == "no-store"
+        assert ok.headers["referrer-policy"] == "no-referrer"
+        assert ok.headers["x-robots-tag"] == "noindex"
+        refusals: list[Any] = []
+        for token in (expired, tampered, nobody, "not-valid"):
+            res = await client.get(f"/exports/{token}")
+            refusals.append((res.status_code, res.text, res.headers["content-type"]))
+        assert set(refusals) == {(404, "Not found", "text/plain; charset=utf-8")}
+        # HEAD answers as GET does, as Hono's does: status and headers, no body.
+        head = await client.head(f"/exports/{live}")
+        assert (head.status_code, head.headers["content-type"], head.content) == (
+            200,
+            "application/zip",
+            b"",
+        )
+        gone = await client.head(f"/exports/{expired}")
+        assert (gone.status_code, gone.content) == (404, b"")
+
+
+async def test_the_sweep_deletes_only_expired_archives(seeded: RealDb) -> None:
+    seeded.execute(
+        "insert into public.export_archives (user_id, archive, expires_at) values "
+        "(%s, '\\x01'::bytea, now() - interval '1 minute'), "
+        "(%s, '\\x02'::bytea, now() + interval '1 minute')",
+        (OWNER_ID, MEMBER_ID),
+    )
+    await service.sweep_expired_archives()
+    left = seeded.rows("select user_id::text from public.export_archives")
+    assert left == [(MEMBER_ID,)]
+    assert await service.read_archive(MEMBER_ID) == b"\x02"
+    assert await service.read_archive(OWNER_ID) is None
+
+
+def test_the_export_sweep_runs_every_ten_minutes_with_no_first_run() -> None:
+    nutrition_domain = next(d for d in DOMAINS if d.name == "nutrition")
+    (job,) = nutrition_domain.jobs
+    assert job.name == "export-sweep"
+    assert job.every.total_seconds() == 600
+    assert job.first_after.total_seconds() == 600
+
+
+def test_the_link_signs_as_the_recorded_fixtures() -> None:
+    """``tests/fixtures/export_links.json`` is what TS signs for fixed inputs."""
+    fixture = json.loads(
+        (Path(__file__).parents[2] / "fixtures" / "export_links.json").read_text()
+    )
+    secrets = {s["name"]: s["resolved_secret"] for s in fixture["secrets"]}
+    for link in fixture["links"]:
+        secret = secrets[link["secret"]]
+        assert service.derive_export_signing_key(secret) == link["signing_key"]
+        assert (
+            service.sign_export_token(link["user_id"], link["expires_at_ms"], secret)
+            == link["token"]
+        )
+        valid_before = fixture["verify"]["valid_before_ms"]
+        assert (
+            service.verify_export_token(link["token"], valid_before - 1, secret)
+            == (link["user_id"])
+        )
+        assert service.verify_export_token(link["token"], valid_before, secret) is None
+
+
+_TS_VERIFY = """
+const { signExportToken, verifyExportToken, deriveExportSigningKey } = await import(
+    server + "/src/domain/export-link.ts"
+);
+const { createHmac } = await import("node:crypto");
+const secret = "x".repeat(40);
+const handSigned = (userId, exp) => {
+    const payload = `e1.${userId}.${exp}`;
+    const mac = createHmac("sha256", deriveExportSigningKey(secret)).update(payload).digest("hex");
+    return `${payload}.${mac}`;
+};
+const out = [];
+for (const c of input.exp) {
+    const [v, uid, , mac] = signExportToken(input.user, c.ms, secret).split(".");
+    const token = [v, uid, c.form, mac].join(".");
+    out.push({ token, ts: verifyExportToken(token, input.now, secret) });
+}
+for (const userId of input.users) {
+    let signed;
+    try {
+        signed = signExportToken(userId, input.later, secret);
+    } catch (e) {
+        signed = null;
+    }
+    const token = handSigned(userId, Math.floor(input.later / 1000));
+    out.push({ token, ts: verifyExportToken(token, input.now, secret), signed });
+}
+return out;
+"""
+
+
+def test_a_link_verifies_exactly_when_typescript_s_does() -> None:
+    """``verifyExportToken`` reads the expiry with ``Number()`` and signs it back
+    as ``String()``, so a link whose expiry is spelt another way (a sign, spaces,
+    an exponent, hex) still verifies; its user id must be the whole segment."""
+    exp = 4_102_444_800
+    ms = exp * 1000
+    forms = [str(exp), f" {exp}", f"+{exp}", f"{exp}e0", f"{exp}.0", f"\t{exp}\n",
+             f"\u00a0{exp}\ufeff", f"\u2028{exp}", "0xf486a700", "0XF486A700",
+             "41024448e2", "4.1024448e9", f"{exp}.5", f"{exp}e", f"++{exp}", "1e21",
+             "1000000000000000000000", "1e+21", "Infinity", "-0", "0", "-1", " ",
+             f"{exp}_", "0b11110100100001101010011100000000", "0o36441523400",
+             f"0x{exp}", f"-0x{exp}", f"{exp}\u200b", f"\u3000{exp}"]  # fmt: skip
+    cases = [{"form": f, "ms": ms} for f in forms]
+    cases += [{"form": f, "ms": 1e24} for f in ("1e21", "1e+21", " 1e21 ")]
+    cases += [{"form": f, "ms": 1e3} for f in ("1", "+1", "1e0")]  # expired
+    users = [
+        "00000000-0000-4000-8000-010000000001",
+        "00000000-0000-4000-8000-01000000000A",
+        "00000000-0000-4000-8000-010000000001\n",
+        "\n00000000-0000-4000-8000-010000000001",
+        "00000000-0000-4000-8000-0100000000\n1",
+        "00000000-0000-4000-8000-01000000000g",
+    ]
+    want = bun_eval(
+        _TS_VERIFY,
+        {"exp": cases, "user": users[0], "users": users, "now": 0, "later": ms},
+    )
+    secret = "x" * 40
+    got = [service.verify_export_token(w["token"], 0, secret) for w in want]
+    assert [(w["token"], g, w["ts"]) for g, w in zip(got, want, strict=True)
+            if g != w["ts"]] == []  # fmt: skip
+    assert sum(w["ts"] is not None for w in want) > 10  # the forms are exercised
+    for user, w in zip(users, want[len(cases) :], strict=True):
+        try:
+            signed: str | None = service.sign_export_token(user, ms, secret)
+        except ValueError:
+            signed = None
+        assert signed == w["signed"], user
+
+
+# ---- d3bb0311's foods-serving.test.ts, "the basis labels the per-100 columns and
+# does not change logging": a per-100 ml food scales by ml, and grams turn into ml
+# only through the food's own density.
+
+
+def _logged(food: foods.Food, amount: float, unit: str) -> dict[str, Any]:
+    return service.snapshot_food_item(
+        service.MealItemSpec(food_id=food.id, amount=amount, unit=unit), food, 0
+    )
+
+
+def test_an_off_liquid_whose_basis_becomes_100_ml_logs_250_ml_like_250_g_before() -> (
+    None
+):
+    before = foods.new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Milk",
+        calories=42,
+        protein_g=3.4,
+        nutrition_source="openfoodfacts",
+    )
+    by_grams = _logged(before, 250, "g")
+    milk = {
+        "name": "Milk",
+        "serving": "100 g",
+        "serving_size": None,
+        "serving_quantity": None,
+        "serving_quantity_unit": None,
+        "calories": 42,
+        "nutrition_basis": "100ml",
+        "per_100": {
+            "calories": 42,
+            "protein_g": 3.4,
+            "carbs_g": None,
+            "fat_g": None,
+            "fiber_g": None,
+            "sugar_g": None,
+            "saturated_fat_g": None,
+            "alcohol_g": None,
+        },
+    }
+    patch = foods.off_nutrition_patch_from_hit(before, milk) or {}
+    assert patch.get("nutrition_basis") == "100ml"
+    after = replace(before, nutrition_basis=patch["nutrition_basis"])
+    by_ml = _logged(after, 250, "ml")
+    assert by_grams["calories"] == 105
+    assert service.sum_item_nutrients([by_ml]) == service.sum_item_nutrients([by_grams])
+    assert by_ml["calories"] == 105
+    # By weight, with no density, the ml are unknown rather than guessed.
+    by_weight = _logged(after, 250, "g")
+    assert by_weight["unknown"] is True
+    assert by_weight["calories"] is None
+
+
+def test_a_per_100_ml_food_logged_by_weight_scales_through_its_own_density() -> None:
+    oil = foods.new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Oil",
+        calories=800,
+        grams_per_ml=0.92,
+        nutrition_basis="100ml",
+    )
+    # 92 g at 0.92 g/ml is 100 ml, not 92.
+    assert _logged(oil, 92, "g")["calories"] == 800
+
+
+def test_a_new_off_liquid_logged_in_ml_has_nutrition_not_unknown() -> None:
+    half = foods.new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Half & Half",
+        calories=133.3,
+        nutrition_basis="100ml",
+        nutrition_source="openfoodfacts",
+    )
+    logged = _logged(half, 250, "ml")
+    assert logged["unknown"] is False
+    # 133.3 per 100 x 250 / 100.
+    assert service.sum_item_nutrients([logged])["calories"] == 333.3
+
+
+def test_a_food_with_no_basis_logs_unchanged() -> None:
+    oats = foods.new_food(HOUSEHOLD_ID, "food", "Oats", calories=380)
+    assert _logged(oats, 50, "g")["calories"] == 190
+
+
+async def test_a_logged_meal_keeps_its_figures_after_the_usual_product_switches(
+    seeded: RealDb,
+) -> None:
+    """d3bb0311 usual-products.test.ts: meal items are write-time snapshots."""
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    egg = {
+        "default_unit": "each",
+        "carbs_g": 1,
+        "fat_g": 10,
+        "nutrition_source": "manual",
+    }
+
+    async def in_foods[T](fn: Callable[[FoodsStore], Awaitable[T]]) -> T:
+        async with run(OWNER) as tx:
+            return await fn(FoodsStore(tx))
+
+    plain = await in_foods(
+        lambda s: foods.insert_food(s, foods.new_food(HOUSEHOLD_ID, "food", "Hen eggs"))
+    )
+    kirkland = await in_foods(
+        lambda s: foods.create_product(
+            s, HOUSEHOLD_ID, plain.id, "Kirkland",
+            {**egg, "calories": 140, "protein_g": 12, "grams_per_each": 50},
+            make_usual=True,
+        )
+    )  # fmt: skip
+
+    async def household_id() -> str:
+        return HOUSEHOLD_ID
+
+    logged = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        service.MealWrite(description="Eggs"),
+        [service.MealItemSpec(food_id=plain.id, amount=2, unit="each")],
+        household_id,
+        "create",
+    )
+    great_value = await in_foods(
+        lambda s: foods.create_product(
+            s, HOUSEHOLD_ID, plain.id, "Great Value",
+            {**egg, "calories": 90, "protein_g": 8, "grams_per_each": 60},
+        )
+    )  # fmt: skip
+    await in_foods(
+        lambda s: foods.set_usual_product(s, HOUSEHOLD_ID, plain.id, great_value.id)
+    )
+    assert kirkland.id != great_value.id
+    meal_id = logged.meal["id"]
+    assert seeded.rows(
+        "select calories::float8, protein_g::float8 from public.meals where id = %s",
+        (meal_id,),
+    ) == [(140, 12)]
+    assert seeded.rows(
+        "select calories::float8, protein_g::float8 from public.meal_items "
+        "where meal_id = %s",
+        (meal_id,),
+    ) == [(140, 12)]
+
+
+def test_a_quick_meal_s_calories_scale_to_a_whole_number_and_the_rest_to_2_places() -> (
+    None
+):
+    # ``scaleMealTotals``: 333 kcal at 1 serving is 499.5 at 1.5, shown as 500.
+    meal = {"calories": 333, "protein_g": 10.01, "servings": 1, "fiber_g": None}
+    scaled = service.scale_meal_totals(meal, 1.5)
+    assert (scaled["calories"], scaled["protein_g"], scaled["fiber_g"]) == (
+        500, 15.02, None)  # fmt: skip
+
+
+# Appended last: the module's recorded calls keep their place on the pinned clock.
+async def test_two_concurrent_meals_with_one_key_store_one_row_and_both_answer_it(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A double submit (two tabs, a double click) of one meal. Both requests miss
+    each other's row on their first read and both insert; the unique index refuses
+    the loser, which answers with the winner's meal, as ``insertMeal`` did. One
+    row, one created answer and one deduplicated."""
+    real_by_key = repository.by_key
+    both_looked = asyncio.Barrier(2)
+
+    async def look_then_wait(
+        tx: Any, user_id: str, key: str, context: str = "look up meal"
+    ) -> Any:
+        found = await real_by_key(tx, user_id, key, context)
+        if context == "look up meal":
+            await both_looked.wait()
+        return found
+
+    monkeypatch.setattr(repository, "by_key", look_then_wait)
+    write = service.MealWrite(
+        description="Toast", meal_type="breakfast", calories=200,
+        logged_at="2026-11-30T08:00:00.000Z",
+    )  # fmt: skip
+    first, second = await asyncio.wait_for(
+        asyncio.gather(
+            service.insert_meal(OWNER, OWNER_ID, write),
+            service.insert_meal(OWNER, OWNER_ID, write),
+        ),
+        timeout=30,
+    )
+    assert sorted([first.deduplicated, second.deduplicated]) == [False, True]
+    assert first.meal["id"] == second.meal["id"]
+    assert seeded.rows(
+        "select description, calories from public.meals where user_id = %s",
+        (OWNER_ID,),
+    ) == [("Toast", 200)]

@@ -1,0 +1,638 @@
+{
+  "calls": [
+    {
+      "args": {
+        "timezone": "Europe/London"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_timezone#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone set to Europe/London. Local today is {{date:+0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "timezone": [
+                  "America/New_York",
+                  "Europe/London"
+                ],
+                "updated_at": [
+                  "{{ts:-60d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_timezone#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Europe/London"
+      }
+    },
+    {
+      "args": {
+        "timezone": "America/New_York"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_timezone#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone set to America/New_York. Local today is {{date:+0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "timezone": [
+                  "Europe/London",
+                  "America/New_York"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_timezone#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "America/New_York"
+      }
+    },
+    {
+      "args": {
+        "timezone": "Mars/Olympus"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid timezone: Mars/Olympus. Use an IANA identifier like 'America/Los_Angeles' or 'Europe/London'.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_timezone",
+              "id": "{{id:set_timezone#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Mars/Olympus"
+      }
+    },
+    {
+      "args": {
+        "timezone": "Europe/London",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_timezone#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Europe/London",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "timezone": "Europe/London",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:set_timezone#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Europe/London",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "timezone": "Factory"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid timezone: Factory. Use an IANA identifier like 'America/Los_Angeles' or 'Europe/London'.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_timezone",
+              "id": "{{id:set_timezone#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Factory"
+      }
+    },
+    {
+      "args": {
+        "timezone": "Mars\ud800"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "set_timezone#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid timezone: Mars\ud800. Use an IANA identifier like 'America/Los_Angeles' or 'Europe/London'.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_timezone",
+              "id": "{{id:set_timezone#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Mars\ud800"
+      }
+    },
+    {
+      "args": {
+        "timezone": "Europe/London"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_timezone#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone set to Europe/London. Local today is {{date:+0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "timezone": [
+                  "America/New_York",
+                  "Europe/London"
+                ],
+                "updated_at": [
+                  "{{ts:-50d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_timezone#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "Europe/London"
+      }
+    },
+    {
+      "args": {
+        "timezone": "America/New_York"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "set_timezone#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone set to America/New_York. Local today is {{date:+0}}.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "profiles": {
+          "updated": [
+            {
+              "changes": {
+                "timezone": [
+                  "Europe/London",
+                  "America/New_York"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:set_timezone#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "set_timezone",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "timezone": "America/New_York"
+      }
+    }
+  ],
+  "domain": "profile",
+  "list": {
+    "admin": {
+      "name": "set_timezone",
+      "title": "Set Timezone",
+      "description": "Set the user's IANA timezone (e.g. 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Tokyo'). This controls which calendar day meals and water are grouped into — e.g. a meal logged at 11pm in LA counts on that LA day, not the next UTC day — and it is also how a logged_at with no UTC offset is placed on write, which is permanent: correcting the timezone later re-buckets nothing that is already stored. If the user hasn't set one yet and logs a meal or asks about 'today', offer to set it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "timezone"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "set_timezone",
+      "title": "Set Timezone",
+      "description": "Set the user's IANA timezone (e.g. 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Tokyo'). This controls which calendar day meals and water are grouped into — e.g. a meal logged at 11pm in LA counts on that LA day, not the next UTC day — and it is also how a logged_at with no UTC offset is placed on write, which is permanent: correcting the timezone later re-buckets nothing that is already stored. If the user hasn't set one yet and logs a meal or asks about 'today', offer to set it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "timezone"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "set_timezone",
+      "title": "Set Timezone",
+      "description": "Set the user's IANA timezone (e.g. 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Tokyo'). This controls which calendar day meals and water are grouped into — e.g. a meal logged at 11pm in LA counts on that LA day, not the next UTC day — and it is also how a logged_at with no UTC offset is placed on write, which is permanent: correcting the timezone later re-buckets nothing that is already stored. If the user hasn't set one yet and logs a meal or asks about 'today', offer to set it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "timezone",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "set_timezone",
+      "title": "Set Timezone",
+      "description": "Set the user's IANA timezone (e.g. 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Tokyo'). This controls which calendar day meals and water are grouped into — e.g. a meal logged at 11pm in LA counts on that LA day, not the next UTC day — and it is also how a logged_at with no UTC offset is placed on write, which is permanent: correcting the timezone later re-buckets nothing that is already stored. If the user hasn't set one yet and logs a meal or asks about 'today', offer to set it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "timezone"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "set_timezone",
+      "title": "Set Timezone",
+      "description": "Set the user's IANA timezone (e.g. 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Tokyo'). This controls which calendar day meals and water are grouped into — e.g. a meal logged at 11pm in LA counts on that LA day, not the next UTC day — and it is also how a logged_at with no UTC offset is placed on write, which is permanent: correcting the timezone later re-buckets nothing that is already stored. If the user hasn't set one yet and logs a meal or asks about 'today', offer to set it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "timezone"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "set_timezone"
+}

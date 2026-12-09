@@ -1,0 +1,185 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { mealWriteFromItems } = await import(src + \"/meal-write.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:59:26.276069+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:59:26.387587+00:00",
+   "2026-12-06T01:59:26.578096+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.111000+00:00",
+   "2026-12-05T12:00:00.302000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n{\"free text\":\"87f37898-0902-40ed-9d19-c75ba09f4703\",\"food-backed\":\"91bc532f-ef8d-4d1b-839a-1788ed73eaf6\",\"per 100 ml\":\"40b955bb-bdb2-4384-b18a-8624f7b4d801\",\"mixed unknown\":\"757978a6-5b36-4f68-a3f0-2553f12a2586\"}\n",
+ "database": {
+  "foods": "3:a9f436cd23fc3adb",
+  "household_members": "4:907f6a02fed8cc6b",
+  "households": "2:8974774589dc395f",
+  "meal_items": "4:f951b1f163747162",
+  "meals": "4:e7e7f12da39c21a3",
+  "users": "5:1cb829b711bc4ee1"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.051238-05:00",
+  "2026-12-05T07:00:00.043837-05:00",
+  "2026-12-05T07:00:00.071864-05:00",
+  "2026-12-05T07:00:00.064818-05:00",
+  "2026-12-05T07:00:00.079916-05:00",
+  "2026-11-29T23:00:00-05:00",
+  "2026-11-29T21:00:00-05:00",
+  "2026-11-29T22:00:00-05:00",
+  "2026-11-29T20:00:00-05:00",
+  "2026-12-05T07:00:00.040299-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "5309c4abd621b650",
+    [
+     "2026-12-05T07:00:00.051238-05:00",
+     "2026-12-05T07:00:00.051238-05:00"
+    ]
+   ],
+   [
+    "6331fccc37fd59c2",
+    [
+     "2026-12-05T07:00:00.051238-05:00",
+     "2026-12-05T07:00:00.051238-05:00"
+    ]
+   ],
+   [
+    "ebc0211753a00910",
+    [
+     "2026-12-05T07:00:00.051238-05:00",
+     "2026-12-05T07:00:00.051238-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.043837-05:00"
+    ]
+   ],
+   [
+    "f1e818bfe0f0f1af",
+    [
+     "2026-12-05T07:00:00.043837-05:00"
+    ]
+   ]
+  ],
+  "meal_items": [
+   [
+    "42498aaad946f3fb",
+    [
+     "2026-12-05T07:00:00.071864-05:00"
+    ]
+   ],
+   [
+    "4658e811e40ee6f0",
+    [
+     "2026-12-05T07:00:00.079916-05:00"
+    ]
+   ],
+   [
+    "d503b206e8919350",
+    [
+     "2026-12-05T07:00:00.064818-05:00"
+    ]
+   ],
+   [
+    "e87c849926431d8f",
+    [
+     "2026-12-05T07:00:00.079916-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "0241f53b43ccfcd2",
+    [
+     "2026-11-29T20:00:00-05:00"
+    ]
+   ],
+   [
+    "9526347c2fb7e4aa",
+    [
+     "2026-11-29T22:00:00-05:00"
+    ]
+   ],
+   [
+    "a33a51ed5544e90e",
+    [
+     "2026-11-29T21:00:00-05:00"
+    ]
+   ],
+   [
+    "f7ffbc5306c10213",
+    [
+     "2026-11-29T23:00:00-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "14e7117de2ec6e50",
+    [
+     "2026-12-05T07:00:00.040299-05:00",
+     "2026-12-05T07:00:00.040299-05:00"
+    ]
+   ],
+   [
+    "29239f03669a8ac5",
+    [
+     "2026-12-05T07:00:00.040299-05:00",
+     "2026-12-05T07:00:00.040299-05:00"
+    ]
+   ],
+   [
+    "c0786cea2af7a1dd",
+    [
+     "2026-12-05T07:00:00.040299-05:00",
+     "2026-12-05T07:00:00.040299-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.040299-05:00",
+     "2026-12-05T07:00:00.040299-05:00"
+    ]
+   ],
+   [
+    "fb4cfc2fdcb21ab5",
+    [
+     "2026-12-05T07:00:00.040299-05:00",
+     "2026-12-05T07:00:00.040299-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "meal_items": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"101361b4-a5e6-42e2-8be4-75f0866cc879\", \"unit\": \"cup\", \"fat_g\": 8.6, \"grams\": null, \"label\": \"Milk\", \"amount\": 1, \"carbs_g\": 11.5, \"fiber_g\": 0, \"food_id\": \"@@u3@@\", \"meal_id\": \"40b955bb-bdb2-4384-b18a-8624f7b4d801\", \"sugar_g\": 11.5, \"user_id\": \"@@u1@@\", \"calories\": 153.6, \"portions\": null, \"alcohol_g\": null, \"protein_g\": 8.2, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.27252-05:00\", \"sort_order\": 0, \"caffeine_mg\": null, \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"a2a4fda5-661d-4dbd-9b62-816172c9f56b\", \"unit\": \"each\", \"fat_g\": null, \"grams\": null, \"label\": \"Mystery stew\", \"amount\": 1, \"carbs_g\": null, \"fiber_g\": null, \"food_id\": \"@@u4@@\", \"meal_id\": \"757978a6-5b36-4f68-a3f0-2553f12a2586\", \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": null, \"portions\": null, \"alcohol_g\": null, \"protein_g\": null, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.284301-05:00\", \"sort_order\": 1, \"caffeine_mg\": null, \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"d74e86ad-92e5-490d-b405-2f05802d0a1d\", \"unit\": \"each\", \"fat_g\": 14.3, \"grams\": 150, \"label\": \"Eggs\", \"amount\": 3, \"carbs_g\": 1, \"fiber_g\": null, \"food_id\": \"@@u2@@\", \"meal_id\": \"91bc532f-ef8d-4d1b-839a-1788ed73eaf6\", \"sugar_g\": 0.6, \"user_id\": \"@@u1@@\", \"calories\": 214.5, \"portions\": null, \"alcohol_g\": null, \"protein_g\": 18.9, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.256144-05:00\", \"sort_order\": 0, \"caffeine_mg\": null, \"household_id\": \"@@u0@@\"}",
+    "{\"id\": \"f4554d30-c172-4913-be81-9462ba6d5c18\", \"unit\": \"g\", \"fat_g\": 11.4, \"grams\": 120, \"label\": \"Eggs\", \"amount\": 120, \"carbs_g\": 0.8, \"fiber_g\": null, \"food_id\": \"@@u2@@\", \"meal_id\": \"757978a6-5b36-4f68-a3f0-2553f12a2586\", \"sugar_g\": 0.5, \"user_id\": \"@@u1@@\", \"calories\": 171.6, \"portions\": null, \"alcohol_g\": null, \"protein_g\": 15.1, \"recipe_id\": null, \"created_at\": \"2026-12-05T07:00:00.284301-05:00\", \"sort_order\": 0, \"caffeine_mg\": null, \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "meals": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"40b955bb-bdb2-4384-b18a-8624f7b4d801\", \"fat_g\": 8.6, \"notes\": null, \"carbs_g\": 11.5, \"fiber_g\": 0, \"sugar_g\": 11.5, \"user_id\": \"@@u1@@\", \"calories\": 154, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-28T22:00:00-05:00\", \"meal_type\": \"lunch\", \"protein_g\": 8.2, \"caffeine_mg\": null, \"description\": \"Milk\", \"idempotency_key\": \"auto:22f09c013462a00f792e75acabf4acb313cfe6dbf570563b83e832b13becbe8e\"}",
+    "{\"id\": \"757978a6-5b36-4f68-a3f0-2553f12a2586\", \"fat_g\": 11.4, \"notes\": null, \"carbs_g\": 0.8, \"fiber_g\": null, \"sugar_g\": 0.5, \"user_id\": \"@@u1@@\", \"calories\": 172, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-28T23:00:00-05:00\", \"meal_type\": \"lunch\", \"protein_g\": 15.1, \"caffeine_mg\": null, \"description\": \"Eggs and stew\", \"idempotency_key\": \"auto:a91e8c5fa1b54897482982edcef6cf2b687d4317e38d96b462ca11062c101138\"}",
+    "{\"id\": \"87f37898-0902-40ed-9d19-c75ba09f4703\", \"fat_g\": null, \"notes\": null, \"carbs_g\": 61.1, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 389, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-28T20:00:00-05:00\", \"meal_type\": \"lunch\", \"protein_g\": 9.25, \"caffeine_mg\": null, \"description\": \"Toast and jam\", \"idempotency_key\": \"auto:6f1ddcf52873ba6342f8c25e3cd053b69d63ae8ae2db59902cb1f1d07bff14fe\"}",
+    "{\"id\": \"91bc532f-ef8d-4d1b-839a-1788ed73eaf6\", \"fat_g\": 14.3, \"notes\": null, \"carbs_g\": 1, \"fiber_g\": null, \"sugar_g\": 0.6, \"user_id\": \"@@u1@@\", \"calories\": 215, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-28T21:00:00-05:00\", \"meal_type\": \"lunch\", \"protein_g\": 18.9, \"caffeine_mg\": null, \"description\": \"Eggs\", \"idempotency_key\": \"auto:8e2eff82389e90018759a0e1ff2396dde3185d9d31a3f7aa1bc5e9e53883b3e7\"}"
+   ]
+  }
+ }
+}

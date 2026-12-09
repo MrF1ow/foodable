@@ -1,8 +1,9 @@
-// Agent context budget. CLAUDE.md and every skill are read into an agent's
-// context on each session, so they only get to grow on purpose. The baseline
-// (.github/agent-context-budget.json) records their size in bytes: CLAUDE.md as
-// one file, and each .claude/skills/<name> folder as the sum of the files in
-// it. A pull request that pushes an entry it changes past the baseline fails
+// Agent context budget. CLAUDE.md files and every skill are read into an
+// agent's context on each session (a nested one such as apps/api/CLAUDE.md
+// when the agent works under it), so they only get to grow on purpose. The
+// baseline (.github/agent-context-budget.json) records their size in bytes:
+// each CLAUDE.md as one file under its own path, and each
+// .claude/skills/<name> folder as the sum of the files in it. A pull request that pushes an entry it changes past the baseline fails
 // (entries it does not touch are not judged, so a stale branch is not blamed
 // for a trim on main), unless it carries the `agent-context-increase` label. A new skill folder is not in the
 // baseline, so it counts as over. With the label, the PR must also commit a
@@ -41,7 +42,12 @@ export const BASELINE_PATH = ".github/agent-context-budget.json";
 export const CLAUDE_MD = "CLAUDE.md";
 export const SKILLS_DIR = ".claude/skills";
 
-/** key (`CLAUDE.md` or `.claude/skills/<name>`) → bytes. */
+/** The root CLAUDE.md, or one in any folder below it (its own budget key). */
+export function isClaudeMd(path: string): boolean {
+    return path === CLAUDE_MD || path.endsWith(`/${CLAUDE_MD}`);
+}
+
+/** key (a `CLAUDE.md` path or `.claude/skills/<name>`) → bytes. */
 export type Sizes = Record<string, number>;
 
 export type Over = {
@@ -53,9 +59,8 @@ export type Over = {
 
 /** The budget key a path counts toward, or null when it counts toward none. */
 export function budgetKey(path: string): string | null {
-    if (path === CLAUDE_MD) return CLAUDE_MD;
     const skills = `${SKILLS_DIR}/`;
-    if (!path.startsWith(skills)) return null;
+    if (!path.startsWith(skills)) return isClaudeMd(path) ? path : null;
     const rest = path.slice(skills.length);
     if (!rest.includes("/")) return null;
     return `${skills}${rest.split("/")[0]}`;
@@ -98,14 +103,14 @@ export function sizesFromTree(entries: readonly TreeEntry[]): Sizes {
         // Blobs only; mode 120000 is a symlink, whose "size" is its target text.
         if (e.type !== "blob" || e.mode === "120000") continue;
         const size = e.size ?? 0;
-        if (e.path === CLAUDE_MD) {
-            sizes[CLAUDE_MD] = size;
-        } else if (e.path.startsWith(skills)) {
+        if (e.path.startsWith(skills)) {
             const name = e.path.slice(skills.length).split("/")[0]!;
             // A loose file directly under skills/ is not a skill folder.
             if (!e.path.slice(skills.length).includes("/")) continue;
             const key = `${skills}${name}`;
             sizes[key] = (sizes[key] ?? 0) + size;
+        } else if (isClaudeMd(e.path)) {
+            sizes[e.path] = size;
         }
     }
     return sizes;
@@ -118,7 +123,15 @@ export function sizesFromTree(entries: readonly TreeEntry[]): Sizes {
  */
 export function sizesFromDisk(root: string): Sizes {
     const proc = Bun.spawnSync(
-        ["git", "ls-files", "-s", "-z", "--", CLAUDE_MD, SKILLS_DIR],
+        [
+            "git",
+            "ls-files",
+            "-s",
+            "-z",
+            "--",
+            `:(glob)**/${CLAUDE_MD}`,
+            SKILLS_DIR,
+        ],
         { cwd: root, stdout: "pipe", stderr: "pipe" },
     );
     if (proc.exitCode !== 0) {

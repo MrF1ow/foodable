@@ -1,0 +1,213 @@
+{
+  "2025-11-25": {
+    "resources/list": [
+      {
+        "envelope": {},
+        "viewers": [
+          "admin",
+          "flags-off",
+          "household",
+          "member",
+          "owner"
+        ]
+      }
+    ],
+    "resources/read": [
+      {
+        "envelope": {},
+        "viewers": [
+          "admin",
+          "flags-off",
+          "household",
+          "member",
+          "owner"
+        ],
+        "uris": [
+          "household://weekly-digest",
+          "nutrition://weekly-summary",
+          "ui://widget/v2/attention.html",
+          "ui://widget/v2/fridge.html",
+          "ui://widget/v2/goal-progress.html",
+          "ui://widget/v2/grocery-list.html",
+          "ui://widget/v2/import-meals.html",
+          "ui://widget/v2/meal-logged.html",
+          "ui://widget/v2/nutrition-summary.html",
+          "ui://widget/v2/product-score.html",
+          "ui://widget/v2/recipe-card.html",
+          "ui://widget/v2/restock-nudge.html",
+          "ui://widget/v2/trends.html",
+          "ui://widget/v2/use-soon.html",
+          "ui://widget/v2/week-plan.html",
+          "ui://widget/v2/weight-trends.html"
+        ]
+      }
+    ],
+    "tools/list": [
+      {
+        "envelope": {},
+        "viewers": [
+          "admin",
+          "flags-off",
+          "household",
+          "member",
+          "owner"
+        ]
+      }
+    ]
+  },
+  "2026-07-28": {
+    "resources/list": [
+      {
+        "envelope": {
+          "resultType": "complete",
+          "ttlMs": 0,
+          "cacheScope": "private",
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "Foodable",
+              "title": "Foodable",
+              "version": "0.2.0",
+              "icons": [
+                {
+                  "src": "http://parity.local/favicon.ico",
+                  "mimeType": "image/x-icon"
+                },
+                {
+                  "src": "http://parity.local/brand/icon-light.svg",
+                  "mimeType": "image/svg+xml",
+                  "sizes": [
+                    "any"
+                  ],
+                  "theme": "light"
+                },
+                {
+                  "src": "http://parity.local/brand/icon-dark.svg",
+                  "mimeType": "image/svg+xml",
+                  "sizes": [
+                    "any"
+                  ],
+                  "theme": "dark"
+                }
+              ]
+            }
+          }
+        },
+        "viewers": [
+          "admin",
+          "flags-off",
+          "household",
+          "member",
+          "owner"
+        ]
+      }
+    ],
+    "resources/read": [
+      {
+        "envelope": {
+          "resultType": "complete",
+          "ttlMs": 0,
+          "cacheScope": "private",
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "Foodable",
+              "title": "Foodable",
+              "version": "0.2.0",
+              "icons": [
+                {
+                  "src": "http://parity.local/favicon.ico",
+                  "mimeType": "image/x-icon"
+                },
+                {
+                  "src": "http://parity.local/brand/icon-light.svg",
+                  "mimeType": "image/svg+xml",
+                  "sizes": [
+                    "any"
+                  ],
+                  "theme": "light"
+                },
+                {
+                  "src": "http://parity.local/brand/icon-dark.svg",
+                  "mimeType": "image/svg+xml",
+                  "sizes": [
+                    "any"
+                  ],
+                  "theme": "dark"
+                }
+              ]
+            }
+          }
+        },
+        "viewers": [
+          "admin",
+          "flags-off",
+          "household",
+          "member",
+          "owner"
+        ],
+        "uris": [
+          "household://weekly-digest",
+          "nutrition://weekly-summary",
+          "ui://widget/v2/attention.html",
+          "ui://widget/v2/fridge.html",
+          "ui://widget/v2/goal-progress.html",
+          "ui://widget/v2/grocery-list.html",
+          "ui://widget/v2/import-meals.html",
+          "ui://widget/v2/meal-logged.html",
+          "ui://widget/v2/nutrition-summary.html",
+          "ui://widget/v2/product-score.html",
+          "ui://widget/v2/recipe-card.html",
+          "ui://widget/v2/restock-nudge.html",
+          "ui://widget/v2/trends.html",
+          "ui://widget/v2/use-soon.html",
+          "ui://widget/v2/week-plan.html",
+          "ui://widget/v2/weight-trends.html"
+        ]
+      }
+    ],
+    "tools/list": [
+      {
+        "envelope": {
+          "resultType": "complete",
+          "ttlMs": 0,
+          "cacheScope": "private",
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "Foodable",
+              "title": "Foodable",
+              "version": "0.2.0",
+              "icons": [
+                {
+                  "src": "http://parity.local/favicon.ico",
+                  "mimeType": "image/x-icon"
+                },
+                {
+                  "src": "http://parity.local/brand/icon-light.svg",
+                  "mimeType": "image/svg+xml",
+                  "sizes": [
+                    "any"
+                  ],
+                  "theme": "light"
+                },
+                {
+                  "src": "http://parity.local/brand/icon-dark.svg",
+                  "mimeType": "image/svg+xml",
+                  "sizes": [
+                    "any"
+                  ],
+                  "theme": "dark"
+                }
+              ]
+            }
+          }
+        },
+        "viewers": [
+          "admin",
+          "flags-off",
+          "household",
+          "member",
+          "owner"
+        ]
+      }
+    ]
+  }
+}

@@ -20,29 +20,40 @@ Every pillar is meant to refer to the same foods. That shared catalog is the hou
 
 Easiest path: open this repo in your AI agent and say _"Read `.claude/skills/foodable-setup/SKILL.md` and walk me through setting up Foodable."_ It asks what accounts you have (GitHub, Railway, optionally Cloudflare), runs the commands it can, and tells you what to click for the rest.
 
-This is a single-household deploy. Clone the repo, copy `.env.example` to `.env`, point `DATABASE_URL` at any Postgres, apply the migrations in `db/migrations/`, and run the server.
+This is a single-household deploy of three processes on one Postgres: the api (`apps/api`, Python: `/api/v1`, `/mcp`, sign-in, jobs, migrations), the web (`apps/web`, Bun: the household pages, which read everything through the api) and Caddy (`deploy/Caddyfile`), which serves both on one origin. `deploy/compose.yml` runs them all:
+
+```bash
+docker compose -f deploy/compose.yml up --build   # variables from the shell or deploy/.env
+```
+
+From a checkout, without Docker (needs Bun, [uv](https://docs.astral.sh/uv/) and Postgres):
 
 ```bash
 git clone https://github.com/MrF1ow/foodable.git
 cd foodable
 bun install
-bun run db:dev init    # optional: local Postgres on :54330, prints DATABASE_URL
-cp .env.example .env   # fill in DATABASE_URL and OAuth values
-bun run db:migrate     # applies db/migrations/
-bun src/index.ts       # http://localhost:8080
+uv sync --directory apps/api   # the api's Python environment
+bun run db:dev init            # optional: local Postgres on :54330, prints DATABASE_URL
+cp .env.example .env           # fill in DATABASE_URL and OAuth values
+bun run db:migrate             # applies db/migrations/ with the api's runner (needs uv)
+bun run gen:all                # generated login page and token CSS
+bun run widgets:build          # the chat widgets the api serves
+# the api, in a terminal of its own:
+PORT=8000 uv run --frozen --directory apps/api --env-file ../../.env python -m foodable_api.serve
+bun run start                  # the web, http://localhost:8080
 ```
 
-`bun run generate-oauth-creds` prints `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` (site cookie signing). Open Food Facts barcode lookup needs `OFF_USER_AGENT` in the form `Foodable (you@example.com)`.
+`bun run generate-oauth-creds` prints `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` (signs export links). Open Food Facts barcode lookup needs `OFF_USER_AGENT` in the form `Foodable (you@example.com)`.
 
-The app is set up to run on [Railway](docs/self-hosting.md#railway) with Railway Postgres; `bun run db:migrate` runs as the pre-deploy command. Go-live steps are in [docs/deploy-checklist.md](docs/deploy-checklist.md).
+The deploy runs on [Railway](docs/self-hosting.md#railway) as three services (caddy, api, web) beside Railway Postgres, declared in `deploy/railway/railway.ts`; the api runs `python -m foodable_api.migrate` as its pre-deploy command. Moving an existing single-service deploy is [docs/deploy-checklist.md](docs/deploy-checklist.md).
 
 ## Docs
 
-| Doc                                                  | What it is                                                                         |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [docs/self-hosting.md](docs/self-hosting.md)         | Environment, Postgres and migrations, Railway, Cloudflare, and the first-user flow |
-| [docs/deploy-checklist.md](docs/deploy-checklist.md) | Ordered go-live list                                                               |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                   | What fits in the repo, and how to open a pull request                              |
+| Doc                                                  | What it is                                                                                            |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [docs/self-hosting.md](docs/self-hosting.md)         | Services, environment, Postgres and migrations, Compose, Railway, Cloudflare, and the first-user flow |
+| [docs/deploy-checklist.md](docs/deploy-checklist.md) | Before and after the cutover to three services, and the upgrade note for checkouts                    |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                   | What fits in the repo, and how to open a pull request                                                 |
 
 ## Connecting an agent
 
@@ -53,15 +64,17 @@ On Claude.ai: Customize → Connectors → + → Add custom connector → name i
 The login page is the OAuth screen at `/authorize` (and `/` when you are signed out). There is no public marketing site.
 
 ```bash
-bun run dev             # regenerates login HTML, then watches src/
-bun test                # test suite
+bun run dev             # the web: regenerates login HTML, then watches apps/web/src/
+bun run test            # the TypeScript tests
+bun run api:test        # the api's tests (pytest; needs initdb)
+bun run api:lint        # ruff and pyright on the api
 bun run check:changed   # the CI checks for what you changed (--all for everything)
 bun run typecheck       # typecheck the whole project, tests and scripts included
 bun run lint            # oxlint with the repo's own rules
 bun run format          # bun fmt, 4-space indent (needs Bun 1.4.4 or newer)
 ```
 
-Login templates under `public/login.html` are generated. After editing `src/copy/login.ts` or `scripts/site-partials.ts`, run `bun run gen:all`.
+The login page `apps/web/public/login.html` is generated. After editing `apps/web/src/copy/login.ts` or `apps/web/scripts/site-partials.ts`, run `bun run gen:all`.
 
 ## Forked from nutrition-mcp
 

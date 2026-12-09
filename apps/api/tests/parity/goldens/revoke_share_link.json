@@ -1,0 +1,317 @@
+{
+  "calls": [
+    {
+      "args": {
+        "id": "{{id:create_share_link#1/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "revoke_share_link#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Revoked the recipe share link [id: {{id:create_share_link#1/0}}]. It no longer works.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "id": "{{id:create_share_link#1/0}}",
+            "kind": "recipe",
+            "revoked_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}"
+          }
+        }
+      },
+      "rows": {
+        "share_links": {
+          "updated": [
+            {
+              "changes": {
+                "revoked_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:create_share_link#1/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:revoke_share_link#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "revoke_share_link",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$ref": "share"
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "revoke_share_link#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Share link not found.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:revoke_share_link#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "revoke_share_link",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "revoke_share_link",
+      "title": "Revoke Share Link",
+      "description": "Revoke a share link of this household by id (from list_share_links or create_share_link): the link stops working at once. Revoking a link that is already revoked succeeds and changes nothing; an unknown id, or one from another household, is not found.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "revoked_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "revoked_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": null,
+    "household": {
+      "name": "revoke_share_link",
+      "title": "Revoke Share Link",
+      "description": "Revoke a share link of this household by id (from list_share_links or create_share_link): the link stops working at once. Revoking a link that is already revoked succeeds and changes nothing; an unknown id, or one from another household, is not found.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "revoked_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "revoked_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "revoke_share_link",
+      "title": "Revoke Share Link",
+      "description": "Revoke a share link of this household by id (from list_share_links or create_share_link): the link stops working at once. Revoking a link that is already revoked succeeds and changes nothing; an unknown id, or one from another household, is not found.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "revoked_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "revoked_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "revoke_share_link",
+      "title": "Revoke Share Link",
+      "description": "Revoke a share link of this household by id (from list_share_links or create_share_link): the link stops working at once. Revoking a link that is already revoked succeeds and changes nothing; an unknown id, or one from another household, is not found.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recipe",
+              "grocery_list"
+            ]
+          },
+          "revoked_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "revoked_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "revoke_share_link"
+}

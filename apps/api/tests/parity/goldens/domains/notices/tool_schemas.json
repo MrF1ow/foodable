@@ -1,0 +1,751 @@
+{
+  "domain": "notices",
+  "tools": {
+    "dismiss_notice": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "notification_id": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "me",
+                "everyone"
+              ]
+            },
+            "code": {
+              "type": "string"
+            },
+            "subject_kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "recipe",
+                "recipe_ingredient",
+                "fridge_item",
+                "grocery_line",
+                "member"
+              ]
+            },
+            "subject_id": {
+              "type": "string"
+            },
+            "related_id": {
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "dismissed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "dismissed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "notification_id": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "me",
+                "everyone"
+              ]
+            },
+            "code": {
+              "type": "string"
+            },
+            "subject_kind": {
+              "type": "string",
+              "enum": [
+                "food",
+                "recipe",
+                "recipe_ingredient",
+                "fridge_item",
+                "grocery_line",
+                "member"
+              ]
+            },
+            "subject_id": {
+              "type": "string"
+            },
+            "related_id": {
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "dismissed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "dismissed"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "get_notification_settings": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "settings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "allergens",
+                      "food_expiring",
+                      "running_low",
+                      "weigh_in_due",
+                      "recipe_changes",
+                      "week_plan_changes",
+                      "new_usuals"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "can_turn_off": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "label",
+                  "enabled",
+                  "can_turn_off"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "settings"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "settings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "allergens",
+                      "food_expiring",
+                      "running_low",
+                      "weigh_in_due",
+                      "recipe_changes",
+                      "week_plan_changes",
+                      "new_usuals"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "can_turn_off": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "label",
+                  "enabled",
+                  "can_turn_off"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "settings"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "list_notices": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "enum": [
+                "all",
+                "personal",
+                "household"
+              ]
+            },
+            "include_snoozed": {
+              "type": "boolean"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "notifications": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "allergens",
+                      "food_expiring",
+                      "running_low",
+                      "weigh_in_due",
+                      "recipe_changes",
+                      "week_plan_changes",
+                      "new_usuals"
+                    ]
+                  },
+                  "bucket": {
+                    "type": "string",
+                    "enum": [
+                      "personal",
+                      "household"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "type": "boolean"
+                  },
+                  "snoozed_until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "can_dismiss_for_everyone": {
+                    "type": "boolean"
+                  },
+                  "subject": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "open": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "bucket",
+                  "message",
+                  "created_at",
+                  "read",
+                  "snoozed_until",
+                  "can_dismiss_for_everyone",
+                  "subject",
+                  "open"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "count",
+            "notifications"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "enum": [
+                "all",
+                "personal",
+                "household"
+              ]
+            },
+            "include_snoozed": {
+              "type": "boolean"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "notifications": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "allergens",
+                      "food_expiring",
+                      "running_low",
+                      "weigh_in_due",
+                      "recipe_changes",
+                      "week_plan_changes",
+                      "new_usuals"
+                    ]
+                  },
+                  "bucket": {
+                    "type": "string",
+                    "enum": [
+                      "personal",
+                      "household"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "type": "boolean"
+                  },
+                  "snoozed_until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "can_dismiss_for_everyone": {
+                    "type": "boolean"
+                  },
+                  "subject": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "open": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "bucket",
+                  "message",
+                  "created_at",
+                  "read",
+                  "snoozed_until",
+                  "can_dismiss_for_everyone",
+                  "subject",
+                  "open"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "count",
+            "notifications"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "mark_notices_read": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "notification_ids": {
+              "anyOf": [
+                {
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "string",
+                  "const": "all"
+                }
+              ]
+            }
+          },
+          "required": [
+            "notification_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "marked_read": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "marked_read"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "notification_ids": {
+              "anyOf": [
+                {
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "string",
+                  "const": "all"
+                }
+              ]
+            }
+          },
+          "required": [
+            "notification_ids"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "marked_read": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "marked_read"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "set_notification_settings": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "allergens",
+                "food_expiring",
+                "running_low",
+                "weigh_in_due",
+                "recipe_changes",
+                "week_plan_changes",
+                "new_usuals"
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "enabled"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "allergens",
+                "food_expiring",
+                "running_low",
+                "weigh_in_due",
+                "recipe_changes",
+                "week_plan_changes",
+                "new_usuals"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "can_turn_off": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "enabled",
+            "can_turn_off"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "allergens",
+                "food_expiring",
+                "running_low",
+                "weigh_in_due",
+                "recipe_changes",
+                "week_plan_changes",
+                "new_usuals"
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "enabled"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "allergens",
+                "food_expiring",
+                "running_low",
+                "weigh_in_due",
+                "recipe_changes",
+                "week_plan_changes",
+                "new_usuals"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "can_turn_off": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "enabled",
+            "can_turn_off"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "snooze_notice": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "notification_id": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "notification_id",
+            "until"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "snoozed": {
+              "type": "boolean"
+            },
+            "snoozed_until": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "for_everyone": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "snoozed",
+            "snoozed_until",
+            "for_everyone"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "notification_id": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "notification_id",
+            "until"
+          ]
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "snoozed": {
+              "type": "boolean"
+            },
+            "snoozed_until": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "for_everyone": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "snoozed",
+            "snoozed_until",
+            "for_everyone"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

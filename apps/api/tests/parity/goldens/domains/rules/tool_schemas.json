@@ -1,0 +1,471 @@
+{
+  "domain": "rules",
+  "tools": {
+    "get_household_rules": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "store_rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store_name": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "store_id",
+                  "store_name",
+                  "id",
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "person": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "allergens": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "allergen": {
+                          "type": "string"
+                        },
+                        "other_label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "allergen",
+                        "other_label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "dislikes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "display_name",
+                  "rules",
+                  "allergens",
+                  "dislikes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "store_rules",
+            "person"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "store_rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store_name": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "store_id",
+                  "store_name",
+                  "id",
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "person": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "allergens": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "allergen": {
+                          "type": "string"
+                        },
+                        "other_label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "allergen",
+                        "other_label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "dislikes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "display_name",
+                  "rules",
+                  "allergens",
+                  "dislikes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "store_rules",
+            "person"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "set_household_rules": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "store_id",
+                  "body"
+                ]
+              }
+            },
+            "person": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "allergens": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "allergen": {
+                          "type": "string",
+                          "enum": [
+                            "peanut",
+                            "tree_nut",
+                            "milk",
+                            "egg",
+                            "wheat",
+                            "soy",
+                            "fish",
+                            "shellfish",
+                            "sesame",
+                            "other"
+                          ]
+                        },
+                        "other_label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "allergen"
+                      ]
+                    }
+                  },
+                  "dislikes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "object",
+              "properties": {
+                "store_rules": {
+                  "type": "number"
+                },
+                "person_rules": {
+                  "type": "number"
+                },
+                "allergens": {
+                  "type": "number"
+                },
+                "dislikes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "store_rules",
+                "person_rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "added"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "store_rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "store_id",
+                  "body"
+                ]
+              }
+            },
+            "person": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "allergens": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "allergen": {
+                          "type": "string",
+                          "enum": [
+                            "peanut",
+                            "tree_nut",
+                            "milk",
+                            "egg",
+                            "wheat",
+                            "soy",
+                            "fish",
+                            "shellfish",
+                            "sesame",
+                            "other"
+                          ]
+                        },
+                        "other_label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "allergen"
+                      ]
+                    }
+                  },
+                  "dislikes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "object",
+              "properties": {
+                "store_rules": {
+                  "type": "number"
+                },
+                "person_rules": {
+                  "type": "number"
+                },
+                "allergens": {
+                  "type": "number"
+                },
+                "dislikes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "store_rules",
+                "person_rules",
+                "allergens",
+                "dislikes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "added"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

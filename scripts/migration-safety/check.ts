@@ -10,7 +10,14 @@ export type MigrationChange = {
 };
 
 export type Finding = {
-    rule: "immutable" | "name" | "timestamp" | "contract" | "rls" | "contents";
+    rule:
+        | "immutable"
+        | "name"
+        | "timestamp"
+        | "duplicate"
+        | "contract"
+        | "rls"
+        | "contents";
     path: string;
     message: string;
 };
@@ -21,6 +28,20 @@ export const MIGRATIONS_DIR = "db/migrations";
 export const LEGACY_MIGRATIONS_DIR = "supabase/migrations";
 
 const MIGRATION_NAME_RE = /^db\/migrations\/(\d{14})_([a-z0-9_]+)\.sql$/;
+
+// A new migration says what it does in its name: <verb>_<object>. Files
+// already on main keep their names; the checker only ever reads new ones.
+export const MIGRATION_VERBS = [
+    "create",
+    "add",
+    "backfill",
+    "drop",
+    "alter",
+    "rename",
+] as const;
+const VERB_OBJECT_RE = new RegExp(
+    `^(?:${MIGRATION_VERBS.join("|")})_[a-z0-9]+(?:_[a-z0-9]+)*$`,
+);
 
 const CONTRACT_MARKER_RE = /^--[ \t]*foodable:contract[ \t]+\S/m;
 
@@ -229,6 +250,9 @@ function immutableMessage(path: string): string {
     return `immutable: ${path} exists on the base branch and cannot be edited, renamed, or deleted.`;
 }
 
+/** One message for every name the rule refuses: the shape, with the verb in it. */
+const nameMessage = `migration filename must be db/migrations/<14-digit timestamp>_<verb>_<object>.sql (snake_case), with the verb one of ${MIGRATION_VERBS.join(", ")}`;
+
 function checkNewFile(
     path: string,
     contents: string | undefined,
@@ -240,10 +264,17 @@ function checkNewFile(
         findings.push({
             rule: "name",
             path,
-            message:
-                "migration filename must match db/migrations/<14-digit timestamp>_<snake_case>.sql",
+            message: nameMessage,
         });
         return findings;
+    }
+
+    if (!VERB_OBJECT_RE.test(nameMatch[2]!)) {
+        findings.push({
+            rule: "name",
+            path,
+            message: nameMessage,
+        });
     }
 
     const timestamp = nameMatch[1]!;
@@ -271,12 +302,51 @@ function checkNewFile(
     return findings;
 }
 
+/**
+ * Two new files with one 14-digit version. The ledger is keyed by version, so
+ * the runner would apply one file's SQL under the other's row. A new file that
+ * shares its version with one already on main is the timestamp rule's: it is
+ * never later than the newest base version.
+ */
+function checkDuplicateVersions(paths: string[]): Finding[] {
+    const firstByVersion = new Map<string, string>();
+    const findings: Finding[] = [];
+    for (const path of paths) {
+        const version = MIGRATION_NAME_RE.exec(path)?.[1];
+        if (version === undefined) continue;
+        const first = firstByVersion.get(version);
+        if (first === undefined) {
+            firstByVersion.set(version, path);
+            continue;
+        }
+        findings.push({
+            rule: "duplicate",
+            path,
+            message: `migration version ${version} is already used by ${first}; give each new migration its own timestamp`,
+        });
+    }
+    return findings;
+}
+
 export function checkMigrations(opts: {
     changes: MigrationChange[];
     newestBaseTimestamp: string | null;
 }): Finding[] {
     const { changes, newestBaseTimestamp } = opts;
     const findings: Finding[] = [];
+
+    findings.push(
+        ...checkDuplicateVersions(
+            changes
+                .filter(
+                    (c) =>
+                        (c.status === "added" || c.status === "renamed") &&
+                        !isRelocation(c),
+                )
+                .map((c) => c.path)
+                .sort(),
+        ),
+    );
 
     for (const change of changes) {
         if (change.status === "modified" || change.status === "deleted") {

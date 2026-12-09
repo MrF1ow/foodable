@@ -1,0 +1,2772 @@
+{
+  "calls": [
+    {
+      "args": {
+        "end_date": "{{date:+0}}",
+        "start_date": "{{date:-3}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_nutrition_summary#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-3}} (1 meal)\nCalories: 900 / 2200 kcal (41%, 1300 kcal to go)\nProtein: 35 / 150g (23%, 115g to go)\nCarbs: 90 / 250g (36%, 160g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 8 / 30g (27%, 22g to go)\nSugar: 14 / 50g limit (28%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 0 / 2500 ml (0%, 2500 ml to go)\n\n## {{date:-2}} (2 meals)\nCalories: 305 / 2200 kcal (14%, 1895 kcal to go)\nProtein: 8.3 / 150g (6%, 141.7g to go)\nCarbs: 32 / 250g (13%, 218g to go)\nFat: 17 / 70g (24%, 53g to go)\nFiber: 6 / 30g (20%, 24g to go)\nSugar: 22 / 50g limit (44%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 95 / 400 mg limit (24%, under)\nWater: 0 / 2500 ml (0%, 2500 ml to go)\n\n## {{date:-1}} (3 meals)\nCalories: 1495 / 2600 kcal (57%, 1105 kcal to go)\nProtein: 74.2 / 170g (44%, 95.8g to go)\nCarbs: 193.8 / 250g (78%, 56.2g to go)\nFat: 26 / 70g (37%, 44g to go)\nFiber: 11 / 30g (37%, 19g to go)\nSugar: 13.9 / 50g limit (28%, under)\nAlcohol: 14 g (1.0 US drinks) / 28g limit (50%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 1750 / 2500 ml (70%, 750 ml to go)\n\n## {{date:+0}} (1 meal)\nCalories: 420 / 2200 kcal (19%, 1780 kcal to go)\nProtein: 28 / 150g (19%, 122g to go)\nCarbs: 30 / 250g (12%, 220g to go)\nFat: 22 / 70g (31%, 48g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 3 / 50g limit (6%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 500 / 2500 ml (20%, 2000 ml to go)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "averages": {
+              "alcohol_g": 3.5,
+              "caffeine_mg": 23.8,
+              "calories": 780,
+              "carbs_g": 86.5,
+              "fat_g": 27.5,
+              "fiber_g": 6.8,
+              "protein_g": 36.4,
+              "sugar_g": 13.2,
+              "water_ml": 563
+            },
+            "days": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 900,
+                "carbs_g": 90,
+                "date": "{{date:-3}}",
+                "fat_g": 45,
+                "fiber_g": 8,
+                "meal_count": 1,
+                "protein_g": 35,
+                "sugar_g": 14,
+                "water_ml": 0
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 95,
+                "calories": 305,
+                "carbs_g": 32,
+                "date": "{{date:-2}}",
+                "fat_g": 17,
+                "fiber_g": 6,
+                "meal_count": 2,
+                "protein_g": 8.3,
+                "sugar_g": 22,
+                "water_ml": 0
+              },
+              {
+                "alcohol_g": 14,
+                "caffeine_mg": 0,
+                "calories": 1495,
+                "carbs_g": 193.8,
+                "date": "{{date:-1}}",
+                "fat_g": 26,
+                "fiber_g": 11,
+                "meal_count": 3,
+                "protein_g": 74.2,
+                "sugar_g": 13.9,
+                "water_ml": 1750
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 420,
+                "carbs_g": 30,
+                "date": "{{date:+0}}",
+                "fat_g": 22,
+                "fiber_g": 2,
+                "meal_count": 1,
+                "protein_g": 28,
+                "sugar_g": 3,
+                "water_ml": 500
+              }
+            ],
+            "days_in_range": 4,
+            "drink_unit": "us",
+            "end_date": "{{date:+0}}",
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2200,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Maintain",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:-30}}",
+              "protein_g": 150,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "hidden_nutrients": [],
+            "logged_days": 4,
+            "meals": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 900,
+                "carbs_g": 90,
+                "date": "{{date:-3}}",
+                "description": "Takeout curry",
+                "fat_g": 45,
+                "fiber_g": 8,
+                "meal_type": "dinner",
+                "protein_g": 35,
+                "sugar_g": 14
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 95,
+                "calories": 5,
+                "carbs_g": 0,
+                "date": "{{date:-2}}",
+                "description": "Black coffee",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "breakfast",
+                "protein_g": 0.3,
+                "sugar_g": 0
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 300,
+                "carbs_g": 32,
+                "date": "{{date:-2}}",
+                "description": "Apple and peanut butter",
+                "fat_g": 17,
+                "fiber_g": 6,
+                "meal_type": "lunch",
+                "protein_g": 8,
+                "sugar_g": 22
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 650,
+                "carbs_g": 70,
+                "date": "{{date:-1}}",
+                "description": "Chicken and rice bowl",
+                "fat_g": 12,
+                "fiber_g": 4,
+                "meal_type": "lunch",
+                "protein_g": 52,
+                "sugar_g": 3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 720,
+                "carbs_g": 120,
+                "date": "{{date:-1}}",
+                "description": "Pasta pomodoro",
+                "fat_g": 14,
+                "fiber_g": 7,
+                "meal_type": "dinner",
+                "protein_g": 22,
+                "sugar_g": 10
+              },
+              {
+                "alcohol_g": 14,
+                "caffeine_mg": 0,
+                "calories": 125,
+                "carbs_g": 3.8,
+                "date": "{{date:-1}}",
+                "description": "Glass of red wine",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 0.2,
+                "sugar_g": 0.9
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 420,
+                "carbs_g": 30,
+                "date": "{{date:+0}}",
+                "description": "Scrambled eggs and toast",
+                "fat_g": 22,
+                "fiber_g": 2,
+                "meal_type": "breakfast",
+                "protein_g": 28,
+                "sugar_g": 3
+              }
+            ],
+            "recorded_days": {
+              "alcohol_g": 4,
+              "caffeine_mg": 4,
+              "fiber_g": 4,
+              "sugar_g": 4
+            },
+            "start_date": "{{date:-3}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": 3,
+              "error_category": null,
+              "id": "{{id:get_nutrition_summary#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_nutrition_summary",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "end_date": {
+          "$date": 0
+        },
+        "start_date": {
+          "$date": -3
+        }
+      }
+    },
+    {
+      "args": {
+        "end_date": "{{date:-3}}",
+        "start_date": "{{date:+0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "get_nutrition_summary#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No meals or water logged between {{date:+0}} and {{date:-3}}.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "averages": {
+              "alcohol_g": 0,
+              "caffeine_mg": null,
+              "calories": 0,
+              "carbs_g": 0,
+              "fat_g": 0,
+              "fiber_g": 0,
+              "protein_g": 0,
+              "sugar_g": 0,
+              "water_ml": 0
+            },
+            "days": [],
+            "days_in_range": 1,
+            "drink_unit": "us",
+            "end_date": "{{date:-3}}",
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2200,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Maintain",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:-30}}",
+              "protein_g": 150,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "hidden_nutrients": [],
+            "logged_days": 0,
+            "meals": [],
+            "recorded_days": {
+              "alcohol_g": 0,
+              "caffeine_mg": 0,
+              "fiber_g": 0,
+              "sugar_g": 0
+            },
+            "start_date": "{{date:+0}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": 3,
+              "error_category": null,
+              "id": "{{id:get_nutrition_summary#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_nutrition_summary",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "end_date": {
+          "$date": -3
+        },
+        "start_date": {
+          "$date": 0
+        }
+      }
+    },
+    {
+      "args": {
+        "end_date": "{{date:+0}}",
+        "start_date": "soon"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_nutrition_summary#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Invalid date string: soon",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:get_nutrition_summary#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_nutrition_summary",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "end_date": {
+          "$date": 0
+        },
+        "start_date": "soon"
+      }
+    },
+    {
+      "args": {
+        "end_date": "{{date:+0}}",
+        "start_date": "{{date:-3}}",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_nutrition_summary#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-1}} (1 meal)\nCalories: 620 / 1800 kcal (34%, 1180 kcal to go)\nProtein: 48 / 90g (53%, 42g to go)\nCarbs: 68 / 200g (34%, 132g to go)\nFat: 11 / 60g (18%, 49g to go)\nFiber: 3 / 25g (12%, 22g to go)\nSugar: 2 / 40g limit (5%, under)\nWater: 0 / 2000 ml (0%, 2000 ml to go)\n\n## {{date:+0}} (1 meal)\nCalories: 350 / 1800 kcal (19%, 1450 kcal to go)\nProtein: 12 / 90g (13%, 78g to go)\nCarbs: 58 / 200g (29%, 142g to go)\nFat: 8 / 60g (13%, 52g to go)\nFiber: 8 / 25g (32%, 17g to go)\nSugar: 12 / 40g limit (30%, under)\nWater: 600 / 2000 ml (30%, 1400 ml to go)\n\n(Daily averages are per logged day — 2 of the 4 days in range. get_trends averages over all 4 calendar days instead, so its daily figures will be lower.)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "averages": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 485,
+              "carbs_g": 63,
+              "fat_g": 9.5,
+              "fiber_g": 5.5,
+              "protein_g": 30,
+              "sugar_g": 7,
+              "water_ml": 300
+            },
+            "days": [
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 620,
+                "carbs_g": 68,
+                "date": "{{date:-1}}",
+                "fat_g": 11,
+                "fiber_g": 3,
+                "meal_count": 1,
+                "protein_g": 48,
+                "sugar_g": 2,
+                "water_ml": 0
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 350,
+                "carbs_g": 58,
+                "date": "{{date:+0}}",
+                "fat_g": 8,
+                "fiber_g": 8,
+                "meal_count": 1,
+                "protein_g": 12,
+                "sugar_g": 12,
+                "water_ml": 600
+              }
+            ],
+            "days_in_range": 4,
+            "drink_unit": null,
+            "end_date": "{{date:+0}}",
+            "goals": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 1800,
+              "carbs_g": 200,
+              "fat_g": 60,
+              "fiber_g": 25,
+              "goal_name": null,
+              "goal_note": null,
+              "goals_set_on": "{{date:-20}}",
+              "protein_g": 90,
+              "sugar_g": 40,
+              "water_ml": 2000
+            },
+            "hidden_nutrients": [],
+            "logged_days": 2,
+            "meals": [
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 620,
+                "carbs_g": 68,
+                "date": "{{date:-1}}",
+                "description": "Chicken and rice bowl",
+                "fat_g": 11,
+                "fiber_g": 3,
+                "meal_type": "dinner",
+                "protein_g": 48,
+                "sugar_g": 2
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 350,
+                "carbs_g": 58,
+                "date": "{{date:+0}}",
+                "description": "Oatmeal with berries",
+                "fat_g": 8,
+                "fiber_g": 8,
+                "meal_type": "breakfast",
+                "protein_g": 12,
+                "sugar_g": 12
+              }
+            ],
+            "recorded_days": {
+              "alcohol_g": null,
+              "caffeine_mg": 0,
+              "fiber_g": 2,
+              "sugar_g": 2
+            },
+            "start_date": "{{date:-3}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": 3,
+              "error_category": null,
+              "id": "{{id:get_nutrition_summary#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_nutrition_summary",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "end_date": {
+          "$date": 0
+        },
+        "start_date": {
+          "$date": -3
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "end_date": "{{date:+0}}",
+        "start_date": "{{date:-3}}",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_nutrition_summary#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:-1}} (1 meal)\nCalories: 620 / 1800 kcal (34%, 1180 kcal to go)\nProtein: 48 / 90g (53%, 42g to go)\nCarbs: 68 / 200g (34%, 132g to go)\nFat: 11 / 60g (18%, 49g to go)\nFiber: 3 / 25g (12%, 22g to go)\nSugar: 2 / 40g limit (5%, under)\nAlcohol: 0 g (0.0 US drinks)\nWater: 0 / 2000 ml (0%, 2000 ml to go)\n\n## {{date:+0}} (1 meal)\nCalories: 350 / 1800 kcal (19%, 1450 kcal to go)\nProtein: 12 / 90g (13%, 78g to go)\nCarbs: 58 / 200g (29%, 142g to go)\nFat: 8 / 60g (13%, 52g to go)\nFiber: 8 / 25g (32%, 17g to go)\nSugar: 12 / 40g limit (30%, under)\nAlcohol: 0 g (0.0 US drinks)\nWater: 600 / 2000 ml (30%, 1400 ml to go)\n\n(Daily averages are per logged day — 2 of the 4 days in range. get_trends averages over all 4 calendar days instead, so its daily figures will be lower.)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "averages": {
+              "alcohol_g": 0,
+              "caffeine_mg": null,
+              "calories": 485,
+              "carbs_g": 63,
+              "fat_g": 9.5,
+              "fiber_g": 5.5,
+              "protein_g": 30,
+              "sugar_g": 7,
+              "water_ml": 300
+            },
+            "days": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 620,
+                "carbs_g": 68,
+                "date": "{{date:-1}}",
+                "fat_g": 11,
+                "fiber_g": 3,
+                "meal_count": 1,
+                "protein_g": 48,
+                "sugar_g": 2,
+                "water_ml": 0
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 350,
+                "carbs_g": 58,
+                "date": "{{date:+0}}",
+                "fat_g": 8,
+                "fiber_g": 8,
+                "meal_count": 1,
+                "protein_g": 12,
+                "sugar_g": 12,
+                "water_ml": 600
+              }
+            ],
+            "days_in_range": 4,
+            "drink_unit": "us",
+            "end_date": "{{date:+0}}",
+            "goals": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 1800,
+              "carbs_g": 200,
+              "fat_g": 60,
+              "fiber_g": 25,
+              "goal_name": null,
+              "goal_note": null,
+              "goals_set_on": "{{date:-20}}",
+              "protein_g": 90,
+              "sugar_g": 40,
+              "water_ml": 2000
+            },
+            "hidden_nutrients": [],
+            "logged_days": 2,
+            "meals": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 620,
+                "carbs_g": 68,
+                "date": "{{date:-1}}",
+                "description": "Chicken and rice bowl",
+                "fat_g": 11,
+                "fiber_g": 3,
+                "meal_type": "dinner",
+                "protein_g": 48,
+                "sugar_g": 2
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 350,
+                "carbs_g": 58,
+                "date": "{{date:+0}}",
+                "description": "Oatmeal with berries",
+                "fat_g": 8,
+                "fiber_g": 8,
+                "meal_type": "breakfast",
+                "protein_g": 12,
+                "sugar_g": 12
+              }
+            ],
+            "recorded_days": {
+              "alcohol_g": 0,
+              "caffeine_mg": 0,
+              "fiber_g": 2,
+              "sugar_g": 2
+            },
+            "start_date": "{{date:-3}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": 3,
+              "error_category": null,
+              "id": "{{id:get_nutrition_summary#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_nutrition_summary",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "end_date": {
+          "$date": 0
+        },
+        "start_date": {
+          "$date": -3
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "end_date": "{{date:+0}}",
+        "start_date": "{{date:-3}}"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_nutrition_summary#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "## {{date:+0}} (1 meal)\nCalories: 150 kcal\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nWater: 0 ml\n\n(Daily averages are per logged day — 1 of the 4 days in range. get_trends averages over all 4 calendar days instead, so its daily figures will be lower.)\n\n(Tip: set daily targets with set_nutrition_goals to see progress percentages.)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "averages": {
+              "alcohol_g": null,
+              "caffeine_mg": 80,
+              "calories": 150,
+              "carbs_g": 22,
+              "fat_g": 3,
+              "fiber_g": 0,
+              "protein_g": 4,
+              "sugar_g": 0,
+              "water_ml": 0
+            },
+            "days": [
+              {
+                "alcohol_g": null,
+                "caffeine_mg": 80,
+                "calories": 150,
+                "carbs_g": 22,
+                "date": "{{date:+0}}",
+                "fat_g": 3,
+                "fiber_g": 0,
+                "meal_count": 1,
+                "protein_g": 4,
+                "sugar_g": 0,
+                "water_ml": 0
+              }
+            ],
+            "days_in_range": 4,
+            "drink_unit": null,
+            "end_date": "{{date:+0}}",
+            "goals": null,
+            "hidden_nutrients": [
+              "caffeine"
+            ],
+            "logged_days": 1,
+            "meals": [
+              {
+                "alcohol_g": null,
+                "caffeine_mg": 80,
+                "calories": 150,
+                "carbs_g": 22,
+                "date": "{{date:+0}}",
+                "description": "Black coffee and toast",
+                "fat_g": 3,
+                "fiber_g": 0,
+                "meal_type": "breakfast",
+                "protein_g": 4,
+                "sugar_g": 0
+              }
+            ],
+            "recorded_days": {
+              "alcohol_g": null,
+              "caffeine_mg": 1,
+              "fiber_g": 0,
+              "sugar_g": 0
+            },
+            "start_date": "{{date:-3}}"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": 3,
+              "error_category": null,
+              "id": "{{id:get_nutrition_summary#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_nutrition_summary",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "end_date": {
+          "$date": 0
+        },
+        "start_date": {
+          "$date": -3
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "get_nutrition_summary",
+      "title": "Get Nutrition Summary",
+      "description": "Get daily nutrition totals for a date range. Renders an interactive dashboard (macro tiles vs. goals and a per-day breakdown) in clients that support MCP Apps UI, and returns the same data as text elsewhere. Figures are estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date (YYYY-MM-DD)"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/nutrition-summary.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/nutrition-summary.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "logged_days": {
+            "type": "number"
+          },
+          "days_in_range": {
+            "type": "number"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "averages": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "recorded_days": {
+            "type": "object",
+            "properties": {
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "water_ml": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "meal_count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "water_ml",
+                "date",
+                "meal_count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "logged_days",
+          "days_in_range",
+          "drink_unit",
+          "goals",
+          "averages",
+          "recorded_days",
+          "days",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_nutrition_summary",
+      "title": "Get Nutrition Summary",
+      "description": "Get daily nutrition totals for a date range. Renders an interactive dashboard (macro tiles vs. goals and a per-day breakdown) in clients that support MCP Apps UI, and returns the same data as text elsewhere. Figures are estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date (YYYY-MM-DD)"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/nutrition-summary.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/nutrition-summary.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "logged_days": {
+            "type": "number"
+          },
+          "days_in_range": {
+            "type": "number"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "averages": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "recorded_days": {
+            "type": "object",
+            "properties": {
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "water_ml": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "meal_count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "water_ml",
+                "date",
+                "meal_count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "logged_days",
+          "days_in_range",
+          "drink_unit",
+          "goals",
+          "averages",
+          "recorded_days",
+          "days",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_nutrition_summary",
+      "title": "Get Nutrition Summary",
+      "description": "Get daily nutrition totals for a date range. Renders an interactive dashboard (macro tiles vs. goals and a per-day breakdown) in clients that support MCP Apps UI, and returns the same data as text elsewhere. Figures are estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date (YYYY-MM-DD)"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/nutrition-summary.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/nutrition-summary.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "logged_days": {
+            "type": "number"
+          },
+          "days_in_range": {
+            "type": "number"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "averages": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "recorded_days": {
+            "type": "object",
+            "properties": {
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "water_ml": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "meal_count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "water_ml",
+                "date",
+                "meal_count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "logged_days",
+          "days_in_range",
+          "drink_unit",
+          "goals",
+          "averages",
+          "recorded_days",
+          "days",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_nutrition_summary",
+      "title": "Get Nutrition Summary",
+      "description": "Get daily nutrition totals for a date range. Renders an interactive dashboard (macro tiles vs. goals and a per-day breakdown) in clients that support MCP Apps UI, and returns the same data as text elsewhere. Figures are estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date (YYYY-MM-DD)"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "logged_days": {
+            "type": "number"
+          },
+          "days_in_range": {
+            "type": "number"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "averages": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "recorded_days": {
+            "type": "object",
+            "properties": {
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "water_ml": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "meal_count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "water_ml",
+                "date",
+                "meal_count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "logged_days",
+          "days_in_range",
+          "drink_unit",
+          "goals",
+          "averages",
+          "recorded_days",
+          "days",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_nutrition_summary",
+      "title": "Get Nutrition Summary",
+      "description": "Get daily nutrition totals for a date range. Renders an interactive dashboard (macro tiles vs. goals and a per-day breakdown) in clients that support MCP Apps UI, and returns the same data as text elsewhere. Figures are estimates, not medical or dietary advice.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Start date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date (YYYY-MM-DD)"
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/nutrition-summary.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/nutrition-summary.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "logged_days": {
+            "type": "number"
+          },
+          "days_in_range": {
+            "type": "number"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "averages": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "recorded_days": {
+            "type": "object",
+            "properties": {
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg"
+            ],
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "water_ml": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "meal_count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "water_ml",
+                "date",
+                "meal_count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "logged_days",
+          "days_in_range",
+          "drink_unit",
+          "goals",
+          "averages",
+          "recorded_days",
+          "days",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_nutrition_summary"
+}

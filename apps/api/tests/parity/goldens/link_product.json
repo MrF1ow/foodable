@@ -1,0 +1,1278 @@
+{
+  "calls": [
+    {
+      "args": {
+        "food_id": "00000000-0000-4000-8000-06000000000a",
+        "product_food_id": "00000000-0000-4000-8000-060000000013"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "link_product#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Linked Peanut butter [generic_food_id: 00000000-0000-4000-8000-06000000000a]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [
+              "peanut"
+            ],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 588,
+            "carbs_g": 20,
+            "default_unit": "g",
+            "fat_g": 50,
+            "fiber_g": 6,
+            "generic_food_id": "00000000-0000-4000-8000-06000000000a",
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "00000000-0000-4000-8000-060000000013",
+            "kind": "food",
+            "name": "Peanut butter",
+            "nutrition_source": "manual",
+            "protein_g": 25,
+            "sugar_g": 9,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "generic_food_id": [
+                  null,
+                  "00000000-0000-4000-8000-06000000000a"
+                ],
+                "updated_at": [
+                  "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-060000000013"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:link_product#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "link_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$id": [
+            "food",
+            10
+          ]
+        },
+        "product_food_id": {
+          "$id": [
+            "food",
+            19
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "food_id": null,
+        "product_food_id": "00000000-0000-4000-8000-060000000013"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "link_product#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Unlinked Peanut butter",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [
+              "peanut"
+            ],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 588,
+            "carbs_g": 20,
+            "default_unit": "g",
+            "fat_g": 50,
+            "fiber_g": 6,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "00000000-0000-4000-8000-060000000013",
+            "kind": "food",
+            "name": "Peanut butter",
+            "nutrition_source": "manual",
+            "protein_g": 25,
+            "sugar_g": 9,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "generic_food_id": [
+                  "00000000-0000-4000-8000-06000000000a",
+                  null
+                ]
+              },
+              "key": "00000000-0000-4000-8000-060000000013"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:link_product#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "link_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": null,
+        "product_food_id": {
+          "$id": [
+            "food",
+            19
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "food_id": "00000000-0000-4000-8000-060000000002",
+        "product_food_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "link_product#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown food.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:link_product#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "link_product",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$id": [
+            "food",
+            2
+          ]
+        },
+        "product_food_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "link_product",
+      "title": "Link Product",
+      "description": "Make a household catalog food a product of a plain food (Kirkland Large Eggs → Eggs), or pass food_id null to unlink it. A product's nutrition is what recipes and meals use when it is the plain food's usual product (see set_usual_product). One level deep: a product cannot have products. To link a household food already found by barcode (search_food or lookup_barcode), pass its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "product_food_id": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_food_id",
+          "food_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "link_product",
+      "title": "Link Product",
+      "description": "Make a household catalog food a product of a plain food (Kirkland Large Eggs → Eggs), or pass food_id null to unlink it. A product's nutrition is what recipes and meals use when it is the plain food's usual product (see set_usual_product). One level deep: a product cannot have products. To link a household food already found by barcode (search_food or lookup_barcode), pass its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "product_food_id": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_food_id",
+          "food_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "link_product",
+      "title": "Link Product",
+      "description": "Make a household catalog food a product of a plain food (Kirkland Large Eggs → Eggs), or pass food_id null to unlink it. A product's nutrition is what recipes and meals use when it is the plain food's usual product (see set_usual_product). One level deep: a product cannot have products. To link a household food already found by barcode (search_food or lookup_barcode), pass its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "product_food_id": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_food_id",
+          "food_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "link_product",
+      "title": "Link Product",
+      "description": "Make a household catalog food a product of a plain food (Kirkland Large Eggs → Eggs), or pass food_id null to unlink it. A product's nutrition is what recipes and meals use when it is the plain food's usual product (see set_usual_product). One level deep: a product cannot have products. To link a household food already found by barcode (search_food or lookup_barcode), pass its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "product_food_id": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_food_id",
+          "food_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "link_product",
+      "title": "Link Product",
+      "description": "Make a household catalog food a product of a plain food (Kirkland Large Eggs → Eggs), or pass food_id null to unlink it. A product's nutrition is what recipes and meals use when it is the plain food's usual product (see set_usual_product). One level deep: a product cannot have products. To link a household food already found by barcode (search_food or lookup_barcode), pass its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "product_food_id": {
+            "type": "string"
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_food_id",
+          "food_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "link_product"
+}

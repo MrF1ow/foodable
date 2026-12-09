@@ -1,0 +1,757 @@
+{
+  "domain": "household",
+  "tools": {
+    "delete_account": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to confirm deletion. Always ask the user for explicit confirmation before setting this to true."
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "get_household_config": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "recipe_search_places": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "grocery",
+                      "recipe_site",
+                      "meal_kit",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "constraints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shopping_cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "constraints",
+                "budget",
+                "shopping_cadence"
+              ],
+              "additionalProperties": false
+            },
+            "timezone": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effective_timezone": {
+              "type": "string"
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "restock_weekday": {
+              "type": "number"
+            },
+            "restock_time": {
+              "type": "string"
+            },
+            "restock_last_run_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plurals_same_food": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "recipe_search_places",
+            "preferences",
+            "timezone",
+            "effective_timezone",
+            "restock_enabled",
+            "restock_weekday",
+            "restock_time",
+            "restock_last_run_on",
+            "plurals_same_food"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "recipe_search_places": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "grocery",
+                      "recipe_site",
+                      "meal_kit",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "constraints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shopping_cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "constraints",
+                "budget",
+                "shopping_cadence"
+              ],
+              "additionalProperties": false
+            },
+            "timezone": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effective_timezone": {
+              "type": "string"
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "restock_weekday": {
+              "type": "number"
+            },
+            "restock_time": {
+              "type": "string"
+            },
+            "restock_last_run_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plurals_same_food": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "recipe_search_places",
+            "preferences",
+            "timezone",
+            "effective_timezone",
+            "restock_enabled",
+            "restock_weekday",
+            "restock_time",
+            "restock_last_run_on",
+            "plurals_same_food"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "list_members": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "members": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "member"
+                    ]
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "display_name",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "members"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "members": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "member"
+                    ]
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "display_name",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "members"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "update_household_config": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "recipe_search_places": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "grocery",
+                      "recipe_site",
+                      "meal_kit",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind"
+                ]
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "constraints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shopping_cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "timezone": {
+              "description": "IANA timezone for the household, e.g. Europe/Kyiv. null means same as the owner.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "restock_weekday": {
+              "type": "number"
+            },
+            "restock_time": {
+              "description": "HH:MM, 24-hour, household local time",
+              "type": "string"
+            },
+            "plurals_same_food": {
+              "description": "When true, singular and plural names (Egg / Eggs) resolve to one food.",
+              "type": "boolean"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "recipe_search_places": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "grocery",
+                      "recipe_site",
+                      "meal_kit",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "constraints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shopping_cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "constraints",
+                "budget",
+                "shopping_cadence"
+              ],
+              "additionalProperties": false
+            },
+            "timezone": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effective_timezone": {
+              "type": "string"
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "restock_weekday": {
+              "type": "number"
+            },
+            "restock_time": {
+              "type": "string"
+            },
+            "restock_last_run_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plurals_same_food": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "recipe_search_places",
+            "preferences",
+            "timezone",
+            "effective_timezone",
+            "restock_enabled",
+            "restock_weekday",
+            "restock_time",
+            "restock_last_run_on",
+            "plurals_same_food"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "recipe_search_places": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "grocery",
+                      "recipe_site",
+                      "meal_kit",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind"
+                ]
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "constraints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shopping_cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "timezone": {
+              "description": "IANA timezone for the household, e.g. Europe/Kyiv. null means same as the owner.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "restock_weekday": {
+              "type": "number"
+            },
+            "restock_time": {
+              "description": "HH:MM, 24-hour, household local time",
+              "type": "string"
+            },
+            "plurals_same_food": {
+              "description": "When true, singular and plural names (Egg / Eggs) resolve to one food.",
+              "type": "boolean"
+            }
+          }
+        },
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "recipe_search_places": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "grocery",
+                      "recipe_site",
+                      "meal_kit",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "constraints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shopping_cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "constraints",
+                "budget",
+                "shopping_cadence"
+              ],
+              "additionalProperties": false
+            },
+            "timezone": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effective_timezone": {
+              "type": "string"
+            },
+            "restock_enabled": {
+              "type": "boolean"
+            },
+            "restock_weekday": {
+              "type": "number"
+            },
+            "restock_time": {
+              "type": "string"
+            },
+            "restock_last_run_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plurals_same_food": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "recipe_search_places",
+            "preferences",
+            "timezone",
+            "effective_timezone",
+            "restock_enabled",
+            "restock_weekday",
+            "restock_time",
+            "restock_last_run_on",
+            "plurals_same_food"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

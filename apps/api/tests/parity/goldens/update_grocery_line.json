@@ -1,0 +1,915 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 750,
+        "id": "00000000-0000-4000-8000-080000000003",
+        "note": "extra"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_grocery_line#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated Pasta: 750 g at Trader Joe's (Pantry), note \"extra\". [store_id: 00000000-0000-4000-8000-030000000002] [section_id: 00000000-0000-4000-8000-040000000004] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "changed": true,
+            "found": true,
+            "line": {
+              "amount": 750,
+              "checked": false,
+              "display_name": "Pasta",
+              "id": "00000000-0000-4000-8000-080000000003",
+              "note": "extra",
+              "section": "Pantry",
+              "section_id": "00000000-0000-4000-8000-040000000004",
+              "store": "Trader Joe's",
+              "store_id": "00000000-0000-4000-8000-030000000002",
+              "unit": "g"
+            }
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_grocery_line#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "amount": 750,
+                      "checked": false,
+                      "created_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pasta",
+                      "food_id": "00000000-0000-4000-8000-060000000006",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000003",
+                      "kind": "food",
+                      "note": "extra",
+                      "section_id": "00000000-0000-4000-8000-040000000004",
+                      "source": "recipe",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000002",
+                      "unit": "g",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "amount": 500,
+                      "checked": false,
+                      "created_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pasta",
+                      "food_id": "00000000-0000-4000-8000-060000000006",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000003",
+                      "kind": "food",
+                      "note": null,
+                      "section_id": "00000000-0000-4000-8000-040000000004",
+                      "source": "recipe",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000002",
+                      "unit": "g",
+                      "updated_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "grocery_lines"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Updated grocery line Pasta",
+              "tool": "update_grocery_line",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  500,
+                  750
+                ],
+                "note": [
+                  null,
+                  "extra"
+                ],
+                "updated_at": [
+                  "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-080000000003"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_grocery_line#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 750,
+        "id": {
+          "$id": [
+            "line",
+            3
+          ]
+        },
+        "note": "extra"
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "update_grocery_line#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "No grocery line found with id 00000000-0000-4000-8000-06000001869f.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "changed": false,
+            "found": false,
+            "line": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_grocery_line#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 1,
+        "id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "amount": 5,
+        "id": "{{id:add_grocery_line#4/1}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_grocery_line#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:update_grocery_line#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_grocery_line",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 5,
+        "id": {
+          "$ref": "offLine"
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "update_grocery_line",
+      "title": "Update Grocery Line",
+      "description": "Change one grocery line: its amount, unit or note (note null removes it), or the store and/or section it sits in (a section of the destination store, by name or id; moving store without a section keeps the aisle by name, else Other). Overwrites what is there. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section",
+                  "amount",
+                  "unit",
+                  "note",
+                  "checked"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "found",
+          "changed",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "update_grocery_line",
+      "title": "Update Grocery Line",
+      "description": "Change one grocery line: its amount, unit or note (note null removes it), or the store and/or section it sits in (a section of the destination store, by name or id; moving store without a section keeps the aisle by name, else Other). Overwrites what is there. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section",
+                  "amount",
+                  "unit",
+                  "note",
+                  "checked"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "found",
+          "changed",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "update_grocery_line",
+      "title": "Update Grocery Line",
+      "description": "Change one grocery line: its amount, unit or note (note null removes it), or the store and/or section it sits in (a section of the destination store, by name or id; moving store without a section keeps the aisle by name, else Other). Overwrites what is there. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section",
+                  "amount",
+                  "unit",
+                  "note",
+                  "checked"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "found",
+          "changed",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "update_grocery_line",
+      "title": "Update Grocery Line",
+      "description": "Change one grocery line: its amount, unit or note (note null removes it), or the store and/or section it sits in (a section of the destination store, by name or id; moving store without a section keeps the aisle by name, else Other). Overwrites what is there. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section",
+                  "amount",
+                  "unit",
+                  "note",
+                  "checked"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "found",
+          "changed",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "update_grocery_line",
+      "title": "Update Grocery Line",
+      "description": "Change one grocery line: its amount, unit or note (note null removes it), or the store and/or section it sits in (a section of the destination store, by name or id; moving store without a section keeps the aisle by name, else Other). Overwrites what is there. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "store_id": {
+                    "type": "string"
+                  },
+                  "store": {
+                    "type": "string"
+                  },
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "section": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "store_id",
+                  "store",
+                  "section_id",
+                  "section",
+                  "amount",
+                  "unit",
+                  "note",
+                  "checked"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "found",
+          "changed",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "update_grocery_line"
+}

@@ -1,0 +1,444 @@
+{
+  "calls": [
+    {
+      "args": {
+        "days": 30,
+        "queries": [
+          "chicken",
+          "pasta"
+        ]
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "search_meals#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Found 2 past meals matching \"chicken\" / \"pasta\".\n\nVariations (by frequency):\n1. Pasta pomodoro — logged 1×, last on {{date:-1}}, typically ~720 kcal (22g protein, 120g carbs, 14g fat, 7g fiber, 10g sugar, 0 mg caffeine)\n2. Chicken and rice bowl — logged 1×, last on {{date:-1}}, typically ~650 kcal (52g protein, 70g carbs, 12g fat, 4g fiber, 3g sugar, 0 mg caffeine)\n\nMost recent matching entries:\n- {{date:-1}} dinner: Pasta pomodoro — 720 kcal [id: 00000000-0000-4000-8000-0c0000000003]\n- {{date:-1}} lunch: Chicken and rice bowl — 650 kcal [id: 00000000-0000-4000-8000-0c0000000002]\n\nWhen logging from a photo, present these variations to the user as options before logging. Reuse the figures above for a repeat of the same meal — and where a variation shows no fiber or sugar, that is missing data rather than a zero, so estimate those two when you log the repeat instead of leaving them out again.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:search_meals#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "search_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 30,
+        "queries": [
+          "chicken",
+          "pasta"
+        ]
+      }
+    },
+    {
+      "args": {
+        "queries": []
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "search_meals#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool search_meals: queries: Too small: expected array to have >=1 items",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "queries": []
+      }
+    },
+    {
+      "args": {
+        "days": 30,
+        "queries": [
+          "oatmeal"
+        ],
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "search_meals#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Found 1 past meal matching \"oatmeal\".\n\nVariations (by frequency):\n1. Oatmeal with berries — logged 1×, last on {{date:+0}}, typically ~350 kcal (12g protein, 58g carbs, 8g fat, 8g fiber, 12g sugar)\n\nMost recent matching entries:\n- {{date:+0}} breakfast: Oatmeal with berries — 350 kcal [id: 00000000-0000-4000-8000-0c0000000008]\n\nWhen logging from a photo, present these variations to the user as options before logging. Reuse the figures above for a repeat of the same meal — and where a variation shows no fiber or sugar, that is missing data rather than a zero, so estimate those two when you log the repeat instead of leaving them out again.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:search_meals#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "search_meals",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 30,
+        "queries": [
+          "oatmeal"
+        ],
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "days": 30,
+        "queries": [
+          "oatmeal"
+        ],
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "search_meals#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Found 1 past meal matching \"oatmeal\".\n\nVariations (by frequency):\n1. Oatmeal with berries — logged 1×, last on {{date:+0}}, typically ~350 kcal (12g protein, 58g carbs, 8g fat, 8g fiber, 12g sugar)\n\nMost recent matching entries:\n- {{date:+0}} breakfast: Oatmeal with berries — 350 kcal [id: 00000000-0000-4000-8000-0c0000000008]\n\nWhen logging from a photo, present these variations to the user as options before logging. Reuse the figures above for a repeat of the same meal — and where a variation shows no fiber or sugar, that is missing data rather than a zero, so estimate those two when you log the repeat instead of leaving them out again.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:search_meals#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "search_meals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "days": 30,
+        "queries": [
+          "oatmeal"
+        ],
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "search_meals",
+      "title": "Search Past Meals",
+      "description": "Search the user's past logged meals by keyword (case-insensitive match on description and notes), newest first, grouped into recurring variations with counts, last-logged date, and typical macros. Use this BEFORE logging a meal from a photo: past variations reveal ingredients that aren't visible in the picture (raisins vs banana, milk vs water, added honey or oil) — turn each difference between variations into a question for the user rather than picking one silently, asked one at a time across several turns. Also use it for 'log my usual breakfast': search, interview the user to pin down variation and amount, then log_meal. For a restaurant meal, search the restaurant name as well as the dish — a past visit there is stronger evidence than anything on the web. Pass short food keywords, not full sentences, and include the food name in every language the user may have logged in — always add an English alternative alongside the conversation language, e.g. [\"вівсянка\", \"oatmeal\"].",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "queries": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Keyword alternatives, each a short food name like 'oatmeal' or 'chicken salad' (all words of one alternative must match; alternatives are OR'd). Include the food name in every language the user may have logged in — typically the conversation language plus English."
+          },
+          "days": {
+            "description": "How far back to search, in days (default 365).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "limit": {
+            "description": "Max matching entries to analyze (default 50).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "queries"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "search_meals",
+      "title": "Search Past Meals",
+      "description": "Search the user's past logged meals by keyword (case-insensitive match on description and notes), newest first, grouped into recurring variations with counts, last-logged date, and typical macros. Use this BEFORE logging a meal from a photo: past variations reveal ingredients that aren't visible in the picture (raisins vs banana, milk vs water, added honey or oil) — turn each difference between variations into a question for the user rather than picking one silently, asked one at a time across several turns. Also use it for 'log my usual breakfast': search, interview the user to pin down variation and amount, then log_meal. For a restaurant meal, search the restaurant name as well as the dish — a past visit there is stronger evidence than anything on the web. Pass short food keywords, not full sentences, and include the food name in every language the user may have logged in — always add an English alternative alongside the conversation language, e.g. [\"вівсянка\", \"oatmeal\"].",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "queries": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Keyword alternatives, each a short food name like 'oatmeal' or 'chicken salad' (all words of one alternative must match; alternatives are OR'd). Include the food name in every language the user may have logged in — typically the conversation language plus English."
+          },
+          "days": {
+            "description": "How far back to search, in days (default 365).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "limit": {
+            "description": "Max matching entries to analyze (default 50).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "queries"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "search_meals",
+      "title": "Search Past Meals",
+      "description": "Search the user's past logged meals by keyword (case-insensitive match on description and notes), newest first, grouped into recurring variations with counts, last-logged date, and typical macros. Use this BEFORE logging a meal from a photo: past variations reveal ingredients that aren't visible in the picture (raisins vs banana, milk vs water, added honey or oil) — turn each difference between variations into a question for the user rather than picking one silently, asked one at a time across several turns. Also use it for 'log my usual breakfast': search, interview the user to pin down variation and amount, then log_meal. For a restaurant meal, search the restaurant name as well as the dish — a past visit there is stronger evidence than anything on the web. Pass short food keywords, not full sentences, and include the food name in every language the user may have logged in — always add an English alternative alongside the conversation language, e.g. [\"вівсянка\", \"oatmeal\"].",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "queries": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Keyword alternatives, each a short food name like 'oatmeal' or 'chicken salad' (all words of one alternative must match; alternatives are OR'd). Include the food name in every language the user may have logged in — typically the conversation language plus English."
+          },
+          "days": {
+            "description": "How far back to search, in days (default 365).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "limit": {
+            "description": "Max matching entries to analyze (default 50).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "queries",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "search_meals",
+      "title": "Search Past Meals",
+      "description": "Search the user's past logged meals by keyword (case-insensitive match on description and notes), newest first, grouped into recurring variations with counts, last-logged date, and typical macros. Use this BEFORE logging a meal from a photo: past variations reveal ingredients that aren't visible in the picture (raisins vs banana, milk vs water, added honey or oil) — turn each difference between variations into a question for the user rather than picking one silently, asked one at a time across several turns. Also use it for 'log my usual breakfast': search, interview the user to pin down variation and amount, then log_meal. For a restaurant meal, search the restaurant name as well as the dish — a past visit there is stronger evidence than anything on the web. Pass short food keywords, not full sentences, and include the food name in every language the user may have logged in — always add an English alternative alongside the conversation language, e.g. [\"вівсянка\", \"oatmeal\"].",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "queries": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Keyword alternatives, each a short food name like 'oatmeal' or 'chicken salad' (all words of one alternative must match; alternatives are OR'd). Include the food name in every language the user may have logged in — typically the conversation language plus English."
+          },
+          "days": {
+            "description": "How far back to search, in days (default 365).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "limit": {
+            "description": "Max matching entries to analyze (default 50).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "queries"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "search_meals",
+      "title": "Search Past Meals",
+      "description": "Search the user's past logged meals by keyword (case-insensitive match on description and notes), newest first, grouped into recurring variations with counts, last-logged date, and typical macros. Use this BEFORE logging a meal from a photo: past variations reveal ingredients that aren't visible in the picture (raisins vs banana, milk vs water, added honey or oil) — turn each difference between variations into a question for the user rather than picking one silently, asked one at a time across several turns. Also use it for 'log my usual breakfast': search, interview the user to pin down variation and amount, then log_meal. For a restaurant meal, search the restaurant name as well as the dish — a past visit there is stronger evidence than anything on the web. Pass short food keywords, not full sentences, and include the food name in every language the user may have logged in — always add an English alternative alongside the conversation language, e.g. [\"вівсянка\", \"oatmeal\"].",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "queries": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Keyword alternatives, each a short food name like 'oatmeal' or 'chicken salad' (all words of one alternative must match; alternatives are OR'd). Include the food name in every language the user may have logged in — typically the conversation language plus English."
+          },
+          "days": {
+            "description": "How far back to search, in days (default 365).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "limit": {
+            "description": "Max matching entries to analyze (default 50).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "queries"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "search_meals"
+}

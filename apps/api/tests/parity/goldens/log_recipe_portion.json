@@ -1,0 +1,3693 @@
+{
+  "calls": [
+    {
+      "args": {
+        "meal_type": "dinner",
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_recipe_portion#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Meal logged:\n[id: {{id:log_recipe_portion#1/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: dinner\nDescription: 1 portion Chicken fried rice\nCalories: 353\nProtein: 38.5g\nCarbs: 22.2g\nFat: 11g\nFiber: 0.9g\nSugar: 0.3g\nItem: Chicken fried rice (1 portion) — 352.8 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 1259 / 2300 kcal (55%, 1041 kcal to go)\nProtein: 106.7 / 160g (67%, 53.3g to go)\nCarbs: 77.6 / 250g (31%, 172.4g to go)\nFat: 56 / 70g (80%, 14g to go)\nFiber: 2.9 / 30g (10%, 27.1g to go)\nSugar: 24.1 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "action": "logged",
+            "date": "{{date:+0}}",
+            "drink_unit": "us",
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2300,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Lean bulk",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:+0}}",
+              "protein_g": 160,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "has_goals": true,
+            "hidden_nutrients": [],
+            "logged_meal": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 353,
+              "carbs_g": 22.2,
+              "description": "1 portion Chicken fried rice",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "meal_type": "dinner",
+              "protein_g": 38.5,
+              "sugar_g": 0.3
+            },
+            "meals": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 420,
+                "carbs_g": 30,
+                "date": null,
+                "description": "Scrambled eggs and toast",
+                "fat_g": 22,
+                "fiber_g": 2,
+                "meal_type": "breakfast",
+                "protein_g": 28,
+                "sugar_g": 3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 200,
+                "carbs_g": 24,
+                "date": null,
+                "description": "Greek yogurt with honey",
+                "fat_g": 4,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 15,
+                "sugar_g": 20
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 143,
+                "carbs_g": 0.7,
+                "date": null,
+                "description": "Boiled eggs",
+                "fat_g": 9.5,
+                "fiber_g": 0,
+                "meal_type": "breakfast",
+                "protein_g": 12.6,
+                "sugar_g": 0.4
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 353,
+                "carbs_g": 22.2,
+                "date": null,
+                "description": "1 portion Chicken fried rice",
+                "fat_g": 11,
+                "fiber_g": 0.9,
+                "meal_type": "dinner",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 143,
+                "carbs_g": 0.7,
+                "date": null,
+                "description": "Egg salad",
+                "fat_g": 9.5,
+                "fiber_g": 0,
+                "meal_type": "lunch",
+                "protein_g": 12.6,
+                "sugar_g": 0.4
+              }
+            ],
+            "similar_foods": [],
+            "status": "ok",
+            "totals": {
+              "alcohol_g": 0,
+              "caffeine_mg": 0,
+              "calories": 1259,
+              "carbs_g": 77.6,
+              "fat_g": 56,
+              "fiber_g": 2.9,
+              "protein_g": 106.7,
+              "sugar_g": 24.1,
+              "water_ml": 750
+            }
+          }
+        }
+      },
+      "rows": {
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 352.8,
+              "carbs_g": 22.2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_recipe_portion#1/1}}",
+              "label": "Chicken fried rice",
+              "meal_id": "{{id:log_recipe_portion#1/0}}",
+              "portions": 1,
+              "protein_g": 38.5,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "sort_order": 0,
+              "sugar_g": 0.3,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 353,
+              "carbs_g": 22.2,
+              "description": "1 portion Chicken fried rice",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "id": "{{id:log_recipe_portion#1/0}}",
+              "idempotency_key": "auto:066dbd5b0139166697844a87e7cbbcf02429686dae353bd175874e1a45ff6993",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "dinner",
+              "notes": null,
+              "protein_g": 38.5,
+              "servings": null,
+              "sugar_g": 0.3,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_recipe_portion#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "meal_type": "dinner",
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000004"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_recipe_portion#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: That recipe is a draft; save it first.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_recipe_portion#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            4
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_recipe_portion#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_recipe_portion#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_recipe_portion",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_recipe_portion#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_recipe_portion#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001",
+        "target_member": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_recipe_portion#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_recipe_portion#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        },
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001",
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "log_recipe_portion#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:log_recipe_portion#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "log_recipe_portion",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        },
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "meal_type": "breakfast",
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000003"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_recipe_portion#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Meal logged:\n[id: {{id:log_recipe_portion#7/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: 1 portion Pancakes\nCalories: 317\nProtein: 10.6g\nCarbs: 41.8g\nFat: 11.4g\nFiber: 1.4g\nSugar: 4.1g\nItem: Pancakes (1 portion) — 317.3 kcal\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "action": "logged",
+            "date": "{{date:+0}}",
+            "drink_unit": null,
+            "goals": null,
+            "has_goals": false,
+            "hidden_nutrients": [
+              "caffeine"
+            ],
+            "logged_meal": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 317,
+              "carbs_g": 41.8,
+              "description": "1 portion Pancakes",
+              "fat_g": 11.4,
+              "fiber_g": 1.4,
+              "meal_type": "breakfast",
+              "protein_g": 10.6,
+              "sugar_g": 4.1
+            },
+            "meals": [
+              {
+                "alcohol_g": null,
+                "caffeine_mg": 80,
+                "calories": 150,
+                "carbs_g": 22,
+                "date": null,
+                "description": "Black coffee and toast",
+                "fat_g": 3,
+                "fiber_g": 0,
+                "meal_type": "breakfast",
+                "protein_g": 4,
+                "sugar_g": 0
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 317,
+                "carbs_g": 41.8,
+                "date": null,
+                "description": "1 portion Pancakes",
+                "fat_g": 11.4,
+                "fiber_g": 1.4,
+                "meal_type": "breakfast",
+                "protein_g": 10.6,
+                "sugar_g": 4.1
+              }
+            ],
+            "similar_foods": [],
+            "status": "ok",
+            "totals": {
+              "alcohol_g": null,
+              "caffeine_mg": 80,
+              "calories": 467,
+              "carbs_g": 63.8,
+              "fat_g": 14.4,
+              "fiber_g": 1.4,
+              "protein_g": 14.6,
+              "sugar_g": 4.1,
+              "water_ml": 0
+            }
+          }
+        }
+      },
+      "rows": {
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 317.3,
+              "carbs_g": 41.8,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 11.4,
+              "fiber_g": 1.4,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_recipe_portion#7/1}}",
+              "label": "Pancakes",
+              "meal_id": "{{id:log_recipe_portion#7/0}}",
+              "portions": 1,
+              "protein_g": 10.6,
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "sort_order": 0,
+              "sugar_g": 4.1,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 317,
+              "carbs_g": 41.8,
+              "description": "1 portion Pancakes",
+              "fat_g": 11.4,
+              "fiber_g": 1.4,
+              "id": "{{id:log_recipe_portion#7/0}}",
+              "idempotency_key": "auto:d94bbfabf71b2ceb29ff4c3b9e12f5a56dc49550f68f777a3bb2491c5881c09d",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "breakfast",
+              "notes": null,
+              "protein_g": 10.6,
+              "servings": null,
+              "sugar_g": 4.1,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_recipe_portion#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "meal_type": "breakfast",
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 0.001,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_recipe_portion#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Meal logged:\n[id: {{id:log_recipe_portion#8/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: 0.001 portions Chicken fried rice\nCalories: 0\nProtein: 0g\nCarbs: 0g\nFat: 0g\nFiber: 0g\nSugar: 0g\nItem: Chicken fried rice (0.001 portions) — 0.3 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 3080 / 2300 kcal (134%, 780 kcal over)\nProtein: 186 / 160g (116%, 26g over)\nCarbs: 299.7 / 250g (120%, 49.7g over)\nFat: 78.5 / 70g (112%, 8.5g over)\nFiber: 14.4 / 30g (48%, 15.6g to go)\nSugar: 38.4 / 50g limit (77%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 2391 / 2500 ml (96%, 109 ml to go)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "action": "logged",
+            "date": "{{date:+0}}",
+            "drink_unit": "us",
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2300,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Lean bulk",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:+0}}",
+              "protein_g": 160,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "has_goals": true,
+            "hidden_nutrients": [],
+            "logged_meal": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 0,
+              "carbs_g": 0,
+              "description": "0.001 portions Chicken fried rice",
+              "fat_g": 0,
+              "fiber_g": 0,
+              "meal_type": "snack",
+              "protein_g": 0,
+              "sugar_g": 0
+            },
+            "meals": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 150,
+                "carbs_g": 25,
+                "date": null,
+                "description": "Imported toast",
+                "fat_g": 3,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 5,
+                "sugar_g": 0
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 420,
+                "carbs_g": 30,
+                "date": null,
+                "description": "Scrambled eggs and toast",
+                "fat_g": 22,
+                "fiber_g": 2,
+                "meal_type": "breakfast",
+                "protein_g": 28,
+                "sugar_g": 3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 200,
+                "carbs_g": 24,
+                "date": null,
+                "description": "Greek yogurt with honey",
+                "fat_g": 4,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 15,
+                "sugar_g": 20
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 353,
+                "carbs_g": 22.2,
+                "date": null,
+                "description": "1 portion Chicken fried rice",
+                "fat_g": 11,
+                "fiber_g": 0.9,
+                "meal_type": "dinner",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 528,
+                "carbs_g": 33.2,
+                "date": null,
+                "description": "1.5 portions Chicken fried rice",
+                "fat_g": 16.3,
+                "fiber_g": 1.3,
+                "meal_type": "dinner",
+                "protein_g": 57.7,
+                "sugar_g": 0.5
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 143,
+                "carbs_g": 0.7,
+                "date": null,
+                "description": "Egg salad",
+                "fat_g": 9.5,
+                "fiber_g": 0,
+                "meal_type": "lunch",
+                "protein_g": 12.6,
+                "sugar_g": 0.4
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 515,
+                "carbs_g": 89.6,
+                "date": null,
+                "description": "1 portion Pasta pomodoro",
+                "fat_g": 11.2,
+                "fiber_g": 7,
+                "meal_type": "lunch",
+                "protein_g": 16.2,
+                "sugar_g": 11.5
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 400,
+                "carbs_g": 0,
+                "date": null,
+                "description": "Household bot lunch",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "lunch",
+                "protein_g": 0,
+                "sugar_g": 0
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 371,
+                "carbs_g": 75,
+                "date": null,
+                "description": "100 g Pasta",
+                "fat_g": 1.5,
+                "fiber_g": 3.2,
+                "meal_type": "dinner",
+                "protein_g": 13,
+                "sugar_g": 2.7
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 0,
+                "carbs_g": 0,
+                "date": null,
+                "description": "0.001 portions Chicken fried rice",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 0,
+                "sugar_g": 0
+              }
+            ],
+            "similar_foods": [],
+            "status": "ok",
+            "totals": {
+              "alcohol_g": 0,
+              "caffeine_mg": 0,
+              "calories": 3080,
+              "carbs_g": 299.7,
+              "fat_g": 78.5,
+              "fiber_g": 14.4,
+              "protein_g": 186,
+              "sugar_g": 38.4,
+              "water_ml": 2391
+            }
+          }
+        }
+      },
+      "rows": {
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 0.3,
+              "carbs_g": 0,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 0,
+              "fiber_g": 0,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_recipe_portion#8/1}}",
+              "label": "Chicken fried rice",
+              "meal_id": "{{id:log_recipe_portion#8/0}}",
+              "portions": 0.001,
+              "protein_g": 0,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "sort_order": 0,
+              "sugar_g": 0,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 0,
+              "carbs_g": 0,
+              "description": "0.001 portions Chicken fried rice",
+              "fat_g": 0,
+              "fiber_g": 0,
+              "id": "{{id:log_recipe_portion#8/0}}",
+              "idempotency_key": "auto:60a092e04a06aa825246211c7bcc41799154f879c5f2f7a9a0dfe73013bcdfd2",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "snack",
+              "notes": null,
+              "protein_g": 0,
+              "servings": null,
+              "sugar_g": 0,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_recipe_portion#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 0.001,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "logged_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+        "portions": 1,
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_recipe_portion#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Meal logged:\n[id: {{id:log_recipe_portion#9/0}}]\nTime: {{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: 1 portion Chicken fried rice\nCalories: 353\nProtein: 38.5g\nCarbs: 22.2g\nFat: 11g\nFiber: 0.9g\nSugar: 0.3g\nItem: Chicken fried rice (1 portion) — 352.8 kcal\n\nDaily progress ({{date:-1}}):\nCalories: 1848 / 2600 kcal (71%, 752 kcal to go)\nProtein: 112.7 / 170g (66%, 57.3g to go)\nCarbs: 216 / 250g (86%, 34g to go)\nFat: 37 / 70g (53%, 33g to go)\nFiber: 11.9 / 30g (40%, 18.1g to go)\nSugar: 14.2 / 50g limit (28%, under)\nAlcohol: 14 g (1.0 US drinks) / 28g limit (50%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 1750 / 2500 ml (70%, 750 ml to go)",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "action": "logged",
+            "date": "{{date:-1}}",
+            "drink_unit": "us",
+            "goals": {
+              "alcohol_g": 28,
+              "caffeine_mg": 400,
+              "calories": 2600,
+              "carbs_g": 250,
+              "fat_g": 70,
+              "fiber_g": 30,
+              "goal_name": "Lean bulk",
+              "goal_note": "Hold steady through the winter.",
+              "goals_set_on": "{{date:+0}}",
+              "protein_g": 170,
+              "sugar_g": 50,
+              "water_ml": 2500
+            },
+            "has_goals": true,
+            "hidden_nutrients": [],
+            "logged_meal": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 353,
+              "carbs_g": 22.2,
+              "description": "1 portion Chicken fried rice",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "meal_type": "snack",
+              "protein_g": 38.5,
+              "sugar_g": 0.3
+            },
+            "meals": [
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 353,
+                "carbs_g": 22.2,
+                "date": null,
+                "description": "1 portion Chicken fried rice",
+                "fat_g": 11,
+                "fiber_g": 0.9,
+                "meal_type": "snack",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 650,
+                "carbs_g": 70,
+                "date": null,
+                "description": "Chicken and rice bowl",
+                "fat_g": 12,
+                "fiber_g": 4,
+                "meal_type": "lunch",
+                "protein_g": 52,
+                "sugar_g": 3
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": 0,
+                "calories": 720,
+                "carbs_g": 120,
+                "date": null,
+                "description": "Pasta pomodoro",
+                "fat_g": 14,
+                "fiber_g": 7,
+                "meal_type": "dinner",
+                "protein_g": 22,
+                "sugar_g": 10
+              },
+              {
+                "alcohol_g": 14,
+                "caffeine_mg": 0,
+                "calories": 125,
+                "carbs_g": 3.8,
+                "date": null,
+                "description": "Glass of red wine",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 0.2,
+                "sugar_g": 0.9
+              }
+            ],
+            "similar_foods": [],
+            "status": "ok",
+            "totals": {
+              "alcohol_g": 14,
+              "caffeine_mg": 0,
+              "calories": 1848,
+              "carbs_g": 216,
+              "fat_g": 37,
+              "fiber_g": 11.9,
+              "protein_g": 112.7,
+              "sugar_g": 14.2,
+              "water_ml": 1750
+            }
+          }
+        }
+      },
+      "rows": {
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 352.8,
+              "carbs_g": 22.2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_recipe_portion#9/1}}",
+              "label": "Chicken fried rice",
+              "meal_id": "{{id:log_recipe_portion#9/0}}",
+              "portions": 1,
+              "protein_g": 38.5,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "sort_order": 0,
+              "sugar_g": 0.3,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 353,
+              "carbs_g": 22.2,
+              "description": "1 portion Chicken fried rice",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "id": "{{id:log_recipe_portion#9/0}}",
+              "idempotency_key": "auto:da8b3e435b5737c7172fbd714e71fc155d89ca3be718c351690795fb668a7d7c",
+              "logged_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "snack",
+              "notes": null,
+              "protein_g": 38.5,
+              "servings": null,
+              "sugar_g": 0.3,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_recipe_portion#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "logged_at": {
+          "$iso": -86400
+        },
+        "portions": 1,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "portions": 0.25,
+        "recipe_id": "00000000-0000-4000-8000-090000000002"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "log_recipe_portion#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Meal logged:\n[id: {{id:log_recipe_portion#10/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: 0.25 portions Pasta pomodoro\nCalories: 113\nProtein: 3.9g\nCarbs: 22.4g\nFat: 0.6g\nFiber: 1g\nSugar: 1.1g\nItem: Pasta pomodoro (0.25 portions) — 112.6 kcal\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\nNutrition unknown for: Pasta pomodoro.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "action": "logged",
+            "date": "{{date:+0}}",
+            "drink_unit": null,
+            "goals": null,
+            "has_goals": false,
+            "hidden_nutrients": [
+              "caffeine"
+            ],
+            "logged_meal": {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 113,
+              "carbs_g": 22.4,
+              "description": "0.25 portions Pasta pomodoro",
+              "fat_g": 0.6,
+              "fiber_g": 1,
+              "meal_type": "snack",
+              "protein_g": 3.9,
+              "sugar_g": 1.1
+            },
+            "meals": [
+              {
+                "alcohol_g": null,
+                "caffeine_mg": 80,
+                "calories": 150,
+                "carbs_g": 22,
+                "date": null,
+                "description": "Black coffee and toast",
+                "fat_g": 3,
+                "fiber_g": 0,
+                "meal_type": "breakfast",
+                "protein_g": 4,
+                "sugar_g": 0
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 333,
+                "carbs_g": 46.2,
+                "date": null,
+                "description": "1 portion Pancakes",
+                "fat_g": 11,
+                "fiber_g": 1.5,
+                "meal_type": "dinner",
+                "protein_g": 10.8,
+                "sugar_g": 3.3
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 317,
+                "carbs_g": 41.8,
+                "date": null,
+                "description": "1 portion Pancakes",
+                "fat_g": 11.4,
+                "fiber_g": 1.4,
+                "meal_type": "breakfast",
+                "protein_g": 10.6,
+                "sugar_g": 4.1
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 113,
+                "carbs_g": 22.4,
+                "date": null,
+                "description": "0.25 portions Pasta pomodoro",
+                "fat_g": 0.6,
+                "fiber_g": 1,
+                "meal_type": "snack",
+                "protein_g": 3.9,
+                "sugar_g": 1.1
+              }
+            ],
+            "similar_foods": [],
+            "status": "ok",
+            "totals": {
+              "alcohol_g": null,
+              "caffeine_mg": 80,
+              "calories": 913,
+              "carbs_g": 132.4,
+              "fat_g": 26,
+              "fiber_g": 3.9,
+              "protein_g": 29.3,
+              "sugar_g": 8.5,
+              "water_ml": 0
+            }
+          }
+        }
+      },
+      "rows": {
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 112.6,
+              "carbs_g": 22.4,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 0.6,
+              "fiber_g": 1,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_recipe_portion#10/1}}",
+              "label": "Pasta pomodoro",
+              "meal_id": "{{id:log_recipe_portion#10/0}}",
+              "portions": 0.25,
+              "protein_g": 3.9,
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "sort_order": 0,
+              "sugar_g": 1.1,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 113,
+              "carbs_g": 22.4,
+              "description": "0.25 portions Pasta pomodoro",
+              "fat_g": 0.6,
+              "fiber_g": 1,
+              "id": "{{id:log_recipe_portion#10/0}}",
+              "idempotency_key": "auto:827abdbdcdcacb8f4af8c99f62341bc4aed06db1f3be8ba0ecbf8279c5e22892",
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "snack",
+              "notes": null,
+              "protein_g": 3.9,
+              "servings": null,
+              "sugar_g": 1.1,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:log_recipe_portion#10/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "log_recipe_portion",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "portions": 0.25,
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            2
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "log_recipe_portion",
+      "title": "Log Recipe Portion",
+      "description": "Log a meal as one recipe portion. Per-person macros come from the recipe's catalog foods (macrosForPerson). Prefer this when the user ate a known household recipe rather than estimating free-text macros.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "description": "Recipe to log a portion of."
+          },
+          "portions": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How many portions of the recipe were eaten."
+          },
+          "meal_type": {
+            "description": "Type of meal. Defaults to snack when omitted.",
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "recipe_id",
+          "portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "logged",
+              "updated"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "date": {
+            "type": "string"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logged_meal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "meal_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "description",
+                  "meal_type",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_goals": {
+            "type": "boolean"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "action",
+          "status",
+          "similar_foods",
+          "date",
+          "drink_unit",
+          "logged_meal",
+          "has_goals",
+          "goals",
+          "totals",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "log_recipe_portion",
+      "title": "Log Recipe Portion",
+      "description": "Log a meal as one recipe portion. Per-person macros come from the recipe's catalog foods (macrosForPerson). Prefer this when the user ate a known household recipe rather than estimating free-text macros.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "description": "Recipe to log a portion of."
+          },
+          "portions": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How many portions of the recipe were eaten."
+          },
+          "meal_type": {
+            "description": "Type of meal. Defaults to snack when omitted.",
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "recipe_id",
+          "portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/meal-logged.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/meal-logged.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "logged",
+              "updated"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "date": {
+            "type": "string"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logged_meal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "meal_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "description",
+                  "meal_type",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_goals": {
+            "type": "boolean"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "action",
+          "status",
+          "similar_foods",
+          "date",
+          "drink_unit",
+          "logged_meal",
+          "has_goals",
+          "goals",
+          "totals",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "log_recipe_portion",
+      "title": "Log Recipe Portion",
+      "description": "Log a meal as one recipe portion. Per-person macros come from the recipe's catalog foods (macrosForPerson). Prefer this when the user ate a known household recipe rather than estimating free-text macros.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "description": "Recipe to log a portion of."
+          },
+          "portions": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How many portions of the recipe were eaten."
+          },
+          "meal_type": {
+            "description": "Type of meal. Defaults to snack when omitted.",
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "recipe_id",
+          "portions",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/meal-logged.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/meal-logged.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "logged",
+              "updated"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "date": {
+            "type": "string"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logged_meal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "meal_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "description",
+                  "meal_type",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_goals": {
+            "type": "boolean"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "action",
+          "status",
+          "similar_foods",
+          "date",
+          "drink_unit",
+          "logged_meal",
+          "has_goals",
+          "goals",
+          "totals",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "log_recipe_portion",
+      "title": "Log Recipe Portion",
+      "description": "Log a meal as one recipe portion. Per-person macros come from the recipe's catalog foods (macrosForPerson). Prefer this when the user ate a known household recipe rather than estimating free-text macros.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "description": "Recipe to log a portion of."
+          },
+          "portions": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How many portions of the recipe were eaten."
+          },
+          "meal_type": {
+            "description": "Type of meal. Defaults to snack when omitted.",
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "recipe_id",
+          "portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "logged",
+              "updated"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "date": {
+            "type": "string"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logged_meal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "meal_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "description",
+                  "meal_type",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_goals": {
+            "type": "boolean"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "action",
+          "status",
+          "similar_foods",
+          "date",
+          "drink_unit",
+          "logged_meal",
+          "has_goals",
+          "goals",
+          "totals",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "log_recipe_portion",
+      "title": "Log Recipe Portion",
+      "description": "Log a meal as one recipe portion. Per-person macros come from the recipe's catalog foods (macrosForPerson). Prefer this when the user ate a known household recipe rather than estimating free-text macros.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "description": "Recipe to log a portion of."
+          },
+          "portions": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How many portions of the recipe were eaten."
+          },
+          "meal_type": {
+            "description": "Type of meal. Defaults to snack when omitted.",
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "logged_at": {
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "recipe_id",
+          "portions"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/meal-logged.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/meal-logged.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "logged",
+              "updated"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "date": {
+            "type": "string"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden_nutrients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logged_meal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "meal_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "description",
+                  "meal_type",
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_goals": {
+            "type": "boolean"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "calories": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "protein_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carbs_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fat_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "fiber_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sugar_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "alcohol_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "caffeine_mg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "water_ml": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "goal_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goal_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "goals_set_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "calories",
+                  "protein_g",
+                  "carbs_g",
+                  "fat_g",
+                  "fiber_g",
+                  "sugar_g",
+                  "alcohol_g",
+                  "caffeine_mg",
+                  "water_ml",
+                  "goal_name",
+                  "goal_note",
+                  "goals_set_on"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "number"
+              },
+              "protein_g": {
+                "type": "number"
+              },
+              "carbs_g": {
+                "type": "number"
+              },
+              "fat_g": {
+                "type": "number"
+              },
+              "fiber_g": {
+                "type": "number"
+              },
+              "sugar_g": {
+                "type": "number"
+              },
+              "alcohol_g": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "caffeine_mg": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "water_ml": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "fiber_g",
+              "sugar_g",
+              "alcohol_g",
+              "caffeine_mg",
+              "water_ml"
+            ],
+            "additionalProperties": false
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "meal_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "calories": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": "number"
+                },
+                "carbs_g": {
+                  "type": "number"
+                },
+                "fat_g": {
+                  "type": "number"
+                },
+                "fiber_g": {
+                  "type": "number"
+                },
+                "sugar_g": {
+                  "type": "number"
+                },
+                "alcohol_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caffeine_mg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "meal_type",
+                "date",
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "alcohol_g",
+                "caffeine_mg"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "action",
+          "status",
+          "similar_foods",
+          "date",
+          "drink_unit",
+          "logged_meal",
+          "has_goals",
+          "goals",
+          "totals",
+          "meals"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "log_recipe_portion"
+}

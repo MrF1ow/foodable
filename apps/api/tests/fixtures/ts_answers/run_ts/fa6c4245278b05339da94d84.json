@@ -1,0 +1,346 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { handleMcp } = await import(src + \"/mcp/server.ts\");",
+ "run": {
+  "real_began": "2026-12-06T02:00:01.760245+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:00:01.905193+00:00",
+   "2026-12-06T02:00:02.802607+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.144000+00:00",
+   "2026-12-05T12:00:01.042000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[analytics] set_nutrition_goals success 14ms user=@@u1@@\n[analytics] set_nutrition_goals success 5ms user=@@u1@@\n[analytics] set_nutrition_goals success 5ms user=@@u1@@\n[analytics] set_nutrition_goals success 5ms user=@@u1@@\n[{\"isError\":false,\"text\":\"Goals updated for 2026-11-30 only.\\n\\nCurrent daily goals:\\n- Calories: 2100 kcal\\n- Protein: 120g\\n- Carbs: not set\\n- Fat: not set\\n- Fiber: not set\\n- Sugar (total, max): not set\\n- Caffeine (max): not set\\n- Water: not set\\n- Target weight: 70 kg\"},{\"isError\":false,\"text\":\"Goals updated for 2026-11-30 only.\\n\\nCurrent daily goals:\\n- Calories: 2100 kcal\\n- Protein: 90g\\n- Carbs: not set\\n- Fat: not set\\n- Fiber: not set\\n- Sugar (total, max): not set\\n- Caffeine (max): not set\\n- Water: not set\\n- Target weight: 70 kg\"},{\"isError\":true,\"text\":\"Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-1-5\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-1-5\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-1-5\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-3\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-3\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-3\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-2-29\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-2-29\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-2-29\"},{\"isError\":false,\"text\":\"Goals updated for 2024-02-29 only.\\n\\nCurrent daily goals:\\n- Calories: 2100 kcal\\n- Protein: 120g\\n- Carbs: not set\\n- Fat: not set\\n- Fiber: not set\\n- Sugar (total, max): not set\\n- Caffeine (max): not set\\n- Water: not set\\n- Target weight: 70 kg\"},{\"isError\":true,\"text\":\"Error: Date range may include at most 92 days per call (1006 given).\"},{\"isError\":true,\"text\":\"Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-02-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-02-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-02-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-13-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-13-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-13-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-00-10\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-00-10\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-00-10\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-00\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-00\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-00\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 02026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 02026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 02026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 10000-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 10000-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 10000-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 275760-09-13\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 275760-09-13\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 275760-09-13\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: -271821-04-20\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: -271821-04-20\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: -271821-04-20\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1e3-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1e3-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1e3-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date:  2026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date:  2026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date:  2026-11-30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-30T00:00\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-30T00:00\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-30T00:00\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026/11/30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026/11/30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026/11/30\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-30-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-30-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-30-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: garbage\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: garbage\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: garbage\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: \"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: \"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: \"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-12-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-12-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-12-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-007-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-007-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-007-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-11-9\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-11-9\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-11-9\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 9999-1-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 9999-1-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 9999-1-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1999-13-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1999-13-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1999-13-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1999-1-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1999-1-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 1999-1-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-11-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-11-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-11-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2025-13-9\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2025-13-9\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2025-13-9\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 9999-1-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 9999-1-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 9999-1-01\"},{\"isError\":false,\"text\":\"Goals updated for 2025-11-01 only.\\n\\nCurrent daily goals:\\n- Calories: 2100 kcal\\n- Protein: 120g\\n- Carbs: not set\\n- Fat: not set\\n- Fiber: not set\\n- Sugar (total, max): not set\\n- Caffeine (max): not set\\n- Water: not set\\n- Target weight: 70 kg\"},{\"isError\":true,\"text\":\"Error: Date range may include at most 92 days per call (395 given).\"},{\"isError\":true,\"text\":\"Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 0-01-01\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-12-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-12-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-12-1\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-13-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-13-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 26-13-28\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-32\"},{\"isError\":true,\"text\":\"Error: Invalid calendar date: 2026-11-32\"}]\n",
+ "database": {
+  "foods": "3:a9f436cd23fc3adb",
+  "household_members": "4:907f6a02fed8cc6b",
+  "households": "2:8974774589dc395f",
+  "meals": "4:99d9bfe43258839e",
+  "nutrition_goals": "1:177eab6b85635096",
+  "users": "5:306730056ffa22a2",
+  "water_log": "4:2ff02463c3bb0bc8",
+  "weight_log": "4:18ade81e6380fa28"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.058310-05:00",
+  "2026-12-05T07:00:00.050699-05:00",
+  "2026-11-02T05:00:00-05:00",
+  "2026-11-29T07:00:00-05:00",
+  "2026-11-15T06:00:00-05:00",
+  "2026-11-30T08:00:00-05:00",
+  "2026-12-05T07:00:00.063804-05:00",
+  "2026-12-05T07:00:00.047310-05:00",
+  "2026-11-02T04:00:00-05:00",
+  "2026-12-05T07:00:00.076554-05:00",
+  "2026-11-15T04:00:00-05:00",
+  "2026-12-05T07:00:00.088879-05:00",
+  "2026-11-29T04:00:00-05:00",
+  "2026-12-05T07:00:00.103154-05:00",
+  "2026-11-30T04:00:00-05:00",
+  "2026-12-05T07:00:00.116870-05:00",
+  "2026-11-30T02:00:00-05:00",
+  "2026-12-05T07:00:00.112350-05:00",
+  "2026-11-29T02:00:00-05:00",
+  "2026-12-05T07:00:00.097799-05:00",
+  "2026-11-15T02:00:00-05:00",
+  "2026-12-05T07:00:00.084632-05:00",
+  "2026-11-02T02:00:00-05:00",
+  "2026-12-05T07:00:00.072240-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "5309c4abd621b650",
+    [
+     "2026-12-05T07:00:00.05831-05:00",
+     "2026-12-05T07:00:00.05831-05:00"
+    ]
+   ],
+   [
+    "6331fccc37fd59c2",
+    [
+     "2026-12-05T07:00:00.05831-05:00",
+     "2026-12-05T07:00:00.05831-05:00"
+    ]
+   ],
+   [
+    "ebc0211753a00910",
+    [
+     "2026-12-05T07:00:00.05831-05:00",
+     "2026-12-05T07:00:00.05831-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.050699-05:00"
+    ]
+   ],
+   [
+    "f1e818bfe0f0f1af",
+    [
+     "2026-12-05T07:00:00.050699-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "0ee88f348f06ab36",
+    [
+     "2026-11-02T05:00:00-05:00"
+    ]
+   ],
+   [
+    "331c5192c69787ca",
+    [
+     "2026-11-30T08:00:00-05:00"
+    ]
+   ],
+   [
+    "46fab0e99a6c0149",
+    [
+     "2026-11-29T07:00:00-05:00"
+    ]
+   ],
+   [
+    "ac978f0993913671",
+    [
+     "2026-11-15T06:00:00-05:00"
+    ]
+   ]
+  ],
+  "nutrition_goals": [
+   [
+    "570e3844218059b4",
+    [
+     "2026-12-05T07:00:00.063804-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "14e7117de2ec6e50",
+    [
+     "2026-12-05T07:00:00.04731-05:00",
+     "2026-12-05T07:00:00.04731-05:00"
+    ]
+   ],
+   [
+    "29239f03669a8ac5",
+    [
+     "2026-12-05T07:00:00.04731-05:00",
+     "2026-12-05T07:00:00.04731-05:00"
+    ]
+   ],
+   [
+    "b5b05f66501cf0aa",
+    [
+     "2026-12-05T07:00:00.04731-05:00",
+     "2026-12-05T07:00:00.04731-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.04731-05:00",
+     "2026-12-05T07:00:00.04731-05:00"
+    ]
+   ],
+   [
+    "fb4cfc2fdcb21ab5",
+    [
+     "2026-12-05T07:00:00.04731-05:00",
+     "2026-12-05T07:00:00.04731-05:00"
+    ]
+   ]
+  ],
+  "water_log": [
+   [
+    "1b4c3ae8e3459245",
+    [
+     "2026-11-30T04:00:00-05:00",
+     "2026-12-05T07:00:00.11687-05:00"
+    ]
+   ],
+   [
+    "6a66454cab967723",
+    [
+     "2026-11-15T04:00:00-05:00",
+     "2026-12-05T07:00:00.088879-05:00"
+    ]
+   ],
+   [
+    "798056696612c069",
+    [
+     "2026-11-02T04:00:00-05:00",
+     "2026-12-05T07:00:00.076554-05:00"
+    ]
+   ],
+   [
+    "7b3141314e83c013",
+    [
+     "2026-11-29T04:00:00-05:00",
+     "2026-12-05T07:00:00.103154-05:00"
+    ]
+   ]
+  ],
+  "weight_log": [
+   [
+    "4e197d690b13af6c",
+    [
+     "2026-11-30T02:00:00-05:00",
+     "2026-12-05T07:00:00.11235-05:00"
+    ]
+   ],
+   [
+    "5088e72ae4693229",
+    [
+     "2026-11-15T02:00:00-05:00",
+     "2026-12-05T07:00:00.084632-05:00"
+    ]
+   ],
+   [
+    "7f35ffea3ffb78bc",
+    [
+     "2026-11-02T02:00:00-05:00",
+     "2026-12-05T07:00:00.07224-05:00"
+    ]
+   ],
+   [
+    "9814399979375300",
+    [
+     "2026-11-29T02:00:00-05:00",
+     "2026-12-05T07:00:00.097799-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "nutrition_goal_days": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"2418474d-871a-4780-aea8-4f3ceaaf143a\", \"date\": \"2025-11-01\", \"user_id\": \"@@u1@@\", \"created_at\": \"2026-12-05T07:00:00.947838-05:00\", \"updated_at\": \"2026-12-05T07:00:00.915-05:00\", \"daily_fat_g\": null, \"household_id\": \"@@u0@@\", \"daily_carbs_g\": null, \"daily_fiber_g\": null, \"daily_sugar_g\": null, \"daily_calories\": 2100, \"daily_water_ml\": null, \"daily_alcohol_g\": null, \"daily_protein_g\": null, \"daily_caffeine_mg\": null}",
+    "{\"id\": \"4f10476b-4418-48c7-928d-325d1b4206eb\", \"date\": \"2024-02-29\", \"user_id\": \"@@u1@@\", \"created_at\": \"2026-12-05T07:00:00.484012-05:00\", \"updated_at\": \"2026-12-05T07:00:00.451-05:00\", \"daily_fat_g\": null, \"household_id\": \"@@u0@@\", \"daily_carbs_g\": null, \"daily_fiber_g\": null, \"daily_sugar_g\": null, \"daily_calories\": 2100, \"daily_water_ml\": null, \"daily_alcohol_g\": null, \"daily_protein_g\": null, \"daily_caffeine_mg\": null}",
+    "{\"id\": \"7326796b-65ac-4864-ab86-1dfd64e5adff\", \"date\": \"2026-11-30\", \"user_id\": \"@@u1@@\", \"created_at\": \"2026-12-05T07:00:00.381054-05:00\", \"updated_at\": \"2026-12-05T07:00:00.371-05:00\", \"daily_fat_g\": null, \"household_id\": \"@@u0@@\", \"daily_carbs_g\": null, \"daily_fiber_g\": null, \"daily_sugar_g\": null, \"daily_calories\": 2100, \"daily_water_ml\": null, \"daily_alcohol_g\": null, \"daily_protein_g\": 90.00, \"daily_caffeine_mg\": null}"
+   ]
+  },
+  "tool_analytics": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"02989e8b-43cd-4bf3-bf15-96112c562e41\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.472881-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.438-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"0972ba85-7714-4d1a-9180-423e69476c43\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.460544-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.425-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"09a9cde5-2aa4-4e0a-a41d-b1626901dc98\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.769823-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.735-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"11483e17-6cc4-427e-9ec4-9d776e84edf7\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.91961-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.885-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"1ba7e254-4d2b-4d04-9152-f06a838b3bb2\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.44521-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.411-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"209aefcc-d30b-45ea-bd1c-370e377e094b\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.75072-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.716-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"20ed1ae0-9cf2-4cbc-b39e-79a8c7f40bd5\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.544501-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.51-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"216ae6dd-5647-46c3-916b-b846bb85656f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:01.016009-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.982-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"216c80ac-b59b-457a-b3a6-585fd94dd9c4\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.419112-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.381-05:00\", \"duration_ms\": 4, \"error_category\": \"agent_actions_disabled\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"23170673-b398-4ca2-b393-86dd5d220eed\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.811743-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.777-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"28d85c5a-a24b-4755-9ce7-02afe9bee3d3\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.800883-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.766-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"2a5ad723-ab50-4193-aa26-017357ac4257\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.502586-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.466-05:00\", \"duration_ms\": 2, \"error_category\": \"agent_actions_disabled\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"2b4de045-3147-4bf6-a825-3a0b958c4263\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.740395-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.706-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"2f624fa7-ac9a-408a-82bb-fb4f36a1b961\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.619214-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.584-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"3059da7e-038f-47cb-8285-d6b961b959bf\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.691444-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.657-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"32855153-6b8c-4671-8f1d-66d288b77272\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.888897-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.854-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"3448d8e8-2305-4861-8291-9b04ba6c1e8b\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.549616-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.515-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"35f6b288-ef04-41ac-8e36-6158b5fb8b21\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.686477-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.652-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"36ac881a-dd69-4eaa-9175-5e80e347819f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.855899-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.821-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"3765f201-2428-46f1-97c7-fd68650253e2\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.565423-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.531-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"37b23f90-5ab5-4a0e-acfe-3fa1525147c6\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.795546-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.761-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"393ee47b-386a-4c4b-92cf-57aa7286995e\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.957582-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.923-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"3f605045-de4b-4be1-858f-5c2cf1a42d9f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.963548-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.928-05:00\", \"duration_ms\": 2, \"error_category\": \"agent_actions_disabled\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"4010070c-8610-4450-99d2-3d1a26849932\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.730281-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.696-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"42c36d0e-fb32-4e6f-b4f6-5018edd4e8a1\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.588282-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.554-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"44f0cf68-20f7-41f6-bb4e-d523e0ecb61f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.909197-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.875-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"459df2b9-71e6-49fd-84f6-ed6faea86dc9\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.825768-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.791-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"46b67596-0884-4773-b5d1-df91f650ca9c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.657762-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.623-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"4c010fac-079d-4f45-aada-373c786cd9e2\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.95236-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.914-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"4d55beaf-71dc-455a-acf4-333eb134a445\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.676388-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.642-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"5017f240-4342-49fd-9f26-16ce7137d23b\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.97885-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.944-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"5323db56-b1cb-494d-b47d-abdfb845c49c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.494826-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.46-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"55163597-1c1a-49c8-b307-8948a612d711\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.48869-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.45-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"56b71877-41eb-4d55-ae35-bd27f9a22e55\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.836066-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.801-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"5fe40b0d-f83d-4dcc-a78b-99a7674851af\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.523351-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.489-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"61196168-ff98-48d5-b2dc-98fa459d0956\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.51728-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.48-05:00\", \"duration_ms\": 3, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"629fa74b-859f-45f5-9c8c-7d0e2dcf3b2a\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.840948-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.806-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"62ba5ac9-6f9e-422e-94cc-98876f3ea836\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.735354-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.701-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"62dbf40a-dd7e-43c9-bea3-c53418993c6a\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.599111-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.565-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"63318c47-f74e-4731-a1a9-4f4b854099dc\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.626781-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.592-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"6a24dc62-c92a-4787-b5a6-628c5af0227d\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.647216-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.613-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"6fc126ad-6881-4c3f-80ce-bae08905794e\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.508657-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.474-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"6ff8aac0-a3a5-4483-b52f-1546cdd73cf6\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.433632-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.398-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"75ad3fda-1ab9-42dd-bdd4-552dc2318e2c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.671529-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.637-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"780f77d6-9e5c-407b-b82b-683167b67c54\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.652261-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.618-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"78e87e02-8dac-4623-aef8-5ec948b80b6a\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.696395-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.662-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"7c00b229-a3ff-4995-8ac6-d7c947794e3e\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.775057-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.74-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"7ed652db-b661-4d45-8e74-03c2b2a6f499\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.933336-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.899-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"81a91c05-d64f-42a1-8431-c90378fd1d0e\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.466509-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.432-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"825f741b-41c6-4289-ad72-b4e2200ee8b1\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.973723-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.939-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"82cbd735-91b7-40d0-b092-869a1fd8a45f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.845843-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.811-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"857f0a9e-1539-4742-85c2-98fc0d2abf3a\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.785621-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.751-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"8869130e-19a8-40f0-bcc7-475efbef0f05\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.72544-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.691-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"887a3b2c-9624-4e92-b29c-9702dad620f8\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.395794-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.343-05:00\", \"duration_ms\": 14, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"88c4f8b9-f589-46cf-9961-eb3b771d410b\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.99685-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.962-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"8a2b179b-9bf9-48ed-b0d0-02b66d3752f3\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.904143-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.87-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"8dbf6564-bccc-4632-82b9-2ef46a9ddeda\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.593567-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.559-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"8f7753eb-1a81-4a67-89fa-482a439b43a2\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.756068-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.721-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"915fd183-553a-4a7f-900d-801c9edc7b71\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:01.011289-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.977-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"921c67b7-1418-4318-b664-9c09c0dfa87c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.914298-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.88-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9247ac0e-5914-4877-953a-9a6ab473a8bf\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.439388-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.405-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"960a8ec7-59e7-4fe8-ad85-3a3a1b16b75c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.883783-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.849-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9a4fb736-cf78-4c82-81fd-8842e3e315c7\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.681437-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.647-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9a90fea2-7c47-4d7b-8711-7cbd7bf790b6\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.53383-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.499-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9c92014f-475d-4bde-86e8-089951a51d89\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.560368-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.526-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9cd39ff5-bea3-4f13-9034-85a03627a55f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.806461-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.771-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9cf6459f-b1c3-4304-be68-3865b988c23d\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.572769-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.538-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9ed8e0fe-ba55-4e94-9afe-b7f183256b35\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:01.026777-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.992-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9f94f202-a70e-4839-a1da-2c1b3c888c6e\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.862506-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.828-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9fad4f80-b9d1-4f83-b83c-709dcb047c5a\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.761196-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.727-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9fc6f226-2c39-4597-909b-e2b5d2b4b7bd\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.893973-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.86-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a0a88992-2117-4716-9015-5c6002669042\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.943545-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.909-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a0f41d1b-9bba-4bfb-9b6b-b08e5c649ecd\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.539336-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.505-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a3833e43-6c13-4a40-b797-399dee078923\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.583055-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.549-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a3e19620-7d0d-4add-b9d6-806547b70128\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.555162-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.52-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a53c28b1-3db0-487d-aeee-cffc7f5934dd\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.637203-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.603-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"a6870441-5b78-43c1-a6e7-5053937612de\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.666032-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.629-05:00\", \"duration_ms\": 3, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"aa159d37-f1d8-42de-933a-8be2b9f2248f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.817414-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.783-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ac72f27f-9d0e-4ccf-92f9-5fdb2579fb26\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.927749-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.891-05:00\", \"duration_ms\": 3, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ad6c150e-9868-42bf-8e39-327452c69da9\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:01.00661-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.972-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"b3e3ae22-7a57-499a-b5d0-5b2f7fdd2502\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.878317-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.843-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"b5cfd9ae-d76d-464e-ae21-d599e96942e9\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.426623-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.391-05:00\", \"duration_ms\": 2, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"b6bf20e5-38a2-41ad-b2df-167cf036a472\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.712356-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.678-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"b7253acb-96f0-4ba6-81ea-2745cedd82c1\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.632022-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.597-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"b7c5a7ed-9ee1-4ddb-9275-b1fe5f3433e7\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.745612-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.711-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ba114e90-a0a0-4c8f-8ca7-d4359380557b\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.830867-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.796-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"c5100ef3-b5f1-45a3-a93a-d5dad476e924\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.5779-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.543-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"cc418d0a-30ea-43b1-bcfa-b16f6070db19\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.720349-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.686-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ccd1cc38-ff28-4d9d-a2bd-f4df27f3bad9\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.478589-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.444-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"cdc411fd-daf4-4700-a074-31ee6f3405e5\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.850899-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.816-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ce33b4d4-1369-4661-bb58-e04f298018fe\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.93862-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.904-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"d4b21be1-04d2-4315-abda-57c1bd34025d\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.898884-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.864-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"d7954c0f-8b7a-470d-8385-79aa40da5a03\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:01.021317-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.987-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"d96fc628-02a8-41ae-8d4f-70d3653e65f8\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.790632-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.756-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"df0a5348-0ce7-4aa6-ae1a-d9b7a1c11edc\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.528591-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.494-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"df9ec94f-1f2b-4086-9568-8b2119ec39e5\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.610403-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.576-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e1944b75-26a6-4b5b-9fd3-9fd38744e1f5\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.992047-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.957-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e19a0c95-8d6f-4f09-814a-c844eed3f6b9\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.642313-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.608-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e4a15527-d919-4add-80a8-d4d883bcf495\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.707457-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.673-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e7307d1c-f6b8-48ac-ab3e-dfd25670d30c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.780463-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.746-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"e9391d49-a7fa-46a7-9cac-56364c380b9c\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.701736-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.667-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"f15e3037-5d07-4ca3-a07a-b3d984c45e88\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.604467-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.57-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"f2372b0d-1306-4c8b-8015-c1cbffe8365f\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.451012-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.416-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"f45f0b6f-05e7-4560-9911-66a4e5992cbf\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.968548-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.934-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"f78a05e6-6300-430f-9a7e-44c47dcc6205\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.9867-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.952-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"f8d215a4-871f-43f7-9cf3-194ccdaeb52d\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.408611-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.369-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"fa682df6-0166-4bd3-862b-188fcafbe705\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:01.001895-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.967-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"fb327f3d-4dce-4d53-a046-1f08ac6c08e8\", \"success\": false, \"user_id\": \"@@u1@@\", \"tool_name\": \"set_nutrition_goals\", \"created_at\": \"2026-12-05T07:00:00.868273-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.833-05:00\", \"duration_ms\": 1, \"error_category\": \"invalid_date_format\", \"mcp_session_id\": null, \"date_range_days\": null}"
+   ]
+  }
+ }
+}

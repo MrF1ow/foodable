@@ -1,0 +1,96 @@
+# One origin in front of the api and the web.
+#
+# The api serves /mcp, /api/v1, sign-in (/auth/*), OAuth registration and tokens
+# (/register, /token) and discovery (/.well-known/*; /mcp/.well-known/* rides on
+# /mcp/*), the export downloads (/exports/*), and the
+# OAuth consent (/authorize, which sends a person to the web's /login page) and
+# the sign-in form's post (/approve). Every other path is the web's, including
+# its /login page, its own /api/foods/search, /api/log/search and
+# /api/log/meal/:id (only /api/v1/* goes to the api). A path moves to the api
+# with the change that ports it, and not before.
+# apps/api/tests/test_main.py fails when this file sends the api a path it has no
+# route for. Caddy has no health path of its own: /readyz falls through to the
+# web's, which answers 200 only when the api's /readyz does, and that is the path
+# the platform checks caddy on (deploy/railway/railway.ts).
+#
+# API_UPSTREAM and WEB_UPSTREAM default to the compose service names; on
+# Railway they are the services' private addresses. PORT is where Caddy listens.
+#
+# TRUSTED_PROXIES names the proxies allowed to tell Caddy who the visitor is
+# (X-Real-IP, then X-Forwarded-For), as CIDR ranges or private_ranges, space separated (a comma list fails
+# to parse). A trusted
+# proxy's X-Real-IP is taken as it is: Railway's edge overwrites it with the
+# address that connected to it. X-Forwarded-For only counts when X-Real-IP is
+# missing, and then strictly, right to left: the client is the first address no
+# trusted proxy added, never the leftmost entry, which the visitor writes. Unset,
+# nobody is trusted and the visitor is the peer that connected: that is right
+# when Caddy faces the internet, and also on a laptop, where Docker's bridge
+# would otherwise count as a private-range proxy and let a visitor pick their own
+# address. Behind a platform's edge set it to the range the edge connects from,
+# or every visitor shares the edge's address. Each request's log line shows both:
+# remote_ip is the peer (the edge), client_ip the visitor Caddy settled on. When
+# they are the same private address, the edge's range is not trusted yet.
+{
+	admin off
+	# TLS ends at the platform's edge (or a load balancer in front of Caddy).
+	auto_https off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:}
+		trusted_proxies_strict
+		client_ip_headers X-Real-IP X-Forwarded-For
+	}
+	# The default logger, which writes everything but the access log below: a
+	# failed upstream (a 502 while the api or the web redeploys) is logged here
+	# with its request, so it gets the access log's filter.
+	log {
+		format filter {
+			request>uri delete
+			request>headers delete
+			request>remote_ip ip_mask 24 48
+			request>client_ip ip_mask 24 48
+		}
+	}
+}
+
+:{$PORT:8080} {
+	# Everything but /mcp is compressed; an MCP stream must reach the client as it
+	# is written.
+	@compressible not path /mcp /mcp/*
+	encode @compressible zstd gzip
+
+	# One line per request, on stderr. The path is left out (an export or share
+	# link carries its token in it), and so are the headers; both addresses are
+	# cut to their network (/24, /48), enough to tell the edge from a visitor.
+	log {
+		format filter {
+			request>uri delete
+			request>headers delete
+			resp_headers delete
+			request>remote_ip ip_mask 24 48
+			request>client_ip ip_mask 24 48
+		}
+	}
+
+	@api path /mcp /mcp/* /api/v1/* /auth/* /register /token /authorize /approve /.well-known/* /exports/*
+	handle @api {
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			flush_interval -1
+			# The api rate-limits on this address (CLIENT_IP_SOURCE=x-real-ip). It is
+			# the visitor Caddy worked out, never a header the visitor sent.
+			header_up X-Real-IP {client_ip}
+			# Only the web may name the visitor this way (it resolved the address
+			# itself), or say they came over https (so a cookie the api sets
+			# back through the web keeps Secure); the api trusts both from a peer
+			# inside TRUSTED_PROXY_CIDRS (default: the private ranges), and Caddy is
+			# one, so a visitor's own copy never gets through.
+			header_up -X-Foodable-Client-IP
+			header_up -X-Foodable-Client-Proto
+		}
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:8080} {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}

@@ -1,0 +1,450 @@
+"""What ``/mcp`` answers before a server sees the request, pinned to TS.
+
+Each request goes to TS's own ``handleMcp`` (``tests.support.ts_mcp``) and to the api
+past its auth gate, and the two answers must agree on the status, the Content-Type and
+the body, byte for byte. The served cases ask for something whose answer is the same
+bytes on both servers (``ping``, an unknown tool), so they show that the request was
+served, not refused.
+"""
+
+import base64
+import json
+from typing import Any
+
+import pytest
+from starlette.requests import Request
+
+from foodable_api.core.actor import HouseholdActor
+from foodable_api.core.mcp import McpViewer
+from foodable_api.main import create_app
+from tests.support.app import make_settings, serving
+from tests.support.ts_mcp import Answer, RawRequest, ts_answers
+
+_BOTH: tuple[str, str] = ("accept", "application/json, text/event-stream")
+_JSON: tuple[str, str] = ("content-type", "application/json")
+_GOOD: list[tuple[str, str]] = [_BOTH, _JSON]
+_META: dict[str, Any] = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
+_V25 = ("mcp-protocol-version", "2025-11-25")
+_V26 = ("mcp-protocol-version", "2026-07-28")
+
+
+def _body(value: Any) -> bytes:
+    return json.dumps(value).encode()
+
+
+def _request(
+    method: str, params: dict[str, Any] | None = None, *, meta: Any = _META, id: Any = 1
+) -> dict[str, Any]:
+    p = dict(params or {})
+    if meta is not None:
+        p["_meta"] = meta
+    return {"jsonrpc": "2.0", "id": id, "method": method, "params": p}
+
+
+def _modern(method: str, *extra: tuple[str, str]) -> list[tuple[str, str]]:
+    return [*_GOOD, _V26, ("mcp-method", method), *extra]
+
+
+_PING = _request("ping", meta=None)
+_CALL_NOPE = _request("tools/call", {"name": "nope", "arguments": {}})
+_CALL_PROFILE = _request("tools/call", {"name": "get_profile", "arguments": {}})
+_INIT = _request(
+    "initialize",
+    {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "clientInfo": {"name": "c", "version": "1"},
+    },
+    meta=None,
+)
+
+# Cursors TS's request schema refuses: it wants a string.
+_CURSORS: tuple[tuple[str, Any], ...] = (
+    ("null", None),
+    ("a number", 5),
+    ("an object", {}),
+)
+
+CASES: dict[str, RawRequest] = {
+    # handleMcp: POST only.
+    "GET": RawRequest(method="GET", headers=[*_GOOD, _V25]),
+    "DELETE": RawRequest(method="DELETE", headers=[*_GOOD, _V26]),
+    "PUT": RawRequest(method="PUT", headers=_GOOD, body=b"{}"),
+    # Content-Type, before the body is read.
+    "text content type": RawRequest(
+        headers=[_BOTH, ("content-type", "text/plain"), _V25], body=_body(_PING)
+    ),
+    "no content type": RawRequest(headers=[_BOTH, _V26], body=_body(_CALL_NOPE)),
+    "two content types": RawRequest(headers=[*_GOOD, _JSON, _V25], body=_body(_PING)),
+    "content type with parameters": RawRequest(
+        headers=[_BOTH, ("content-type", "Application/JSON ; charset=utf-8"), _V25],
+        body=_body(_PING),
+    ),
+    # A body that is not JSON goes to the legacy transport, in either era.
+    "invalid json": RawRequest(headers=[*_GOOD, _V26], body=b"{nope"),
+    "empty body": RawRequest(headers=[*_GOOD, _V25], body=b""),
+    "trailing garbage": RawRequest(
+        headers=_modern("tools/call", ("mcp-name", "nope")),
+        body=_body(_CALL_NOPE) + b" x",
+    ),
+    "bare NaN": RawRequest(headers=[*_GOOD, _V25], body=b'{"a":NaN}'),
+    "invalid json, bad accept": RawRequest(
+        headers=[("accept", "text/plain"), _JSON, _V26], body=b"{nope"
+    ),
+    "invalid json, no accept": RawRequest(headers=[_JSON], body=b"{nope"),
+    # The JSON-RPC shape.
+    "empty batch": RawRequest(headers=[*_GOOD, _V25], body=b"[]"),
+    "batch with a modern request": RawRequest(
+        headers=_GOOD, body=_body([_request("tools/list")])
+    ),
+    "batch with an invalid element": RawRequest(headers=_GOOD, body=_body([{"x": 1}])),
+    "a string": RawRequest(headers=[*_GOOD, _V25], body=b'"x"'),
+    "an empty object": RawRequest(headers=[*_GOOD, _V26], body=b"{}"),
+    "an id alone": RawRequest(headers=_GOOD, body=b'{"id":5}'),
+    "a float id": RawRequest(
+        headers=[*_GOOD, _V26],
+        body=b'{"jsonrpc":"2.0","id":1.5,"method":"tools/list"}',
+    ),
+    "a null id": RawRequest(
+        headers=_GOOD, body=b'{"jsonrpc":"2.0","id":null,"method":"ping"}'
+    ),
+    "an extra member": RawRequest(
+        headers=_GOOD, body=b'{"jsonrpc":"2.0","id":1,"method":"ping","x":1}'
+    ),
+    # The envelope and the headers that must agree with it.
+    "initialize with a modern header": RawRequest(
+        headers=[*_GOOD, _V26], body=_body(_INIT)
+    ),
+    "modern header, no envelope": RawRequest(
+        headers=_modern("tools/list"), body=_body(_request("tools/list", meta=None))
+    ),
+    "modern header, half an envelope": RawRequest(
+        headers=_modern("tools/list"),
+        body=_body(
+            _request(
+                "tools/list",
+                meta={"io.modelcontextprotocol/clientCapabilities": {}},
+            )
+        ),
+    ),
+    "capabilities not an object": RawRequest(
+        headers=_modern("tools/list"),
+        body=_body(
+            _request(
+                "tools/list",
+                meta={**_META, "io.modelcontextprotocol/clientCapabilities": 5},
+            )
+        ),
+    ),
+    "a bad log level": RawRequest(
+        headers=_modern("tools/list"),
+        body=_body(
+            _request(
+                "tools/list", meta={**_META, "io.modelcontextprotocol/logLevel": "loud"}
+            )
+        ),
+    ),
+    "version header disagrees": RawRequest(
+        headers=[*_GOOD, ("mcp-protocol-version", "2026-07-29"), ("mcp-method", "x")],
+        body=_body(_request("tools/list")),
+    ),
+    "method header disagrees": RawRequest(
+        headers=_modern("subscriptions/listen", ("mcp-name", "get_profile")),
+        body=_body(_CALL_PROFILE),
+    ),
+    "method header disagrees, string id": RawRequest(
+        headers=_modern("x"), body=_body(_request("tools/list", id="abc"))
+    ),
+    "an unserved revision": RawRequest(
+        headers=[
+            *_GOOD,
+            ("mcp-protocol-version", "2099-01-01"),
+            ("mcp-method", "tools/list"),
+        ],
+        body=_body(
+            _request(
+                "tools/list",
+                meta={**_META, "io.modelcontextprotocol/protocolVersion": "2099-01-01"},
+            )
+        ),
+    ),
+    "a 2025 envelope": RawRequest(
+        headers=[*_GOOD, ("mcp-method", "tools/list")],
+        body=_body(
+            _request(
+                "tools/list",
+                meta={**_META, "io.modelcontextprotocol/protocolVersion": "2025-11-25"},
+            )
+        ),
+    ),
+    "no version header": RawRequest(
+        headers=[*_GOOD, ("mcp-method", "tools/list")],
+        body=_body(_request("tools/list")),
+    ),
+    "no method header": RawRequest(
+        headers=[*_GOOD, _V26], body=_body(_request("tools/list"))
+    ),
+    "no name header": RawRequest(
+        headers=_modern("tools/call"), body=_body(_CALL_PROFILE)
+    ),
+    "name header disagrees": RawRequest(
+        headers=_modern("tools/call", ("mcp-name", "x")), body=_body(_CALL_PROFILE)
+    ),
+    "a bad base64 name": RawRequest(
+        headers=_modern("tools/call", ("mcp-name", "=?base64?!!?=")),
+        body=_body(_CALL_PROFILE),
+    ),
+    "subscriptions/listen": RawRequest(
+        headers=_modern("subscriptions/listen"),
+        body=_body(
+            _request("subscriptions/listen", {"notifications": {"tools": True}}, id=7)
+        ),
+    ),
+    # Accept: the legacy transport checks it, the modern path does not.
+    "legacy, accept json only": RawRequest(
+        headers=[("accept", "application/json"), _JSON, _V25], body=_body(_PING)
+    ),
+    "legacy, no accept": RawRequest(headers=[_JSON], body=_body(_PING)),
+    "modern, accept text": RawRequest(
+        headers=[
+            ("accept", "text/plain"),
+            _JSON,
+            _V26,
+            ("mcp-method", "tools/call"),
+            ("mcp-name", "nope"),
+        ],
+        body=_body(_CALL_NOPE),
+    ),
+    "modern, no accept": RawRequest(
+        headers=[_JSON, _V26, ("mcp-method", "tools/call"), ("mcp-name", "nope")],
+        body=_body(_CALL_NOPE),
+    ),
+    # Served: whitespace round a header, a base64 name, an in-band error's status.
+    "whitespace round the headers": RawRequest(
+        headers=[
+            *_GOOD,
+            ("mcp-protocol-version", " 2026-07-28 "),
+            ("mcp-method", "\ttools/call "),
+            ("mcp-name", " nope "),
+        ],
+        body=_body(_CALL_NOPE),
+    ),
+    "a base64 name": RawRequest(
+        headers=_modern(
+            "tools/call",
+            ("mcp-name", "=?base64?" + base64.b64encode(b"nope").decode() + "?="),
+        ),
+        body=_body(_CALL_NOPE),
+    ),
+    "an unknown tool, modern": RawRequest(
+        headers=_modern("tools/call", ("mcp-name", "nope")), body=_body(_CALL_NOPE)
+    ),
+    "a ping, legacy": RawRequest(headers=[*_GOOD, _V25], body=_body(_PING)),
+    # What the server serves: TS serves no prompts, logging or completions.
+    "prompts/list, legacy": RawRequest(
+        headers=[*_GOOD, _V25], body=_body(_request("prompts/list", meta=None))
+    ),
+    "prompts/list, modern": RawRequest(
+        headers=_modern("prompts/list"), body=_body(_request("prompts/list"))
+    ),
+    "logging/setLevel, legacy": RawRequest(
+        headers=[*_GOOD, _V25],
+        body=_body(_request("logging/setLevel", {"level": "info"}, meta=None)),
+    ),
+    "completion/complete, modern": RawRequest(
+        headers=_modern("completion/complete"),
+        body=_body(
+            _request(
+                "completion/complete",
+                {
+                    "ref": {"type": "ref/prompt", "name": "x"},
+                    "argument": {"name": "a", "value": "b"},
+                },
+            )
+        ),
+    ),
+    "an unknown method, legacy": RawRequest(
+        headers=[*_GOOD, _V25], body=_body(_request("nosuch/method", meta=None))
+    ),
+    "an unknown method, modern": RawRequest(
+        headers=_modern("nosuch/method"), body=_body(_request("nosuch/method"))
+    ),
+    "resources/templates/list, modern": RawRequest(
+        headers=[*_modern("resources/templates/list"), ("host", "parity.local")],
+        body=_body(_request("resources/templates/list")),
+    ),
+    "no such resource, legacy": RawRequest(
+        headers=[*_GOOD, _V25],
+        body=_body(_request("resources/read", {"uri": "nope://x"}, meta=None)),
+    ),
+    # tools/call's own params: TS's request schema wants arguments to be a record.
+    "arguments null, legacy": RawRequest(
+        headers=[*_GOOD, _V25],
+        body=_body(
+            _request(
+                "tools/call", {"name": "get_profile", "arguments": None}, meta=None
+            )
+        ),
+    ),
+    "arguments null, modern": RawRequest(
+        headers=_modern("tools/call", ("mcp-name", "get_current_time")),
+        body=_body(
+            _request("tools/call", {"name": "get_current_time", "arguments": None})
+        ),
+    ),
+    "arguments a list, legacy": RawRequest(
+        headers=[*_GOOD, _V25],
+        body=_body(
+            _request(
+                "tools/call", {"name": "get_current_time", "arguments": []}, meta=None
+            )
+        ),
+    ),
+    "no arguments, legacy": RawRequest(
+        headers=[*_GOOD, _V25],
+        body=_body(_request("tools/call", {"name": "nope"}, meta=None)),
+    ),
+    # A legacy request naming a revision the legacy transport does not know.
+    "legacy, an unknown version header": RawRequest(
+        headers=[*_GOOD, ("mcp-protocol-version", "1999-01-01")], body=_body(_PING)
+    ),
+    "legacy, a garbage version header": RawRequest(
+        headers=[*_GOOD, ("mcp-protocol-version", "v1")],
+        body=_body(_request("tools/list", meta=None, id="s")),
+    ),
+    "legacy, an older version header": RawRequest(
+        headers=[*_GOOD, ("mcp-protocol-version", "2025-06-18")], body=_body(_PING)
+    ),
+    "legacy notification, an unknown version header": RawRequest(
+        headers=[*_GOOD, ("mcp-protocol-version", "1999-01-01")],
+        body=_body({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+    ),
+    "legacy initialize, an unknown version header": RawRequest(
+        headers=[
+            *_GOOD,
+            ("mcp-protocol-version", "1999-01-01"),
+            ("host", "parity.local"),
+        ],
+        body=_body(_INIT),
+    ),
+    "no such resource, modern": RawRequest(
+        headers=_modern("resources/read", ("mcp-name", "nope://x")),
+        body=_body(_request("resources/read", {"uri": "nope://x"})),
+    ),
+    # A list's cursor: TS's request schema wants a string when it is sent.
+    **{
+        f"{method} cursor {label}, {era}": RawRequest(
+            headers=(
+                [*_GOOD, _V25, ("host", "parity.local")]
+                if era == "legacy"
+                else [*_modern(method), ("host", "parity.local")]
+            ),
+            body=_body(
+                _request(
+                    method,
+                    {"cursor": cursor},
+                    meta=None if era == "legacy" else _META,
+                )
+            ),
+        )
+        for method in ("tools/list", "resources/list", "resources/templates/list")
+        for label, cursor in _CURSORS
+        for era in ("legacy", "modern")
+    },
+    # Every legacy revision TS serves, the pre-release 2024-10-07 included.
+    **{
+        f"legacy {version}, {name}": RawRequest(
+            headers=[
+                *_GOOD,
+                ("mcp-protocol-version", version),
+                ("host", "parity.local"),
+            ],
+            body=_body(
+                {
+                    "ping": _PING,
+                    "tools/list": _request("tools/list", meta=None),
+                    "resources/list": _request("resources/list", meta=None),
+                    "a notification": {
+                        "jsonrpc": "2.0",
+                        "method": "notifications/initialized",
+                    },
+                    "initialize": {
+                        **_INIT,
+                        "params": {**_INIT["params"], "protocolVersion": version},
+                    },
+                }[name]
+            ),
+        )
+        for version in (
+            "2025-11-25",
+            "2025-06-18",
+            "2025-03-26",
+            "2024-11-05",
+            "2024-10-07",
+        )
+        for name in (
+            "ping",
+            "tools/list",
+            "resources/list",
+            "a notification",
+            "initialize",
+        )
+    },
+}
+
+
+async def _household(_: Request) -> McpViewer:
+    return McpViewer(
+        kind="household", widgets=True, goals=True, actor=HouseholdActor("h1")
+    )
+
+
+@pytest.fixture(scope="module")
+def ts() -> dict[str, Answer]:
+    names = list(CASES)
+    return dict(zip(names, ts_answers([CASES[name] for name in names]), strict=True))
+
+
+def _media(content_type: str | None) -> str:
+    return (content_type or "").replace(" ", "")
+
+
+def _messages(text: str) -> list[Any]:
+    """The JSON-RPC messages of an answer, a JSON body or an event stream."""
+    if not text.startswith("event:"):
+        return [json.loads(text)]
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in text.splitlines()
+        if line.startswith("data: ")
+    ]
+
+
+@pytest.mark.parametrize("name", list(CASES))
+async def test_mcp_answers_a_request_as_typescript_does(
+    name: str, ts: dict[str, Answer]
+) -> None:
+    case = CASES[name]
+    want = ts[name]
+    app = create_app(make_settings(), viewer_resolver=_household)
+    async with serving(app) as client:
+        got = await client.request(
+            case.method, "/mcp", headers=case.headers, content=case.body
+        )
+    assert got.status_code == want.status
+    if want.status != 202:
+        # A notification's 202 carries no body; its Content-Type is an accepted
+        # difference (TS sends none).
+        assert _media(got.headers.get("content-type")) == _media(
+            want.headers.get("content-type")
+        )
+    if want.status == 200:
+        # A served answer: the same messages (the two servers order a result's keys
+        # differently).
+        assert _messages(got.text) == _messages(want.body)
+    else:
+        assert got.text == want.body
+    assert got.headers.get("allow") == want.headers.get("allow")

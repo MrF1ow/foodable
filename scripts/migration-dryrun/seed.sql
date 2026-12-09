@@ -1,4 +1,4 @@
--- Fixture for the Phase 2 food catalog backfill, loaded onto the schema as it
+-- Fixture for the food catalog backfill, loaded onto the schema as it
 -- stood before 20261004230000. Each row is an edge case check.sql asserts on.
 
 -- Non-null hashes so check.sql's password_hash comparison compares values.

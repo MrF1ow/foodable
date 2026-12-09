@@ -1,0 +1,1261 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "list_usuals#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Restock day is Saturday; today is {{date:+0}}. Automatic restock is off, so due usuals are not added to the list on their own.\n- Eggs [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs (Kirkland): weekly, add when below 3 each; not due [store_id: 00000000-0000-4000-8000-030000000001]; products: Kirkland Large Eggs (Kirkland) (usual) [food_id: 00000000-0000-4000-8000-06000000000f]\n- Milk [food_id: 00000000-0000-4000-8000-060000000002] → Organic Valley Whole Milk (Organic Valley): no restock schedule; not due [store_id: 00000000-0000-4000-8000-030000000002]; products: Organic Valley Whole Milk (Organic Valley) (usual) [food_id: 00000000-0000-4000-8000-060000000010]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "is_restock_day": false,
+            "restock_enabled": false,
+            "restock_weekday": 6,
+            "restock_weekday_name": "Saturday",
+            "today": "{{date:+0}}",
+            "usuals": [
+              {
+                "amount": 12,
+                "dismissed": false,
+                "due": null,
+                "every_weeks": null,
+                "food_id": "00000000-0000-4000-8000-060000000001",
+                "kind": "food",
+                "last_restocked_on": "{{date:-3}}",
+                "low_level": 3,
+                "name": "Eggs",
+                "on_list": false,
+                "paused": false,
+                "product_name": "Kirkland Large Eggs (Kirkland)",
+                "products": [
+                  {
+                    "food_id": "00000000-0000-4000-8000-06000000000f",
+                    "is_usual": true,
+                    "name": "Kirkland Large Eggs (Kirkland)"
+                  }
+                ],
+                "restock_when_low": true,
+                "schedule": "weekly",
+                "store_id": "00000000-0000-4000-8000-030000000001",
+                "store_name": "Costco",
+                "unit": "each"
+              },
+              {
+                "amount": 1000,
+                "dismissed": false,
+                "due": null,
+                "every_weeks": null,
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "kind": "food",
+                "last_restocked_on": null,
+                "low_level": null,
+                "name": "Milk",
+                "on_list": true,
+                "paused": false,
+                "product_name": "Organic Valley Whole Milk (Organic Valley)",
+                "products": [
+                  {
+                    "food_id": "00000000-0000-4000-8000-060000000010",
+                    "is_usual": true,
+                    "name": "Organic Valley Whole Milk (Organic Valley)"
+                  }
+                ],
+                "restock_when_low": false,
+                "schedule": null,
+                "store_id": "00000000-0000-4000-8000-030000000002",
+                "store_name": "Trader Joe's",
+                "unit": "ml"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:list_usuals#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "list_usuals",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "list_usuals#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:list_usuals#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "list_usuals",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "list_usuals",
+      "title": "List Usuals",
+      "description": "List every usual on the Usuals list (plain foods with products filed under them, added by hand, or bought on a schedule or when stock runs low) with all products filed under each and which is the usual, its schedule, low setting and store, and whether it is due today and why. Complete list, not a search: use it to check or clean up usual products. Call it when the user asks what to restock, or at the start of a chat on the household's restock day. Due usuals come first. To restock one, call add_grocery_line with its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/restock-nudge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/restock-nudge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "restock_weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "restock_weekday_name": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "is_restock_day": {
+            "type": "boolean"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "usuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                "product_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "is_usual": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "is_usual"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "store_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "schedule": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "weekly",
+                        "every_n_weeks",
+                        "monthly"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "every_weeks": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_restocked_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restock_when_low": {
+                  "type": "boolean"
+                },
+                "low_level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "due": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "schedule",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "trigger"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "on_list": {
+                  "type": "boolean"
+                },
+                "dismissed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "kind",
+                "product_name",
+                "products",
+                "store_id",
+                "store_name",
+                "amount",
+                "unit",
+                "schedule",
+                "every_weeks",
+                "last_restocked_on",
+                "restock_when_low",
+                "low_level",
+                "paused",
+                "due",
+                "on_list",
+                "dismissed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "restock_weekday",
+          "restock_weekday_name",
+          "today",
+          "is_restock_day",
+          "restock_enabled",
+          "usuals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "list_usuals",
+      "title": "List Usuals",
+      "description": "List every usual on the Usuals list (plain foods with products filed under them, added by hand, or bought on a schedule or when stock runs low) with all products filed under each and which is the usual, its schedule, low setting and store, and whether it is due today and why. Complete list, not a search: use it to check or clean up usual products. Call it when the user asks what to restock, or at the start of a chat on the household's restock day. Due usuals come first. To restock one, call add_grocery_line with its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/restock-nudge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/restock-nudge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "restock_weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "restock_weekday_name": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "is_restock_day": {
+            "type": "boolean"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "usuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                "product_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "is_usual": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "is_usual"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "store_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "schedule": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "weekly",
+                        "every_n_weeks",
+                        "monthly"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "every_weeks": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_restocked_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restock_when_low": {
+                  "type": "boolean"
+                },
+                "low_level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "due": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "schedule",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "trigger"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "on_list": {
+                  "type": "boolean"
+                },
+                "dismissed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "kind",
+                "product_name",
+                "products",
+                "store_id",
+                "store_name",
+                "amount",
+                "unit",
+                "schedule",
+                "every_weeks",
+                "last_restocked_on",
+                "restock_when_low",
+                "low_level",
+                "paused",
+                "due",
+                "on_list",
+                "dismissed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "restock_weekday",
+          "restock_weekday_name",
+          "today",
+          "is_restock_day",
+          "restock_enabled",
+          "usuals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "list_usuals",
+      "title": "List Usuals",
+      "description": "List every usual on the Usuals list (plain foods with products filed under them, added by hand, or bought on a schedule or when stock runs low) with all products filed under each and which is the usual, its schedule, low setting and store, and whether it is due today and why. Complete list, not a search: use it to check or clean up usual products. Call it when the user asks what to restock, or at the start of a chat on the household's restock day. Due usuals come first. To restock one, call add_grocery_line with its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/restock-nudge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/restock-nudge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "restock_weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "restock_weekday_name": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "is_restock_day": {
+            "type": "boolean"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "usuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                "product_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "is_usual": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "is_usual"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "store_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "schedule": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "weekly",
+                        "every_n_weeks",
+                        "monthly"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "every_weeks": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_restocked_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restock_when_low": {
+                  "type": "boolean"
+                },
+                "low_level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "due": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "schedule",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "trigger"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "on_list": {
+                  "type": "boolean"
+                },
+                "dismissed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "kind",
+                "product_name",
+                "products",
+                "store_id",
+                "store_name",
+                "amount",
+                "unit",
+                "schedule",
+                "every_weeks",
+                "last_restocked_on",
+                "restock_when_low",
+                "low_level",
+                "paused",
+                "due",
+                "on_list",
+                "dismissed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "restock_weekday",
+          "restock_weekday_name",
+          "today",
+          "is_restock_day",
+          "restock_enabled",
+          "usuals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "list_usuals",
+      "title": "List Usuals",
+      "description": "List every usual on the Usuals list (plain foods with products filed under them, added by hand, or bought on a schedule or when stock runs low) with all products filed under each and which is the usual, its schedule, low setting and store, and whether it is due today and why. Complete list, not a search: use it to check or clean up usual products. Call it when the user asks what to restock, or at the start of a chat on the household's restock day. Due usuals come first. To restock one, call add_grocery_line with its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "restock_weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "restock_weekday_name": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "is_restock_day": {
+            "type": "boolean"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "usuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                "product_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "is_usual": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "is_usual"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "store_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "schedule": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "weekly",
+                        "every_n_weeks",
+                        "monthly"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "every_weeks": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_restocked_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restock_when_low": {
+                  "type": "boolean"
+                },
+                "low_level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "due": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "schedule",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "trigger"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "on_list": {
+                  "type": "boolean"
+                },
+                "dismissed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "kind",
+                "product_name",
+                "products",
+                "store_id",
+                "store_name",
+                "amount",
+                "unit",
+                "schedule",
+                "every_weeks",
+                "last_restocked_on",
+                "restock_when_low",
+                "low_level",
+                "paused",
+                "due",
+                "on_list",
+                "dismissed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "restock_weekday",
+          "restock_weekday_name",
+          "today",
+          "is_restock_day",
+          "restock_enabled",
+          "usuals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "list_usuals",
+      "title": "List Usuals",
+      "description": "List every usual on the Usuals list (plain foods with products filed under them, added by hand, or bought on a schedule or when stock runs low) with all products filed under each and which is the usual, its schedule, low setting and store, and whether it is due today and why. Complete list, not a search: use it to check or clean up usual products. Call it when the user asks what to restock, or at the start of a chat on the household's restock day. Due usuals come first. To restock one, call add_grocery_line with its food_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/restock-nudge.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/restock-nudge.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "restock_weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "restock_weekday_name": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "is_restock_day": {
+            "type": "boolean"
+          },
+          "restock_enabled": {
+            "type": "boolean"
+          },
+          "usuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "food",
+                    "supply"
+                  ]
+                },
+                "product_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "is_usual": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "is_usual"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "store_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "store_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "schedule": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "weekly",
+                        "every_n_weeks",
+                        "monthly"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "every_weeks": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_restocked_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restock_when_low": {
+                  "type": "boolean"
+                },
+                "low_level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "due": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "schedule",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "trigger"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "on_list": {
+                  "type": "boolean"
+                },
+                "dismissed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "food_id",
+                "name",
+                "kind",
+                "product_name",
+                "products",
+                "store_id",
+                "store_name",
+                "amount",
+                "unit",
+                "schedule",
+                "every_weeks",
+                "last_restocked_on",
+                "restock_when_low",
+                "low_level",
+                "paused",
+                "due",
+                "on_list",
+                "dismissed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "restock_weekday",
+          "restock_weekday_name",
+          "today",
+          "is_restock_day",
+          "restock_enabled",
+          "usuals"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "list_usuals"
+}

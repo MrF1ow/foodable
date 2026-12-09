@@ -1,0 +1,18 @@
+{
+    "name": "@foodable/contract",
+    "description": "The api's contract: openapi.json, the TypeScript types generated from it and the typed client the web uses. Regenerate with bun run contract:gen.",
+    "type": "module",
+    "private": true,
+    "exports": {
+        ".": "./src/client.ts"
+    },
+    "scripts": {
+        "gen": "openapi-typescript openapi.json -o src/schema.d.ts"
+    },
+    "dependencies": {
+        "openapi-fetch": "0.17.0"
+    },
+    "devDependencies": {
+        "openapi-typescript": "7.13.0"
+    }
+}

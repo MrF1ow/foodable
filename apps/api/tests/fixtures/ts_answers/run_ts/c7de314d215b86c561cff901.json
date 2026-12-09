@@ -1,0 +1,99 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { liveFoodsStore } = await import(src + \"/db/foods.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:06.703864+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:06.775220+00:00",
+   "2026-12-06T01:56:06.911522+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.071000+00:00",
+   "2026-12-05T12:00:00.207000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n\"42cfc63c-0d4c-417c-b612-8620ebcba2f9\"\n",
+ "database": {
+  "household_members": "4:26ae20fe25b85b66",
+  "households": "2:33b47e0683085ad0",
+  "users": "5:4894929c96516e39"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.045321-05:00",
+  "2026-12-05T07:00:00.041849-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.045321-05:00"
+    ]
+   ],
+   [
+    "faaefe99b113275d",
+    [
+     "2026-12-05T07:00:00.045321-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "04aa8b3b3ce694ad",
+    [
+     "2026-12-05T07:00:00.041849-05:00",
+     "2026-12-05T07:00:00.041849-05:00"
+    ]
+   ],
+   [
+    "1864d8f5dd419d49",
+    [
+     "2026-12-05T07:00:00.041849-05:00",
+     "2026-12-05T07:00:00.041849-05:00"
+    ]
+   ],
+   [
+    "4bee116e2f12611f",
+    [
+     "2026-12-05T07:00:00.041849-05:00",
+     "2026-12-05T07:00:00.041849-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.041849-05:00",
+     "2026-12-05T07:00:00.041849-05:00"
+    ]
+   ],
+   [
+    "f375a51d8d43eac7",
+    [
+     "2026-12-05T07:00:00.041849-05:00",
+     "2026-12-05T07:00:00.041849-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "food_aliases": {
+   "deleted": [],
+   "inserted": [
+    "{\"alias\": \"yoghurt\", \"food_id\": \"42cfc63c-0d4c-417c-b612-8620ebcba2f9\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "food_barcodes": {
+   "deleted": [],
+   "inserted": [
+    "{\"barcode\": \"40000000\", \"food_id\": \"42cfc63c-0d4c-417c-b612-8620ebcba2f9\", \"household_id\": \"@@u0@@\"}"
+   ]
+  },
+  "foods": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"42cfc63c-0d4c-417c-b612-8620ebcba2f9\", \"kind\": \"food\", \"name\": \"Greek   Yogurt\", \"brand\": \"Fage\", \"fat_g\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"calories\": 97, \"alcohol_g\": null, \"allergens\": [\"milk\"], \"protein_g\": 9, \"created_at\": \"2026-12-05T07:00:00.148-05:00\", \"created_by\": null, \"nova_group\": 1, \"updated_at\": \"2026-12-05T07:00:00.196187-05:00\", \"usual_unit\": \"each\", \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": [], \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": null, \"usual_amount\": 2, \"off_source_id\": null, \"serving_label\": null, \"additives_tags\": [], \"allergens_tags\": [\"en:milk\"], \"ecoscore_grade\": null, \"grams_per_each\": 170, \"restock_paused\": false, \"serving_amount\": null, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"greek yogurt\", \"nutrition_basis\": null, \"saturated_fat_g\": null, \"nutriscore_grade\": \"a\", \"nutrition_source\": \"manual\", \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": {\"sugars\": \"low\"}, \"restock_every_weeks\": null, \"off_quality_fetched_at\": \"2026-11-30T04:00:00-05:00\", \"ingredients_analysis_tags\": null}"
+   ]
+  }
+ }
+}

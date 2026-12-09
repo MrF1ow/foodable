@@ -1,0 +1,31 @@
+{
+    "count": 2,
+    "products": [
+        {
+            "code": "5449000000996",
+            "product_name": "Sparkling Cola",
+            "brands": "Parity Beverages",
+            "nutriscore_grade": "e",
+            "nutriments": {
+                "energy-kcal_100g": 42,
+                "proteins_100g": 0,
+                "carbohydrates_100g": 10.6,
+                "sugars_100g": 10.6,
+                "fat_100g": 0
+            }
+        },
+        {
+            "code": "3017620422003",
+            "product_name": "Hazelnut Spread",
+            "brands": "Parity Foods",
+            "nutriscore_grade": "e",
+            "nutriments": {
+                "energy-kcal_100g": 539,
+                "proteins_100g": 6.3,
+                "carbohydrates_100g": 57.5,
+                "sugars_100g": 56.3,
+                "fat_100g": 30.9
+            }
+        }
+    ]
+}

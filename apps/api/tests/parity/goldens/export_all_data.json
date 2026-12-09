@@ -1,0 +1,376 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "export_all_data#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Exported all data to a ZIP archive: 7 meals, 3 water entries, 3 weight entries, nutrition goals, 1 per-day goal override, profile settings.\nDownload (link valid for 60 minutes): http://parity.local/exports/e1.00000000-0000-4000-8000-010000000001.{{ts:+0d 10:00:00}}.{{hmac}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "export_archives": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "expires_at": "{{ts:+0d 10:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "files": [
+                {
+                  "name": "meals.csv",
+                  "text": "id,logged_at,timezone,meal_type,description,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,alcohol_g,caffeine_mg,notes\n00000000-0000-4000-8000-0c0000000007,{{date:-3}} 19:30:00,America/New_York,dinner,Takeout curry,900,35,90,45,8,14,0,0,Restaurant\n00000000-0000-4000-8000-0c0000000005,{{date:-2}} 08:15:00,America/New_York,breakfast,Black coffee,5,0.3,0,0,0,0,0,95,\n00000000-0000-4000-8000-0c0000000006,{{date:-2}} 13:00:00,America/New_York,lunch,Apple and peanut butter,300,8,32,17,6,22,0,0,\n00000000-0000-4000-8000-0c0000000002,{{date:-1}} 12:30:00,America/New_York,lunch,Chicken and rice bowl,650,52,70,12,4,3,0,0,\n00000000-0000-4000-8000-0c0000000003,{{date:-1}} 19:00:00,America/New_York,dinner,Pasta pomodoro,720,22,120,14,7,10,0,0,\n00000000-0000-4000-8000-0c0000000004,{{date:-1}} 20:30:00,America/New_York,snack,Glass of red wine,125,0.2,3.8,0,0,0.9,14,0,\n00000000-0000-4000-8000-0c0000000001,{{date:+0}} 08:00:00,America/New_York,breakfast,Scrambled eggs and toast,420,28,30,22,2,3,0,0,Two slices"
+                },
+                {
+                  "name": "meal_items.csv",
+                  "text": "meal_id,id,logged_at,timezone,food_id,recipe_id,label,amount,unit,grams,portions,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,alcohol_g,caffeine_mg,sort_order\n00000000-0000-4000-8000-0c0000000001,00000000-0000-4000-8000-0d0000000001,{{date:+0}} 08:00:00,America/New_York,00000000-0000-4000-8000-060000000001,,Eggs,3,each,150,,215,18.9,1.1,14.3,0,0.6,,,0\n00000000-0000-4000-8000-0c0000000001,00000000-0000-4000-8000-0d0000000002,{{date:+0}} 08:00:00,America/New_York,00000000-0000-4000-8000-06000000000b,,Bread,2,each,60,,159,5.4,29.4,1.9,1.6,3,,,1"
+                },
+                {
+                  "name": "water.csv",
+                  "text": "id,logged_at,timezone,amount_ml,notes\n00000000-0000-4000-8000-110000000002,{{date:-1}} 13:00:00,America/New_York,1000,With lunch\n00000000-0000-4000-8000-110000000003,{{date:-1}} 18:00:00,America/New_York,750,\n00000000-0000-4000-8000-110000000001,{{date:+0}} 08:30:00,America/New_York,500,"
+                },
+                {
+                  "name": "weight.csv",
+                  "text": "id,logged_at,timezone,weight_g,weight_display,weight_unit,notes\n00000000-0000-4000-8000-120000000001,{{date:-14}} 07:00:00,America/New_York,84000,185.2,lb,\n00000000-0000-4000-8000-120000000002,{{date:-7}} 07:00:00,America/New_York,83400,183.9,lb,\n00000000-0000-4000-8000-120000000003,{{date:-1}} 07:00:00,America/New_York,83000,183,lb,After run"
+                },
+                {
+                  "name": "goals.csv",
+                  "text": "daily_calories,daily_protein_g,daily_carbs_g,daily_fat_g,daily_fiber_g,daily_sugar_g,daily_alcohol_g,daily_caffeine_mg,daily_water_ml,target_weight_g,goal_name,goal_note,goals_set_on,updated_at,timezone\n2200,150,250,70,30,50,28,400,2500,80000,Maintain,Hold steady through the winter.,{{date:-30}},{{date:-30}} 09:00:00,America/New_York"
+                },
+                {
+                  "name": "goal_days.csv",
+                  "text": "date,daily_calories,daily_protein_g,daily_carbs_g,daily_fat_g,daily_fiber_g,daily_sugar_g,daily_alcohol_g,daily_caffeine_mg,daily_water_ml,timezone\n{{date:-1}},2600,170,,,,,,,,America/New_York"
+                },
+                {
+                  "name": "profile.csv",
+                  "text": "timezone,preferred_weight_unit,preferred_drink_unit,alcohol_tracking_enabled,widgets_enabled,created_at,updated_at\nAmerica/New_York,lb,us,true,true,{{date:-60}} 09:00:00,{{date:-60}} 09:00:00"
+                },
+                {
+                  "name": "README.txt",
+                  "text": "Foodable — full data export\n================================\n\nGenerated {{date:+0}} 09:00:00 (America/New_York).\n\nEvery timestamp in this archive is a local wall clock in America/New_York, the timezone set on your account. Each file repeats it in a \"timezone\" column so no file has to be read next to this one.\n\nFiles\n-----\nmeals.csv     7 rows — every meal you have logged: time, description, calories and macros.\nmeal_items.csv 2 rows — foods and recipe portions that make up a meal, keyed by meal_id. Empty (header only) when meals were logged as free text. Not re-imported.\nwater.csv     3 rows — every water entry, in millilitres.\nweight.csv    3 rows — every weigh-in, as stored grams and as lb.\ngoals.csv     your current daily targets — one row, or a header alone if you have never set goals.\ngoal_days.csv 1 row — per-day goal overrides, one row per calendar day; header only when you have none.\nprofile.csv   your settings: timezone, preferred units, and display toggles — one row, or a header alone if you have no profile yet.\nREADME.txt    this file.\n\nUnits\n-----\nThe unit is part of every column name, because these columns do not all agree:\n  * _g columns are grams; alcohol_g and daily_alcohol_g are grams of pure ethanol, not the volume of the drink.\n  * caffeine_mg and daily_caffeine_mg are MILLIGRAMS, unlike every gram column beside them. A cup of coffee is about 95 mg.\n  * amount_ml and daily_water_ml are millilitres.\n  * weight_g and target_weight_g are grams — the canonical form the server stores. weight.csv also gives weight_display in lb, with weight_unit naming it, so you do not have to divide anything by hand.\n  * calories are kcal.\nAn empty cell means nothing was ever recorded there. It does not mean zero — a meal logged before caffeine tracking existed has an empty caffeine_mg, not a 0.\n\nRe-importing\n------------\nOnly meals.csv can be read back in. Hand it to start_meal_import (which parses it in your browser) or to bulk_import_meals; its column names are exactly the ones the importer expects, and re-importing the same file twice is a no-op rather than a set of duplicates.\nwater.csv, weight.csv, goals.csv, goal_days.csv, profile.csv and meal_items.csv are export-only for now — there is no import path for them, so keep this archive if you want that history back.\n"
+                }
+              ],
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:export_all_data#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "export_all_data",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "export_all_data#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool export_all_data: user_id: Invalid input: expected string, received undefined",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {}
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "export_all_data#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Exported all data to a ZIP archive: 2 meals, 1 water entry, 1 weight entry, nutrition goals, 0 per-day goal overrides, profile settings.\nDownload (link valid for 60 minutes): http://parity.local/exports/e1.00000000-0000-4000-8000-010000000003.{{ts:+0d 10:00:00}}.{{hmac}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "export_archives": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "expires_at": "{{ts:+0d 10:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "files": [
+                {
+                  "name": "meals.csv",
+                  "text": "id,logged_at,timezone,meal_type,description,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,alcohol_g,caffeine_mg,notes\n00000000-0000-4000-8000-0c0000000009,{{date:-1}} 17:30:00,America/Chicago,dinner,Chicken and rice bowl,620,48,68,11,3,2,,,\n00000000-0000-4000-8000-0c0000000008,{{date:+0}} 06:30:00,America/Chicago,breakfast,Oatmeal with berries,350,12,58,8,8,12,,,"
+                },
+                {
+                  "name": "meal_items.csv",
+                  "text": "meal_id,id,logged_at,timezone,food_id,recipe_id,label,amount,unit,grams,portions,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,alcohol_g,caffeine_mg,sort_order"
+                },
+                {
+                  "name": "water.csv",
+                  "text": "id,logged_at,timezone,amount_ml,notes\n00000000-0000-4000-8000-110000000004,{{date:+0}} 08:00:00,America/Chicago,600,"
+                },
+                {
+                  "name": "weight.csv",
+                  "text": "id,logged_at,timezone,weight_g,weight_display,weight_unit,notes\n00000000-0000-4000-8000-120000000004,{{date:-3}} 06:00:00,America/Chicago,61000,61,kg,"
+                },
+                {
+                  "name": "goals.csv",
+                  "text": "daily_calories,daily_protein_g,daily_carbs_g,daily_fat_g,daily_fiber_g,daily_sugar_g,daily_alcohol_g,daily_caffeine_mg,daily_water_ml,target_weight_g,goal_name,goal_note,goals_set_on,updated_at,timezone\n1800,90,200,60,25,40,,,2000,,,,{{date:-20}},{{date:-20}} 08:00:00,America/Chicago"
+                },
+                {
+                  "name": "goal_days.csv",
+                  "text": "date,daily_calories,daily_protein_g,daily_carbs_g,daily_fat_g,daily_fiber_g,daily_sugar_g,daily_alcohol_g,daily_caffeine_mg,daily_water_ml,timezone"
+                },
+                {
+                  "name": "profile.csv",
+                  "text": "timezone,preferred_weight_unit,preferred_drink_unit,alcohol_tracking_enabled,widgets_enabled,created_at,updated_at\nAmerica/Chicago,kg,,false,false,{{date:-40}} 08:00:00,{{date:-40}} 08:00:00"
+                },
+                {
+                  "name": "README.txt",
+                  "text": "Foodable — full data export\n================================\n\nGenerated {{date:+0}} 08:00:00 (America/Chicago).\n\nEvery timestamp in this archive is a local wall clock in America/Chicago, the timezone set on your account. Each file repeats it in a \"timezone\" column so no file has to be read next to this one.\n\nFiles\n-----\nmeals.csv     2 rows — every meal you have logged: time, description, calories and macros.\nmeal_items.csv 0 rows — foods and recipe portions that make up a meal, keyed by meal_id. Empty (header only) when meals were logged as free text. Not re-imported.\nwater.csv     1 row — every water entry, in millilitres.\nweight.csv    1 row — every weigh-in, as stored grams and as kg.\ngoals.csv     your current daily targets — one row, or a header alone if you have never set goals.\ngoal_days.csv 0 rows — per-day goal overrides, one row per calendar day; header only when you have none.\nprofile.csv   your settings: timezone, preferred units, and display toggles — one row, or a header alone if you have no profile yet.\nREADME.txt    this file.\n\nUnits\n-----\nThe unit is part of every column name, because these columns do not all agree:\n  * _g columns are grams; alcohol_g and daily_alcohol_g are grams of pure ethanol, not the volume of the drink.\n  * caffeine_mg and daily_caffeine_mg are MILLIGRAMS, unlike every gram column beside them. A cup of coffee is about 95 mg.\n  * amount_ml and daily_water_ml are millilitres.\n  * weight_g and target_weight_g are grams — the canonical form the server stores. weight.csv also gives weight_display in kg, with weight_unit naming it, so you do not have to divide anything by hand.\n  * calories are kcal.\nAn empty cell means nothing was ever recorded there. It does not mean zero — a meal logged before caffeine tracking existed has an empty caffeine_mg, not a 0.\n\nRe-importing\n------------\nOnly meals.csv can be read back in. Hand it to start_meal_import (which parses it in your browser) or to bulk_import_meals; its column names are exactly the ones the importer expects, and re-importing the same file twice is a no-op rather than a set of duplicates.\nwater.csv, weight.csv, goals.csv, goal_days.csv, profile.csv and meal_items.csv are export-only for now — there is no import path for them, so keep this archive if you want that history back.\n"
+                }
+              ],
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:export_all_data#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "export_all_data",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "export_all_data#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:export_all_data#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "export_all_data",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "export_all_data",
+      "title": "Export All Data",
+      "description": "Export EVERY table this server tracks for the user — meals, meal items, water, weight, nutrition goals and profile settings — as a single ZIP archive (meals.csv, meal_items.csv, water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv, plus a README.txt describing the columns and the units they are in) and return a private, time-limited download link (valid 60 minutes). Timestamps use the user's timezone if set, otherwise UTC. Only meals.csv can be read back in; water, weight, goals, goal_days, profile and meal_items are export-only. This is the server's only export path — use it for a full backup, an account takeout, or a request for the meal history alone, in which case tell the user their meals are meals.csv inside the archive. Share the link with the user so they can download their data.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "export_all_data",
+      "title": "Export All Data",
+      "description": "Export EVERY table this server tracks for the user — meals, meal items, water, weight, nutrition goals and profile settings — as a single ZIP archive (meals.csv, meal_items.csv, water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv, plus a README.txt describing the columns and the units they are in) and return a private, time-limited download link (valid 60 minutes). Timestamps use the user's timezone if set, otherwise UTC. Only meals.csv can be read back in; water, weight, goals, goal_days, profile and meal_items are export-only. This is the server's only export path — use it for a full backup, an account takeout, or a request for the meal history alone, in which case tell the user their meals are meals.csv inside the archive. Share the link with the user so they can download their data.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "export_all_data",
+      "title": "Export All Data",
+      "description": "Export EVERY table this server tracks for the user — meals, meal items, water, weight, nutrition goals and profile settings — as a single ZIP archive (meals.csv, meal_items.csv, water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv, plus a README.txt describing the columns and the units they are in) and return a private, time-limited download link (valid 60 minutes). Timestamps use the user's timezone if set, otherwise UTC. Only meals.csv can be read back in; water, weight, goals, goal_days, profile and meal_items are export-only. This is the server's only export path — use it for a full backup, an account takeout, or a request for the meal history alone, in which case tell the user their meals are meals.csv inside the archive. Share the link with the user so they can download their data.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "export_all_data",
+      "title": "Export All Data",
+      "description": "Export EVERY table this server tracks for the user — meals, meal items, water, weight, nutrition goals and profile settings — as a single ZIP archive (meals.csv, meal_items.csv, water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv, plus a README.txt describing the columns and the units they are in) and return a private, time-limited download link (valid 60 minutes). Timestamps use the user's timezone if set, otherwise UTC. Only meals.csv can be read back in; water, weight, goals, goal_days, profile and meal_items are export-only. This is the server's only export path — use it for a full backup, an account takeout, or a request for the meal history alone, in which case tell the user their meals are meals.csv inside the archive. Share the link with the user so they can download their data.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "export_all_data",
+      "title": "Export All Data",
+      "description": "Export EVERY table this server tracks for the user — meals, meal items, water, weight, nutrition goals and profile settings — as a single ZIP archive (meals.csv, meal_items.csv, water.csv, weight.csv, goals.csv, goal_days.csv, profile.csv, plus a README.txt describing the columns and the units they are in) and return a private, time-limited download link (valid 60 minutes). Timestamps use the user's timezone if set, otherwise UTC. Only meals.csv can be read back in; water, weight, goals, goal_days, profile and meal_items are export-only. This is the server's only export path — use it for a full backup, an account takeout, or a request for the meal history alone, in which case tell the user their meals are meals.csv inside the archive. Share the link with the user so they can download their data.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "export_all_data"
+}

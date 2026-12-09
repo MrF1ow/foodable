@@ -1,0 +1,339 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_profile#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone: America/New_York. Local time now: Monday {{date:+0}} 09:00:00 (America/New_York). UTC now: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}.\nWeight unit: lb.\nWidgets: enabled. Supported tools show a visual widget alongside their text.\nAlcohol tracking: enabled, displayed in grams alongside US standard drinks (14 g each).",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_profile#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_profile",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000001"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_profile#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone: America/New_York. Local time now: Monday {{date:+0}} 09:00:00 (America/New_York). UTC now: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}.\nWeight unit: lb.\nWidgets: enabled. Supported tools show a visual widget alongside their text.\nAlcohol tracking: enabled, displayed in grams alongside US standard drinks (14 g each).",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_profile#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_profile",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {},
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_profile#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool get_profile: user_id: Invalid input: expected string, received undefined",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {}
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_profile#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone: America/Chicago. Local time now: Monday {{date:+0}} 08:00:00 (America/Chicago). UTC now: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}.\nWeight unit: kg.\nWidgets: disabled. Supported tools return text and data only.\nAlcohol tracking: disabled, so alcohol is hidden from meals, goals and progress. Alcohol already stored is kept, and anything logged with alcohol_g while it is off is still stored. The exception is the file importer, which skips a file's alcohol column while tracking is off and will not backfill it on a later re-import — so enable tracking before importing an export whose alcohol the user wants to keep. Enable it with set_alcohol_tracking.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_profile#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_profile",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_profile#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Timezone: America/Chicago. Local time now: Monday {{date:+0}} 08:00:00 (America/Chicago). UTC now: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}.\nWeight unit: kg.\nWidgets: disabled. Supported tools return text and data only.\nAlcohol tracking: disabled, so alcohol is hidden from meals, goals and progress. Alcohol already stored is kept, and anything logged with alcohol_g while it is off is still stored. The exception is the file importer, which skips a file's alcohol column while tracking is off and will not backfill it on a later re-import — so enable tracking before importing an export whose alcohol the user wants to keep. Enable it with set_alcohol_tracking.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_profile#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_profile",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "profile",
+  "list": {
+    "admin": {
+      "name": "get_profile",
+      "title": "Get Profile",
+      "description": "Get the user's current settings in one call: timezone (plus local date and time), preferred weight unit, whether in-chat widgets are shown, and whether alcohol tracking is on — everything set_timezone, set_weight_unit, set_widget_display and set_alcohol_tracking each control. Prefer this over guessing a setting from context, and use it once instead of calling several separate settings tools when you need more than one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "get_profile",
+      "title": "Get Profile",
+      "description": "Get the user's current settings in one call: timezone (plus local date and time), preferred weight unit, whether in-chat widgets are shown, and whether alcohol tracking is on — everything set_timezone, set_weight_unit, set_widget_display and set_alcohol_tracking each control. Prefer this over guessing a setting from context, and use it once instead of calling several separate settings tools when you need more than one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "get_profile",
+      "title": "Get Profile",
+      "description": "Get the user's current settings in one call: timezone (plus local date and time), preferred weight unit, whether in-chat widgets are shown, and whether alcohol tracking is on — everything set_timezone, set_weight_unit, set_widget_display and set_alcohol_tracking each control. Prefer this over guessing a setting from context, and use it once instead of calling several separate settings tools when you need more than one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "get_profile",
+      "title": "Get Profile",
+      "description": "Get the user's current settings in one call: timezone (plus local date and time), preferred weight unit, whether in-chat widgets are shown, and whether alcohol tracking is on — everything set_timezone, set_weight_unit, set_widget_display and set_alcohol_tracking each control. Prefer this over guessing a setting from context, and use it once instead of calling several separate settings tools when you need more than one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "get_profile",
+      "title": "Get Profile",
+      "description": "Get the user's current settings in one call: timezone (plus local date and time), preferred weight unit, whether in-chat widgets are shown, and whether alcohol tracking is on — everything set_timezone, set_weight_unit, set_widget_display and set_alcohol_tracking each control. Prefer this over guessing a setting from context, and use it once instead of calling several separate settings tools when you need more than one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "get_profile"
+}

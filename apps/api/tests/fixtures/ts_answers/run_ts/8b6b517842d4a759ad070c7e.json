@@ -1,0 +1,215 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { handleMcp } = await import(src + \"/mcp/server.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:59:27.554231+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:59:27.932563+00:00",
+   "2026-12-06T01:59:28.222483+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.378000+00:00",
+   "2026-12-05T12:00:00.668000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[analytics] bulk_import_meals success 40ms user=@@u1@@\n\"event: message\\ndata: {\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"Imported 4 of 4 row(s).\\\\nNote: 1 source line(s) are missing between the rows sent, but rows_skipped is 0. Some rows may have been dropped.\\\\nLine 2: created [id: 0c89ec76-246d-4498-8b8a-50731e78721d]\\\\nLine 4: created [id: 7122e495-e2b8-4de3-a31a-797744af0170]\\\\nLine 5: created [id: b4f45a32-040d-4160-8a17-e8b277474925]\\\\nLine 6: created [id: fbac6906-ac1b-4598-80d8-aaa1a4bb270b]\\\\n\\\\n(Alcohol saved with these meals, but alcohol tracking is off for this account so it is not shown. Turn it on with set_alcohol_tracking.)\\\"}],\\\"structuredContent\\\":{\\\"status\\\":\\\"success\\\",\\\"dry_run\\\":false,\\\"summary\\\":{\\\"total\\\":4,\\\"created\\\":4,\\\"deduplicated\\\":0,\\\"would_create\\\":0,\\\"failed\\\":0,\\\"not_attempted\\\":0,\\\"duplicate_rows_in_file\\\":0,\\\"rows_without_calories\\\":0,\\\"skipped_by_caller\\\":0},\\\"warnings\\\":[\\\"1 source line(s) are missing between the rows sent, but rows_skipped is 0. Some rows may have been dropped.\\\"],\\\"results\\\":[{\\\"index\\\":0,\\\"source_line\\\":2,\\\"client_row_id\\\":null,\\\"status\\\":\\\"created\\\",\\\"meal_id\\\":\\\"0c89ec76-246d-4498-8b8a-50731e78721d\\\",\\\"description\\\":\\\"Oats, \\\\\\\"steel cut\\\\\\\"\\\",\\\"logged_at\\\":\\\"2026-03-29T00:30:00.000Z\\\",\\\"meal_type\\\":\\\"breakfast\\\",\\\"meal_type_inferred\\\":false,\\\"description_synthesized\\\":false,\\\"logged_at_from_bare_date\\\":false,\\\"error\\\":null},{\\\"index\\\":1,\\\"source_line\\\":4,\\\"client_row_id\\\":null,\\\"status\\\":\\\"created\\\",\\\"meal_id\\\":\\\"7122e495-e2b8-4de3-a31a-797744af0170\\\",\\\"description\\\":\\\"Tea — чай\\\",\\\"logged_at\\\":\\\"2026-11-29T21:59:59.000Z\\\",\\\"meal_type\\\":\\\"snack\\\",\\\"meal_type_inferred\\\":false,\\\"description_synthesized\\\":false,\\\"logged_at_from_bare_date\\\":false,\\\"error\\\":null},{\\\"index\\\":2,\\\"source_line\\\":5,\\\"client_row_id\\\":null,\\\"status\\\":\\\"created\\\",\\\"meal_id\\\":\\\"b4f45a32-040d-4160-8a17-e8b277474925\\\",\\\"description\\\":\\\"Wine\\\",\\\"logged_at\\\":\\\"2026-11-29T22:00:00.000Z\\\",\\\"meal_type\\\":\\\"dinner\\\",\\\"meal_type_inferred\\\":false,\\\"description_synthesized\\\":false,\\\"logged_at_from_bare_date\\\":false,\\\"error\\\":null},{\\\"index\\\":3,\\\"source_line\\\":6,\\\"client_row_id\\\":null,\\\"status\\\":\\\"created\\\",\\\"meal_id\\\":\\\"fbac6906-ac1b-4598-80d8-aaa1a4bb270b\\\",\\\"description\\\":\\\"Soup\\\",\\\"logged_at\\\":\\\"2026-11-30T09:15:30.000Z\\\",\\\"meal_type\\\":\\\"lunch\\\",\\\"meal_type_inferred\\\":false,\\\"description_synthesized\\\":false,\\\"logged_at_from_bare_date\\\":false,\\\"error\\\":null}]}},\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1}\\n\\n\"\n",
+ "database": {
+  "foods": "3:a9f436cd23fc3adb",
+  "household_members": "4:3f5084ac7ef6c992",
+  "households": "2:8974774589dc395f",
+  "meals": "8:885f84907a25e8f3",
+  "profiles": "3:7193c7d0a9ec01b8",
+  "tool_analytics": "1:4f24c97d48e9a9cb",
+  "users": "5:d5d40cf050ce4afe"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.053855-05:00",
+  "2026-12-05T07:00:00.045360-05:00",
+  "2026-11-29T17:00:00-05:00",
+  "2026-03-28T20:30:00-04:00",
+  "2026-11-29T16:59:59-05:00",
+  "2026-11-30T04:15:30-05:00",
+  "2026-12-05T07:00:00.059616-05:00",
+  "2026-12-05T07:00:00.064436-05:00",
+  "2026-12-05T07:00:00.068852-05:00",
+  "2026-12-05T07:00:00.352728-05:00",
+  "2026-12-05T07:00:00.333000-05:00",
+  "2026-12-05T07:00:00.041519-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "5309c4abd621b650",
+    [
+     "2026-12-05T07:00:00.053855-05:00",
+     "2026-12-05T07:00:00.053855-05:00"
+    ]
+   ],
+   [
+    "6331fccc37fd59c2",
+    [
+     "2026-12-05T07:00:00.053855-05:00",
+     "2026-12-05T07:00:00.053855-05:00"
+    ]
+   ],
+   [
+    "ebc0211753a00910",
+    [
+     "2026-12-05T07:00:00.053855-05:00",
+     "2026-12-05T07:00:00.053855-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.04536-05:00"
+    ]
+   ],
+   [
+    "f1e818bfe0f0f1af",
+    [
+     "2026-12-05T07:00:00.04536-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "108ce992ce3a8476",
+    [
+     "2026-11-29T16:59:59-05:00"
+    ]
+   ],
+   [
+    "1697916878dbeffb",
+    [
+     "2026-03-28T20:30:00-04:00"
+    ]
+   ],
+   [
+    "4c339876fcff2b47",
+    [
+     "2026-11-29T17:00:00-05:00"
+    ]
+   ],
+   [
+    "6464db700959a5d4",
+    [
+     "2026-11-29T17:00:00-05:00"
+    ]
+   ],
+   [
+    "6d2f227222224311",
+    [
+     "2026-11-30T04:15:30-05:00"
+    ]
+   ],
+   [
+    "9f97b826ec088bce",
+    [
+     "2026-03-28T20:30:00-04:00"
+    ]
+   ],
+   [
+    "e6cbab567fe1c35f",
+    [
+     "2026-11-30T04:15:30-05:00"
+    ]
+   ],
+   [
+    "f36e7ef00fa26206",
+    [
+     "2026-11-29T16:59:59-05:00"
+    ]
+   ]
+  ],
+  "profiles": [
+   [
+    "6a3ec07f93affe40",
+    [
+     "2026-12-05T07:00:00.059616-05:00",
+     "2026-12-05T07:00:00.059616-05:00"
+    ]
+   ],
+   [
+    "99e9e1af93a3d7fe",
+    [
+     "2026-12-05T07:00:00.068852-05:00",
+     "2026-12-05T07:00:00.068852-05:00"
+    ]
+   ],
+   [
+    "e007efe168f97076",
+    [
+     "2026-12-05T07:00:00.064436-05:00",
+     "2026-12-05T07:00:00.064436-05:00"
+    ]
+   ]
+  ],
+  "tool_analytics": [
+   [
+    "1ea1e1fac1a874a9",
+    [
+     "2026-12-05T07:00:00.352728-05:00",
+     "2026-12-05T07:00:00.333-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "268f22ec0739c12c",
+    [
+     "2026-12-05T07:00:00.041519-05:00",
+     "2026-12-05T07:00:00.041519-05:00"
+    ]
+   ],
+   [
+    "29239f03669a8ac5",
+    [
+     "2026-12-05T07:00:00.041519-05:00",
+     "2026-12-05T07:00:00.041519-05:00"
+    ]
+   ],
+   [
+    "757a5774a1bdb245",
+    [
+     "2026-12-05T07:00:00.041519-05:00",
+     "2026-12-05T07:00:00.041519-05:00"
+    ]
+   ],
+   [
+    "c9fc8b0041161105",
+    [
+     "2026-12-05T07:00:00.041519-05:00",
+     "2026-12-05T07:00:00.041519-05:00"
+    ]
+   ],
+   [
+    "d38c535d876656bb",
+    [
+     "2026-12-05T07:00:00.041519-05:00",
+     "2026-12-05T07:00:00.041519-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "meals": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"0c89ec76-246d-4498-8b8a-50731e78721d\", \"fat_g\": null, \"notes\": \"first\\nline\", \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 300, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-03-28T20:30:00-04:00\", \"meal_type\": \"breakfast\", \"protein_g\": 10.5, \"caffeine_mg\": null, \"description\": \"Oats, \\\"steel cut\\\"\", \"idempotency_key\": \"import:e7a876e39c396ac53daf2abf3618e125fa889a0755c960b68c85b2af13571b7f:0\"}",
+    "{\"id\": \"7122e495-e2b8-4de3-a31a-797744af0170\", \"fat_g\": null, \"notes\": null, \"carbs_g\": null, \"fiber_g\": 0.3, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 2, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-29T16:59:59-05:00\", \"meal_type\": \"snack\", \"protein_g\": 0, \"caffeine_mg\": 45.5, \"description\": \"Tea — чай\", \"idempotency_key\": \"import:e3c7a239e2f15591baf667fe36c268449e92ac0b4a2cd707e17c869e7442a0ab:0\"}",
+    "{\"id\": \"b4f45a32-040d-4160-8a17-e8b277474925\", \"fat_g\": null, \"notes\": \"a glass\", \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 120, \"servings\": null, \"alcohol_g\": 14, \"logged_at\": \"2026-11-29T17:00:00-05:00\", \"meal_type\": \"dinner\", \"protein_g\": null, \"caffeine_mg\": null, \"description\": \"Wine\", \"idempotency_key\": \"import:37cc4a4e49ba0d080824264a18a276d4d67f58a254ca2a63817673d5c400889a:0\"}",
+    "{\"id\": \"fbac6906-ac1b-4598-80d8-aaa1a4bb270b\", \"fat_g\": null, \"notes\": null, \"carbs_g\": null, \"fiber_g\": 3, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 389, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-30T04:15:30-05:00\", \"meal_type\": \"lunch\", \"protein_g\": 12.25, \"caffeine_mg\": null, \"description\": \"Soup\", \"idempotency_key\": \"import:cdc24d1e3e22a7120f76a45b6d1fc647d94ec543b21a1491701eb51b1e34330b:0\"}"
+   ]
+  },
+  "tool_analytics": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"1e365901-0bbe-4780-a8ed-7d31e3ccd420\", \"success\": true, \"user_id\": \"@@u1@@\", \"tool_name\": \"bulk_import_meals\", \"created_at\": \"2026-12-05T07:00:00.65484-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.575-05:00\", \"duration_ms\": 40, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}"
+   ]
+  }
+ }
+}

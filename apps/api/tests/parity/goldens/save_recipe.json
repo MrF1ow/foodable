@@ -1,0 +1,590 @@
+{
+  "calls": [
+    {
+      "args": {
+        "recipe_id": "{{id:import_recipe_from_text#1/3}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "save_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Quick guac. It is a household recipe now.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "problems": [],
+            "recipe_id": "{{id:import_recipe_from_text#1/3}}",
+            "recipe_name": "Quick guac",
+            "status": "saved",
+            "verification": "verified"
+          }
+        }
+      },
+      "rows": {
+        "recipes": {
+          "updated": [
+            {
+              "changes": {
+                "draft_expires_at": [
+                  "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  null
+                ],
+                "verification": [
+                  "unverified",
+                  "verified"
+                ]
+              },
+              "key": "{{id:import_recipe_from_text#1/3}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:save_recipe#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "save_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$ref": "draft"
+        }
+      }
+    },
+    {
+      "args": {
+        "recipe_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "save_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown recipe.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:save_recipe#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "save_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "recipe_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "save_recipe",
+      "title": "Save Recipe",
+      "description": "Save an imported draft as a household recipe. Call it only when the person says so in chat. It saves only when the check passes, else lists what is left.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "already_saved",
+              "not_ready"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "recipe_name": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "description": "what is left to fix when the check refused the save"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "save_recipe",
+      "title": "Save Recipe",
+      "description": "Save an imported draft as a household recipe. Call it only when the person says so in chat. It saves only when the check passes, else lists what is left.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "already_saved",
+              "not_ready"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "recipe_name": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "description": "what is left to fix when the check refused the save"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "save_recipe",
+      "title": "Save Recipe",
+      "description": "Save an imported draft as a household recipe. Call it only when the person says so in chat. It saves only when the check passes, else lists what is left.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "already_saved",
+              "not_ready"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "recipe_name": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "description": "what is left to fix when the check refused the save"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "save_recipe",
+      "title": "Save Recipe",
+      "description": "Save an imported draft as a household recipe. Call it only when the person says so in chat. It saves only when the check passes, else lists what is left.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "already_saved",
+              "not_ready"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "recipe_name": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "description": "what is left to fix when the check refused the save"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "save_recipe",
+      "title": "Save Recipe",
+      "description": "Save an imported draft as a household recipe. Call it only when the person says so in chat. It saves only when the check passes, else lists what is left.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "already_saved",
+              "not_ready"
+            ]
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "recipe_name": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            },
+            "description": "what is left to fix when the check refused the save"
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "save_recipe"
+}

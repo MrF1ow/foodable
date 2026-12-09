@@ -1,0 +1,2442 @@
+{
+  "calls": [
+    {
+      "args": {
+        "drop_id": "{{id:upsert_food#2/0}}",
+        "keep_id": "{{id:upsert_food#1/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "merge_foods#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Merged into Greek yogurt [food_id: {{id:upsert_food#1/0}}] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [
+              "greek yoghurt"
+            ],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 97,
+            "carbs_g": 4,
+            "default_unit": "g",
+            "fat_g": 5,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#1/0}}",
+            "kind": "food",
+            "name": "Greek yogurt",
+            "nutrition_source": null,
+            "protein_g": 9,
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:merge_foods#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 97,
+                      "carbs_g": 4,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": 5,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#1/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Greek yogurt",
+                      "normalized_name": "greek yogurt",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": 9,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "op": "updated",
+                    "row": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 97,
+                      "carbs_g": 4,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": 5,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#1/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Greek yogurt",
+                      "normalized_name": "greek yogurt",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": 9,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "table": "foods"
+                  },
+                  {
+                    "after": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 97,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": null,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#2/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Greek yoghurt",
+                      "normalized_name": "greek yoghurt",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": null,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "op": "updated",
+                    "row": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 97,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": null,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#2/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Greek yoghurt",
+                      "normalized_name": "greek yoghurt",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": null,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "table": "foods"
+                  },
+                  {
+                    "after": {
+                      "alias": "greek yoghurt",
+                      "food_id": "{{id:upsert_food#1/0}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "alias": "greek yoghurt",
+                      "household_id": "00000000-0000-4000-8000-020000000001"
+                    },
+                    "table": "food_aliases"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Cilantro",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-1a0000000001",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Cilantro",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-1a0000000001",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Merged Greek yoghurt into Greek yogurt",
+              "tool": "merge_foods",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "food_aliases": {
+          "inserted": [
+            {
+              "alias": "greek yoghurt",
+              "food_id": "{{id:upsert_food#1/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        },
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "archived_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:upsert_food#2/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:merge_foods#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "merge_foods",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drop_id": {
+          "$ref": "yoghurt"
+        },
+        "keep_id": {
+          "$ref": "yogurt"
+        }
+      }
+    },
+    {
+      "args": {
+        "drop_id": "00000000-0000-4000-8000-060000000003",
+        "keep_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "merge_foods#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown food.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:merge_foods#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "merge_foods",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drop_id": {
+          "$id": [
+            "food",
+            3
+          ]
+        },
+        "keep_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "drop_id": "{{id:upsert_food#7/0}}",
+        "keep_id": "{{id:upsert_food#6/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "merge_foods#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:merge_foods#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "merge_foods",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drop_id": {
+          "$ref": "pickleB"
+        },
+        "keep_id": {
+          "$ref": "pickleA"
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "drop_id": "{{id:upsert_food#7/0}}",
+        "keep_id": "{{id:upsert_food#6/0}}"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "merge_foods#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Merged into Parity pickle A [food_id: {{id:upsert_food#6/0}}] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [
+              "parity pickle b"
+            ],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 11,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#6/0}}",
+            "kind": "food",
+            "name": "Parity pickle A",
+            "nutrition_source": null,
+            "protein_g": null,
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:merge_foods#4/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000003",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 11,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": null,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#6/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Parity pickle A",
+                      "normalized_name": "parity pickle a",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": null,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "op": "updated",
+                    "row": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 11,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": null,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#6/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Parity pickle A",
+                      "normalized_name": "parity pickle a",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": null,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "table": "foods"
+                  },
+                  {
+                    "after": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 12,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": null,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#7/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Parity pickle B",
+                      "normalized_name": "parity pickle b",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": null,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "op": "updated",
+                    "row": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 12,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": null,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#7/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Parity pickle B",
+                      "normalized_name": "parity pickle b",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": null,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": null,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "table": "foods"
+                  },
+                  {
+                    "after": {
+                      "alias": "parity pickle b",
+                      "food_id": "{{id:upsert_food#6/0}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "alias": "parity pickle b",
+                      "household_id": "00000000-0000-4000-8000-020000000001"
+                    },
+                    "table": "food_aliases"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Cilantro",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-1a0000000001",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Cilantro",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-1a0000000001",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Olives",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#1/2}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Olives",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#1/2}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Raisins",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#5/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000003"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Raisins",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#5/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000003"
+                    },
+                    "table": "member_dislikes"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Merged Parity pickle B into Parity pickle A",
+              "tool": "merge_foods",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "food_aliases": {
+          "inserted": [
+            {
+              "alias": "parity pickle b",
+              "food_id": "{{id:upsert_food#6/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        },
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "archived_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:upsert_food#7/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:merge_foods#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "merge_foods",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drop_id": {
+          "$ref": "pickleB"
+        },
+        "keep_id": {
+          "$ref": "pickleA"
+        }
+      },
+      "switches": {
+        "person": "on"
+      }
+    },
+    {
+      "args": {
+        "drop_id": "{{id:upsert_food#8/0}}",
+        "keep_id": "00000000-0000-4000-8000-060000000012"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "merge_foods#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Merged into Coffee [food_id: 00000000-0000-4000-8000-060000000012] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [
+              "strcal"
+            ],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": 40,
+            "calories": 1,
+            "carbs_g": 0,
+            "default_unit": "ml",
+            "fat_g": 0,
+            "fiber_g": 0,
+            "generic_food_id": null,
+            "grams_per_each": 40,
+            "grams_per_ml": 1,
+            "id": "00000000-0000-4000-8000-060000000012",
+            "kind": "food",
+            "name": "Coffee",
+            "nutrition_source": "manual",
+            "protein_g": 0.1,
+            "sugar_g": 0,
+            "usual_amount": 2,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": "kg"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:merge_foods#5/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": 40,
+                      "calories": 1,
+                      "carbs_g": 0,
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "default_unit": "ml",
+                      "ecoscore_grade": null,
+                      "fat_g": 0,
+                      "fiber_g": 0,
+                      "generic_food_id": null,
+                      "grams_per_each": 40,
+                      "grams_per_ml": 1,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-060000000012",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Coffee",
+                      "normalized_name": "coffee",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": "100ml",
+                      "nutrition_source": "manual",
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": 0.1,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": 0,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": 2,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": "kg"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": 40,
+                      "calories": 1,
+                      "carbs_g": 0,
+                      "created_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "default_unit": "ml",
+                      "ecoscore_grade": null,
+                      "fat_g": 0,
+                      "fiber_g": 0,
+                      "generic_food_id": null,
+                      "grams_per_each": null,
+                      "grams_per_ml": 1,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-060000000012",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Coffee",
+                      "normalized_name": "coffee",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": "100ml",
+                      "nutrition_source": "manual",
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": 0.1,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": 0,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": null,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": null
+                    },
+                    "table": "foods"
+                  },
+                  {
+                    "after": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 212.5,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": 1,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": 40,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#8/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Strcal",
+                      "normalized_name": "strcal",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": 0,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": 10,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": 2,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": "kg"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "additives_tags": null,
+                      "alcohol_g": null,
+                      "allergens": [],
+                      "allergens_tags": null,
+                      "archived_at": null,
+                      "brand": null,
+                      "caffeine_mg": null,
+                      "calories": 212.5,
+                      "carbs_g": null,
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": null,
+                      "default_unit": "g",
+                      "ecoscore_grade": null,
+                      "fat_g": 1,
+                      "fiber_g": null,
+                      "generic_food_id": null,
+                      "grams_per_each": 40,
+                      "grams_per_ml": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:upsert_food#8/0}}",
+                      "ingredients_analysis_tags": null,
+                      "kind": "food",
+                      "labels_tags": null,
+                      "last_restocked_on": null,
+                      "name": "Strcal",
+                      "normalized_name": "strcal",
+                      "nova_group": null,
+                      "nutriscore_grade": null,
+                      "nutrition_basis": null,
+                      "nutrition_source": null,
+                      "off_nutrient_levels": null,
+                      "off_quality_fetched_at": null,
+                      "off_source_id": null,
+                      "protein_g": 0,
+                      "restock_every_weeks": null,
+                      "restock_low_level": null,
+                      "restock_paused": false,
+                      "restock_schedule": null,
+                      "restock_when_low": false,
+                      "saturated_fat_g": null,
+                      "serving_amount": null,
+                      "serving_label": null,
+                      "serving_unit": null,
+                      "sugar_g": 10,
+                      "traces_tags": null,
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "usual_added_at": null,
+                      "usual_amount": 2,
+                      "usual_product_id": null,
+                      "usual_store_id": null,
+                      "usual_unit": "kg"
+                    },
+                    "table": "foods"
+                  },
+                  {
+                    "after": {
+                      "alias": "strcal",
+                      "food_id": "00000000-0000-4000-8000-060000000012",
+                      "household_id": "00000000-0000-4000-8000-020000000001"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "alias": "strcal",
+                      "household_id": "00000000-0000-4000-8000-020000000001"
+                    },
+                    "table": "food_aliases"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Cilantro",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-1a0000000001",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Cilantro",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-1a0000000001",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Olives",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#1/2}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Olives",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#1/2}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pea�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#10/0}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pea�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#10/0}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pea�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#10/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Pea�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#10/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Bean�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#11/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Bean�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#11/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Bean�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#12/0}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Bean�",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#12/0}}",
+                      "user_id": "00000000-0000-4000-8000-010000000001"
+                    },
+                    "table": "member_dislikes"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Raisins",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#5/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000003"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Raisins",
+                      "food_id": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_household_rules#5/1}}",
+                      "user_id": "00000000-0000-4000-8000-010000000003"
+                    },
+                    "table": "member_dislikes"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Merged Strcal into Coffee",
+              "tool": "merge_foods",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "food_aliases": {
+          "inserted": [
+            {
+              "alias": "strcal",
+              "food_id": "00000000-0000-4000-8000-060000000012",
+              "household_id": "00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        },
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "archived_at": [
+                  null,
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "{{id:upsert_food#8/0}}"
+            },
+            {
+              "changes": {
+                "grams_per_each": [
+                  null,
+                  40
+                ],
+                "updated_at": [
+                  "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ],
+                "usual_amount": [
+                  null,
+                  2
+                ],
+                "usual_unit": [
+                  null,
+                  "kg"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-060000000012"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:merge_foods#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "merge_foods",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "drop_id": {
+          "$ref": "strcal"
+        },
+        "keep_id": {
+          "$id": [
+            "food",
+            18
+          ]
+        }
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "merge_foods",
+      "title": "Merge Foods",
+      "description": "Merge two household catalog foods. keep_id stays; drop_id is archived and its barcodes, aliases, and item references move to keep_id. Also clears the pair from Settings › Saved foods & recipes › Possible duplicates.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "keep_id": {
+            "type": "string"
+          },
+          "drop_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "drop_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "merge_foods",
+      "title": "Merge Foods",
+      "description": "Merge two household catalog foods. keep_id stays; drop_id is archived and its barcodes, aliases, and item references move to keep_id. Also clears the pair from Settings › Saved foods & recipes › Possible duplicates.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "keep_id": {
+            "type": "string"
+          },
+          "drop_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "drop_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "merge_foods",
+      "title": "Merge Foods",
+      "description": "Merge two household catalog foods. keep_id stays; drop_id is archived and its barcodes, aliases, and item references move to keep_id. Also clears the pair from Settings › Saved foods & recipes › Possible duplicates.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "keep_id": {
+            "type": "string"
+          },
+          "drop_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "drop_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "merge_foods",
+      "title": "Merge Foods",
+      "description": "Merge two household catalog foods. keep_id stays; drop_id is archived and its barcodes, aliases, and item references move to keep_id. Also clears the pair from Settings › Saved foods & recipes › Possible duplicates.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "keep_id": {
+            "type": "string"
+          },
+          "drop_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "drop_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "merge_foods",
+      "title": "Merge Foods",
+      "description": "Merge two household catalog foods. keep_id stays; drop_id is archived and its barcodes, aliases, and item references move to keep_id. Also clears the pair from Settings › Saved foods & recipes › Possible duplicates.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "keep_id": {
+            "type": "string"
+          },
+          "drop_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "drop_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "merge_foods"
+}

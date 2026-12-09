@@ -1,0 +1,23 @@
+DRY RUN — nothing was written. Re-run with --apply to merge.
+
+Household 00000000-0000-4000-8000-020000000001: 3 to merge, 3 skipped
+KEEP "Brown rice" 00000000-0000-4000-8000-0f0000000001 — more references (2 vs 0)
+  drop "Brown-rice" 00000000-0000-4000-8000-0f0000000002 (0 references)
+  fills: calories
+KEEP "Rolled oats" 00000000-0000-4000-8000-0f0000000003 — same references, older (2026-02-01T10:00:00+00:00 vs 2026-02-01T12:30:00.25+00:00)
+  drop "Rolled-oats" 00000000-0000-4000-8000-0f0000000004 (0 references)
+  fills: gramsPerEach
+KEEP "Say \"cheese\"" 00000000-0000-4000-8000-0f0000000009 — same references and age, lower id
+  drop "Say-\"cheese\"" 00000000-0000-4000-8000-0f0000000010 (0 references)
+  fills: nothing
+Skipped
+"Peanut butter" / "Peanut-butter": default unit differs: g vs ml
+"Salted butter" / "Salted-butter": grams per each differ: 10 vs 12.5
+"Whole milk" (Horizon) / "Whole-milk" (Horizon): calories differ: 42 vs 60
+
+Household 00000000-0000-4000-8000-020000000002 (singular and plural are one food): 1 to merge, 0 skipped
+KEEP "Egg" 00000000-0000-4000-8000-0f0000000015 — same references, older (2026-07-01 vs 2026-07-02)
+  drop "Eggs" 00000000-0000-4000-8000-0f0000000016 (0 references)
+  fills: nothing
+
+Summary: merged 0, failed 0, skipped 3.

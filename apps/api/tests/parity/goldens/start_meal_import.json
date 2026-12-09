@@ -1,0 +1,683 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "start_meal_import#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Importer ready — pick your export file in the panel above. Nothing is saved until you confirm the preview.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "drink_unit": "us",
+            "import_tool_name": "bulk_import_meals",
+            "known_source_apps": [
+              "myfitnesspal",
+              "cronometer",
+              "loseit",
+              "macrofactor"
+            ],
+            "max_rows_per_call": 50,
+            "today": "{{date:+0}}",
+            "tz": "America/New_York",
+            "tz_configured": true,
+            "user_id": "00000000-0000-4000-8000-010000000001",
+            "widgets_enabled": true
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:start_meal_import#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "start_meal_import",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "start_meal_import#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool start_meal_import: user_id: Invalid input: expected string, received undefined",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {}
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "start_meal_import#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:start_meal_import#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "start_meal_import",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "user_id": "00000000-0000-4000-8000-010000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "start_meal_import#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:start_meal_import#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "start_meal_import",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {},
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "start_meal_import#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "This account has widgets turned off, so the importer cannot be shown. Ask the user to paste their export (or enable widgets with set_widget_display), then import it yourself with bulk_import_meals.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "drink_unit": null,
+            "import_tool_name": "bulk_import_meals",
+            "known_source_apps": [
+              "myfitnesspal",
+              "cronometer",
+              "loseit",
+              "macrofactor"
+            ],
+            "max_rows_per_call": 50,
+            "today": "{{date:+0}}",
+            "tz": "America/Chicago",
+            "tz_configured": true,
+            "user_id": "00000000-0000-4000-8000-010000000003",
+            "widgets_enabled": false
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:start_meal_import#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "start_meal_import",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "nutrition",
+  "list": {
+    "admin": {
+      "name": "start_meal_import",
+      "title": "Import Meals from a File",
+      "description": "Open an importer the user can drive themselves to load a meal-history export (MyFitnessPal, Cronometer, Lose It!, MacroFactor). Prefer this over bulk_import_meals whenever the user has an actual file: the importer reads and maps it in the browser, so the rows never pass through you and cannot be mistranscribed, and it handles column mapping, batching and retries. Call it when the user says they want to import, upload, or bring in their history from another app. Fall back to bulk_import_meals if the user cannot use the importer, if they have already pasted the data into the conversation, or if the importer reports that this client will not let it save. If the user has alcohol tracking off but wants alcohol from the file, turn it on with set_alcohol_tracking BEFORE importing: the importer skips the alcohol column while tracking is off, and re-importing afterwards will not backfill it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "title": "Import Meals from a File",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/import-meals.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/import-meals.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tz": {
+            "type": "string"
+          },
+          "tz_configured": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "max_rows_per_call": {
+            "type": "number"
+          },
+          "import_tool_name": {
+            "type": "string"
+          },
+          "known_source_apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "widgets_enabled": {
+            "type": "boolean"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tz",
+          "tz_configured",
+          "today",
+          "max_rows_per_call",
+          "import_tool_name",
+          "known_source_apps",
+          "widgets_enabled",
+          "drink_unit",
+          "user_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "start_meal_import",
+      "title": "Import Meals from a File",
+      "description": "Open an importer the user can drive themselves to load a meal-history export (MyFitnessPal, Cronometer, Lose It!, MacroFactor). Prefer this over bulk_import_meals whenever the user has an actual file: the importer reads and maps it in the browser, so the rows never pass through you and cannot be mistranscribed, and it handles column mapping, batching and retries. Call it when the user says they want to import, upload, or bring in their history from another app. Fall back to bulk_import_meals if the user cannot use the importer, if they have already pasted the data into the conversation, or if the importer reports that this client will not let it save. If the user has alcohol tracking off but wants alcohol from the file, turn it on with set_alcohol_tracking BEFORE importing: the importer skips the alcohol column while tracking is off, and re-importing afterwards will not backfill it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "title": "Import Meals from a File",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/import-meals.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/import-meals.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tz": {
+            "type": "string"
+          },
+          "tz_configured": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "max_rows_per_call": {
+            "type": "number"
+          },
+          "import_tool_name": {
+            "type": "string"
+          },
+          "known_source_apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "widgets_enabled": {
+            "type": "boolean"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tz",
+          "tz_configured",
+          "today",
+          "max_rows_per_call",
+          "import_tool_name",
+          "known_source_apps",
+          "widgets_enabled",
+          "drink_unit",
+          "user_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "start_meal_import",
+      "title": "Import Meals from a File",
+      "description": "Open an importer the user can drive themselves to load a meal-history export (MyFitnessPal, Cronometer, Lose It!, MacroFactor). Prefer this over bulk_import_meals whenever the user has an actual file: the importer reads and maps it in the browser, so the rows never pass through you and cannot be mistranscribed, and it handles column mapping, batching and retries. Call it when the user says they want to import, upload, or bring in their history from another app. Fall back to bulk_import_meals if the user cannot use the importer, if they have already pasted the data into the conversation, or if the importer reports that this client will not let it save. If the user has alcohol tracking off but wants alcohol from the file, turn it on with set_alcohol_tracking BEFORE importing: the importer skips the alcohol column while tracking is off, and re-importing afterwards will not backfill it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "title": "Import Meals from a File",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/import-meals.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/import-meals.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tz": {
+            "type": "string"
+          },
+          "tz_configured": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "max_rows_per_call": {
+            "type": "number"
+          },
+          "import_tool_name": {
+            "type": "string"
+          },
+          "known_source_apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "widgets_enabled": {
+            "type": "boolean"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tz",
+          "tz_configured",
+          "today",
+          "max_rows_per_call",
+          "import_tool_name",
+          "known_source_apps",
+          "widgets_enabled",
+          "drink_unit",
+          "user_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "start_meal_import",
+      "title": "Import Meals from a File",
+      "description": "Open an importer the user can drive themselves to load a meal-history export (MyFitnessPal, Cronometer, Lose It!, MacroFactor). Prefer this over bulk_import_meals whenever the user has an actual file: the importer reads and maps it in the browser, so the rows never pass through you and cannot be mistranscribed, and it handles column mapping, batching and retries. Call it when the user says they want to import, upload, or bring in their history from another app. Fall back to bulk_import_meals if the user cannot use the importer, if they have already pasted the data into the conversation, or if the importer reports that this client will not let it save. If the user has alcohol tracking off but wants alcohol from the file, turn it on with set_alcohol_tracking BEFORE importing: the importer skips the alcohol column while tracking is off, and re-importing afterwards will not backfill it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "title": "Import Meals from a File",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tz": {
+            "type": "string"
+          },
+          "tz_configured": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "max_rows_per_call": {
+            "type": "number"
+          },
+          "import_tool_name": {
+            "type": "string"
+          },
+          "known_source_apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "widgets_enabled": {
+            "type": "boolean"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tz",
+          "tz_configured",
+          "today",
+          "max_rows_per_call",
+          "import_tool_name",
+          "known_source_apps",
+          "widgets_enabled",
+          "drink_unit",
+          "user_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "start_meal_import",
+      "title": "Import Meals from a File",
+      "description": "Open an importer the user can drive themselves to load a meal-history export (MyFitnessPal, Cronometer, Lose It!, MacroFactor). Prefer this over bulk_import_meals whenever the user has an actual file: the importer reads and maps it in the browser, so the rows never pass through you and cannot be mistranscribed, and it handles column mapping, batching and retries. Call it when the user says they want to import, upload, or bring in their history from another app. Fall back to bulk_import_meals if the user cannot use the importer, if they have already pasted the data into the conversation, or if the importer reports that this client will not let it save. If the user has alcohol tracking off but wants alcohol from the file, turn it on with set_alcohol_tracking BEFORE importing: the importer skips the alcohol column while tracking is off, and re-importing afterwards will not backfill it.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "title": "Import Meals from a File",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/v2/import-meals.html"
+        },
+        "openai/outputTemplate": "ui://widget/v2/import-meals.html"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tz": {
+            "type": "string"
+          },
+          "tz_configured": {
+            "type": "boolean"
+          },
+          "today": {
+            "type": "string"
+          },
+          "max_rows_per_call": {
+            "type": "number"
+          },
+          "import_tool_name": {
+            "type": "string"
+          },
+          "known_source_apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "widgets_enabled": {
+            "type": "boolean"
+          },
+          "drink_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "us",
+                  "uk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tz",
+          "tz_configured",
+          "today",
+          "max_rows_per_call",
+          "import_tool_name",
+          "known_source_apps",
+          "widgets_enabled",
+          "drink_unit",
+          "user_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "start_meal_import"
+}

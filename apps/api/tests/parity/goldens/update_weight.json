@@ -1,0 +1,760 @@
+{
+  "calls": [
+    {
+      "args": {
+        "id": "{{id:log_weight#1/0}}",
+        "notes": "after breakfast",
+        "unit": "kg",
+        "weight": 82.4
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_weight#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Weight updated:\n- 82.4 kg at {{ts:+0d 08:58:00|YYYY-MM-DDTHH:MM:SS+00:00}} (after breakfast) [id: {{id:log_weight#1/0}}]",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_weight#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "weight_log": {
+          "updated": [
+            {
+              "changes": {
+                "notes": [
+                  null,
+                  "after breakfast"
+                ],
+                "weight_g": [
+                  82500,
+                  82400
+                ]
+              },
+              "key": "{{id:log_weight#1/0}}"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$ref": "weight"
+        },
+        "notes": "after breakfast",
+        "unit": "kg",
+        "weight": 82.4
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-06000001869f",
+        "weight": 80
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to update weight: entry not found",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "record_not_found",
+              "id": "{{id:update_weight#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "weight": 80
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-120000000004",
+        "unit": "kg",
+        "user_id": "00000000-0000-4000-8000-010000000003",
+        "weight": 60
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_weight#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "weight",
+            4
+          ]
+        },
+        "unit": "kg",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "weight": 60
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-120000000004",
+        "unit": "kg",
+        "user_id": "00000000-0000-4000-8000-010000000003",
+        "weight": 60
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: user_id must match the signed-in user",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_weight#4/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "weight",
+            4
+          ]
+        },
+        "unit": "kg",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "weight": 60
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-120000000004",
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "unit": "kg",
+        "weight": 60
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_weight#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "weight",
+            4
+          ]
+        },
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "unit": "kg",
+        "weight": 60
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-120000000004",
+        "target_member": "00000000-0000-4000-8000-010000000003",
+        "unit": "kg",
+        "user_id": "00000000-0000-4000-8000-010000000003",
+        "weight": 60
+      },
+      "as": "household",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Mia Member to do it, or their agent. On the household's shared connection that person is the household owner.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_weight#6/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "hh:00000000-0000-4000-8000-020000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "weight",
+            4
+          ]
+        },
+        "target_member": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "unit": "kg",
+        "user_id": {
+          "$id": [
+            "user",
+            3
+          ]
+        },
+        "weight": 60
+      }
+    },
+    {
+      "args": {
+        "id": "nope",
+        "unit": "kg",
+        "weight": 80
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Failed to update weight: invalid input syntax for type uuid: \"nope\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "database_error",
+              "id": "{{id:update_weight#7/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": "nope",
+        "unit": "kg",
+        "weight": 80
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-120000000003",
+        "logged_at": "2026-11-29T08:30:00+05:60"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_weight#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: logged_at is invalid (\"2026-11-29T08:30:00+05:60\"): could not be parsed. Use \"YYYY-MM-DD\" for a date with no known time, \"YYYY-MM-DDTHH:mm\" for a local time, or a full ISO 8601 string with an offset such as \"2026-01-05T08:30:00+02:00\".",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "invalid_date_format",
+              "id": "{{id:update_weight#8/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_weight",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "weight",
+            3
+          ]
+        },
+        "logged_at": "2026-11-29T08:30:00+05:60"
+      }
+    }
+  ],
+  "domain": "weight",
+  "list": {
+    "admin": {
+      "name": "update_weight",
+      "title": "Update Weight Entry",
+      "description": "Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); do NOT convert units yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID of the weight entry to update"
+          },
+          "weight": {
+            "description": "New weight value, in `unit`.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "logged_at": {
+            "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "update_weight",
+      "title": "Update Weight Entry",
+      "description": "Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); do NOT convert units yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID of the weight entry to update"
+          },
+          "weight": {
+            "description": "New weight value, in `unit`.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "logged_at": {
+            "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "update_weight",
+      "title": "Update Weight Entry",
+      "description": "Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); do NOT convert units yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID of the weight entry to update"
+          },
+          "weight": {
+            "description": "New weight value, in `unit`.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "logged_at": {
+            "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member to act as. Writes: owner only; reads: any member."
+          }
+        },
+        "required": [
+          "id",
+          "user_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "update_weight",
+      "title": "Update Weight Entry",
+      "description": "Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); do NOT convert units yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID of the weight entry to update"
+          },
+          "weight": {
+            "description": "New weight value, in `unit`.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "logged_at": {
+            "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "update_weight",
+      "title": "Update Weight Entry",
+      "description": "Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); do NOT convert units yourself.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID of the weight entry to update"
+          },
+          "weight": {
+            "description": "New weight value, in `unit`.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "description": "Unit of the weight value. Defaults to the user's preferred weight unit.",
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "logged_at": {
+            "description": "When the weight was measured. Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "target_member": {
+            "description": "Only the person you act for; another member is refused.",
+            "type": "string",
+            "minLength": 1
+          },
+          "user_id": {
+            "description": "Household member to read. Writes still require this to match the signed-in user.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "update_weight"
+}

@@ -1,0 +1,948 @@
+{
+  "calls": [
+    {
+      "args": {
+        "plan_id": "{{id:plan_recipe#1/0}}",
+        "scope": "day"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "unplan_recipe#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Removed plan {{id:plan_recipe#1/0}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "plan_id": "{{id:plan_recipe#1/0}}",
+            "removed": true
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:unplan_recipe#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+3}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#1/0}}",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "servings": 3,
+                      "slot": "breakfast"
+                    },
+                    "table": "recipe_plans"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Removed Pancakes from the plan for {{date:+3}} (breakfast)",
+              "tool": "unplan_recipe",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_plans": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "date": "{{date:+3}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:plan_recipe#1/0}}",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "servings": 3,
+              "slot": "breakfast"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:unplan_recipe#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "planned"
+        },
+        "scope": "day"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "00000000-0000-4000-8000-06000001869f"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "unplan_recipe#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Plan not found.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:unplan_recipe#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "plan_id": "00000000-0000-4000-8000-0b0000000002",
+        "scope": "day"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "unplan_recipe#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:unplan_recipe#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$id": [
+            "plan",
+            2
+          ]
+        },
+        "scope": "day"
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+        "scope": "series"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "unplan_recipe#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Ended the repeating plan from rule:{{id:plan_recipe#5/0}}:{{date:+3}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "plan_id": "rule:{{id:plan_recipe#5/0}}:{{date:+3}}",
+            "removed": true
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:unplan_recipe#4/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": "{{date:+2}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#5/0}}",
+                      "meal": "dinner",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "rule": "daily",
+                      "servings": 4,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+3}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#5/0}}",
+                      "meal": "dinner",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "rule": "daily",
+                      "servings": 4,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+3}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "plan_rules"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Ended the repeating plan of Pancakes from {{date:+3}} (dinner); earlier days stay",
+              "tool": "unplan_recipe",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "plan_rules": {
+          "updated": [
+            {
+              "changes": {
+                "ends_on": [
+                  null,
+                  "{{date:+2}}"
+                ]
+              },
+              "key": "{{id:plan_recipe#5/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:unplan_recipe#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pDaily"
+        },
+        "scope": "series"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+        "scope": "series"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "unplan_recipe#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Ended the repeating plan from rule:{{id:plan_recipe#4/0}}:{{date:+2}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "plan_id": "rule:{{id:plan_recipe#4/0}}:{{date:+2}}",
+            "removed": true
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:unplan_recipe#5/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": "{{date:+1}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#4/0}}",
+                      "meal": "snack",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000001",
+                      "rule": "weekdays",
+                      "servings": 4,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+2}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#4/0}}",
+                      "meal": "snack",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000001",
+                      "rule": "weekdays",
+                      "servings": 4,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+2}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "plan_rules"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Ended the repeating plan of Chicken fried rice from {{date:+2}} (snack); earlier days stay",
+              "tool": "unplan_recipe",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "plan_rules": {
+          "updated": [
+            {
+              "changes": {
+                "ends_on": [
+                  null,
+                  "{{date:+1}}"
+                ]
+              },
+              "key": "{{id:plan_recipe#4/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:unplan_recipe#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pWeekdays"
+        },
+        "scope": "series"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "{{id:plan_recipe#10/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "unplan_recipe#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Removed plan {{id:plan_recipe#10/0}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "plan_id": "{{id:plan_recipe#10/0}}",
+            "removed": true
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:unplan_recipe#6/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+6}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#10/0}}",
+                      "member_ids": [
+                        "00000000-0000-4000-8000-010000000001",
+                        "00000000-0000-4000-8000-010000000002",
+                        "00000000-0000-4000-8000-010000000003"
+                      ],
+                      "recipe_id": "00000000-0000-4000-8000-090000000001",
+                      "servings": 0.6,
+                      "slot": "breakfast"
+                    },
+                    "table": "recipe_plans"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Removed Chicken fried rice from the plan for {{date:+6}} (breakfast)",
+              "tool": "unplan_recipe",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_plans": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "date": "{{date:+6}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:plan_recipe#10/0}}",
+              "member_ids": [
+                "00000000-0000-4000-8000-010000000001",
+                "00000000-0000-4000-8000-010000000002",
+                "00000000-0000-4000-8000-010000000003"
+              ],
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "servings": 0.6,
+              "slot": "breakfast"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:unplan_recipe#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pTenths"
+        }
+      }
+    },
+    {
+      "args": {
+        "plan_id": "rule:{{id:plan_recipe#12/0}}:{{date:+1}}",
+        "scope": "series"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "unplan_recipe#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Ended the repeating plan from rule:{{id:plan_recipe#12/0}}:{{date:+1}}. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "plan_id": "rule:{{id:plan_recipe#12/0}}:{{date:+1}}",
+            "removed": true
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:unplan_recipe#7/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": "{{date:+0}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#12/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "rule": "weekdays",
+                      "servings": 4,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#12/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "rule": "weekdays",
+                      "servings": 4,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "plan_rules"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Ended the repeating plan of Pancakes from {{date:+1}} (lunch); earlier days stay",
+              "tool": "unplan_recipe",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "plan_rules": {
+          "updated": [
+            {
+              "changes": {
+                "ends_on": [
+                  null,
+                  "{{date:+0}}"
+                ]
+              },
+              "key": "{{id:plan_recipe#12/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:unplan_recipe#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "unplan_recipe",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pLunches"
+        },
+        "scope": "series"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "unplan_recipe",
+      "title": "Unplan Recipe",
+      "description": "Remove one entry from the household's week plan by its plan_id (from get_week_plan or plan_recipe). A repeating plan's day (`repeats: true`) goes alone (scope day, default) or with its whole series from that day on (scope series): ask the person which, never choose. The recipe is untouched.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "day",
+              "series"
+            ]
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "const": true
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "removed",
+          "plan_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "unplan_recipe",
+      "title": "Unplan Recipe",
+      "description": "Remove one entry from the household's week plan by its plan_id (from get_week_plan or plan_recipe). A repeating plan's day (`repeats: true`) goes alone (scope day, default) or with its whole series from that day on (scope series): ask the person which, never choose. The recipe is untouched.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "day",
+              "series"
+            ]
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "const": true
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "removed",
+          "plan_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "unplan_recipe",
+      "title": "Unplan Recipe",
+      "description": "Remove one entry from the household's week plan by its plan_id (from get_week_plan or plan_recipe). A repeating plan's day (`repeats: true`) goes alone (scope day, default) or with its whole series from that day on (scope series): ask the person which, never choose. The recipe is untouched.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "day",
+              "series"
+            ]
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "const": true
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "removed",
+          "plan_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "unplan_recipe",
+      "title": "Unplan Recipe",
+      "description": "Remove one entry from the household's week plan by its plan_id (from get_week_plan or plan_recipe). A repeating plan's day (`repeats: true`) goes alone (scope day, default) or with its whole series from that day on (scope series): ask the person which, never choose. The recipe is untouched.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "day",
+              "series"
+            ]
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "const": true
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "removed",
+          "plan_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "unplan_recipe",
+      "title": "Unplan Recipe",
+      "description": "Remove one entry from the household's week plan by its plan_id (from get_week_plan or plan_recipe). A repeating plan's day (`repeats: true`) goes alone (scope day, default) or with its whole series from that day on (scope series): ask the person which, never choose. The recipe is untouched.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "day",
+              "series"
+            ]
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "const": true
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "removed",
+          "plan_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "unplan_recipe"
+}

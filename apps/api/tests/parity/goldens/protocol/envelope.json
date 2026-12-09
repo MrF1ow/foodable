@@ -1,0 +1,32 @@
+{
+  "2025-11-25": null,
+  "2026-07-28": [
+    {
+      "icons": [
+        {
+          "mimeType": "image/x-icon",
+          "src": "http://parity.local/favicon.ico"
+        },
+        {
+          "mimeType": "image/svg+xml",
+          "sizes": [
+            "any"
+          ],
+          "src": "http://parity.local/brand/icon-light.svg",
+          "theme": "light"
+        },
+        {
+          "mimeType": "image/svg+xml",
+          "sizes": [
+            "any"
+          ],
+          "src": "http://parity.local/brand/icon-dark.svg",
+          "theme": "dark"
+        }
+      ],
+      "name": "Foodable",
+      "title": "Foodable",
+      "version": "0.2.0"
+    }
+  ]
+}

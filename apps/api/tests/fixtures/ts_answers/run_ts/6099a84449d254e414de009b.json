@@ -1,0 +1,116 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { liveFoodsStore } = await import(src + \"/db/foods.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:56:06.949735+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:07.032725+00:00",
+   "2026-12-06T01:56:07.166367+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.083000+00:00",
+   "2026-12-05T12:00:00.216000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[\"1b885453-16bf-46cb-8303-a0014ca512ef\",\"6bfa81a8-eef0-4b1f-840f-a63bdff82c73\",\"6053ea19-ae6f-4156-a1d2-616f27cd0382\"]\n",
+ "database": {
+  "foods": "3:8ada4659b4594df0",
+  "household_members": "4:907f6a02fed8cc6b",
+  "households": "2:8974774589dc395f",
+  "users": "5:4e3e4f298a5564cf"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.047000-05:00",
+  "2026-12-05T07:00:00.051807-05:00",
+  "2026-12-05T07:00:00.056000-05:00",
+  "2026-12-05T07:00:00.042394-05:00",
+  "2026-12-05T07:00:00.038897-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "09d4b5555cacddb3",
+    [
+     "2026-12-05T07:00:00.047-05:00",
+     "2026-12-05T07:00:00.051807-05:00"
+    ]
+   ],
+   [
+    "21fb302d0e927429",
+    [
+     "2026-12-05T07:00:00.047-05:00",
+     "2026-12-05T07:00:00.047-05:00"
+    ]
+   ],
+   [
+    "8959a55f323e28f2",
+    [
+     "2026-12-05T07:00:00.047-05:00",
+     "2026-12-05T07:00:00.056-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.042394-05:00"
+    ]
+   ],
+   [
+    "f1e818bfe0f0f1af",
+    [
+     "2026-12-05T07:00:00.042394-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "14e7117de2ec6e50",
+    [
+     "2026-12-05T07:00:00.038897-05:00",
+     "2026-12-05T07:00:00.038897-05:00"
+    ]
+   ],
+   [
+    "29239f03669a8ac5",
+    [
+     "2026-12-05T07:00:00.038897-05:00",
+     "2026-12-05T07:00:00.038897-05:00"
+    ]
+   ],
+   [
+    "f070fcd4cd89cae1",
+    [
+     "2026-12-05T07:00:00.038897-05:00",
+     "2026-12-05T07:00:00.038897-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.038897-05:00",
+     "2026-12-05T07:00:00.038897-05:00"
+    ]
+   ],
+   [
+    "fb4cfc2fdcb21ab5",
+    [
+     "2026-12-05T07:00:00.038897-05:00",
+     "2026-12-05T07:00:00.038897-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "foods": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"1b885453-16bf-46cb-8303-a0014ca512ef\", \"kind\": \"food\", \"name\": \"TS inserted\", \"brand\": null, \"fat_g\": 0, \"carbs_g\": 0.0000001, \"fiber_g\": 123.456789012346, \"sugar_g\": 56.6666666666667, \"calories\": 0.3, \"alcohol_g\": 9007199254740990, \"allergens\": [], \"protein_g\": 1000000000000000000000, \"created_at\": \"2026-12-05T07:00:00.157-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.157-05:00\", \"usual_unit\": \"g\", \"archived_at\": null, \"caffeine_mg\": 0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": 0.333333333333333, \"household_id\": \"@@u0@@\", \"serving_unit\": \"g\", \"usual_amount\": 0.666666666666667, \"off_source_id\": null, \"serving_label\": \"1 cup\", \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": 0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000494065645841247, \"restock_paused\": false, \"serving_amount\": 1.4142135623731, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"ts inserted\", \"nutrition_basis\": null, \"saturated_fat_g\": 179769313486232000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": 0.8, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"6053ea19-ae6f-4156-a1d2-616f27cd0382\", \"kind\": \"food\", \"name\": \"TS from OFF\", \"brand\": null, \"fat_g\": 0, \"carbs_g\": 0.0000001, \"fiber_g\": 123.456789012346, \"sugar_g\": 56.6666666666667, \"calories\": 0.3, \"alcohol_g\": 9007199254740990, \"allergens\": [], \"protein_g\": 1000000000000000000000, \"created_at\": \"2026-12-05T07:00:00.173-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.207049-05:00\", \"usual_unit\": null, \"archived_at\": null, \"caffeine_mg\": null, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": null, \"household_id\": \"@@u0@@\", \"serving_unit\": \"g\", \"usual_amount\": null, \"off_source_id\": null, \"serving_label\": \"1 cup\", \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": null, \"restock_paused\": false, \"serving_amount\": 1.4142135623731, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"ts from off\", \"nutrition_basis\": null, \"saturated_fat_g\": 179769313486232000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, \"nutriscore_grade\": null, \"nutrition_source\": \"openfoodfacts\", \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": null, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}",
+    "{\"id\": \"6bfa81a8-eef0-4b1f-840f-a63bdff82c73\", \"kind\": \"food\", \"name\": \"TS updated\", \"brand\": null, \"fat_g\": 0, \"carbs_g\": 0.0000001, \"fiber_g\": 123.456789012346, \"sugar_g\": 56.6666666666667, \"calories\": 0.3, \"alcohol_g\": 9007199254740990, \"allergens\": [], \"protein_g\": 1000000000000000000000, \"created_at\": \"2026-12-05T07:00:00.168-05:00\", \"created_by\": null, \"nova_group\": null, \"updated_at\": \"2026-12-05T07:00:00.168-05:00\", \"usual_unit\": \"g\", \"archived_at\": null, \"caffeine_mg\": 0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001, \"labels_tags\": null, \"traces_tags\": null, \"default_unit\": \"g\", \"grams_per_ml\": 0.333333333333333, \"household_id\": \"@@u0@@\", \"serving_unit\": \"g\", \"usual_amount\": 0.666666666666667, \"off_source_id\": null, \"serving_label\": \"1 cup\", \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"grams_per_each\": 0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000494065645841247, \"restock_paused\": false, \"serving_amount\": 1.4142135623731, \"usual_added_at\": null, \"usual_store_id\": null, \"generic_food_id\": null, \"normalized_name\": \"ts updated\", \"nutrition_basis\": null, \"saturated_fat_g\": 179769313486232000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, \"nutriscore_grade\": null, \"nutrition_source\": null, \"restock_schedule\": null, \"restock_when_low\": false, \"usual_product_id\": null, \"last_restocked_on\": null, \"restock_low_level\": 0.8, \"off_nutrient_levels\": null, \"restock_every_weeks\": null, \"off_quality_fetched_at\": null, \"ingredients_analysis_tags\": null}"
+   ]
+  }
+ }
+}

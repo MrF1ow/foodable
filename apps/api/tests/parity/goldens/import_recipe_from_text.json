@@ -1,0 +1,3257 @@
+{
+  "calls": [
+    {
+      "args": {
+        "ingredients": [
+          {
+            "amount": 2,
+            "name": "Avocado",
+            "new_food": true,
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "name": "Lime",
+            "new_food": true,
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "name": "Salt",
+            "new_food": true,
+            "unit": "pinch"
+          }
+        ],
+        "instructions": "Mash everything together.",
+        "name": "Quick guac",
+        "on_similar": "create",
+        "text": "Quick guac\n2 avocados\n1 lime\n1 pinch salt\nMash everything together.",
+        "yield_portions": 2
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported Quick guac as a draft [id: {{id:import_recipe_from_text#1/3}}]\nAvocado 2 each missing nutrition, grams_per_each [ingredient_id: {{id:import_recipe_from_text#1/4}}] [food_id: {{id:import_recipe_from_text#1/0}}]\nLime 1 each missing nutrition, grams_per_each [ingredient_id: {{id:import_recipe_from_text#1/5}}] [food_id: {{id:import_recipe_from_text#1/1}}]\nSalt 1 pinch missing nutrition [ingredient_id: {{id:import_recipe_from_text#1/6}}] [food_id: {{id:import_recipe_from_text#1/2}}]\nDraft: it passes the check and is ready to save. It is deleted on {{date:+7}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [
+              {
+                "amount": 2,
+                "display_name": "Avocado",
+                "food_id": "{{id:import_recipe_from_text#1/0}}",
+                "id": "{{id:import_recipe_from_text#1/4}}",
+                "missing": [
+                  "nutrition",
+                  "grams_per_each"
+                ],
+                "note": null,
+                "unit": "each"
+              },
+              {
+                "amount": 1,
+                "display_name": "Lime",
+                "food_id": "{{id:import_recipe_from_text#1/1}}",
+                "id": "{{id:import_recipe_from_text#1/5}}",
+                "missing": [
+                  "nutrition",
+                  "grams_per_each"
+                ],
+                "note": null,
+                "unit": "each"
+              },
+              {
+                "amount": 1,
+                "display_name": "Salt",
+                "food_id": "{{id:import_recipe_from_text#1/2}}",
+                "id": "{{id:import_recipe_from_text#1/6}}",
+                "missing": [
+                  "nutrition"
+                ],
+                "note": null,
+                "unit": "pinch"
+              }
+            ],
+            "mention_warnings": [],
+            "problems": [],
+            "ready_to_save": true,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#1/3}}",
+              "instructions": "Mash everything together.",
+              "name": "Quick guac",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 2
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Avocado",
+              "normalized_name": "avocado",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            },
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/1}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Lime",
+              "normalized_name": "lime",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            },
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/2}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Salt",
+              "normalized_name": "salt",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [],
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
+              "source_kind": "text",
+              "source_text": "Quick guac\n2 avocados\n1 lime\n1 pinch salt\nMash everything together.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Lime",
+              "food_id": "{{id:import_recipe_from_text#1/1}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/5}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
+              "sort_order": 1,
+              "unit": "each"
+            },
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Salt",
+              "food_id": "{{id:import_recipe_from_text#1/2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/6}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
+              "sort_order": 2,
+              "unit": "pinch"
+            },
+            {
+              "amount": 2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Avocado",
+              "food_id": "{{id:import_recipe_from_text#1/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/4}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#1/3}}",
+              "sort_order": 0,
+              "unit": "each"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#1/3}}",
+              "instructions": "Mash everything together.",
+              "name": "Quick guac",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "draft": "recipe.id"
+      },
+      "spec": {
+        "ingredients": [
+          {
+            "amount": 2,
+            "name": "Avocado",
+            "new_food": true,
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "name": "Lime",
+            "new_food": true,
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "name": "Salt",
+            "new_food": true,
+            "unit": "pinch"
+          }
+        ],
+        "instructions": "Mash everything together.",
+        "name": "Quick guac",
+        "on_similar": "create",
+        "text": "Quick guac\n2 avocados\n1 lime\n1 pinch salt\nMash everything together.",
+        "yield_portions": 2
+      }
+    },
+    {
+      "args": {
+        "text": ""
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "import_recipe_from_text#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Enter recipe text.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:import_recipe_from_text#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "text": ""
+      }
+    },
+    {
+      "args": {
+        "text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss."
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported 🍝 Lemony pasta (serves 2–3) as a draft [id: {{id:import_recipe_from_text#3/0}}]\n\nProblems:\n- Add at least one ingredient.\n- Add the steps.\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [],
+            "mention_warnings": [],
+            "problems": [
+              {
+                "code": "no_ingredients",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add at least one ingredient."
+              },
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "ready_to_save": false,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#3/0}}",
+              "instructions": null,
+              "name": "🍝 Lemony pasta (serves 2–3)",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 1
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [
+                {
+                  "code": "no_ingredients",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add at least one ingredient."
+                },
+                {
+                  "code": "no_instructions",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add the steps."
+                }
+              ],
+              "recipe_id": "{{id:import_recipe_from_text#3/0}}",
+              "source_kind": "text",
+              "source_text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#3/0}}",
+              "instructions": null,
+              "name": "🍝 Lemony pasta (serves 2–3)",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 1
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss."
+      }
+    },
+    {
+      "args": {
+        "ingredients": [
+          {
+            "amount": 2,
+            "food_id": "00000000-0000-4000-8000-06000000000b",
+            "name": "Bread",
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "food_id": "00000000-0000-4000-8000-06000000000a",
+            "name": "Butter",
+            "unit": "tbsp"
+          }
+        ],
+        "name": "Garlic toast",
+        "text": "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+        "yield_portions": 2
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported Garlic toast as a draft [id: {{id:import_recipe_from_text#4/0}}]\nBread 2 each [ingredient_id: {{id:import_recipe_from_text#4/1}}] [food_id: 00000000-0000-4000-8000-06000000000b]\nButter 1 tbsp missing grams_per_ml [ingredient_id: {{id:import_recipe_from_text#4/2}}] [food_id: 00000000-0000-4000-8000-06000000000a]\nProblems:\n- Add the steps.\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [
+              {
+                "amount": 2,
+                "display_name": "Bread",
+                "food_id": "00000000-0000-4000-8000-06000000000b",
+                "id": "{{id:import_recipe_from_text#4/1}}",
+                "missing": [],
+                "note": null,
+                "unit": "each"
+              },
+              {
+                "amount": 1,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "{{id:import_recipe_from_text#4/2}}",
+                "missing": [
+                  "grams_per_ml"
+                ],
+                "note": null,
+                "unit": "tbsp"
+              }
+            ],
+            "mention_warnings": [],
+            "problems": [
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "ready_to_save": false,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#4/0}}",
+              "instructions": null,
+              "name": "Garlic toast",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 2
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [
+                {
+                  "code": "no_instructions",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add the steps."
+                }
+              ],
+              "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+              "source_kind": "text",
+              "source_text": "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#4/2}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+              "sort_order": 1,
+              "unit": "tbsp"
+            },
+            {
+              "amount": 2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Bread",
+              "food_id": "00000000-0000-4000-8000-06000000000b",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#4/1}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#4/0}}",
+              "sort_order": 0,
+              "unit": "each"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#4/0}}",
+              "instructions": null,
+              "name": "Garlic toast",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "toast": "recipe.id"
+      },
+      "spec": {
+        "ingredients": [
+          {
+            "amount": 2,
+            "food_id": {
+              "$id": [
+                "food",
+                11
+              ]
+            },
+            "name": "Bread",
+            "unit": "each"
+          },
+          {
+            "amount": 1,
+            "food_id": {
+              "$id": [
+                "food",
+                10
+              ]
+            },
+            "name": "Butter",
+            "unit": "tbsp"
+          }
+        ],
+        "name": "Garlic toast",
+        "text": "Garlic toast\n2 slices bread\n1 tbsp butter\nToast it.",
+        "yield_portions": 2
+      }
+    },
+    {
+      "args": {
+        "ingredients": [
+          {
+            "amount": 10,
+            "food_id": "00000000-0000-4000-8000-06000000000a",
+            "name": "Butter",
+            "unit": "g"
+          }
+        ],
+        "instructions": "Pour in 2 % milk. Stir.",
+        "name": "Buttered milk",
+        "text": "Buttered milk\n10 g butter\nPour in 2 % milk. Stir.",
+        "yield_portions": 1
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_text#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported Buttered milk as a draft [id: {{id:import_recipe_from_text#5/0}}]\nButter 10 g [ingredient_id: {{id:import_recipe_from_text#5/1}}] [food_id: 00000000-0000-4000-8000-06000000000a]\nDraft: it passes the check and is ready to save. It is deleted on {{date:+7}} unless it is saved. Ask the person whether to save it; call save_recipe only when they say so.\nThe steps mention foods that are not ingredients. This never blocks anything: ask the user whether to add each one, and call add_recipe_ingredient only if they say yes.\n- The steps mention milk, which isn't an ingredient. (\"Pour in 2 % milk.\") [food_id: 00000000-0000-4000-8000-060000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "ingredients": [
+              {
+                "amount": 10,
+                "display_name": "Butter",
+                "food_id": "00000000-0000-4000-8000-06000000000a",
+                "id": "{{id:import_recipe_from_text#5/1}}",
+                "missing": [],
+                "note": null,
+                "unit": "g"
+              }
+            ],
+            "mention_warnings": [
+              {
+                "amount": null,
+                "excerpt": "Pour in 2 % milk.",
+                "food": "milk",
+                "food_id": "00000000-0000-4000-8000-060000000002",
+                "key": "milk",
+                "message": "The steps mention milk, which isn't an ingredient.",
+                "note": null
+              }
+            ],
+            "problems": [],
+            "ready_to_save": true,
+            "recipe": {
+              "cook_minutes": null,
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+              "id": "{{id:import_recipe_from_text#5/0}}",
+              "instructions": "Pour in 2 % milk. Stir.",
+              "name": "Buttered milk",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "verification": "unverified",
+              "yield_portions": 1
+            },
+            "recipe_search_places": [],
+            "similar_foods": [],
+            "status": "ok",
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": null,
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [],
+              "recipe_id": "{{id:import_recipe_from_text#5/0}}",
+              "source_kind": "text",
+              "source_text": "Buttered milk\n10 g butter\nPour in 2 % milk. Stir.",
+              "source_text_origin": "pasted",
+              "source_url": null,
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 10,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#5/1}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_text#5/0}}",
+              "sort_order": 0,
+              "unit": "g"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_text#5/0}}",
+              "instructions": "Pour in 2 % milk. Stir.",
+              "name": "Buttered milk",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": null,
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 1
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_text#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_text",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ingredients": [
+          {
+            "amount": 10,
+            "food_id": {
+              "$id": [
+                "food",
+                10
+              ]
+            },
+            "name": "Butter",
+            "unit": "g"
+          }
+        ],
+        "instructions": "Pour in 2 % milk. Stir.",
+        "name": "Buttered milk",
+        "text": "Buttered milk\n10 g butter\nPour in 2 % milk. Stir.",
+        "yield_portions": 1
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "import_recipe_from_text",
+      "title": "Import Recipe From Text",
+      "description": "Create a recipe from structured fields the agent extracted from recipe text. Pass text (raw source, required) and structured ingredients. It is a draft until saved. Pass the steps in instructions; without them it cannot be saved. Leave an ingredient's amount out only when it is not measured, and then set its note to \"to taste\" (or \"as needed\", \"for garnish\"); an ingredient with no amount and no such note blocks saving. The server find-or-creates catalog foods and returns nutrition or unit gaps. Use get_household_config recipe_search_places for where this household looks up recipes. Do not store the recipe as a food. When it returns similar_foods, ask the person about every listed ingredient at once, then call again passing each chosen food_id on that ingredient or new_food: true. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the person, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": "string"
+                },
+                "new_food": {
+                  "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "yield_portions": {
+                    "type": "number"
+                  },
+                  "creator_id": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prep_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cook_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "verification": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "unverified"
+                    ]
+                  },
+                  "draft_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "yield_portions",
+                  "creator_id",
+                  "instructions",
+                  "source_url",
+                  "tags",
+                  "notes",
+                  "prep_minutes",
+                  "cook_minutes",
+                  "verification",
+                  "draft_expires_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "amount",
+                      "grams_per_each",
+                      "grams_per_ml"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "recipe",
+          "ingredients",
+          "recipe_search_places",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "import_recipe_from_text",
+      "title": "Import Recipe From Text",
+      "description": "Create a recipe from structured fields the agent extracted from recipe text. Pass text (raw source, required) and structured ingredients. It is a draft until saved. Pass the steps in instructions; without them it cannot be saved. Leave an ingredient's amount out only when it is not measured, and then set its note to \"to taste\" (or \"as needed\", \"for garnish\"); an ingredient with no amount and no such note blocks saving. The server find-or-creates catalog foods and returns nutrition or unit gaps. Use get_household_config recipe_search_places for where this household looks up recipes. Do not store the recipe as a food. When it returns similar_foods, ask the person about every listed ingredient at once, then call again passing each chosen food_id on that ingredient or new_food: true. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the person, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": "string"
+                },
+                "new_food": {
+                  "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "yield_portions": {
+                    "type": "number"
+                  },
+                  "creator_id": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prep_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cook_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "verification": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "unverified"
+                    ]
+                  },
+                  "draft_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "yield_portions",
+                  "creator_id",
+                  "instructions",
+                  "source_url",
+                  "tags",
+                  "notes",
+                  "prep_minutes",
+                  "cook_minutes",
+                  "verification",
+                  "draft_expires_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "amount",
+                      "grams_per_each",
+                      "grams_per_ml"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "recipe",
+          "ingredients",
+          "recipe_search_places",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "import_recipe_from_text",
+      "title": "Import Recipe From Text",
+      "description": "Create a recipe from structured fields the agent extracted from recipe text. Pass text (raw source, required) and structured ingredients. It is a draft until saved. Pass the steps in instructions; without them it cannot be saved. Leave an ingredient's amount out only when it is not measured, and then set its note to \"to taste\" (or \"as needed\", \"for garnish\"); an ingredient with no amount and no such note blocks saving. The server find-or-creates catalog foods and returns nutrition or unit gaps. Use get_household_config recipe_search_places for where this household looks up recipes. Do not store the recipe as a food. When it returns similar_foods, ask the person about every listed ingredient at once, then call again passing each chosen food_id on that ingredient or new_food: true. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the person, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": "string"
+                },
+                "new_food": {
+                  "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "yield_portions": {
+                    "type": "number"
+                  },
+                  "creator_id": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prep_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cook_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "verification": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "unverified"
+                    ]
+                  },
+                  "draft_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "yield_portions",
+                  "creator_id",
+                  "instructions",
+                  "source_url",
+                  "tags",
+                  "notes",
+                  "prep_minutes",
+                  "cook_minutes",
+                  "verification",
+                  "draft_expires_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "amount",
+                      "grams_per_each",
+                      "grams_per_ml"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "recipe",
+          "ingredients",
+          "recipe_search_places",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "import_recipe_from_text",
+      "title": "Import Recipe From Text",
+      "description": "Create a recipe from structured fields the agent extracted from recipe text. Pass text (raw source, required) and structured ingredients. It is a draft until saved. Pass the steps in instructions; without them it cannot be saved. Leave an ingredient's amount out only when it is not measured, and then set its note to \"to taste\" (or \"as needed\", \"for garnish\"); an ingredient with no amount and no such note blocks saving. The server find-or-creates catalog foods and returns nutrition or unit gaps. Use get_household_config recipe_search_places for where this household looks up recipes. Do not store the recipe as a food. When it returns similar_foods, ask the person about every listed ingredient at once, then call again passing each chosen food_id on that ingredient or new_food: true. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the person, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": "string"
+                },
+                "new_food": {
+                  "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "yield_portions": {
+                    "type": "number"
+                  },
+                  "creator_id": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prep_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cook_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "verification": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "unverified"
+                    ]
+                  },
+                  "draft_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "yield_portions",
+                  "creator_id",
+                  "instructions",
+                  "source_url",
+                  "tags",
+                  "notes",
+                  "prep_minutes",
+                  "cook_minutes",
+                  "verification",
+                  "draft_expires_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "amount",
+                      "grams_per_each",
+                      "grams_per_ml"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "recipe",
+          "ingredients",
+          "recipe_search_places",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "import_recipe_from_text",
+      "title": "Import Recipe From Text",
+      "description": "Create a recipe from structured fields the agent extracted from recipe text. Pass text (raw source, required) and structured ingredients. It is a draft until saved. Pass the steps in instructions; without them it cannot be saved. Leave an ingredient's amount out only when it is not measured, and then set its note to \"to taste\" (or \"as needed\", \"for garnish\"); an ingredient with no amount and no such note blocks saving. The server find-or-creates catalog foods and returns nutrition or unit gaps. Use get_household_config recipe_search_places for where this household looks up recipes. Do not store the recipe as a food. When it returns similar_foods, ask the person about every listed ingredient at once, then call again passing each chosen food_id on that ingredient or new_food: true. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the person, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "yield_portions": {
+            "type": "number"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": "string"
+                },
+                "barcode": {
+                  "type": "string"
+                },
+                "new_food": {
+                  "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number"
+          },
+          "cook_minutes": {
+            "type": "number"
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "yield_portions": {
+                    "type": "number"
+                  },
+                  "creator_id": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prep_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cook_minutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "verification": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "unverified"
+                    ]
+                  },
+                  "draft_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "yield_portions",
+                  "creator_id",
+                  "instructions",
+                  "source_url",
+                  "tags",
+                  "notes",
+                  "prep_minutes",
+                  "cook_minutes",
+                  "verification",
+                  "draft_expires_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "nutrition",
+                      "amount",
+                      "grams_per_each",
+                      "grams_per_ml"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "food_id",
+                "display_name",
+                "amount",
+                "unit",
+                "note",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recipe_search_places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "recipe",
+          "ingredients",
+          "recipe_search_places",
+          "verification",
+          "problems",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "import_recipe_from_text"
+}

@@ -1,0 +1,289 @@
+{
+  "domain": "profile",
+  "tools": {
+    "get_current_time": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "outputSchema": null
+      }
+    },
+    "get_profile": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "outputSchema": null
+      }
+    },
+    "set_alcohol_tracking": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+            },
+            "drink_unit": {
+              "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+              "type": "string",
+              "enum": [
+                "us",
+                "uk"
+              ]
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "enabled",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "true to show alcohol in meals, goals and progress; false to hide it (stored values are kept either way)."
+            },
+            "drink_unit": {
+              "description": "Which standard drink to show alongside grams: 'us' (14 g per drink) or 'uk' (7.9 g per unit). Defaults to 'us' when never set. Ask the user rather than inferring it from their language.",
+              "type": "string",
+              "enum": [
+                "us",
+                "uk"
+              ]
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "enabled"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "set_timezone": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "timezone": {
+              "type": "string",
+              "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "timezone",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "timezone": {
+              "type": "string",
+              "description": "IANA timezone identifier (e.g. 'America/New_York'). Must be a valid tzdata name."
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "timezone"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "set_weight_unit": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "unit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "kg",
+                    "lb"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preferred weight unit: 'kg' or 'lb'. Pass null to clear the preference."
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "unit",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "unit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "kg",
+                    "lb"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preferred weight unit: 'kg' or 'lb'. Pass null to clear the preference."
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "unit"
+          ]
+        },
+        "outputSchema": null
+      }
+    },
+    "set_widget_display": {
+      "household": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "true to show widgets (default), false for text-only responses with no widget."
+            },
+            "user_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Member to act as. Writes: owner only; reads: any member."
+            }
+          },
+          "required": [
+            "enabled",
+            "user_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      "user": {
+        "inputSchema": {
+          "type": "object",
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "true to show widgets (default), false for text-only responses with no widget."
+            },
+            "user_id": {
+              "description": "Household member to read. Writes still require this to match the signed-in user.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "enabled"
+          ]
+        },
+        "outputSchema": null
+      }
+    }
+  }
+}

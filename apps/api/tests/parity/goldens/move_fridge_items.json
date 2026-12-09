@@ -1,0 +1,723 @@
+{
+  "calls": [
+    {
+      "args": {
+        "ids": [
+          "00000000-0000-4000-8000-070000000006"
+        ],
+        "location_id": "00000000-0000-4000-8000-050000000003"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "move_fridge_items#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Moved 1 fridge item to Freezer: Butter. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "location": "Freezer",
+            "location_id": "00000000-0000-4000-8000-050000000003",
+            "moved": [
+              {
+                "display_name": "Butter",
+                "from_location": "Fridge",
+                "from_location_id": "00000000-0000-4000-8000-050000000001",
+                "id": "00000000-0000-4000-8000-070000000006"
+              }
+            ],
+            "unchanged": []
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:move_fridge_items#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "amount": 250,
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Butter",
+                      "expires_on": "{{date:+20}}",
+                      "food_id": "00000000-0000-4000-8000-06000000000a",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-070000000006",
+                      "kind": "food",
+                      "location_id": "00000000-0000-4000-8000-050000000003",
+                      "opened_on": null,
+                      "purchased_on": "{{date:-10}}",
+                      "unit": "g",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "amount": 250,
+                      "created_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Butter",
+                      "expires_on": "{{date:+20}}",
+                      "food_id": "00000000-0000-4000-8000-06000000000a",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-070000000006",
+                      "kind": "food",
+                      "location_id": "00000000-0000-4000-8000-050000000001",
+                      "opened_on": null,
+                      "purchased_on": "{{date:-10}}",
+                      "unit": "g",
+                      "updated_at": "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "fridge_items"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Moved 1 fridge item to Freezer",
+              "tool": "move_fridge_items",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "location_id": [
+                  "00000000-0000-4000-8000-050000000001",
+                  "00000000-0000-4000-8000-050000000003"
+                ],
+                "updated_at": [
+                  "{{ts:-10d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000006"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:move_fridge_items#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "move_fridge_items",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ids": [
+          {
+            "$id": [
+              "fridge",
+              6
+            ]
+          }
+        ],
+        "location_id": {
+          "$id": [
+            "location",
+            3
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "ids": [
+          "00000000-0000-4000-8000-06000001869f"
+        ],
+        "location_id": "00000000-0000-4000-8000-050000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "move_fridge_items#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: No fridge item found with id 00000000-0000-4000-8000-06000001869f. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:move_fridge_items#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "move_fridge_items",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ids": [
+          {
+            "$id": [
+              "food",
+              99999
+            ]
+          }
+        ],
+        "location_id": {
+          "$id": [
+            "location",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "ids": [
+          "00000000-0000-4000-8000-070000000001"
+        ],
+        "location_id": "00000000-0000-4000-8000-050000000002"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "move_fridge_items#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:move_fridge_items#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "move_fridge_items",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ids": [
+          {
+            "$id": [
+              "fridge",
+              1
+            ]
+          }
+        ],
+        "location_id": {
+          "$id": [
+            "location",
+            2
+          ]
+        }
+      },
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "move_fridge_items",
+      "title": "Move Fridge Items",
+      "description": "Move several fridge items to one location (ids from get_fridge, location_id from get_fridge locations). Quantities and dates stay as they are. An id that is no fridge item refuses the whole call and moves nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "ids",
+          "location_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "from_location_id": {
+                  "type": "string"
+                },
+                "from_location": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "from_location_id",
+                "from_location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "location_id",
+          "location",
+          "moved",
+          "unchanged"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "move_fridge_items",
+      "title": "Move Fridge Items",
+      "description": "Move several fridge items to one location (ids from get_fridge, location_id from get_fridge locations). Quantities and dates stay as they are. An id that is no fridge item refuses the whole call and moves nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "ids",
+          "location_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "from_location_id": {
+                  "type": "string"
+                },
+                "from_location": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "from_location_id",
+                "from_location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "location_id",
+          "location",
+          "moved",
+          "unchanged"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "move_fridge_items",
+      "title": "Move Fridge Items",
+      "description": "Move several fridge items to one location (ids from get_fridge, location_id from get_fridge locations). Quantities and dates stay as they are. An id that is no fridge item refuses the whole call and moves nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "ids",
+          "location_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "from_location_id": {
+                  "type": "string"
+                },
+                "from_location": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "from_location_id",
+                "from_location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "location_id",
+          "location",
+          "moved",
+          "unchanged"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "move_fridge_items",
+      "title": "Move Fridge Items",
+      "description": "Move several fridge items to one location (ids from get_fridge, location_id from get_fridge locations). Quantities and dates stay as they are. An id that is no fridge item refuses the whole call and moves nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "ids",
+          "location_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "from_location_id": {
+                  "type": "string"
+                },
+                "from_location": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "from_location_id",
+                "from_location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "location_id",
+          "location",
+          "moved",
+          "unchanged"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "move_fridge_items",
+      "title": "Move Fridge Items",
+      "description": "Move several fridge items to one location (ids from get_fridge, location_id from get_fridge locations). Quantities and dates stay as they are. An id that is no fridge item refuses the whole call and moves nothing. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "ids",
+          "location_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "from_location_id": {
+                  "type": "string"
+                },
+                "from_location": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "from_location_id",
+                "from_location"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "location_id",
+          "location",
+          "moved",
+          "unchanged"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "move_fridge_items"
+}

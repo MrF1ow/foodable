@@ -1,0 +1,740 @@
+{
+  "api/foods/search/barcode": {
+    "path": "/api/foods/search?q=0096619000013",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/foods/search/empty": {
+    "path": "/api/foods/search?q=",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/foods/search/kirkland": {
+    "path": "/api/foods/search?q=kirkland",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/foods/search/milk": {
+    "path": "/api/foods/search?q=milk",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/meal/meal-1": {
+    "path": "/api/log/meal/00000000-0000-4000-8000-0c0000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/meal/meal-8": {
+    "path": "/api/log/meal/00000000-0000-4000-8000-0c0000000008",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/meal/meal-99999": {
+    "path": "/api/log/meal/00000000-0000-4000-8000-0c000001869f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/meal/not-a-uuid": {
+    "path": "/api/log/meal/not-a-uuid",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/barcode": {
+    "path": "/api/log/search?q=0096619000013",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/egg-limit-one": {
+    "path": "/api/log/search?q=egg&limit=1",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/empty": {
+    "path": "/api/log/search?q=",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/history": {
+    "path": "/api/log/search?q=chicken",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/kirkland": {
+    "path": "/api/log/search?q=kirkland",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/milk": {
+    "path": "/api/log/search?q=milk",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "api/log/search/no-match": {
+    "path": "/api/log/search?q=zzzzqx",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding x-ratelimit-limit= x-ratelimit-remaining=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "avatars/not-a-uuid": {
+    "path": "/avatars/not-a-uuid",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding content-disposition= etag=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "avatars/user-1": {
+    "path": "/avatars/00000000-0000-4000-8000-010000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding content-disposition= etag=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "avatars/user-2": {
+    "path": "/avatars/00000000-0000-4000-8000-010000000002",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding content-disposition= etag=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "avatars/user-99999": {
+    "path": "/avatars/00000000-0000-4000-8000-01000001869f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding content-disposition= etag=",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "foods/by-barcode/0000000000000": {
+    "path": "/foods/by-barcode/0000000000000",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "foods/by-barcode/0096619000013": {
+    "path": "/foods/by-barcode/0096619000013",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "foods/food-1": {
+    "path": "/foods/00000000-0000-4000-8000-060000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "foods/food-13": {
+    "path": "/foods/00000000-0000-4000-8000-06000000000d",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "foods/food-15": {
+    "path": "/foods/00000000-0000-4000-8000-06000000000f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "index/date-yesterday": {
+    "path": "/?date={{date:-1}}",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "index/member-alice": {
+    "path": "/?member=00000000-0000-4000-8000-010000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "index/member-mia": {
+    "path": "/?member=00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "index/member-unknown": {
+    "path": "/?member=00000000-0000-4000-8000-01000001869f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/fridge": {
+    "path": "/kitchen/fridge",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/fridge/add": {
+    "path": "/kitchen/fridge?add=1",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/fridge/item": {
+    "path": "/kitchen/fridge?item=00000000-0000-4000-8000-070000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/groceries": {
+    "path": "/kitchen/groceries",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/groceries/line": {
+    "path": "/kitchen/groceries?line=00000000-0000-4000-8000-080000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/groceries/put-away": {
+    "path": "/kitchen/groceries?put-away=1",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/groceries/store": {
+    "path": "/kitchen/groceries?store=00000000-0000-4000-8000-030000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/groceries/two-stores": {
+    "path": "/kitchen/groceries?store=00000000-0000-4000-8000-030000000001&store=00000000-0000-4000-8000-030000000002",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals": {
+    "path": "/kitchen/usuals",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals/add/barcode/0096619000013": {
+    "path": "/kitchen/usuals/add/barcode/0096619000013",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals/add/barcode/0096619000013/store": {
+    "path": "/kitchen/usuals/add/barcode/0096619000013?store=00000000-0000-4000-8000-030000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals/food": {
+    "path": "/kitchen/usuals?food=00000000-0000-4000-8000-060000000002",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals/food-1": {
+    "path": "/kitchen/usuals/00000000-0000-4000-8000-060000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals/q-milk": {
+    "path": "/kitchen/usuals?q=milk",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "kitchen/usuals/store": {
+    "path": "/kitchen/usuals?store=00000000-0000-4000-8000-030000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "logout": {
+    "path": "/logout",
+    "meta": "status=302 content-type= location=/ cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin set-cookie=nm_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body_bytes": 0
+  },
+  "notifications": {
+    "path": "/notifications",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "notifications/bucket-household": {
+    "path": "/notifications?bucket=household",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "notifications/bucket-personal": {
+    "path": "/notifications?bucket=personal",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "nutrition": {
+    "path": "/nutrition",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "nutrition/layout": {
+    "path": "/nutrition/layout",
+    "meta": "status=301 content-type= location=/ cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin",
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body_bytes": 0
+  },
+  "recipes": {
+    "path": "/recipes",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/filter-cookable": {
+    "path": "/recipes?filter=cookable",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/filter-quick-favourites": {
+    "path": "/recipes?filter=quick,favourites",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/plan-date": {
+    "path": "/recipes?plan_date={{date:+2}}",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/q-no-match": {
+    "path": "/recipes?q=zzzzqx",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/q-pasta": {
+    "path": "/recipes?q=pasta",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/add": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?add=1",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/compare": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/compare",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/compare/make-for-mia": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/compare?make=00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?cook=1",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook-for-mia": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?cook=1&member=00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook/preview": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/cook/preview",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook/preview/servings-0": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/cook/preview?servings=0",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook/preview/servings-1000": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/cook/preview?servings=1000",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook/preview/servings-2": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/cook/preview?servings=2",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook/preview/user-3": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/cook/preview/00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/cook/preview/user-3/servings-4": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/cook/preview/00000000-0000-4000-8000-010000000003?servings=4",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/ingredient": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?ingredient=00000000-0000-4000-8000-0a0000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/member-alice": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?member=00000000-0000-4000-8000-010000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/member-mia": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?member=00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/member-unknown": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?member=00000000-0000-4000-8000-01000001869f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/plan": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001?plan=1&date={{date:+2}}",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-1/versions": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000001/versions",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-3": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-3/member-mia": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000003?member=00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-4": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000004",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "recipes/recipe-4/imported": {
+    "path": "/recipes/00000000-0000-4000-8000-090000000004?imported=1",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings": {
+    "path": "/settings",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/account": {
+    "path": "/settings/account",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/account/timezone": {
+    "path": "/settings/account/timezone",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/ai-connections": {
+    "path": "/settings/ai-connections",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/ai-connections/household-off": {
+    "path": "/settings/ai-connections",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/display": {
+    "path": "/settings/display",
+    "meta": "status=301 content-type= location=/settings cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin",
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body_bytes": 0
+  },
+  "settings/export": {
+    "path": "/settings/export",
+    "meta": "status=301 content-type= location=/settings cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin",
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body_bytes": 0
+  },
+  "settings/flags": {
+    "path": "/settings/flags",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/goals": {
+    "path": "/settings/goals",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/help": {
+    "path": "/settings/help",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household": {
+    "path": "/settings/household",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household-settings": {
+    "path": "/settings/household-settings",
+    "meta": "status=301 content-type= location=/settings/household cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin",
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body_bytes": 0
+  },
+  "settings/household/invites": {
+    "path": "/settings/household/invites",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/items": {
+    "path": "/settings/household/items",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/items/q-milk": {
+    "path": "/settings/household/items?q=milk",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/members/user-1": {
+    "path": "/settings/household/members/00000000-0000-4000-8000-010000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/members/user-3": {
+    "path": "/settings/household/members/00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/places": {
+    "path": "/settings/household/places",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/possible-duplicates": {
+    "path": "/settings/household/possible-duplicates",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/readers": {
+    "path": "/settings/household/readers",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/restock": {
+    "path": "/settings/household/restock",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/rotate-token": {
+    "path": "/settings/household/rotate-token",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/shared-links": {
+    "path": "/settings/household/shared-links",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/stores": {
+    "path": "/settings/household/stores",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/stores/store-1": {
+    "path": "/settings/household/stores/00000000-0000-4000-8000-030000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/household/timezone": {
+    "path": "/settings/household/timezone",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/notifications": {
+    "path": "/settings/notifications",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/nutrients": {
+    "path": "/settings/nutrients",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/product-score": {
+    "path": "/settings/product-score",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/product-score/household": {
+    "path": "/settings/product-score/household",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/saved": {
+    "path": "/settings/saved",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/saved/duplicates": {
+    "path": "/settings/saved/duplicates",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/saved/duplicates/food-1/food-15": {
+    "path": "/settings/saved/duplicates/00000000-0000-4000-8000-060000000001/00000000-0000-4000-8000-06000000000f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/saved/q-milk": {
+    "path": "/settings/saved?q=milk",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "settings/units": {
+    "path": "/settings/units",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "share": {
+    "path": "/share",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "share/probe": {
+    "path": "/share/probe",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "share/probe/shared": {
+    "path": "/share/probe?title=Pasta&text=Cook%20it%20well&url=https%3A%2F%2Fexample.com%2Fpasta",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends": {
+    "path": "/trends",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/member-alice": {
+    "path": "/trends?member=00000000-0000-4000-8000-010000000001",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/member-mia": {
+    "path": "/trends?member=00000000-0000-4000-8000-010000000003",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/member-unknown": {
+    "path": "/trends?member=00000000-0000-4000-8000-01000001869f",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/month": {
+    "path": "/trends?month=2026-10",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/range-365": {
+    "path": "/trends?range=365",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/range-7": {
+    "path": "/trends?range=7",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  },
+  "trends/range-90": {
+    "path": "/trends?range=90",
+    "meta": "status=200 content-type=text/html; charset=UTF-8 cache-control= content-security-policy=default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none' x-frame-options=DENY x-content-type-options=nosniff referrer-policy=no-referrer vary=Origin, Accept-Encoding",
+    "body_sha256": "3636fd27dff39db755f2c8e5c02d1a3edbaf95833401727f8e0e11274e14cf78",
+    "body_bytes": 4096
+  }
+}

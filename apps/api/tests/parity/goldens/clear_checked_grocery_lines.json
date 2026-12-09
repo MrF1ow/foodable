@@ -1,0 +1,314 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "clear_checked_grocery_lines#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Cleared 2 checked lines. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:clear_checked_grocery_lines#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "amount": 1000,
+                      "checked": true,
+                      "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Milk",
+                      "food_id": "00000000-0000-4000-8000-060000000002",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000001",
+                      "kind": "food",
+                      "note": "Whole, not skim",
+                      "section_id": "00000000-0000-4000-8000-040000000002",
+                      "source": "manual",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000001",
+                      "unit": "ml",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "grocery_lines"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "amount": 6,
+                      "checked": true,
+                      "created_at": "{{ts:-1d 23:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "display_name": "Apple",
+                      "food_id": "00000000-0000-4000-8000-06000000000c",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-080000000006",
+                      "kind": "food",
+                      "note": null,
+                      "section_id": "00000000-0000-4000-8000-040000000001",
+                      "source": "manual",
+                      "source_fridge_item_id": null,
+                      "store_id": "00000000-0000-4000-8000-030000000001",
+                      "unit": "each",
+                      "updated_at": "{{ts:+0d 04:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "grocery_lines"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Cleared 2 checked grocery lines",
+              "tool": "clear_checked_grocery_lines",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_lines": {
+          "deleted": [
+            {
+              "amount": 1000,
+              "checked": true,
+              "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Milk",
+              "food_id": "00000000-0000-4000-8000-060000000002",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-080000000001",
+              "kind": "food",
+              "note": "Whole, not skim",
+              "section_id": "00000000-0000-4000-8000-040000000002",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "ml",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            },
+            {
+              "amount": 6,
+              "checked": true,
+              "created_at": "{{ts:-1d 23:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Apple",
+              "food_id": "00000000-0000-4000-8000-06000000000c",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "00000000-0000-4000-8000-080000000006",
+              "kind": "food",
+              "note": null,
+              "section_id": "00000000-0000-4000-8000-040000000001",
+              "source": "manual",
+              "source_fridge_item_id": null,
+              "store_id": "00000000-0000-4000-8000-030000000001",
+              "unit": "each",
+              "updated_at": "{{ts:+0d 04:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:clear_checked_grocery_lines#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "clear_checked_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "clear_checked_grocery_lines#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:clear_checked_grocery_lines#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_checked_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "clear_checked_grocery_lines#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:clear_checked_grocery_lines#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "clear_checked_grocery_lines",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "switches": {
+        "household": "off"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "clear_checked_grocery_lines",
+      "title": "Clear Checked Grocery Lines",
+      "description": "Remove every checked grocery line.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "clear_checked_grocery_lines",
+      "title": "Clear Checked Grocery Lines",
+      "description": "Remove every checked grocery line.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "clear_checked_grocery_lines",
+      "title": "Clear Checked Grocery Lines",
+      "description": "Remove every checked grocery line.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "clear_checked_grocery_lines",
+      "title": "Clear Checked Grocery Lines",
+      "description": "Remove every checked grocery line.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "clear_checked_grocery_lines",
+      "title": "Clear Checked Grocery Lines",
+      "description": "Remove every checked grocery line.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "clear_checked_grocery_lines"
+}

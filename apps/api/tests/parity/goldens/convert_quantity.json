@@ -1,0 +1,1321 @@
+{
+  "calls": [
+    {
+      "args": {
+        "amount": 2,
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "2 cup = 480 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 480,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 2,
+              "unit": "cup"
+            },
+            "message": "2 cup = 480 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 2,
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": 3,
+        "food_id": "00000000-0000-4000-8000-060000000001",
+        "to_unit": "g",
+        "unit": "each"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "3 each = 150 g (50 g per item from Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]).",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 150,
+            "factors_used": [
+              {
+                "factor": "grams_per_each",
+                "from_food_id": "00000000-0000-4000-8000-06000000000f",
+                "from_food_name": "Kirkland Large Eggs",
+                "serving_label": null,
+                "source": "product",
+                "value": 50
+              }
+            ],
+            "food_id": "00000000-0000-4000-8000-060000000001",
+            "from": {
+              "amount": 3,
+              "unit": "each"
+            },
+            "message": "3 each = 150 g (50 g per item from Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]).",
+            "ok": true,
+            "reason": null,
+            "unit": "g"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 3,
+        "food_id": {
+          "$id": [
+            "food",
+            1
+          ]
+        },
+        "to_unit": "g",
+        "unit": "each"
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "to_unit": "g",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "convert_quantity#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Converting cup to g depends on the food: pass food_id.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": null,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 1,
+              "unit": "cup"
+            },
+            "message": "Converting cup to g depends on the food: pass food_id.",
+            "ok": false,
+            "reason": "needs_food",
+            "unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": 1,
+        "to_unit": "g",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": 1,
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "convert_quantity#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool convert_quantity: to_unit: Invalid input: expected string, received undefined",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount": 1,
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": "3",
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "3 cup = 720 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 720,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 3,
+              "unit": "cup"
+            },
+            "message": "3 cup = 720 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#5/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": "3",
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": "",
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "0 cup = 0 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 0,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 0,
+              "unit": "cup"
+            },
+            "message": "0 cup = 0 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": "",
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": true,
+        "to_unit": "ml",
+        "unit": "tbsp"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "1 tbsp = 15 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 15,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 1,
+              "unit": "tbsp"
+            },
+            "message": "1 tbsp = 15 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": true,
+        "to_unit": "ml",
+        "unit": "tbsp"
+      }
+    },
+    {
+      "args": {
+        "amount": null,
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "convert_quantity#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "0 cup = 0 ml.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "amount": 0,
+            "factors_used": [],
+            "food_id": null,
+            "from": {
+              "amount": 0,
+              "unit": "cup"
+            },
+            "message": "0 cup = 0 ml.",
+            "ok": true,
+            "reason": null,
+            "unit": "ml"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:convert_quantity#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "convert_quantity",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "amount": null,
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    },
+    {
+      "args": {
+        "amount": "three",
+        "to_unit": "ml",
+        "unit": "cup"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "convert_quantity#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool convert_quantity: amount: Invalid input: expected number, received NaN",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "amount": "three",
+        "to_unit": "ml",
+        "unit": "cup"
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "convert_quantity",
+      "title": "Convert Quantity",
+      "description": "Convert an amount between units, for a food when the units differ in kind. Within weight (mg, g, kg, oz, lb) or within volume (ml, l, tsp, tbsp, fl oz, cup, pint, quart, gallon) the unit table alone converts and food_id is optional. Between weight, volume and count (each) the food's own grams per ml or grams per item is required: read from the usual product first (its stored value, then its serving line when that line states both a volume and a weight, such as '2 tbsp (30 g)'), then the plain food. Nothing is guessed: with no factor the result is ok false with the factor named, and you should ask the person or set it with upsert_food (grams_per_ml, grams_per_each) rather than assume 1 g = 1 ml. Cup, tbsp and tsp are the US nutrition-label sizes (240, 15, 5 ml); pint, quart and gallon are US customary. Writes (fridge, grocery, recipes, usual amounts) accept the same spellings ('cups', 'pints', 'litres') and store the standard unit.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "The amount to convert, in `unit`."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit the amount is in."
+          },
+          "to_unit": {
+            "type": "string",
+            "description": "The unit to convert to."
+          },
+          "food_id": {
+            "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "unit",
+          "to_unit"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factors_used": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "factor": {
+                  "type": "string",
+                  "enum": [
+                    "grams_per_ml",
+                    "grams_per_each"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "product_serving",
+                    "food",
+                    "food_serving"
+                  ]
+                },
+                "from_food_id": {
+                  "type": "string"
+                },
+                "from_food_name": {
+                  "type": "string"
+                },
+                "serving_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "factor",
+                "value",
+                "source",
+                "from_food_id",
+                "from_food_name",
+                "serving_label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unknown_unit",
+                  "missing_grams_per_ml",
+                  "missing_grams_per_each",
+                  "needs_food"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "amount",
+          "unit",
+          "from",
+          "food_id",
+          "factors_used",
+          "reason",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "convert_quantity",
+      "title": "Convert Quantity",
+      "description": "Convert an amount between units, for a food when the units differ in kind. Within weight (mg, g, kg, oz, lb) or within volume (ml, l, tsp, tbsp, fl oz, cup, pint, quart, gallon) the unit table alone converts and food_id is optional. Between weight, volume and count (each) the food's own grams per ml or grams per item is required: read from the usual product first (its stored value, then its serving line when that line states both a volume and a weight, such as '2 tbsp (30 g)'), then the plain food. Nothing is guessed: with no factor the result is ok false with the factor named, and you should ask the person or set it with upsert_food (grams_per_ml, grams_per_each) rather than assume 1 g = 1 ml. Cup, tbsp and tsp are the US nutrition-label sizes (240, 15, 5 ml); pint, quart and gallon are US customary. Writes (fridge, grocery, recipes, usual amounts) accept the same spellings ('cups', 'pints', 'litres') and store the standard unit.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "The amount to convert, in `unit`."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit the amount is in."
+          },
+          "to_unit": {
+            "type": "string",
+            "description": "The unit to convert to."
+          },
+          "food_id": {
+            "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "unit",
+          "to_unit"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factors_used": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "factor": {
+                  "type": "string",
+                  "enum": [
+                    "grams_per_ml",
+                    "grams_per_each"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "product_serving",
+                    "food",
+                    "food_serving"
+                  ]
+                },
+                "from_food_id": {
+                  "type": "string"
+                },
+                "from_food_name": {
+                  "type": "string"
+                },
+                "serving_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "factor",
+                "value",
+                "source",
+                "from_food_id",
+                "from_food_name",
+                "serving_label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unknown_unit",
+                  "missing_grams_per_ml",
+                  "missing_grams_per_each",
+                  "needs_food"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "amount",
+          "unit",
+          "from",
+          "food_id",
+          "factors_used",
+          "reason",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "convert_quantity",
+      "title": "Convert Quantity",
+      "description": "Convert an amount between units, for a food when the units differ in kind. Within weight (mg, g, kg, oz, lb) or within volume (ml, l, tsp, tbsp, fl oz, cup, pint, quart, gallon) the unit table alone converts and food_id is optional. Between weight, volume and count (each) the food's own grams per ml or grams per item is required: read from the usual product first (its stored value, then its serving line when that line states both a volume and a weight, such as '2 tbsp (30 g)'), then the plain food. Nothing is guessed: with no factor the result is ok false with the factor named, and you should ask the person or set it with upsert_food (grams_per_ml, grams_per_each) rather than assume 1 g = 1 ml. Cup, tbsp and tsp are the US nutrition-label sizes (240, 15, 5 ml); pint, quart and gallon are US customary. Writes (fridge, grocery, recipes, usual amounts) accept the same spellings ('cups', 'pints', 'litres') and store the standard unit.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "The amount to convert, in `unit`."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit the amount is in."
+          },
+          "to_unit": {
+            "type": "string",
+            "description": "The unit to convert to."
+          },
+          "food_id": {
+            "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "unit",
+          "to_unit"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factors_used": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "factor": {
+                  "type": "string",
+                  "enum": [
+                    "grams_per_ml",
+                    "grams_per_each"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "product_serving",
+                    "food",
+                    "food_serving"
+                  ]
+                },
+                "from_food_id": {
+                  "type": "string"
+                },
+                "from_food_name": {
+                  "type": "string"
+                },
+                "serving_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "factor",
+                "value",
+                "source",
+                "from_food_id",
+                "from_food_name",
+                "serving_label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unknown_unit",
+                  "missing_grams_per_ml",
+                  "missing_grams_per_each",
+                  "needs_food"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "amount",
+          "unit",
+          "from",
+          "food_id",
+          "factors_used",
+          "reason",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "convert_quantity",
+      "title": "Convert Quantity",
+      "description": "Convert an amount between units, for a food when the units differ in kind. Within weight (mg, g, kg, oz, lb) or within volume (ml, l, tsp, tbsp, fl oz, cup, pint, quart, gallon) the unit table alone converts and food_id is optional. Between weight, volume and count (each) the food's own grams per ml or grams per item is required: read from the usual product first (its stored value, then its serving line when that line states both a volume and a weight, such as '2 tbsp (30 g)'), then the plain food. Nothing is guessed: with no factor the result is ok false with the factor named, and you should ask the person or set it with upsert_food (grams_per_ml, grams_per_each) rather than assume 1 g = 1 ml. Cup, tbsp and tsp are the US nutrition-label sizes (240, 15, 5 ml); pint, quart and gallon are US customary. Writes (fridge, grocery, recipes, usual amounts) accept the same spellings ('cups', 'pints', 'litres') and store the standard unit.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "The amount to convert, in `unit`."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit the amount is in."
+          },
+          "to_unit": {
+            "type": "string",
+            "description": "The unit to convert to."
+          },
+          "food_id": {
+            "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "unit",
+          "to_unit"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factors_used": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "factor": {
+                  "type": "string",
+                  "enum": [
+                    "grams_per_ml",
+                    "grams_per_each"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "product_serving",
+                    "food",
+                    "food_serving"
+                  ]
+                },
+                "from_food_id": {
+                  "type": "string"
+                },
+                "from_food_name": {
+                  "type": "string"
+                },
+                "serving_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "factor",
+                "value",
+                "source",
+                "from_food_id",
+                "from_food_name",
+                "serving_label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unknown_unit",
+                  "missing_grams_per_ml",
+                  "missing_grams_per_each",
+                  "needs_food"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "amount",
+          "unit",
+          "from",
+          "food_id",
+          "factors_used",
+          "reason",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "convert_quantity",
+      "title": "Convert Quantity",
+      "description": "Convert an amount between units, for a food when the units differ in kind. Within weight (mg, g, kg, oz, lb) or within volume (ml, l, tsp, tbsp, fl oz, cup, pint, quart, gallon) the unit table alone converts and food_id is optional. Between weight, volume and count (each) the food's own grams per ml or grams per item is required: read from the usual product first (its stored value, then its serving line when that line states both a volume and a weight, such as '2 tbsp (30 g)'), then the plain food. Nothing is guessed: with no factor the result is ok false with the factor named, and you should ask the person or set it with upsert_food (grams_per_ml, grams_per_each) rather than assume 1 g = 1 ml. Cup, tbsp and tsp are the US nutrition-label sizes (240, 15, 5 ml); pint, quart and gallon are US customary. Writes (fridge, grocery, recipes, usual amounts) accept the same spellings ('cups', 'pints', 'litres') and store the standard unit.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "The amount to convert, in `unit`."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit the amount is in."
+          },
+          "to_unit": {
+            "type": "string",
+            "description": "The unit to convert to."
+          },
+          "food_id": {
+            "description": "Household catalog food (plain food or product). Required to convert between weight, volume and count.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "unit",
+          "to_unit"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factors_used": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "factor": {
+                  "type": "string",
+                  "enum": [
+                    "grams_per_ml",
+                    "grams_per_each"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "product_serving",
+                    "food",
+                    "food_serving"
+                  ]
+                },
+                "from_food_id": {
+                  "type": "string"
+                },
+                "from_food_name": {
+                  "type": "string"
+                },
+                "serving_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "factor",
+                "value",
+                "source",
+                "from_food_id",
+                "from_food_name",
+                "serving_label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unknown_unit",
+                  "missing_grams_per_ml",
+                  "missing_grams_per_each",
+                  "needs_food"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "amount",
+          "unit",
+          "from",
+          "food_id",
+          "factors_used",
+          "reason",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "convert_quantity"
+}

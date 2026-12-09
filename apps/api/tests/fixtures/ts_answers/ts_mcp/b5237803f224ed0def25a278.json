@@ -1,0 +1,91 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "6 request(s) to /mcp",
+ "run": {
+  "real_began": "2026-12-06T02:02:44.723509+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:45.100981+00:00",
+   "2026-12-06T02:02:45.377446+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.377000+00:00",
+   "2026-12-05T12:00:00.653000+00:00"
+  ]
+ },
+ "stdout": "[req] POST /mcp 413 1ms ip=-\n[req] POST /mcp 413 1ms ip=-\n[req] POST /mcp 413 1ms ip=-\n[req] DELETE /mcp 413 1ms ip=-\n[req] DELETE /mcp 413 1ms ip=-\n[req] DELETE /mcp 413 1ms ip=-\n[{\"status\":413,\"headers\":{\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"payload_too_large\\\"}\"},{\"status\":413,\"headers\":{\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"payload_too_large\\\"}\"},{\"status\":413,\"headers\":{\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"payload_too_large\\\"}\"},{\"status\":413,\"headers\":{\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"payload_too_large\\\"}\"},{\"status\":413,\"headers\":{\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"payload_too_large\\\"}\"},{\"status\":413,\"headers\":{\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"application/json\",\"referrer-policy\":\"no-referrer\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\"},\"body\":\"{\\\"error\\\":\\\"payload_too_large\\\"}\"}]",
+ "database": {
+  "household_members": "4:72754d992fe3cd53",
+  "households": "2:f7758f1552ace75b",
+  "oauth_tokens": "1:350e43151b4d2798",
+  "users": "5:d7ecc60cf0986e6f"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.040903-05:00",
+  "2026-12-05T07:00:00.048157-05:00",
+  "2027-12-05T07:00:00.048157-05:00",
+  "2026-12-05T07:00:00.037453-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "b4d2b62301e5fa8d",
+    [
+     "2026-12-05T07:00:00.040903-05:00"
+    ]
+   ],
+   [
+    "f0d506787616c8e0",
+    [
+     "2026-12-05T07:00:00.040903-05:00"
+    ]
+   ]
+  ],
+  "oauth_tokens": [
+   [
+    "12b97ffb46517238",
+    [
+     "2026-12-05T07:00:00.048157-05:00",
+     "2027-12-05T07:00:00.048157-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "268f22ec0739c12c",
+    [
+     "2026-12-05T07:00:00.037453-05:00",
+     "2026-12-05T07:00:00.037453-05:00"
+    ]
+   ],
+   [
+    "356552ec417fa8ff",
+    [
+     "2026-12-05T07:00:00.037453-05:00",
+     "2026-12-05T07:00:00.037453-05:00"
+    ]
+   ],
+   [
+    "4bee116e2f12611f",
+    [
+     "2026-12-05T07:00:00.037453-05:00",
+     "2026-12-05T07:00:00.037453-05:00"
+    ]
+   ],
+   [
+    "9471d120a51e9050",
+    [
+     "2026-12-05T07:00:00.037453-05:00",
+     "2026-12-05T07:00:00.037453-05:00"
+    ]
+   ],
+   [
+    "cd7de3a26a6fe0f7",
+    [
+     "2026-12-05T07:00:00.037453-05:00",
+     "2026-12-05T07:00:00.037453-05:00"
+    ]
+   ]
+  ]
+ }
+}

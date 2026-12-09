@@ -1,0 +1,139 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { handleMcp } = await import(src + \"/mcp/server.ts\");",
+ "run": {
+  "real_began": "2026-12-06T01:59:30.214056+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:59:30.297326+00:00",
+   "2026-12-06T01:59:30.723806+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.083000+00:00",
+   "2026-12-05T12:00:00.509000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[analytics] get_meals success 30ms user=hh:@@u0@@\n[analytics] get_meals success 11ms user=hh:@@u0@@\n[analytics] search_meals success 7ms user=hh:@@u0@@\n[analytics] get_nutrition_summary success 8ms user=hh:@@u0@@\n[analytics] get_trends success 9ms user=hh:@@u0@@\n[analytics] get_meal_patterns success 6ms user=hh:@@u0@@\n[analytics] get_weight_trends success 5ms user=hh:@@u0@@\n[analytics] get_goal_progress success 7ms user=hh:@@u0@@\n[analytics] update_meal success 12ms user=hh:@@u0@@\n[{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool get_meals: user_id: Invalid input: expected string, received undefined\"},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":false,\"text\":null},{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool log_meal: calories: Too big: expected number to be <=20000\"},{\"isError\":false,\"text\":null},{\"isError\":true,\"text\":\"Your agents can delete is Off in Settings › AI connections for the person you act for. Ask them to turn it on there, or make this change in the app. Nothing was changed.\"},{\"isError\":true,\"text\":\"Input validation error: Invalid arguments for tool set_nutrition_goals: daily_calories: Too small: expected number to be >=0\"}]\n",
+ "database": {
+  "foods": "3:c25624db3cd5626a",
+  "household_members": "4:79dd7637fcc229d1",
+  "households": "2:24f52648dd6a3a1b",
+  "meals": "1:57869bb872b8a64c",
+  "users": "5:da0b14951b4ba8fa"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.053898-05:00",
+  "2026-12-05T07:00:00.044992-05:00",
+  "2026-11-30T07:00:00-05:00",
+  "2026-12-05T07:00:00.041325-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "465f5a12bc625731",
+    [
+     "2026-12-05T07:00:00.053898-05:00",
+     "2026-12-05T07:00:00.053898-05:00"
+    ]
+   ],
+   [
+    "46c1d84d715ea853",
+    [
+     "2026-12-05T07:00:00.053898-05:00",
+     "2026-12-05T07:00:00.053898-05:00"
+    ]
+   ],
+   [
+    "f57b39914ecf7877",
+    [
+     "2026-12-05T07:00:00.053898-05:00",
+     "2026-12-05T07:00:00.053898-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "d78e3cb2557f1874",
+    [
+     "2026-12-05T07:00:00.044992-05:00"
+    ]
+   ],
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.044992-05:00"
+    ]
+   ]
+  ],
+  "meals": [
+   [
+    "f019b71f56a11d93",
+    [
+     "2026-11-30T07:00:00-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "36dd901259c8dd4a",
+    [
+     "2026-12-05T07:00:00.041325-05:00",
+     "2026-12-05T07:00:00.041325-05:00"
+    ]
+   ],
+   [
+    "60816c5892b55a09",
+    [
+     "2026-12-05T07:00:00.041325-05:00",
+     "2026-12-05T07:00:00.041325-05:00"
+    ]
+   ],
+   [
+    "6510fa255d371d73",
+    [
+     "2026-12-05T07:00:00.041325-05:00",
+     "2026-12-05T07:00:00.041325-05:00"
+    ]
+   ],
+   [
+    "eb3f2d87bf3a3c98",
+    [
+     "2026-12-05T07:00:00.041325-05:00",
+     "2026-12-05T07:00:00.041325-05:00"
+    ]
+   ],
+   [
+    "f35ea2d79da4c0d9",
+    [
+     "2026-12-05T07:00:00.041325-05:00",
+     "2026-12-05T07:00:00.041325-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "meals": {
+   "deleted": [
+    "{\"id\": \"@@u3@@\", \"fat_g\": null, \"notes\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 300, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-30T07:00:00-05:00\", \"meal_type\": null, \"protein_g\": null, \"caffeine_mg\": null, \"description\": \"Soup\", \"idempotency_key\": null}"
+   ],
+   "inserted": [
+    "{\"id\": \"@@u3@@\", \"fat_g\": null, \"notes\": null, \"carbs_g\": null, \"fiber_g\": null, \"sugar_g\": null, \"user_id\": \"@@u1@@\", \"calories\": 300, \"servings\": null, \"alcohol_g\": null, \"logged_at\": \"2026-11-30T07:00:00-05:00\", \"meal_type\": null, \"protein_g\": null, \"caffeine_mg\": null, \"description\": \"Stew\", \"idempotency_key\": null}"
+   ]
+  },
+  "tool_analytics": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"3575a8a9-35f4-4bf7-ae08-791684d4c30c\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"search_meals\", \"created_at\": \"2026-12-05T07:00:00.387156-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.338-05:00\", \"duration_ms\": 7, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"6ccf7b5b-c867-405d-9f21-5d66e6754034\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_nutrition_summary\", \"created_at\": \"2026-12-05T07:00:00.403369-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.35-05:00\", \"duration_ms\": 8, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": 0}",
+    "{\"id\": \"766ac364-534b-4a36-a562-5b87350105ea\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_meal_patterns\", \"created_at\": \"2026-12-05T07:00:00.430035-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.383-05:00\", \"duration_ms\": 6, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"79bb592b-00f8-4219-8577-e107f0bfcc63\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_trends\", \"created_at\": \"2026-12-05T07:00:00.419062-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.367-05:00\", \"duration_ms\": 9, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"916ecae1-072e-47e9-8c69-08a9396ff6e3\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_meals\", \"created_at\": \"2026-12-05T07:00:00.374165-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.321-05:00\", \"duration_ms\": 11, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"9bbe179a-2a80-4bff-833d-d3c3806a786b\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"update_meal\", \"created_at\": \"2026-12-05T07:00:00.482019-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.427-05:00\", \"duration_ms\": 12, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"b72e4284-dca9-4085-b18d-55b214c4c700\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_meals\", \"created_at\": \"2026-12-05T07:00:00.357007-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.284-05:00\", \"duration_ms\": 30, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"c7e8b428-3295-4708-be0a-d00a249e90c3\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_weight_trends\", \"created_at\": \"2026-12-05T07:00:00.443533-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.394-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"ddd04390-dc55-431a-9007-54e3fabfa0ea\", \"success\": false, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"delete_meal\", \"created_at\": \"2026-12-05T07:00:00.492398-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.446-05:00\", \"duration_ms\": 5, \"error_category\": \"agent_actions_disabled\", \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"fa6dd7de-42d9-4159-bafd-681cd0ad30ae\", \"success\": true, \"user_id\": \"hh:@@u0@@\", \"tool_name\": \"get_goal_progress\", \"created_at\": \"2026-12-05T07:00:00.463047-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.407-05:00\", \"duration_ms\": 7, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}"
+   ]
+  }
+ }
+}

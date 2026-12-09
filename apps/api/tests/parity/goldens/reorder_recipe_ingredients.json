@@ -1,0 +1,303 @@
+{
+  "calls": [
+    {
+      "args": {
+        "ingredient_ids": [
+          "{{id:add_recipe_ingredient#2/0}}",
+          "{{id:add_recipe_ingredient#1/1}}"
+        ],
+        "recipe_id": "{{id:create_recipe#1/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "reorder_recipe_ingredients#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "1. Milk\n2. Rolled oats",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "recipe_ingredients": {
+          "updated": [
+            {
+              "changes": {
+                "sort_order": [
+                  0,
+                  1
+                ]
+              },
+              "key": "{{id:add_recipe_ingredient#1/1}}"
+            },
+            {
+              "changes": {
+                "sort_order": [
+                  1,
+                  0
+                ]
+              },
+              "key": "{{id:add_recipe_ingredient#2/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:reorder_recipe_ingredients#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "reorder_recipe_ingredients",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ingredient_ids": [
+          {
+            "$ref": "ing2"
+          },
+          {
+            "$ref": "ing"
+          }
+        ],
+        "recipe_id": {
+          "$ref": "recipe"
+        }
+      }
+    },
+    {
+      "args": {
+        "ingredient_ids": [
+          "00000000-0000-4000-8000-06000001869f"
+        ],
+        "recipe_id": "{{id:create_recipe#1/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "reorder_recipe_ingredients#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Send every ingredient id exactly once to reorder.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:reorder_recipe_ingredients#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "reorder_recipe_ingredients",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "ingredient_ids": [
+          {
+            "$id": [
+              "food",
+              99999
+            ]
+          }
+        ],
+        "recipe_id": {
+          "$ref": "recipe"
+        }
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "reorder_recipe_ingredients",
+      "title": "Reorder Recipe Ingredients",
+      "description": "Set the ingredient order for a recipe. Pass every ingredient id exactly once.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "flags-off": {
+      "name": "reorder_recipe_ingredients",
+      "title": "Reorder Recipe Ingredients",
+      "description": "Set the ingredient order for a recipe. Pass every ingredient id exactly once.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "household": {
+      "name": "reorder_recipe_ingredients",
+      "title": "Reorder Recipe Ingredients",
+      "description": "Set the ingredient order for a recipe. Pass every ingredient id exactly once.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "member": {
+      "name": "reorder_recipe_ingredients",
+      "title": "Reorder Recipe Ingredients",
+      "description": "Set the ingredient order for a recipe. Pass every ingredient id exactly once.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    "owner": {
+      "name": "reorder_recipe_ingredients",
+      "title": "Reorder Recipe Ingredients",
+      "description": "Set the ingredient order for a recipe. Pass every ingredient id exactly once.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "recipe_id": {
+            "type": "string"
+          },
+          "ingredient_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recipe_id",
+          "ingredient_ids"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  "tool": "reorder_recipe_ingredients"
+}

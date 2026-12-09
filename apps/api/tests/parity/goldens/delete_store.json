@@ -1,0 +1,1015 @@
+{
+  "calls": [
+    {
+      "args": {
+        "id": "{{id:create_store#1/0}}",
+        "lines": "delete"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "delete_store#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Deleted store Aldi Nord (it had no lines). The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cleared_default": false,
+            "deleted": true,
+            "deleted_lines": 0,
+            "id": "{{id:create_store#1/0}}",
+            "moved_lines": 0,
+            "moved_to": null,
+            "name": "Aldi Nord"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:delete_store#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#1/0}}",
+                      "name": "Aldi Nord",
+                      "sort_order": 2
+                    },
+                    "table": "grocery_stores"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#1/2}}",
+                      "is_other": false,
+                      "name": "Dairy and eggs",
+                      "sort_order": 1,
+                      "store_id": "{{id:create_store#1/0}}"
+                    },
+                    "table": "grocery_sections"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#1/3}}",
+                      "is_other": true,
+                      "name": "Other",
+                      "sort_order": 3,
+                      "store_id": "{{id:create_store#1/0}}"
+                    },
+                    "table": "grocery_sections"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_store_sections#1/0}}",
+                      "is_other": false,
+                      "name": "Frozen",
+                      "sort_order": 2,
+                      "store_id": "{{id:create_store#1/0}}"
+                    },
+                    "table": "grocery_sections"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#1/1}}",
+                      "is_other": false,
+                      "name": "Produce",
+                      "sort_order": 0,
+                      "store_id": "{{id:create_store#1/0}}"
+                    },
+                    "table": "grocery_sections"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Deleted store Aldi Nord",
+              "tool": "delete_store",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_sections": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/1}}",
+              "is_other": false,
+              "name": "Produce",
+              "sort_order": 0,
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/2}}",
+              "is_other": false,
+              "name": "Dairy and eggs",
+              "sort_order": 1,
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/3}}",
+              "is_other": true,
+              "name": "Other",
+              "sort_order": 3,
+              "store_id": "{{id:create_store#1/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_store_sections#1/0}}",
+              "is_other": false,
+              "name": "Frozen",
+              "sort_order": 2,
+              "store_id": "{{id:create_store#1/0}}"
+            }
+          ]
+        },
+        "grocery_stores": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#1/0}}",
+              "name": "Aldi Nord",
+              "sort_order": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:delete_store#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_store",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$ref": "store"
+        },
+        "lines": "delete"
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-030000000001"
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_store#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: only the household owner or an admin may call this",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:delete_store#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_store",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "store",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "id": "00000000-0000-4000-8000-030000000001",
+        "lines": "delete"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "delete_store#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:delete_store#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "delete_store",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$id": [
+            "store",
+            1
+          ]
+        },
+        "lines": "delete"
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "id": "{{id:create_store#4/0}}",
+        "lines": "delete"
+      },
+      "as": "admin",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "delete_store#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Deleted store Admin Aldi Nord (it had no lines). The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "cleared_default": false,
+            "deleted": true,
+            "deleted_lines": 0,
+            "id": "{{id:create_store#4/0}}",
+            "moved_lines": 0,
+            "moved_to": null,
+            "name": "Admin Aldi Nord"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:delete_store#4/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000002",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#4/0}}",
+                      "name": "Admin Aldi Nord",
+                      "sort_order": 2
+                    },
+                    "table": "grocery_stores"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#4/2}}",
+                      "is_other": true,
+                      "name": "Other",
+                      "sort_order": 2,
+                      "store_id": "{{id:create_store#4/0}}"
+                    },
+                    "table": "grocery_sections"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:set_store_sections#5/0}}",
+                      "is_other": false,
+                      "name": "Frozen",
+                      "sort_order": 1,
+                      "store_id": "{{id:create_store#4/0}}"
+                    },
+                    "table": "grocery_sections"
+                  },
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "hidden": false,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:create_store#4/1}}",
+                      "is_other": false,
+                      "name": "Produce",
+                      "sort_order": 0,
+                      "store_id": "{{id:create_store#4/0}}"
+                    },
+                    "table": "grocery_sections"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Deleted store Admin Aldi Nord",
+              "tool": "delete_store",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "grocery_sections": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#4/1}}",
+              "is_other": false,
+              "name": "Produce",
+              "sort_order": 0,
+              "store_id": "{{id:create_store#4/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#4/2}}",
+              "is_other": true,
+              "name": "Other",
+              "sort_order": 2,
+              "store_id": "{{id:create_store#4/0}}"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "hidden": false,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:set_store_sections#5/0}}",
+              "is_other": false,
+              "name": "Frozen",
+              "sort_order": 1,
+              "store_id": "{{id:create_store#4/0}}"
+            }
+          ]
+        },
+        "grocery_stores": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:create_store#4/0}}",
+              "name": "Admin Aldi Nord",
+              "sort_order": 2
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:delete_store#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "delete_store",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "id": {
+          "$ref": "adminStore"
+        },
+        "lines": "delete"
+      },
+      "switches": {
+        "person": "on"
+      }
+    }
+  ],
+  "domain": "kitchen",
+  "list": {
+    "admin": {
+      "name": "delete_store",
+      "title": "Delete Store",
+      "description": "Delete a store and its sections and store rules. A store with grocery lines needs a choice: lines \"move\" sends them to another store (move_to, else the default store when it is another store, else the first other one; each keeps its aisle by name, else lands in Other) or \"delete\" removes them. Deleting the default store clears that preference; foods whose usual store it was lose it. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "lines": {
+            "description": "What to do with the store's grocery lines. Required when it has any.",
+            "type": "string",
+            "enum": [
+              "move",
+              "delete"
+            ]
+          },
+          "move_to": {
+            "description": "The store to move the lines to, with lines \"move\".",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moved_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "deleted_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cleared_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted",
+          "id",
+          "name",
+          "moved_lines",
+          "deleted_lines",
+          "moved_to",
+          "cleared_default"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "delete_store",
+      "title": "Delete Store",
+      "description": "Delete a store and its sections and store rules. A store with grocery lines needs a choice: lines \"move\" sends them to another store (move_to, else the default store when it is another store, else the first other one; each keeps its aisle by name, else lands in Other) or \"delete\" removes them. Deleting the default store clears that preference; foods whose usual store it was lose it. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "lines": {
+            "description": "What to do with the store's grocery lines. Required when it has any.",
+            "type": "string",
+            "enum": [
+              "move",
+              "delete"
+            ]
+          },
+          "move_to": {
+            "description": "The store to move the lines to, with lines \"move\".",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moved_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "deleted_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cleared_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted",
+          "id",
+          "name",
+          "moved_lines",
+          "deleted_lines",
+          "moved_to",
+          "cleared_default"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "delete_store",
+      "title": "Delete Store",
+      "description": "Delete a store and its sections and store rules. A store with grocery lines needs a choice: lines \"move\" sends them to another store (move_to, else the default store when it is another store, else the first other one; each keeps its aisle by name, else lands in Other) or \"delete\" removes them. Deleting the default store clears that preference; foods whose usual store it was lose it. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "lines": {
+            "description": "What to do with the store's grocery lines. Required when it has any.",
+            "type": "string",
+            "enum": [
+              "move",
+              "delete"
+            ]
+          },
+          "move_to": {
+            "description": "The store to move the lines to, with lines \"move\".",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moved_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "deleted_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cleared_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted",
+          "id",
+          "name",
+          "moved_lines",
+          "deleted_lines",
+          "moved_to",
+          "cleared_default"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "delete_store",
+      "title": "Delete Store",
+      "description": "Delete a store and its sections and store rules. A store with grocery lines needs a choice: lines \"move\" sends them to another store (move_to, else the default store when it is another store, else the first other one; each keeps its aisle by name, else lands in Other) or \"delete\" removes them. Deleting the default store clears that preference; foods whose usual store it was lose it. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "lines": {
+            "description": "What to do with the store's grocery lines. Required when it has any.",
+            "type": "string",
+            "enum": [
+              "move",
+              "delete"
+            ]
+          },
+          "move_to": {
+            "description": "The store to move the lines to, with lines \"move\".",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moved_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "deleted_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cleared_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted",
+          "id",
+          "name",
+          "moved_lines",
+          "deleted_lines",
+          "moved_to",
+          "cleared_default"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "delete_store",
+      "title": "Delete Store",
+      "description": "Delete a store and its sections and store rules. A store with grocery lines needs a choice: lines \"move\" sends them to another store (move_to, else the default store when it is another store, else the first other one; each keeps its aisle by name, else lands in Other) or \"delete\" removes them. Deleting the default store clears that preference; foods whose usual store it was lose it. Records the change and the household can undo it for 24 hours; refused while the household has turned off destructive agent changes. Owner or admin only.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "lines": {
+            "description": "What to do with the store's grocery lines. Required when it has any.",
+            "type": "string",
+            "enum": [
+              "move",
+              "delete"
+            ]
+          },
+          "move_to": {
+            "description": "The store to move the lines to, with lines \"move\".",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moved_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "deleted_lines": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cleared_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted",
+          "id",
+          "name",
+          "moved_lines",
+          "deleted_lines",
+          "moved_to",
+          "cleared_default"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "delete_store"
+}

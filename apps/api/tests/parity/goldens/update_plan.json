@@ -1,0 +1,1946 @@
+{
+  "calls": [
+    {
+      "args": {
+        "plan_id": "{{id:plan_recipe#1/0}}",
+        "servings": 3
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated: Pancakes · Thursday {{date:+3}} · breakfast · 3 servings [plan_id: {{id:plan_recipe#1/0}}] [recipe_id: 00000000-0000-4000-8000-090000000003] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "changed": true,
+            "plan": {
+              "date": "{{date:+3}}",
+              "plan_id": "{{id:plan_recipe#1/0}}",
+              "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "recipe_name": "Pancakes",
+              "servings": 3,
+              "slot": "breakfast"
+            },
+            "repeat": "once"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#1/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+3}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#1/0}}",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "servings": 3,
+                      "slot": "breakfast"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+3}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#1/0}}",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000003",
+                      "servings": 2,
+                      "slot": "breakfast"
+                    },
+                    "table": "recipe_plans"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Changed the plan for Pancakes on {{date:+3}} (breakfast)",
+              "tool": "update_plan",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_plans": {
+          "updated": [
+            {
+              "changes": {
+                "servings": [
+                  2,
+                  3
+                ]
+              },
+              "key": "{{id:plan_recipe#1/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "planned"
+        },
+        "servings": 3
+      }
+    },
+    {
+      "args": {
+        "plan_id": "00000000-0000-4000-8000-06000001869f",
+        "servings": 1
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_plan#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Plan not found.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_plan#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "servings": 1
+      }
+    },
+    {
+      "args": {
+        "plan_id": "00000000-0000-4000-8000-0b0000000004",
+        "servings": 5
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_plan#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Any agent can delete is Off in Settings › AI connections. Ask the household owner to turn it on for everyone's agents, or make this change in the app. Nothing was changed.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "agent_actions_disabled",
+              "id": "{{id:update_plan#3/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$id": [
+            "plan",
+            4
+          ]
+        },
+        "servings": 5
+      },
+      "switches": {
+        "household": "off"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "00000000-0000-4000-8000-0b0000000004",
+        "servings": 3
+      },
+      "as": "member",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated: Pasta pomodoro · Saturday {{date:+5}} · lunch · 3 servings [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "changed": true,
+            "plan": {
+              "date": "{{date:+5}}",
+              "plan_id": "00000000-0000-4000-8000-0b0000000004",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_name": "Pasta pomodoro",
+              "servings": 3,
+              "slot": "lunch"
+            },
+            "repeat": "once"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#4/0}}",
+              "member_id": "00000000-0000-4000-8000-010000000003",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000002",
+                      "date": "{{date:+5}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-0b0000000004",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "servings": 3,
+                      "slot": "lunch"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:-2d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000002",
+                      "date": "{{date:+5}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "00000000-0000-4000-8000-0b0000000004",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "servings": 2,
+                      "slot": "lunch"
+                    },
+                    "table": "recipe_plans"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Changed the plan for Pasta pomodoro on {{date:+5}} (lunch)",
+              "tool": "update_plan",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_plans": {
+          "updated": [
+            {
+              "changes": {
+                "servings": [
+                  2,
+                  3
+                ]
+              },
+              "key": "00000000-0000-4000-8000-0b0000000004"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$id": [
+            "plan",
+            4
+          ]
+        },
+        "servings": 3
+      },
+      "switches": {
+        "person": "on"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "{{id:plan_recipe#6/0}}",
+        "servings": 5
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_plan#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: This plan is for named people; change their portions instead.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_plan#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pNamed"
+        },
+        "servings": 5
+      }
+    },
+    {
+      "args": {
+        "plan_id": "rule:{{id:plan_recipe#3/0}}:{{date:+1}}",
+        "repeat": "weekly"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated: Pasta pomodoro · Tuesday {{date:+1}} · lunch · 2 servings · repeats [plan_id: rule:{{id:update_plan#6/0}}:{{date:+1}}] [recipe_id: 00000000-0000-4000-8000-090000000002] Repeats every week on Tuesday. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "changed": true,
+            "plan": {
+              "date": "{{date:+1}}",
+              "plan_id": "rule:{{id:update_plan#6/0}}:{{date:+1}}",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_name": "Pasta pomodoro",
+              "repeats": true,
+              "servings": 2,
+              "slot": "lunch"
+            },
+            "repeat": "weekly"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#6/1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [
+                        2,
+                        4
+                      ],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#3/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "rule": "days",
+                      "servings": 2,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "plan_rules"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#6/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "rule": "weekly",
+                      "servings": 2,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "id": "{{id:update_plan#6/0}}"
+                    },
+                    "table": "plan_rules"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Changed the plan for Pasta pomodoro on {{date:+1}} (lunch)",
+              "tool": "update_plan",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "plan_rules": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "days": [
+                2,
+                4
+              ],
+              "ends_on": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:plan_recipe#3/0}}",
+              "meal": "lunch",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "rule": "days",
+              "servings": 2,
+              "skipped_on": [],
+              "starts_on": "{{date:+1}}",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ],
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "days": [],
+              "ends_on": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#6/0}}",
+              "meal": "lunch",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "rule": "weekly",
+              "servings": 2,
+              "skipped_on": [],
+              "starts_on": "{{date:+1}}",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "pWeekly": "plan.plan_id"
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pDays"
+        },
+        "repeat": "weekly"
+      }
+    },
+    {
+      "args": {
+        "days": [
+          1,
+          5
+        ],
+        "plan_id": "rule:{{id:update_plan#6/0}}:{{date:+1}}",
+        "repeat": "days"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated: Pasta pomodoro · Friday {{date:+4}} · lunch · 2 servings · repeats [plan_id: rule:{{id:update_plan#7/0}}:{{date:+4}}] [recipe_id: 00000000-0000-4000-8000-090000000002] Repeats on Mon and Fri. The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "changed": true,
+            "plan": {
+              "date": "{{date:+4}}",
+              "plan_id": "rule:{{id:update_plan#7/0}}:{{date:+4}}",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_name": "Pasta pomodoro",
+              "repeats": true,
+              "servings": 2,
+              "slot": "lunch"
+            },
+            "repeat": "days"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#7/1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#6/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "rule": "weekly",
+                      "servings": 2,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "plan_rules"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [
+                        1,
+                        5
+                      ],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#7/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "rule": "days",
+                      "servings": 2,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "id": "{{id:update_plan#7/0}}"
+                    },
+                    "table": "plan_rules"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Changed the plan for Pasta pomodoro on {{date:+1}} (lunch)",
+              "tool": "update_plan",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "plan_rules": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "days": [],
+              "ends_on": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#6/0}}",
+              "meal": "lunch",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "rule": "weekly",
+              "servings": 2,
+              "skipped_on": [],
+              "starts_on": "{{date:+1}}",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ],
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "days": [
+                1,
+                5
+              ],
+              "ends_on": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#7/0}}",
+              "meal": "lunch",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "rule": "days",
+              "servings": 2,
+              "skipped_on": [],
+              "starts_on": "{{date:+1}}",
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "pDays2": "plan.plan_id"
+      },
+      "spec": {
+        "days": [
+          1,
+          5
+        ],
+        "plan_id": {
+          "$ref": "pWeekly"
+        },
+        "repeat": "days"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "rule:{{id:update_plan#7/0}}:{{date:+4}}",
+        "servings": 3
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated: Pasta pomodoro · Friday {{date:+4}} · lunch · 3 servings [plan_id: {{id:update_plan#8/0}}] [recipe_id: 00000000-0000-4000-8000-090000000002] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "changed": true,
+            "plan": {
+              "date": "{{date:+4}}",
+              "plan_id": "{{id:update_plan#8/0}}",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_name": "Pasta pomodoro",
+              "servings": 3,
+              "slot": "lunch"
+            },
+            "repeat": "once"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#8/1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [
+                        1,
+                        5
+                      ],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#7/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "rule": "days",
+                      "servings": 2,
+                      "skipped_on": [
+                        "{{date:+4}}"
+                      ],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "days": [
+                        1,
+                        5
+                      ],
+                      "ends_on": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#7/0}}",
+                      "meal": "lunch",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "rule": "days",
+                      "servings": 2,
+                      "skipped_on": [],
+                      "starts_on": "{{date:+1}}",
+                      "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                    },
+                    "table": "plan_rules"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+4}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#8/0}}",
+                      "member_ids": [],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "servings": 3,
+                      "slot": "lunch"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "id": "{{id:update_plan#8/0}}"
+                    },
+                    "table": "recipe_plans"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Changed the plan for Pasta pomodoro on {{date:+4}} (lunch)",
+              "tool": "update_plan",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "plan_rules": {
+          "updated": [
+            {
+              "changes": {
+                "skipped_on": [
+                  [],
+                  [
+                    "{{date:+4}}"
+                  ]
+                ]
+              },
+              "key": "{{id:update_plan#7/0}}"
+            }
+          ]
+        },
+        "recipe_plans": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "date": "{{date:+4}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#8/0}}",
+              "member_ids": [],
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "servings": 3,
+              "slot": "lunch"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pDays2"
+        },
+        "servings": 3
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:+5}}",
+        "plan_id": "{{id:plan_recipe#6/0}}",
+        "slot": "lunch"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Already planned there, nothing changed: Pasta pomodoro · Saturday {{date:+5}} · lunch · 3 servings [plan_id: 00000000-0000-4000-8000-0b0000000004] [recipe_id: 00000000-0000-4000-8000-090000000002]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": true,
+            "changed": false,
+            "plan": {
+              "date": "{{date:+5}}",
+              "plan_id": "00000000-0000-4000-8000-0b0000000004",
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_name": "Pasta pomodoro",
+              "servings": 3,
+              "slot": "lunch"
+            },
+            "repeat": "once"
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": 5
+        },
+        "plan_id": {
+          "$ref": "pNamed"
+        },
+        "slot": "lunch"
+      }
+    },
+    {
+      "args": {
+        "plan_id": "{{id:plan_recipe#6/0}}",
+        "recipe_id": "00000000-0000-4000-8000-090000000001"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "update_plan#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Updated: Chicken fried rice · Friday {{date:+4}} · breakfast · 3.5 portions · for [member_id: 00000000-0000-4000-8000-010000000001] [member_id: 00000000-0000-4000-8000-010000000002] [plan_id: {{id:update_plan#10/0}}] [recipe_id: 00000000-0000-4000-8000-090000000001] The household can undo this for 24 hours in Settings › AI connections.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "already_planned": false,
+            "changed": true,
+            "plan": {
+              "date": "{{date:+4}}",
+              "member_ids": [
+                "00000000-0000-4000-8000-010000000001",
+                "00000000-0000-4000-8000-010000000002"
+              ],
+              "plan_id": "{{id:update_plan#10/0}}",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_name": "Chicken fried rice",
+              "servings": 3.5,
+              "slot": "breakfast"
+            },
+            "repeat": "once"
+          }
+        }
+      },
+      "rows": {
+        "agent_actions": {
+          "inserted": [
+            {
+              "connection": "Parity Agent",
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "destructive": true,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#10/1}}",
+              "member_id": "00000000-0000-4000-8000-010000000001",
+              "snapshot": {
+                "changes": [
+                  {
+                    "op": "deleted",
+                    "row": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+4}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:plan_recipe#6/0}}",
+                      "member_ids": [
+                        "00000000-0000-4000-8000-010000000001",
+                        "00000000-0000-4000-8000-010000000002"
+                      ],
+                      "recipe_id": "00000000-0000-4000-8000-090000000002",
+                      "servings": 2,
+                      "slot": "breakfast"
+                    },
+                    "table": "recipe_plans"
+                  },
+                  {
+                    "after": {
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "created_by": "00000000-0000-4000-8000-010000000001",
+                      "date": "{{date:+4}}",
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:update_plan#10/0}}",
+                      "member_ids": [
+                        "00000000-0000-4000-8000-010000000001",
+                        "00000000-0000-4000-8000-010000000002"
+                      ],
+                      "recipe_id": "00000000-0000-4000-8000-090000000001",
+                      "servings": 2,
+                      "slot": "breakfast"
+                    },
+                    "op": "inserted",
+                    "row": {
+                      "id": "{{id:update_plan#10/0}}"
+                    },
+                    "table": "recipe_plans"
+                  }
+                ],
+                "v": 1
+              },
+              "summary": "Changed the plan for Chicken fried rice on {{date:+4}} (breakfast)",
+              "tool": "update_plan",
+              "undo_expires_at": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "undoable": true,
+              "undone_at": null,
+              "undone_by": null
+            }
+          ]
+        },
+        "recipe_plans": {
+          "deleted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "date": "{{date:+4}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:plan_recipe#6/0}}",
+              "member_ids": [
+                "00000000-0000-4000-8000-010000000001",
+                "00000000-0000-4000-8000-010000000002"
+              ],
+              "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "servings": 2,
+              "slot": "breakfast"
+            }
+          ],
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "date": "{{date:+4}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:update_plan#10/0}}",
+              "member_ids": [
+                "00000000-0000-4000-8000-010000000001",
+                "00000000-0000-4000-8000-010000000002"
+              ],
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "servings": 2,
+              "slot": "breakfast"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:update_plan#10/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "pSwapped": "plan.plan_id"
+      },
+      "spec": {
+        "plan_id": {
+          "$ref": "pNamed"
+        },
+        "recipe_id": {
+          "$id": [
+            "recipe",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "date": "{{date:-2}}",
+        "plan_id": "{{id:update_plan#10/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_plan#11",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Pick today or a later day.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:update_plan#11/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "update_plan",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "date": {
+          "$date": -2
+        },
+        "plan_id": {
+          "$ref": "pSwapped"
+        }
+      }
+    },
+    {
+      "args": {
+        "plan_id": "{{id:update_plan#10/0}}",
+        "slot": "brunch"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "update_plan#12",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool update_plan: slot: Invalid option: expected one of \"breakfast\"|\"lunch\"|\"dinner\"|\"snack\"",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "plan_id": {
+          "$ref": "pSwapped"
+        },
+        "slot": "brunch"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "update_plan",
+      "title": "Update Plan",
+      "description": "Change one week-plan entry by plan_id: `recipe_id`, `date` (YYYY-MM-DD, today or later), `slot`, `servings`, `repeat`, `days` (0 = Sunday). Only fields that differ change. On a repeating plan's day, recipe, date, slot and servings change that day only; `repeat` or `days` change the series from that day on. The plan_id in the answer is the entry's now: it can differ from the one you passed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "repeat",
+          "changed",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "update_plan",
+      "title": "Update Plan",
+      "description": "Change one week-plan entry by plan_id: `recipe_id`, `date` (YYYY-MM-DD, today or later), `slot`, `servings`, `repeat`, `days` (0 = Sunday). Only fields that differ change. On a repeating plan's day, recipe, date, slot and servings change that day only; `repeat` or `days` change the series from that day on. The plan_id in the answer is the entry's now: it can differ from the one you passed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "repeat",
+          "changed",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "update_plan",
+      "title": "Update Plan",
+      "description": "Change one week-plan entry by plan_id: `recipe_id`, `date` (YYYY-MM-DD, today or later), `slot`, `servings`, `repeat`, `days` (0 = Sunday). Only fields that differ change. On a repeating plan's day, recipe, date, slot and servings change that day only; `repeat` or `days` change the series from that day on. The plan_id in the answer is the entry's now: it can differ from the one you passed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "repeat",
+          "changed",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "update_plan",
+      "title": "Update Plan",
+      "description": "Change one week-plan entry by plan_id: `recipe_id`, `date` (YYYY-MM-DD, today or later), `slot`, `servings`, `repeat`, `days` (0 = Sunday). Only fields that differ change. On a repeating plan's day, recipe, date, slot and servings change that day only; `repeat` or `days` change the series from that day on. The plan_id in the answer is the entry's now: it can differ from the one you passed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "repeat",
+          "changed",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "update_plan",
+      "title": "Update Plan",
+      "description": "Change one week-plan entry by plan_id: `recipe_id`, `date` (YYYY-MM-DD, today or later), `slot`, `servings`, `repeat`, `days` (0 = Sunday). Only fields that differ change. On a repeating plan's day, recipe, date, slot and servings change that day only; `repeat` or `days` change the series from that day on. The plan_id in the answer is the entry's now: it can differ from the one you passed.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          },
+          "recipe_id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "servings": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "recipe_name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              "servings": {
+                "type": "number"
+              },
+              "repeats": {
+                "type": "boolean"
+              },
+              "member_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plan_id",
+              "recipe_id",
+              "recipe_name",
+              "date",
+              "slot",
+              "servings"
+            ],
+            "additionalProperties": false
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "daily",
+              "weekdays",
+              "days"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "already_planned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "repeat",
+          "changed",
+          "already_planned"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "update_plan"
+}

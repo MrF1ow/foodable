@@ -1,0 +1,1972 @@
+{
+  "calls": [
+    {
+      "args": {
+        "credit": "@parity",
+        "text": "Garlic butter shrimp\n1 lb shrimp\n4 cloves garlic\n2 tbsp butter\nSear the shrimp, add garlic and butter.",
+        "url": "https://www.instagram.com/p/PARITY1/"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_url#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported as a draft: the steps need checking. [recipe_id: {{id:import_recipe_from_url#1/2}}]\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "from_memory": false,
+            "mention_warnings": [],
+            "message": "Imported as a draft: the steps need checking.",
+            "problems": [
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "reader_failure": null,
+            "ready_to_save": false,
+            "recipe_id": "{{id:import_recipe_from_url#1/2}}",
+            "recipe_name": "Garlic butter shrimp",
+            "remembered_until": null,
+            "source": {
+              "kind": "instagram",
+              "label": "Instagram",
+              "url": "https://www.instagram.com/p/PARITY1"
+            },
+            "status": "unverified_needs_review",
+            "unresolved_lines": [],
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#1/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "shrimp",
+              "normalized_name": "shrimp",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            },
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#1/1}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "garlic",
+              "normalized_name": "garlic",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": "@parity",
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [
+                {
+                  "code": "no_instructions",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add the steps."
+                }
+              ],
+              "recipe_id": "{{id:import_recipe_from_url#1/2}}",
+              "source_kind": "instagram",
+              "source_text": "Garlic butter shrimp\n1 lb shrimp\n4 cloves garlic\n2 tbsp butter\nSear the shrimp, add garlic and butter.",
+              "source_text_origin": "pasted",
+              "source_url": "https://www.instagram.com/p/PARITY1",
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "shrimp",
+              "food_id": "{{id:import_recipe_from_url#1/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#1/3}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_url#1/2}}",
+              "sort_order": 0,
+              "unit": "lb"
+            },
+            {
+              "amount": 2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#1/5}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_url#1/2}}",
+              "sort_order": 2,
+              "unit": "tbsp"
+            },
+            {
+              "amount": 4,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "garlic",
+              "food_id": "{{id:import_recipe_from_url#1/1}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#1/4}}",
+              "kind": "food",
+              "note": "cloves",
+              "recipe_id": "{{id:import_recipe_from_url#1/2}}",
+              "sort_order": 1,
+              "unit": "each"
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#1/2}}",
+              "instructions": null,
+              "name": "Garlic butter shrimp",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": "https://www.instagram.com/p/PARITY1",
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 1
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_url#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_url",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "draft2": "recipe_id"
+      },
+      "spec": {
+        "credit": "@parity",
+        "text": "Garlic butter shrimp\n1 lb shrimp\n4 cloves garlic\n2 tbsp butter\nSear the shrimp, add garlic and butter.",
+        "url": "https://www.instagram.com/p/PARITY1/"
+      }
+    },
+    {
+      "args": {
+        "url": "not a link"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "import_recipe_from_url#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "That doesn't look like a web link.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": false,
+            "draft_expires_at": null,
+            "from_memory": false,
+            "mention_warnings": [],
+            "message": "That doesn't look like a web link.",
+            "problems": [],
+            "reader_failure": null,
+            "ready_to_save": false,
+            "recipe_id": null,
+            "recipe_name": null,
+            "remembered_until": null,
+            "source": null,
+            "status": "invalid_link",
+            "unresolved_lines": [],
+            "verification": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "recipe_import",
+              "id": "{{id:import_recipe_from_url#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "import_recipe_from_url",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "url": "not a link"
+      }
+    },
+    {
+      "args": {
+        "credit": "@parity",
+        "text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1–2 cloves garlic\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+        "url": "https://www.instagram.com/p/PARITY3/"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "import_recipe_from_url#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Imported as a draft: the steps need checking. [recipe_id: {{id:import_recipe_from_url#3/3}}]\nDraft: fix what is listed first, then ask the person whether to save it; call save_recipe only when they say so. It is deleted on {{date:+7}} unless it is saved.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "draft": true,
+            "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
+            "from_memory": false,
+            "mention_warnings": [],
+            "message": "Imported as a draft: the steps need checking.",
+            "problems": [
+              {
+                "code": "no_instructions",
+                "ingredient_id": null,
+                "line": null,
+                "message": "Add the steps."
+              }
+            ],
+            "reader_failure": null,
+            "ready_to_save": false,
+            "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+            "recipe_name": "Lemony pasta (serves 2–3)",
+            "remembered_until": null,
+            "source": {
+              "kind": "instagram",
+              "label": "Instagram",
+              "url": "https://www.instagram.com/p/PARITY3"
+            },
+            "status": "unverified_needs_review",
+            "unresolved_lines": [],
+            "verification": "unverified"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "spaghetti",
+              "normalized_name": "spaghetti",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            },
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/1}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "lemons",
+              "normalized_name": "lemons",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            },
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/2}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "cream",
+              "normalized_name": "cream",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "recipe_imports": {
+          "inserted": [
+            {
+              "credit": "@parity",
+              "dismissed_mentions": [],
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "imported_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "problems": [
+                {
+                  "code": "no_instructions",
+                  "ingredientId": null,
+                  "line": null,
+                  "message": "Add the steps."
+                }
+              ],
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "source_kind": "instagram",
+              "source_text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1–2 cloves garlic\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+              "source_text_origin": "pasted",
+              "source_url": "https://www.instagram.com/p/PARITY3",
+              "transcript": null,
+              "unresolved_lines": []
+            }
+          ]
+        },
+        "recipe_ingredients": {
+          "inserted": [
+            {
+              "amount": 0.5,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "spaghetti",
+              "food_id": "{{id:import_recipe_from_url#3/0}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/4}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "sort_order": 0,
+              "unit": "lb"
+            },
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "cream",
+              "food_id": "{{id:import_recipe_from_url#3/2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/7}}",
+              "kind": "food",
+              "note": "240 ml",
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "sort_order": 3,
+              "unit": "cup"
+            },
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "garlic",
+              "food_id": "{{id:import_recipe_from_url#1/1}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/6}}",
+              "kind": "food",
+              "note": "1–2 cloves, cloves",
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "sort_order": 2,
+              "unit": "each"
+            },
+            {
+              "amount": 1,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "lemons",
+              "food_id": "{{id:import_recipe_from_url#3/1}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/5}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "sort_order": 1,
+              "unit": "each"
+            },
+            {
+              "amount": 2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Butter",
+              "food_id": "00000000-0000-4000-8000-06000000000a",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/8}}",
+              "kind": "food",
+              "note": null,
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "sort_order": 4,
+              "unit": "tbsp"
+            },
+            {
+              "amount": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "display_name": "Salt",
+              "food_id": "{{id:import_recipe_from_text#1/2}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/9}}",
+              "kind": "food",
+              "note": "to taste",
+              "recipe_id": "{{id:import_recipe_from_url#3/3}}",
+              "sort_order": 5,
+              "unit": null
+            }
+          ]
+        },
+        "recipes": {
+          "inserted": [
+            {
+              "cook_minutes": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "creator_id": "00000000-0000-4000-8000-010000000001",
+              "draft_expires_at": "{{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:import_recipe_from_url#3/3}}",
+              "instructions": null,
+              "name": "Lemony pasta (serves 2–3)",
+              "notes": null,
+              "prep_minutes": null,
+              "source_url": "https://www.instagram.com/p/PARITY3",
+              "tags": [],
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "verification": "unverified",
+              "yield_portions": 1
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:import_recipe_from_url#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "import_recipe_from_url",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "credit": "@parity",
+        "text": "🍝 Lemony pasta (serves 2–3)\n½ lb spaghetti\n1-2 lemons\n1–2 cloves garlic\n1 cup (240 ml) cream\n2 tbsp butter – softened\nsalt to taste\n\nBoil. Toss.",
+        "url": "https://www.instagram.com/p/PARITY3/"
+      }
+    }
+  ],
+  "domain": "recipes",
+  "list": {
+    "admin": {
+      "name": "import_recipe_from_url",
+      "title": "Import Recipe From URL",
+      "description": "Import a recipe from a link. For a recipe website, reads the page's published recipe data. For a social post (Instagram, TikTok, Facebook, Threads, Pinterest, YouTube), returns status paste_needed when no text is given — ask the user to paste the caption (for Pinterest, first ask for the recipe website the pin links to, otherwise the recipe text), then call again with text. The household may have turned on an opt-in TikTok or Facebook reader; if status is still paste_needed, reader_failure explains why and you should ask for the caption. Never open, fetch, or browse the post yourself. When status is no_recipe_in_text, the caption has no recipe — ask the user to type it or send a screenshot. Returns unresolved_lines and problems so you can fix the draft and call verify_recipe. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the user, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTPS link to a recipe page or social post."
+          },
+          "text": {
+            "description": "The caption or recipe the user pasted. Needed for Instagram, Facebook, Threads, TikTok, Pinterest and YouTube links.",
+            "type": "string",
+            "maxLength": 20000
+          },
+          "credit": {
+            "description": "Optional creator name the user typed.",
+            "type": "string",
+            "maxLength": 120
+          },
+          "retry": {
+            "description": "Check the link again even if Foodable remembers the site refusing or the page being gone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "unverified_needs_review",
+              "paste_needed",
+              "no_recipe_in_text",
+              "no_recipe_on_page",
+              "robots_disallowed",
+              "site_refused",
+              "not_found",
+              "timeout",
+              "duplicate",
+              "invalid_link"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "url",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unresolved_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reader_failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "from_memory": {
+            "type": "boolean"
+          },
+          "remembered_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems",
+          "source",
+          "unresolved_lines",
+          "reader_failure",
+          "message",
+          "from_memory",
+          "remembered_until",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "import_recipe_from_url",
+      "title": "Import Recipe From URL",
+      "description": "Import a recipe from a link. For a recipe website, reads the page's published recipe data. For a social post (Instagram, TikTok, Facebook, Threads, Pinterest, YouTube), returns status paste_needed when no text is given — ask the user to paste the caption (for Pinterest, first ask for the recipe website the pin links to, otherwise the recipe text), then call again with text. The household may have turned on an opt-in TikTok or Facebook reader; if status is still paste_needed, reader_failure explains why and you should ask for the caption. Never open, fetch, or browse the post yourself. When status is no_recipe_in_text, the caption has no recipe — ask the user to type it or send a screenshot. Returns unresolved_lines and problems so you can fix the draft and call verify_recipe. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the user, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTPS link to a recipe page or social post."
+          },
+          "text": {
+            "description": "The caption or recipe the user pasted. Needed for Instagram, Facebook, Threads, TikTok, Pinterest and YouTube links.",
+            "type": "string",
+            "maxLength": 20000
+          },
+          "credit": {
+            "description": "Optional creator name the user typed.",
+            "type": "string",
+            "maxLength": 120
+          },
+          "retry": {
+            "description": "Check the link again even if Foodable remembers the site refusing or the page being gone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "unverified_needs_review",
+              "paste_needed",
+              "no_recipe_in_text",
+              "no_recipe_on_page",
+              "robots_disallowed",
+              "site_refused",
+              "not_found",
+              "timeout",
+              "duplicate",
+              "invalid_link"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "url",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unresolved_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reader_failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "from_memory": {
+            "type": "boolean"
+          },
+          "remembered_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems",
+          "source",
+          "unresolved_lines",
+          "reader_failure",
+          "message",
+          "from_memory",
+          "remembered_until",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "import_recipe_from_url",
+      "title": "Import Recipe From URL",
+      "description": "Import a recipe from a link. For a recipe website, reads the page's published recipe data. For a social post (Instagram, TikTok, Facebook, Threads, Pinterest, YouTube), returns status paste_needed when no text is given — ask the user to paste the caption (for Pinterest, first ask for the recipe website the pin links to, otherwise the recipe text), then call again with text. The household may have turned on an opt-in TikTok or Facebook reader; if status is still paste_needed, reader_failure explains why and you should ask for the caption. Never open, fetch, or browse the post yourself. When status is no_recipe_in_text, the caption has no recipe — ask the user to type it or send a screenshot. Returns unresolved_lines and problems so you can fix the draft and call verify_recipe. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the user, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTPS link to a recipe page or social post."
+          },
+          "text": {
+            "description": "The caption or recipe the user pasted. Needed for Instagram, Facebook, Threads, TikTok, Pinterest and YouTube links.",
+            "type": "string",
+            "maxLength": 20000
+          },
+          "credit": {
+            "description": "Optional creator name the user typed.",
+            "type": "string",
+            "maxLength": 120
+          },
+          "retry": {
+            "description": "Check the link again even if Foodable remembers the site refusing or the page being gone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "unverified_needs_review",
+              "paste_needed",
+              "no_recipe_in_text",
+              "no_recipe_on_page",
+              "robots_disallowed",
+              "site_refused",
+              "not_found",
+              "timeout",
+              "duplicate",
+              "invalid_link"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "url",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unresolved_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reader_failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "from_memory": {
+            "type": "boolean"
+          },
+          "remembered_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems",
+          "source",
+          "unresolved_lines",
+          "reader_failure",
+          "message",
+          "from_memory",
+          "remembered_until",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "import_recipe_from_url",
+      "title": "Import Recipe From URL",
+      "description": "Import a recipe from a link. For a recipe website, reads the page's published recipe data. For a social post (Instagram, TikTok, Facebook, Threads, Pinterest, YouTube), returns status paste_needed when no text is given — ask the user to paste the caption (for Pinterest, first ask for the recipe website the pin links to, otherwise the recipe text), then call again with text. The household may have turned on an opt-in TikTok or Facebook reader; if status is still paste_needed, reader_failure explains why and you should ask for the caption. Never open, fetch, or browse the post yourself. When status is no_recipe_in_text, the caption has no recipe — ask the user to type it or send a screenshot. Returns unresolved_lines and problems so you can fix the draft and call verify_recipe. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the user, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTPS link to a recipe page or social post."
+          },
+          "text": {
+            "description": "The caption or recipe the user pasted. Needed for Instagram, Facebook, Threads, TikTok, Pinterest and YouTube links.",
+            "type": "string",
+            "maxLength": 20000
+          },
+          "credit": {
+            "description": "Optional creator name the user typed.",
+            "type": "string",
+            "maxLength": 120
+          },
+          "retry": {
+            "description": "Check the link again even if Foodable remembers the site refusing or the page being gone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "unverified_needs_review",
+              "paste_needed",
+              "no_recipe_in_text",
+              "no_recipe_on_page",
+              "robots_disallowed",
+              "site_refused",
+              "not_found",
+              "timeout",
+              "duplicate",
+              "invalid_link"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "url",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unresolved_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reader_failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "from_memory": {
+            "type": "boolean"
+          },
+          "remembered_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems",
+          "source",
+          "unresolved_lines",
+          "reader_failure",
+          "message",
+          "from_memory",
+          "remembered_until",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "import_recipe_from_url",
+      "title": "Import Recipe From URL",
+      "description": "Import a recipe from a link. For a recipe website, reads the page's published recipe data. For a social post (Instagram, TikTok, Facebook, Threads, Pinterest, YouTube), returns status paste_needed when no text is given — ask the user to paste the caption (for Pinterest, first ask for the recipe website the pin links to, otherwise the recipe text), then call again with text. The household may have turned on an opt-in TikTok or Facebook reader; if status is still paste_needed, reader_failure explains why and you should ask for the caption. Never open, fetch, or browse the post yourself. When status is no_recipe_in_text, the caption has no recipe — ask the user to type it or send a screenshot. Returns unresolved_lines and problems so you can fix the draft and call verify_recipe. mention_warnings lists foods the steps use that the ingredients lack: they never block or unverify a recipe; ask the user, and call add_recipe_ingredient only if they say yes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTPS link to a recipe page or social post."
+          },
+          "text": {
+            "description": "The caption or recipe the user pasted. Needed for Instagram, Facebook, Threads, TikTok, Pinterest and YouTube links.",
+            "type": "string",
+            "maxLength": 20000
+          },
+          "credit": {
+            "description": "Optional creator name the user typed.",
+            "type": "string",
+            "maxLength": 120
+          },
+          "retry": {
+            "description": "Check the link again even if Foodable remembers the site refusing or the page being gone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "unverified_needs_review",
+              "paste_needed",
+              "no_recipe_in_text",
+              "no_recipe_on_page",
+              "robots_disallowed",
+              "site_refused",
+              "not_found",
+              "timeout",
+              "duplicate",
+              "invalid_link"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "ingredient_id",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "url",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unresolved_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reader_failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "from_memory": {
+            "type": "boolean"
+          },
+          "remembered_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mention_warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "food": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "food_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "food",
+                "key",
+                "food_id",
+                "excerpt",
+                "amount",
+                "note",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "ready_to_save": {
+            "type": "boolean"
+          },
+          "draft_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "recipe_id",
+          "recipe_name",
+          "verification",
+          "problems",
+          "source",
+          "unresolved_lines",
+          "reader_failure",
+          "message",
+          "from_memory",
+          "remembered_until",
+          "mention_warnings",
+          "draft",
+          "ready_to_save",
+          "draft_expires_at"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "import_recipe_from_url"
+}

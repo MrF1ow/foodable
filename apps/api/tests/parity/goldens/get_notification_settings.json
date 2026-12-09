@@ -1,0 +1,447 @@
+{
+  "calls": [
+    {
+      "args": {},
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "get_notification_settings#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Allergens [kind: allergens]: on (always on)\nFood expiring [kind: food_expiring]: on\nRunning low [kind: running_low]: on\nWeigh-in due [kind: weigh_in_due]: off\nRecipe changes by others [kind: recipe_changes]: off\nWeek plan changes [kind: week_plan_changes]: off\nNew usual products [kind: new_usuals]: off",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "settings": [
+              {
+                "can_turn_off": false,
+                "enabled": true,
+                "kind": "allergens",
+                "label": "Allergens"
+              },
+              {
+                "can_turn_off": true,
+                "enabled": true,
+                "kind": "food_expiring",
+                "label": "Food expiring"
+              },
+              {
+                "can_turn_off": true,
+                "enabled": true,
+                "kind": "running_low",
+                "label": "Running low"
+              },
+              {
+                "can_turn_off": true,
+                "enabled": false,
+                "kind": "weigh_in_due",
+                "label": "Weigh-in due"
+              },
+              {
+                "can_turn_off": true,
+                "enabled": false,
+                "kind": "recipe_changes",
+                "label": "Recipe changes by others"
+              },
+              {
+                "can_turn_off": true,
+                "enabled": false,
+                "kind": "week_plan_changes",
+                "label": "Week plan changes"
+              },
+              {
+                "can_turn_off": true,
+                "enabled": false,
+                "kind": "new_usuals",
+                "label": "New usual products"
+              }
+            ]
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:get_notification_settings#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "get_notification_settings",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    },
+    {
+      "args": {},
+      "as": "nohome",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "get_notification_settings#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: not a household member",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:get_notification_settings#2/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "get_notification_settings",
+              "user_id": "00000000-0000-4000-8000-010000000004"
+            }
+          ]
+        }
+      },
+      "spec": {}
+    }
+  ],
+  "domain": "notices",
+  "list": {
+    "admin": {
+      "name": "get_notification_settings",
+      "title": "Get Notification Settings",
+      "description": "Which kinds of notification the acting person gets. Allergens is always on.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "can_turn_off": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "enabled",
+                "can_turn_off"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "get_notification_settings",
+      "title": "Get Notification Settings",
+      "description": "Which kinds of notification the acting person gets. Allergens is always on.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "can_turn_off": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "enabled",
+                "can_turn_off"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "get_notification_settings",
+      "title": "Get Notification Settings",
+      "description": "Which kinds of notification the acting person gets. Allergens is always on.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "can_turn_off": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "enabled",
+                "can_turn_off"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "get_notification_settings",
+      "title": "Get Notification Settings",
+      "description": "Which kinds of notification the acting person gets. Allergens is always on.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "can_turn_off": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "enabled",
+                "can_turn_off"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "get_notification_settings",
+      "title": "Get Notification Settings",
+      "description": "Which kinds of notification the acting person gets. Allergens is always on.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "allergens",
+                    "food_expiring",
+                    "running_low",
+                    "weigh_in_due",
+                    "recipe_changes",
+                    "week_plan_changes",
+                    "new_usuals"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "can_turn_off": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "enabled",
+                "can_turn_off"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "get_notification_settings"
+}

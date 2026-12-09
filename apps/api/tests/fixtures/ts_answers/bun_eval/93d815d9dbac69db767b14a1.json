@@ -1,0 +1,17 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "const { getBaseUrl } = await import(server + \"/src/url.ts\"); return input.map((origin) => { process.env.PUBLIC_ORIGIN = ",
+ "run": {
+  "real_began": "2026-12-06T01:55:48.146519+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:55:48.146820+00:00",
+   "2026-12-06T01:55:48.187799+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00+00:00",
+   "2026-12-05T12:00:00.041000+00:00"
+  ]
+ },
+ "stdout": "[\"https://foodable.example\",\"https://foodable.example\",\"https://foodable.example\",\"http://food.example\",\"https://food.example\",\"https://food.example:8443\",\"https://xn--caf-dma.example\",\"https://xn--caf-dma.example\",\"https://[::1]\",\"http://127.0.0.1:8080\",\"https://food.example\",\"food.example\",\"https://exa mple.com\"]"
+}

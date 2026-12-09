@@ -1,0 +1,212 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "4 request(s) to /mcp",
+ "run": {
+  "real_began": "2026-12-06T02:02:42.091854+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T02:02:42.208708+00:00",
+   "2026-12-06T02:02:42.549397+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.116000+00:00",
+   "2026-12-05T12:00:00.457000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[req] POST /mcp 200 49ms ip=- era=legacy\n[analytics] delete_water success 10ms user=@@u10@@\n[req] POST /mcp 200 12ms ip=- era=legacy\n[analytics] delete_water success 5ms user=@@u10@@\n[req] POST /mcp 200 9ms ip=- era=legacy\n[analytics] delete_water success 5ms user=@@u10@@\n[req] POST /mcp 200 9ms ip=- era=legacy\n[analytics] delete_water success 3ms user=@@u10@@\n[{\"status\":200,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"cache-control\":\"no-cache, no-transform\",\"connection\":\"keep-alive\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"text/event-stream\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"x-accel-buffering\":\"no\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\",\"x-ratelimit-limit\":\"60\",\"x-ratelimit-remaining\":\"59\"},\"body\":\"event: message\\ndata: {\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"Water entry @@u0@@ deleted. The household can undo this for 24 hours in Settings › AI connections.\\\"}]},\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1}\\n\\n\"},{\"status\":200,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"cache-control\":\"no-cache, no-transform\",\"connection\":\"keep-alive\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"text/event-stream\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"x-accel-buffering\":\"no\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\",\"x-ratelimit-limit\":\"60\",\"x-ratelimit-remaining\":\"58\"},\"body\":\"event: message\\ndata: {\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"Water entry @@u2@@ deleted. The household can undo this for 24 hours in Settings › AI connections.\\\"}]},\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1}\\n\\n\"},{\"status\":200,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"cache-control\":\"no-cache, no-transform\",\"connection\":\"keep-alive\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"text/event-stream\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"x-accel-buffering\":\"no\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\",\"x-ratelimit-limit\":\"60\",\"x-ratelimit-remaining\":\"57\"},\"body\":\"event: message\\ndata: {\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"Water entry @@u4@@ deleted. The household can undo this for 24 hours in Settings › AI connections.\\\"}]},\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1}\\n\\n\"},{\"status\":200,\"headers\":{\"access-control-expose-headers\":\"Mcp-Session-Id,Mcp-Protocol-Version,Content-Type\",\"cache-control\":\"no-cache, no-transform\",\"connection\":\"keep-alive\",\"content-security-policy\":\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'\",\"content-type\":\"text/event-stream\",\"referrer-policy\":\"no-referrer\",\"vary\":\"Origin\",\"x-accel-buffering\":\"no\",\"x-content-type-options\":\"nosniff\",\"x-frame-options\":\"DENY\",\"x-ratelimit-limit\":\"60\",\"x-ratelimit-remaining\":\"56\"},\"body\":\"event: message\\ndata: {\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"Water entry @@u6@@ deleted. The household can undo this for 24 hours in Settings › AI connections.\\\"}]},\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1}\\n\\n\"}]",
+ "database": {
+  "household_members": "4:5a368d90e0d68fc7",
+  "households": "2:06ac7a259ef139f4",
+  "oauth_tokens": "4:8616be0c916c8c1f",
+  "registered_clients": "2:a797105d0278214a",
+  "users": "5:1f706bd3aefdf733",
+  "water_log": "4:06edf2af60a9dbab"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.046302-05:00",
+  "2026-12-05T07:00:00.065057-05:00",
+  "2027-12-05T07:00:00.065057-05:00",
+  "2026-12-05T07:00:00.068802-05:00",
+  "2027-12-05T07:00:00.068802-05:00",
+  "2026-12-05T07:00:00.061320-05:00",
+  "2027-12-05T07:00:00.061320-05:00",
+  "2026-12-05T07:00:00.072605-05:00",
+  "2027-12-05T07:00:00.072605-05:00",
+  "2026-12-05T07:00:00.057834-05:00",
+  "2026-12-05T07:00:00.042793-05:00",
+  "2026-12-05T07:00:00.080372-05:00",
+  "2026-12-05T07:00:00.084821-05:00",
+  "2026-12-05T07:00:00.089058-05:00",
+  "2026-12-05T07:00:00.092700-05:00"
+ ],
+ "rows": {
+  "households": [
+   [
+    "bcdb1cccce8ffbde",
+    [
+     "2026-12-05T07:00:00.046302-05:00"
+    ]
+   ],
+   [
+    "ecd5b172d841ca4d",
+    [
+     "2026-12-05T07:00:00.046302-05:00"
+    ]
+   ]
+  ],
+  "oauth_tokens": [
+   [
+    "27d21808480d55c0",
+    [
+     "2026-12-05T07:00:00.06132-05:00",
+     "2027-12-05T07:00:00.06132-05:00"
+    ]
+   ],
+   [
+    "3c092b1ce397ff92",
+    [
+     "2026-12-05T07:00:00.068802-05:00",
+     "2027-12-05T07:00:00.068802-05:00"
+    ]
+   ],
+   [
+    "7e30dbd91c485792",
+    [
+     "2026-12-05T07:00:00.072605-05:00",
+     "2027-12-05T07:00:00.072605-05:00"
+    ]
+   ],
+   [
+    "cfd79d82ad7347cb",
+    [
+     "2026-12-05T07:00:00.065057-05:00",
+     "2027-12-05T07:00:00.065057-05:00"
+    ]
+   ]
+  ],
+  "registered_clients": [
+   [
+    "200cd201223c0ca9",
+    [
+     "2026-12-05T07:00:00.057834-05:00"
+    ]
+   ],
+   [
+    "2667631994c3bf3d",
+    [
+     "2026-12-05T07:00:00.057834-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "881bce93e5193c12",
+    [
+     "2026-12-05T07:00:00.042793-05:00",
+     "2026-12-05T07:00:00.042793-05:00"
+    ]
+   ],
+   [
+    "a0c508b8bbd2dbc8",
+    [
+     "2026-12-05T07:00:00.042793-05:00",
+     "2026-12-05T07:00:00.042793-05:00"
+    ]
+   ],
+   [
+    "be0d72fc126e07aa",
+    [
+     "2026-12-05T07:00:00.042793-05:00",
+     "2026-12-05T07:00:00.042793-05:00"
+    ]
+   ],
+   [
+    "e8ff9b52e7a71d06",
+    [
+     "2026-12-05T07:00:00.042793-05:00",
+     "2026-12-05T07:00:00.042793-05:00"
+    ]
+   ],
+   [
+    "ecd52c3c711f58dc",
+    [
+     "2026-12-05T07:00:00.042793-05:00",
+     "2026-12-05T07:00:00.042793-05:00"
+    ]
+   ]
+  ],
+  "water_log": [
+   [
+    "23063de66303086f",
+    [
+     "2026-12-05T07:00:00.0927-05:00",
+     "2026-12-05T07:00:00.0927-05:00"
+    ]
+   ],
+   [
+    "521107c2de7f7ebe",
+    [
+     "2026-12-05T07:00:00.084821-05:00",
+     "2026-12-05T07:00:00.084821-05:00"
+    ]
+   ],
+   [
+    "9b9228dba713455a",
+    [
+     "2026-12-05T07:00:00.080372-05:00",
+     "2026-12-05T07:00:00.080372-05:00"
+    ]
+   ],
+   [
+    "b87e18264e30ea9c",
+    [
+     "2026-12-05T07:00:00.089058-05:00",
+     "2026-12-05T07:00:00.089058-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "agent_actions": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"0a6cd11f-c5f7-4c1d-a7ee-44d2e5d6dc08\", \"tool\": \"delete_water\", \"summary\": \"Deleted water entry @@u2@@\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"deleted\", \"row\": {\"id\": \"@@u2@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T12:00:00.084821+00:00\", \"created_at\": \"2026-12-05T12:00:00.084821+00:00\", \"idempotency_key\": null}, \"table\": \"water_log\"}]}, \"undoable\": true, \"member_id\": \"@@u10@@\", \"undone_at\": null, \"undone_by\": null, \"connection\": \"🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦🥦\", \"created_at\": \"2026-12-05T07:00:00.38-05:00\", \"destructive\": true, \"household_id\": \"@@u9@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.38-05:00\"}",
+    "{\"id\": \"12ea73e2-5afd-4f1a-9ddd-0ff8d6598316\", \"tool\": \"delete_water\", \"summary\": \"Deleted water entry @@u0@@\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"deleted\", \"row\": {\"id\": \"@@u0@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T12:00:00.080372+00:00\", \"created_at\": \"2026-12-05T12:00:00.080372+00:00\", \"idempotency_key\": null}, \"table\": \"water_log\"}]}, \"undoable\": true, \"member_id\": \"@@u10@@\", \"undone_at\": null, \"undone_by\": null, \"connection\": \"deploy-wide-client\", \"created_at\": \"2026-12-05T07:00:00.358-05:00\", \"destructive\": true, \"household_id\": \"@@u9@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.358-05:00\"}",
+    "{\"id\": \"953453b5-c086-4463-9103-4fe575faf91d\", \"tool\": \"delete_water\", \"summary\": \"Deleted water entry @@u4@@\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"deleted\", \"row\": {\"id\": \"@@u4@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T12:00:00.089058+00:00\", \"created_at\": \"2026-12-05T12:00:00.089058+00:00\", \"idempotency_key\": null}, \"table\": \"water_log\"}]}, \"undoable\": true, \"member_id\": \"@@u10@@\", \"undone_at\": null, \"undone_by\": null, \"connection\": \"@@u15@@\", \"created_at\": \"2026-12-05T07:00:00.395-05:00\", \"destructive\": true, \"household_id\": \"@@u9@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.395-05:00\"}",
+    "{\"id\": \"a0818fdf-a2f7-4772-a8cd-ef24eeca6a37\", \"tool\": \"delete_water\", \"summary\": \"Deleted water entry @@u6@@\", \"snapshot\": {\"v\": 1, \"changes\": [{\"op\": \"deleted\", \"row\": {\"id\": \"@@u6@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T12:00:00.0927+00:00\", \"created_at\": \"2026-12-05T12:00:00.0927+00:00\", \"idempotency_key\": null}, \"table\": \"water_log\"}]}, \"undoable\": true, \"member_id\": \"@@u10@@\", \"undone_at\": null, \"undone_by\": null, \"connection\": \"OAuth app\", \"created_at\": \"2026-12-05T07:00:00.408-05:00\", \"destructive\": true, \"household_id\": \"@@u9@@\", \"undo_expires_at\": \"2026-12-06T07:00:00.408-05:00\"}"
+   ]
+  },
+  "oauth_tokens": {
+   "deleted": [
+    "{\"token\": \"@@u5@@\", \"user_id\": \"@@u10@@\", \"client_id\": \"@@u15@@\", \"created_at\": \"2026-12-05T07:00:00.068802-05:00\", \"expires_at\": \"2027-12-05T07:00:00.068802-05:00\", \"last_used_at\": null}",
+    "{\"token\": \"@@u7@@\", \"user_id\": \"@@u10@@\", \"client_id\": null, \"created_at\": \"2026-12-05T07:00:00.072605-05:00\", \"expires_at\": \"2027-12-05T07:00:00.072605-05:00\", \"last_used_at\": null}",
+    "{\"token\": \"@@u3@@\", \"user_id\": \"@@u10@@\", \"client_id\": \"@@u14@@\", \"created_at\": \"2026-12-05T07:00:00.065057-05:00\", \"expires_at\": \"2027-12-05T07:00:00.065057-05:00\", \"last_used_at\": null}",
+    "{\"token\": \"@@u1@@\", \"user_id\": \"@@u10@@\", \"client_id\": \"deploy-wide-client\", \"created_at\": \"2026-12-05T07:00:00.06132-05:00\", \"expires_at\": \"2027-12-05T07:00:00.06132-05:00\", \"last_used_at\": null}"
+   ],
+   "inserted": [
+    "{\"token\": \"@@u5@@\", \"user_id\": \"@@u10@@\", \"client_id\": \"@@u15@@\", \"created_at\": \"2026-12-05T07:00:00.068802-05:00\", \"expires_at\": \"2027-12-05T07:00:00.068802-05:00\", \"last_used_at\": \"2026-12-05T07:00:00.386-05:00\"}",
+    "{\"token\": \"@@u7@@\", \"user_id\": \"@@u10@@\", \"client_id\": null, \"created_at\": \"2026-12-05T07:00:00.072605-05:00\", \"expires_at\": \"2027-12-05T07:00:00.072605-05:00\", \"last_used_at\": \"2026-12-05T07:00:00.4-05:00\"}",
+    "{\"token\": \"@@u3@@\", \"user_id\": \"@@u10@@\", \"client_id\": \"@@u14@@\", \"created_at\": \"2026-12-05T07:00:00.065057-05:00\", \"expires_at\": \"2027-12-05T07:00:00.065057-05:00\", \"last_used_at\": \"2026-12-05T07:00:00.369-05:00\"}",
+    "{\"token\": \"@@u1@@\", \"user_id\": \"@@u10@@\", \"client_id\": \"deploy-wide-client\", \"created_at\": \"2026-12-05T07:00:00.06132-05:00\", \"expires_at\": \"2027-12-05T07:00:00.06132-05:00\", \"last_used_at\": \"2026-12-05T07:00:00.317-05:00\"}"
+   ]
+  },
+  "tool_analytics": {
+   "deleted": [],
+   "inserted": [
+    "{\"id\": \"060f1d98-6d81-4e4d-b077-8a2a9b74fe99\", \"success\": true, \"user_id\": \"@@u10@@\", \"tool_name\": \"delete_water\", \"created_at\": \"2026-12-05T07:00:00.397597-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.354-05:00\", \"duration_ms\": 10, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"18662ac1-5cf3-4eb1-bcfe-ed783af0a3a6\", \"success\": true, \"user_id\": \"@@u10@@\", \"tool_name\": \"delete_water\", \"created_at\": \"2026-12-05T07:00:00.415079-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.379-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"3261b74a-e995-4763-95ca-d9e91b938793\", \"success\": true, \"user_id\": \"@@u10@@\", \"tool_name\": \"delete_water\", \"created_at\": \"2026-12-05T07:00:00.429208-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.394-05:00\", \"duration_ms\": 5, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}",
+    "{\"id\": \"c40cf5b5-aa16-42ab-97eb-b5c699f9c387\", \"success\": true, \"user_id\": \"@@u10@@\", \"tool_name\": \"delete_water\", \"created_at\": \"2026-12-05T07:00:00.443244-05:00\", \"invoked_at\": \"2026-12-05T07:00:00.407-05:00\", \"duration_ms\": 3, \"error_category\": null, \"mcp_session_id\": null, \"date_range_days\": null}"
+   ]
+  },
+  "water_log": {
+   "deleted": [
+    "{\"id\": \"@@u4@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T07:00:00.089058-05:00\", \"created_at\": \"2026-12-05T07:00:00.089058-05:00\", \"idempotency_key\": null}",
+    "{\"id\": \"@@u2@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T07:00:00.084821-05:00\", \"created_at\": \"2026-12-05T07:00:00.084821-05:00\", \"idempotency_key\": null}",
+    "{\"id\": \"@@u0@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T07:00:00.080372-05:00\", \"created_at\": \"2026-12-05T07:00:00.080372-05:00\", \"idempotency_key\": null}",
+    "{\"id\": \"@@u6@@\", \"notes\": null, \"user_id\": \"@@u10@@\", \"amount_ml\": 250, \"logged_at\": \"2026-12-05T07:00:00.0927-05:00\", \"created_at\": \"2026-12-05T07:00:00.0927-05:00\", \"idempotency_key\": null}"
+   ],
+   "inserted": []
+  }
+ }
+}

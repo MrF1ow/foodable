@@ -245,4 +245,61 @@ describe("skill watches", () => {
         ).text();
         expect(parseWatches(text).length).toBeGreaterThan(0);
     });
+
+    // The web reads sign-in, Settings and avatars from the Python api:
+    // a recipe that starts the web alone gives an error page on every app page.
+    test("foodable-test's isolated stack starts the api before the web, and names what parity and check:nav need", async () => {
+        const text = await Bun.file(
+            join(skillsRoot, "foodable-test", "SKILL.md"),
+        ).text();
+        const api = text.indexOf("python -m foodable_api.serve");
+        const web = text.indexOf('API_URL="http://127.0.0.1:$API_PORT"');
+        expect(api).toBeGreaterThan(-1);
+        expect(web).toBeGreaterThan(api);
+        expect(text).toContain("export API_PORT=");
+        expect(text).toMatch(/needs `bun run gen:all` first/);
+        expect(text).toContain(
+            "CHROME_BIN=/usr/bin/chromium bun run check:nav",
+        );
+    });
+
+    // The api evaluates every flag: an overlay given
+    // to the web alone changes nothing the api decides. No platform
+    // token turns the overlay off.
+    test("foodable-test puts a one-run flag on the api, with no platform exception", async () => {
+        const text = await Bun.file(
+            join(skillsRoot, "foodable-test", "SKILL.md"),
+        ).text();
+        const line = text
+            .split("\n")
+            .find((l) => l.startsWith("- **A flag for one run:**"));
+        expect(line).toBeDefined();
+        expect(line).toContain("**api's** command line");
+        expect(line).not.toContain("_TOKEN");
+        expect(line).toContain("Settings › Flags");
+        expect(line).not.toContain("every flag off");
+    });
+
+    // `bun run` echoes its arguments, URL and password included: a URL goes to
+    // the data scripts on stdin.
+    test("foodable-test hands db:check-data and db:rehearse a URL on stdin, never as an argument", async () => {
+        const text = await Bun.file(
+            join(skillsRoot, "foodable-test", "SKILL.md"),
+        ).text();
+        const uses = text
+            .split("\n")
+            .flatMap((l) => [
+                ...l.matchAll(
+                    /db:(?:check-data|rehearse)[^`]*--(?:url|from-url)\b[^`]*/g,
+                ),
+            ])
+            .map((m) => m[0]);
+        expect(uses.length).toBeGreaterThan(0);
+        for (const use of uses) {
+            expect(use).toMatch(/--(?:url|from-url) -(?:\s|$)/);
+        }
+        expect(text).toContain(
+            "printf '%s' \"$URL\" | bun run db:check-data --url -",
+        );
+    });
 });

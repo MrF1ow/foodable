@@ -1,0 +1,53 @@
+# The api: FastAPI /api/v1 and FastMCP /mcp (python -m foodable_api.serve), and
+# the image the migrate step runs from (python -m foodable_api.migrate, the
+# Python runner), in compose and as Railway's pre-deploy.
+#
+# Build from the repo root: docker build -f deploy/Dockerfile.api .
+
+# The chat widgets: Bun assembles packages/widgets into dist/, which /mcp serves as
+# its ui:// resources. Their `@inlinets` markers name TS modules in apps/web/src/view/lib.
+FROM oven/bun:1.4.5 AS widgets
+WORKDIR /app
+COPY packages/widgets packages/widgets
+COPY apps/web/src apps/web/src
+RUN rm -rf packages/widgets/dist && bun run --cwd packages/widgets build
+
+FROM python:3.14-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_NO_CACHE=1
+
+# The app finds the version (root package.json) and db/ by walking up from its
+# package, so the image keeps the repo's layout: /app/{package.json,db,apps/api}.
+WORKDIR /app/apps/api
+
+# Dependencies first: this layer is rebuilt only when the lockfile changes.
+COPY apps/api/pyproject.toml apps/api/uv.lock apps/api/.python-version ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY package.json /app/package.json
+COPY db /app/db
+COPY --from=widgets /app/packages/widgets/dist /app/packages/widgets/dist
+COPY apps/api/foodable_api ./foodable_api
+RUN uv sync --frozen --no-dev
+
+ENV PATH="/app/apps/api/.venv/bin:$PATH" \
+    APP_ENV=production \
+    PORT=8080
+
+RUN useradd --no-create-home --uid 10001 --shell /usr/sbin/nologin foodable
+USER foodable
+
+EXPOSE 8080
+
+# The platform checks /readyz itself; this one is for `docker run` and compose.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
+    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', '8080'), timeout=2)"]
+
+# Binds :: and PORT. A bare uvicorn command would bind 127.0.0.1:8000.
+CMD ["python", "-m", "foodable_api.serve"]

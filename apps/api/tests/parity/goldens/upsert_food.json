@@ -1,0 +1,4698 @@
+{
+  "calls": [
+    {
+      "args": {
+        "calories": 97,
+        "carbs_g": 4,
+        "default_unit": "g",
+        "fat_g": 5,
+        "kind": "food",
+        "name": "Greek yogurt",
+        "on_similar": "create",
+        "protein_g": 9
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#1",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Greek yogurt [food_id: {{id:upsert_food#1/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 97,
+            "carbs_g": 4,
+            "default_unit": "g",
+            "fat_g": 5,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#1/0}}",
+            "kind": "food",
+            "name": "Greek yogurt",
+            "nutrition_source": null,
+            "protein_g": 9,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 97,
+              "carbs_g": 4,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": 5,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#1/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Greek yogurt",
+              "normalized_name": "greek yogurt",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 9,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "yogurt": "id"
+      },
+      "spec": {
+        "calories": 97,
+        "carbs_g": 4,
+        "default_unit": "g",
+        "fat_g": 5,
+        "kind": "food",
+        "name": "Greek yogurt",
+        "on_similar": "create",
+        "protein_g": 9
+      }
+    },
+    {
+      "args": {
+        "calories": 97,
+        "default_unit": "g",
+        "kind": "food",
+        "name": "Greek yoghurt",
+        "new_food": true,
+        "on_similar": "create"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#2",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Greek yoghurt [food_id: {{id:upsert_food#2/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 97,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#2/0}}",
+            "kind": "food",
+            "name": "Greek yoghurt",
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 97,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#2/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Greek yoghurt",
+              "normalized_name": "greek yoghurt",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#2/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "yoghurt": "id"
+      },
+      "spec": {
+        "calories": 97,
+        "default_unit": "g",
+        "kind": "food",
+        "name": "Greek yoghurt",
+        "new_food": true,
+        "on_similar": "create"
+      }
+    },
+    {
+      "args": {
+        "calories": 53,
+        "food_id": "00000000-0000-4000-8000-06000000000c"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#3",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Apple [food_id: 00000000-0000-4000-8000-06000000000c]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 53,
+            "carbs_g": 14,
+            "default_unit": "each",
+            "fat_g": 0.2,
+            "fiber_g": 2.4,
+            "generic_food_id": null,
+            "grams_per_each": 180,
+            "grams_per_ml": null,
+            "id": "00000000-0000-4000-8000-06000000000c",
+            "kind": "food",
+            "name": "Apple",
+            "nutrition_source": "manual",
+            "protein_g": 0.3,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": 10,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "calories": [
+                  52,
+                  53
+                ],
+                "updated_at": [
+                  "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-06000000000c"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#3/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "calories": 53,
+        "food_id": {
+          "$id": [
+            "food",
+            12
+          ]
+        }
+      }
+    },
+    {
+      "args": {
+        "kind": "food",
+        "name": "Egg",
+        "on_similar": "ask"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#4",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Eggs [food_id: 00000000-0000-4000-8000-060000000001] [store_id: 00000000-0000-4000-8000-030000000001]\nUsual product [food_id: 00000000-0000-4000-8000-06000000000f]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [
+              "egg"
+            ],
+            "allergens": [
+              "egg"
+            ],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 143,
+            "carbs_g": 0.7,
+            "default_unit": "each",
+            "fat_g": 9.5,
+            "fiber_g": 0,
+            "generic_food_id": null,
+            "grams_per_each": 50,
+            "grams_per_ml": null,
+            "id": "00000000-0000-4000-8000-060000000001",
+            "kind": "food",
+            "name": "Eggs",
+            "nutrition_source": "manual",
+            "protein_g": 12.6,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": 0.4,
+            "usual_amount": 12,
+            "usual_product_id": "00000000-0000-4000-8000-06000000000f",
+            "usual_store_id": "00000000-0000-4000-8000-030000000001",
+            "usual_unit": "each"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "updated_at": [
+                  "{{ts:-30d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-060000000001"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#4/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "kind": "food",
+        "name": "Egg",
+        "on_similar": "ask"
+      }
+    },
+    {
+      "args": {
+        "food_id": "00000000-0000-4000-8000-06000001869f",
+        "name": "Ghost"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "upsert_food#5",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Error: Unknown food.",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": "unknown",
+              "id": "{{id:upsert_food#5/db1}}",
+              "mcp_session_id": null,
+              "success": false,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$id": [
+            "food",
+            99999
+          ]
+        },
+        "name": "Ghost"
+      }
+    },
+    {
+      "args": {
+        "calories": 11,
+        "default_unit": "g",
+        "kind": "food",
+        "name": "Parity pickle A",
+        "on_similar": "create"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#6",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Parity pickle A [food_id: {{id:upsert_food#6/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 11,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#6/0}}",
+            "kind": "food",
+            "name": "Parity pickle A",
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 11,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#6/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Parity pickle A",
+              "normalized_name": "parity pickle a",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#6/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "pickleA": "id"
+      },
+      "spec": {
+        "calories": 11,
+        "default_unit": "g",
+        "kind": "food",
+        "name": "Parity pickle A",
+        "on_similar": "create"
+      }
+    },
+    {
+      "args": {
+        "calories": 12,
+        "default_unit": "g",
+        "kind": "food",
+        "name": "Parity pickle B",
+        "new_food": true,
+        "on_similar": "create"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#7",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Parity pickle B [food_id: {{id:upsert_food#7/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 12,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#7/0}}",
+            "kind": "food",
+            "name": "Parity pickle B",
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 12,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#7/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Parity pickle B",
+              "normalized_name": "parity pickle b",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#7/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "pickleB": "id"
+      },
+      "spec": {
+        "calories": 12,
+        "default_unit": "g",
+        "kind": "food",
+        "name": "Parity pickle B",
+        "new_food": true,
+        "on_similar": "create"
+      }
+    },
+    {
+      "args": {
+        "calories": "212.50",
+        "carbs_g": null,
+        "default_unit": "g",
+        "fat_g": true,
+        "grams_per_each": " 40 ",
+        "name": "Strcal",
+        "on_similar": "create",
+        "protein_g": ""
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#8",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Strcal [food_id: {{id:upsert_food#8/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 212.5,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": 1,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": 40,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#8/0}}",
+            "kind": "food",
+            "name": "Strcal",
+            "nutrition_source": null,
+            "protein_g": 0,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 212.5,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": 1,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": 40,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#8/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Strcal",
+              "normalized_name": "strcal",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 0,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#8/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "save": {
+        "strcal": "id"
+      },
+      "spec": {
+        "calories": "212.50",
+        "carbs_g": null,
+        "default_unit": "g",
+        "fat_g": true,
+        "grams_per_each": " 40 ",
+        "name": "Strcal",
+        "on_similar": "create",
+        "protein_g": ""
+      }
+    },
+    {
+      "args": {
+        "food_id": "{{id:upsert_food#8/0}}",
+        "sugar_g": "1e1",
+        "usual_amount": "2",
+        "usual_unit": "kg"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#9",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Strcal [food_id: {{id:upsert_food#8/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": 212.5,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": 1,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": 40,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#8/0}}",
+            "kind": "food",
+            "name": "Strcal",
+            "nutrition_source": null,
+            "protein_g": 0,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": 10,
+            "usual_amount": 2,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": "kg"
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "sugar_g": [
+                  null,
+                  10
+                ],
+                "usual_amount": [
+                  null,
+                  2
+                ],
+                "usual_unit": [
+                  null,
+                  "kg"
+                ]
+              },
+              "key": "{{id:upsert_food#8/0}}"
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#9/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "food_id": {
+          "$ref": "strcal"
+        },
+        "sugar_g": "1e1",
+        "usual_amount": "2",
+        "usual_unit": "kg"
+      }
+    },
+    {
+      "args": {
+        "fiber_g": "lots",
+        "food_id": "{{id:upsert_food#8/0}}"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "refused",
+      "id": "upsert_food#10",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Input validation error: Invalid arguments for tool upsert_food: fiber_g: Invalid input: expected number, received NaN",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "rows": {},
+      "spec": {
+        "fiber_g": "lots",
+        "food_id": {
+          "$ref": "strcal"
+        }
+      }
+    },
+    {
+      "args": {
+        "name": "Breast chicken"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#11",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Breast chicken\" → Chicken breast [food_id: 00000000-0000-4000-8000-060000000004]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000004",
+                    "name": "Chicken breast",
+                    "why": "same_words"
+                  }
+                ],
+                "name": "Breast chicken"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#11/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Breast chicken"
+      }
+    },
+    {
+      "args": {
+        "name": "Large chicken breast"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#12",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Large chicken breast\" → Chicken breast [food_id: 00000000-0000-4000-8000-060000000004]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000004",
+                    "name": "Chicken breast",
+                    "why": "contains_words"
+                  }
+                ],
+                "name": "Large chicken breast"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#12/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Large chicken breast"
+      }
+    },
+    {
+      "args": {
+        "name": "White"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#13",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"White\" → White rice [food_id: 00000000-0000-4000-8000-060000000003]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000003",
+                    "name": "White rice",
+                    "why": "word_match"
+                  }
+                ],
+                "name": "White"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#13/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "White"
+      }
+    },
+    {
+      "args": {
+        "brand": "Acme",
+        "name": "Chicken"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#14",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Chicken\" → Chicken breast [food_id: 00000000-0000-4000-8000-060000000004]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000004",
+                    "name": "Chicken breast",
+                    "why": "word_match"
+                  }
+                ],
+                "name": "Chicken"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#14/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "brand": "Acme",
+        "name": "Chicken"
+      }
+    },
+    {
+      "args": {
+        "kind": "supply",
+        "name": "Towels"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#15",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Towels\" → Paper towels [food_id: 00000000-0000-4000-8000-06000000000d]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-06000000000d",
+                    "name": "Paper towels",
+                    "why": "word_match"
+                  }
+                ],
+                "name": "Towels"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#15/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "kind": "supply",
+        "name": "Towels"
+      }
+    },
+    {
+      "args": {
+        "brand": "Acme",
+        "name": "Large chicken breast"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#16",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Large chicken breast [food_id: {{id:upsert_food#16/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": "Acme",
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#16/0}}",
+            "kind": "food",
+            "name": "Large chicken breast",
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": "Acme",
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#16/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Large chicken breast",
+              "normalized_name": "large chicken breast",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#16/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "brand": "Acme",
+        "name": "Large chicken breast"
+      }
+    },
+    {
+      "args": {
+        "kind": "supply",
+        "name": "Rice"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#17",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Rice [food_id: {{id:upsert_food#17/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#17/0}}",
+            "kind": "supply",
+            "name": "Rice",
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#17/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "supply",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Rice",
+              "normalized_name": "rice",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#17/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "kind": "supply",
+        "name": "Rice"
+      }
+    },
+    {
+      "args": {
+        "name": "Egg tomato rice white bread"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#18",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Egg tomato rice white bread\" → Bread [food_id: 00000000-0000-4000-8000-06000000000b], Canned tomatoes [food_id: 00000000-0000-4000-8000-060000000007], Eggs [food_id: 00000000-0000-4000-8000-060000000001]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-06000000000b",
+                    "name": "Bread",
+                    "why": "contains_words"
+                  },
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000007",
+                    "name": "Canned tomatoes",
+                    "why": "contains_words"
+                  },
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000001",
+                    "name": "Eggs",
+                    "why": "contains_words"
+                  }
+                ],
+                "name": "Egg tomato rice white bread"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#18/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Egg tomato rice white bread"
+      }
+    },
+    {
+      "args": {
+        "name": "Butter peanut"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#19",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Butter peanut\" → Peanut butter [food_id: 00000000-0000-4000-8000-060000000013], Butter [food_id: 00000000-0000-4000-8000-06000000000a]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000013",
+                    "name": "Peanut butter",
+                    "why": "same_words"
+                  },
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-06000000000a",
+                    "name": "Butter",
+                    "why": "contains_words"
+                  }
+                ],
+                "name": "Butter peanut"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#19/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Butter peanut"
+      }
+    },
+    {
+      "args": {
+        "name": "Butt"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#20",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Butt\" → Butter [food_id: 00000000-0000-4000-8000-06000000000a], Peanut butter [food_id: 00000000-0000-4000-8000-060000000013]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-06000000000a",
+                    "name": "Butter",
+                    "why": "word_match"
+                  },
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000013",
+                    "name": "Peanut butter",
+                    "why": "word_match"
+                  }
+                ],
+                "name": "Butt"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#20/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Butt"
+      }
+    },
+    {
+      "args": {
+        "name": "Rice white",
+        "new_food": true
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "ok",
+      "id": "upsert_food#21",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Saved Rice white [food_id: {{id:upsert_food#21/0}}]",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": [],
+            "allergens": [],
+            "archived": false,
+            "barcodes": [],
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": "g",
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": "{{id:upsert_food#21/0}}",
+            "kind": "food",
+            "name": "Rice white",
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [],
+            "status": "ok",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": null,
+              "carbs_g": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": null,
+              "default_unit": "g",
+              "ecoscore_grade": null,
+              "fat_g": null,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": null,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:upsert_food#21/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Rice white",
+              "normalized_name": "rice white",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": null,
+              "nutrition_source": null,
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": null,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#21/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "name": "Rice white",
+        "new_food": true
+      }
+    },
+    {
+      "args": {
+        "brand": "Acme",
+        "name": "Rice white"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#22",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Rice white\" → Rice white [food_id: {{id:upsert_food#21/0}}], White rice [food_id: 00000000-0000-4000-8000-060000000003]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "{{id:upsert_food#21/0}}",
+                    "name": "Rice white",
+                    "why": "same_words"
+                  },
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000003",
+                    "name": "White rice",
+                    "why": "same_words"
+                  }
+                ],
+                "name": "Rice white"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#22/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "brand": "Acme",
+        "name": "Rice white"
+      }
+    },
+    {
+      "args": {
+        "brand": "Acme",
+        "name": "Tomato"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#23",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Tomato\" → Canned tomatoes [food_id: 00000000-0000-4000-8000-060000000007]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000007",
+                    "name": "Canned tomatoes",
+                    "why": "same_words"
+                  }
+                ],
+                "name": "Tomato"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#23/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "brand": "Acme",
+        "name": "Tomato"
+      }
+    },
+    {
+      "args": {
+        "brand": "Acme",
+        "name": "Spinach"
+      },
+      "as": "owner",
+      "envelope": {
+        "by_era": {
+          "2025-11-25": {},
+          "2026-07-28": {
+            "resultType": "complete"
+          }
+        }
+      },
+      "expect": "declined",
+      "id": "upsert_food#24",
+      "outcome": {
+        "result": {
+          "content": [
+            {
+              "text": "Nothing saved. Did you mean: \"Spinach\" → Spinach [food_id: 00000000-0000-4000-8000-060000000005]? Ask the person, then call again with that food_id, or with new_food: true if it is a new food.",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "alcohol_g": null,
+            "aliases": null,
+            "allergens": null,
+            "archived": null,
+            "barcodes": null,
+            "brand": null,
+            "caffeine_mg": null,
+            "calories": null,
+            "carbs_g": null,
+            "default_unit": null,
+            "fat_g": null,
+            "fiber_g": null,
+            "generic_food_id": null,
+            "grams_per_each": null,
+            "grams_per_ml": null,
+            "id": null,
+            "kind": null,
+            "name": null,
+            "nutrition_source": null,
+            "protein_g": null,
+            "similar_foods": [
+              {
+                "candidates": [
+                  {
+                    "brand": null,
+                    "food_id": "00000000-0000-4000-8000-060000000005",
+                    "name": "Spinach",
+                    "why": "same_words"
+                  }
+                ],
+                "name": "Spinach"
+              }
+            ],
+            "status": "similar_foods",
+            "sugar_g": null,
+            "usual_amount": null,
+            "usual_product_id": null,
+            "usual_store_id": null,
+            "usual_unit": null
+          }
+        }
+      },
+      "rows": {
+        "tool_analytics": {
+          "inserted": [
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
+              "id": "{{id:upsert_food#24/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "upsert_food",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "brand": "Acme",
+        "name": "Spinach"
+      }
+    }
+  ],
+  "domain": "foods",
+  "list": {
+    "admin": {
+      "name": "upsert_food",
+      "title": "Upsert Food",
+      "description": "Create or update a household catalog food. Pass food_id to edit. Pass generic_food_id when creating to add a product (with hand-entered nutrition) under a plain food; optional barcode attaches to the new row. Nutrition is per 100 g. Edit default_unit, grams_per_each, and grams_per_ml so counts and volumes convert. When creating without food_id, an existing food matches only on the same name and brand (punctuation and case aside) and keeps its stored name; pass food_id to rename. Manual foods and supplies use name when creating.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "type": "string"
+          },
+          "generic_food_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "openfoodfacts",
+                  "manual",
+                  "estimate",
+                  "recipe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "food",
+                  "supply"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags-off": {
+      "name": "upsert_food",
+      "title": "Upsert Food",
+      "description": "Create or update a household catalog food. Pass food_id to edit. Pass generic_food_id when creating to add a product (with hand-entered nutrition) under a plain food; optional barcode attaches to the new row. Nutrition is per 100 g. Edit default_unit, grams_per_each, and grams_per_ml so counts and volumes convert. When creating without food_id, an existing food matches only on the same name and brand (punctuation and case aside) and keeps its stored name; pass food_id to rename. Manual foods and supplies use name when creating.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "type": "string"
+          },
+          "generic_food_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "openfoodfacts",
+                  "manual",
+                  "estimate",
+                  "recipe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "food",
+                  "supply"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "household": {
+      "name": "upsert_food",
+      "title": "Upsert Food",
+      "description": "Create or update a household catalog food. Pass food_id to edit. Pass generic_food_id when creating to add a product (with hand-entered nutrition) under a plain food; optional barcode attaches to the new row. Nutrition is per 100 g. Edit default_unit, grams_per_each, and grams_per_ml so counts and volumes convert. When creating without food_id, an existing food matches only on the same name and brand (punctuation and case aside) and keeps its stored name; pass food_id to rename. Manual foods and supplies use name when creating.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "type": "string"
+          },
+          "generic_food_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "openfoodfacts",
+                  "manual",
+                  "estimate",
+                  "recipe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "food",
+                  "supply"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "member": {
+      "name": "upsert_food",
+      "title": "Upsert Food",
+      "description": "Create or update a household catalog food. Pass food_id to edit. Pass generic_food_id when creating to add a product (with hand-entered nutrition) under a plain food; optional barcode attaches to the new row. Nutrition is per 100 g. Edit default_unit, grams_per_each, and grams_per_ml so counts and volumes convert. When creating without food_id, an existing food matches only on the same name and brand (punctuation and case aside) and keeps its stored name; pass food_id to rename. Manual foods and supplies use name when creating.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "type": "string"
+          },
+          "generic_food_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "openfoodfacts",
+                  "manual",
+                  "estimate",
+                  "recipe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "food",
+                  "supply"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owner": {
+      "name": "upsert_food",
+      "title": "Upsert Food",
+      "description": "Create or update a household catalog food. Pass food_id to edit. Pass generic_food_id when creating to add a product (with hand-entered nutrition) under a plain food; optional barcode attaches to the new row. Nutrition is per 100 g. Edit default_unit, grams_per_each, and grams_per_ml so counts and volumes convert. When creating without food_id, an existing food matches only on the same name and brand (punctuation and case aside) and keeps its stored name; pass food_id to rename. Manual foods and supplies use name when creating.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "food_id": {
+            "type": "string"
+          },
+          "generic_food_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "food",
+              "supply"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": "string"
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "openfoodfacts",
+                  "manual",
+                  "estimate",
+                  "recipe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_similar": {
+            "description": "What to do when a new name is probably an existing food. \"ask\" (default) writes nothing and returns status \"similar_foods\" with the candidates so you can ask the person. \"create\" creates the new food anyway; use it only in unattended or scheduled runs, where the pair then shows up under Possible duplicates.",
+            "type": "string",
+            "enum": [
+              "ask",
+              "create"
+            ]
+          },
+          "new_food": {
+            "description": "true after the person confirmed this is a new food, not one of the similar_foods candidates. Creates it without asking again.",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "similar_foods"
+            ]
+          },
+          "similar_foods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "food_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "same_words",
+                          "contains_words",
+                          "word_match"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "food_id",
+                      "name",
+                      "brand",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "food",
+                  "supply"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grams_per_each": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grams_per_ml": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiber_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alcohol_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "caffeine_mg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nutrition_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergens": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "generic_food_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_product_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_store_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "similar_foods",
+          "id",
+          "kind",
+          "name",
+          "brand",
+          "default_unit",
+          "grams_per_each",
+          "grams_per_ml",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g",
+          "sugar_g",
+          "alcohol_g",
+          "caffeine_mg",
+          "nutrition_source",
+          "allergens",
+          "aliases",
+          "barcodes",
+          "archived",
+          "generic_food_id",
+          "usual_product_id",
+          "usual_store_id",
+          "usual_amount",
+          "usual_unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "tool": "upsert_food"
+}

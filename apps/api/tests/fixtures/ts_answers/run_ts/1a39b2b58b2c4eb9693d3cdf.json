@@ -1,0 +1,171 @@
+{
+ "frozen_at": "d3bb0311",
+ "label": "process.env.OFF_USER_AGENT = \"Foodable tests\";",
+ "run": {
+  "real_began": "2026-12-06T01:56:13.804188+00:00",
+  "pinned_began": "2026-12-05T12:00:00+00:00",
+  "real": [
+   "2026-12-06T01:56:13.967701+00:00",
+   "2026-12-06T01:56:14.106862+00:00"
+  ],
+  "pinned": [
+   "2026-12-05T12:00:00.163000+00:00",
+   "2026-12-05T12:00:00.302000+00:00"
+  ]
+ },
+ "stdout": "[db] app connections use DATABASE_APP_URL; system work and migrations use DATABASE_URL\n[{\"food_id\":\"@@u4@@\",\"name\":\"Hazelnut\",\"brand\":null,\"barcode\":null,\"source\":\"household\",\"calories\":null,\"protein_g\":null,\"carbs_g\":null,\"fat_g\":null,\"fiber_g\":null,\"sugar_g\":null,\"serving\":\"100 g\",\"default_unit\":\"g\",\"generic_food_id\":null,\"generic_food_name\":null},{\"food_id\":null,\"name\":\"Sparkling Cola\",\"brand\":\"Parity Beverages\",\"barcode\":\"5449000000996\",\"source\":\"off:5449000000996\",\"calories\":42,\"protein_g\":0,\"carbs_g\":10.6,\"fat_g\":0,\"fiber_g\":null,\"sugar_g\":10.6,\"serving\":\"100 g\",\"default_unit\":null,\"generic_food_id\":null,\"generic_food_name\":null},{\"food_id\":null,\"name\":\"Hazelnut Spread\",\"brand\":\"Parity Foods\",\"barcode\":\"3017620422003\",\"source\":\"off:3017620422003\",\"calories\":539,\"protein_g\":6.3,\"carbs_g\":57.5,\"fat_g\":30.9,\"fiber_g\":null,\"sugar_g\":56.3,\"serving\":\"100 g\",\"default_unit\":null,\"generic_food_id\":null,\"generic_food_name\":null}]\n",
+ "database": {
+  "foods": "6:c438d53c4e4fb477",
+  "fridge_items": "1:d21f8a27b6f4d217",
+  "fridge_locations": "1:6216bcb580536e18",
+  "household_members": "4:9e3ff715083f4f9b",
+  "households": "2:8974774589dc395f",
+  "site_sessions": "1:87e223b94ddf06a8",
+  "users": "5:168e5eacad845a83"
+ },
+ "instants": [
+  "2026-12-05T07:00:00.046236-05:00",
+  "2026-12-05T07:00:00.055051-05:00",
+  "2026-12-05T07:00:00.062670-05:00",
+  "2026-12-05T07:00:00.059269-05:00",
+  "2026-12-05T07:00:00.039677-05:00",
+  "2026-12-05T07:00:00.068055-05:00",
+  "2027-01-04T07:00:00.068055-05:00",
+  "2026-12-05T07:00:00.036456-05:00",
+  "2026-12-05T07:00:00.128505-05:00"
+ ],
+ "rows": {
+  "foods": [
+   [
+    "019c785071d3552f",
+    [
+     "2026-12-05T07:00:00.046236-05:00",
+     "2026-12-05T07:00:00.046236-05:00"
+    ]
+   ],
+   [
+    "24a5297714921489",
+    [
+     "2026-12-05T07:00:00.055051-05:00",
+     "2026-12-05T07:00:00.055051-05:00"
+    ]
+   ],
+   [
+    "3978ecc0c289a160",
+    [
+     "2026-12-05T07:00:00.046236-05:00",
+     "2026-12-05T07:00:00.046236-05:00"
+    ]
+   ],
+   [
+    "87fe33639ff740ff",
+    [
+     "2026-12-05T07:00:00.046236-05:00",
+     "2026-12-05T07:00:00.046236-05:00"
+    ]
+   ],
+   [
+    "a525e793b53ffa18",
+    [
+     "2026-12-05T07:00:00.046236-05:00",
+     "2026-12-05T07:00:00.046236-05:00"
+    ]
+   ],
+   [
+    "e09de09b3d62ef47",
+    [
+     "2026-12-05T07:00:00.046236-05:00",
+     "2026-12-05T07:00:00.046236-05:00"
+    ]
+   ]
+  ],
+  "fridge_items": [
+   [
+    "213afd4014bb88d7",
+    [
+     "2026-12-05T07:00:00.06267-05:00",
+     "2026-12-05T07:00:00.06267-05:00"
+    ]
+   ]
+  ],
+  "fridge_locations": [
+   [
+    "e8f1953a48026af4",
+    [
+     "2026-12-05T07:00:00.059269-05:00"
+    ]
+   ]
+  ],
+  "households": [
+   [
+    "dd87821e97427a22",
+    [
+     "2026-12-05T07:00:00.039677-05:00"
+    ]
+   ],
+   [
+    "f1e818bfe0f0f1af",
+    [
+     "2026-12-05T07:00:00.039677-05:00"
+    ]
+   ]
+  ],
+  "site_sessions": [
+   [
+    "64017418a0a5c176",
+    [
+     "2026-12-05T07:00:00.068055-05:00",
+     "2027-01-04T07:00:00.068055-05:00",
+     "2026-12-05T07:00:00.068055-05:00"
+    ]
+   ]
+  ],
+  "users": [
+   [
+    "3e61c6b21844cdd6",
+    [
+     "2026-12-05T07:00:00.036456-05:00",
+     "2026-12-05T07:00:00.036456-05:00"
+    ]
+   ],
+   [
+    "56e50e85300a8443",
+    [
+     "2026-12-05T07:00:00.036456-05:00",
+     "2026-12-05T07:00:00.036456-05:00"
+    ]
+   ],
+   [
+    "67990c37c3a441ef",
+    [
+     "2026-12-05T07:00:00.036456-05:00",
+     "2026-12-05T07:00:00.036456-05:00"
+    ]
+   ],
+   [
+    "c90663a941609e78",
+    [
+     "2026-12-05T07:00:00.036456-05:00",
+     "2026-12-05T07:00:00.036456-05:00"
+    ]
+   ],
+   [
+    "cfc0be2629edbe0f",
+    [
+     "2026-12-05T07:00:00.036456-05:00",
+     "2026-12-05T07:00:00.036456-05:00",
+     "2026-12-05T07:00:00.128505-05:00"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "food_cache": {
+   "deleted": [],
+   "inserted": [
+    "{\"source\": \"openfoodfacts\", \"payload\": {\"name\": \"Hazelnut Spread\", \"brand\": \"Parity Foods\", \"fat_g\": 30.9, \"source\": \"off:3017620422003\", \"barcode\": \"3017620422003\", \"carbs_g\": 57.5, \"fiber_g\": null, \"per_100\": {\"fat_g\": 30.9, \"carbs_g\": 57.5, \"fiber_g\": null, \"sugar_g\": 56.3, \"calories\": 539, \"alcohol_g\": null, \"protein_g\": 6.3, \"saturated_fat_g\": null}, \"quality\": {\"fetched_at\": \"2026-12-05T12:00:00.256Z\", \"nova_group\": null, \"labels_tags\": null, \"traces_tags\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"nutriscore_grade\": \"e\", \"ingredients_analysis_tags\": null}, \"serving\": \"100 g\", \"sugar_g\": 56.3, \"calories\": 539, \"alcohol_g\": null, \"protein_g\": 6.3, \"nova_group\": null, \"source_name\": \"openfoodfacts\", \"serving_size\": null, \"nutrient_levels\": null, \"nutrition_basis\": \"100g\", \"saturated_fat_g\": null, \"nutriscore_grade\": \"e\", \"serving_quantity\": null, \"serving_quantity_unit\": null}, \"source_id\": \"3017620422003\", \"fetched_at\": \"2026-12-05T07:00:00.257-05:00\"}",
+    "{\"source\": \"openfoodfacts\", \"payload\": {\"name\": \"Sparkling Cola\", \"brand\": \"Parity Beverages\", \"fat_g\": 0, \"source\": \"off:5449000000996\", \"barcode\": \"5449000000996\", \"carbs_g\": 10.6, \"fiber_g\": null, \"per_100\": {\"fat_g\": 0, \"carbs_g\": 10.6, \"fiber_g\": null, \"sugar_g\": 10.6, \"calories\": 42, \"alcohol_g\": null, \"protein_g\": 0, \"saturated_fat_g\": null}, \"quality\": {\"fetched_at\": \"2026-12-05T12:00:00.255Z\", \"nova_group\": null, \"labels_tags\": null, \"traces_tags\": null, \"additives_tags\": null, \"allergens_tags\": null, \"ecoscore_grade\": null, \"nutriscore_grade\": \"e\", \"ingredients_analysis_tags\": null}, \"serving\": \"100 g\", \"sugar_g\": 10.6, \"calories\": 42, \"alcohol_g\": null, \"protein_g\": 0, \"nova_group\": null, \"source_name\": \"openfoodfacts\", \"serving_size\": null, \"nutrient_levels\": null, \"nutrition_basis\": \"100g\", \"saturated_fat_g\": null, \"nutriscore_grade\": \"e\", \"serving_quantity\": null, \"serving_quantity_unit\": null}, \"source_id\": \"5449000000996\", \"fetched_at\": \"2026-12-05T07:00:00.256-05:00\"}"
+   ]
+  }
+ }
+}
