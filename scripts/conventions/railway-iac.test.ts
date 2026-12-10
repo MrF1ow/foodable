@@ -150,7 +150,7 @@ describe("deploy/Caddyfile", () => {
 });
 
 describe("deploy/compose.yml, the reference for the same images", () => {
-    test("runs the caddy image the platform runs: built from deploy/Dockerfile.caddy, with no pin or mount of its own", async () => {
+    test("runs the caddy image the platform runs: built from deploy/Dockerfile.caddy or its published image, with no pin or mount of its own", async () => {
         const caddy = (await compose()).caddy as {
             build?: { context?: string; dockerfile?: string };
             image?: string;
@@ -160,7 +160,11 @@ describe("deploy/compose.yml, the reference for the same images", () => {
             context: "..",
             dockerfile: "deploy/Dockerfile.caddy",
         });
-        expect(caddy.image).toBeUndefined();
+        // The only image named is the one the release publishes from that
+        // same Dockerfile (.github/workflows/publish-images.yml).
+        expect(caddy.image).toBe(
+            "ghcr.io/mrf1ow/foodable-caddy:${FOODABLE_VERSION:-latest}",
+        );
         expect(caddy.volumes).toBeUndefined();
         // One caddy pin in the repo: the Dockerfile's.
         const pins = (await Bun.file(join(root, "deploy/compose.yml")).text())

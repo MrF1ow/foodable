@@ -1,0 +1,119 @@
+name: Publish images
+
+# Builds the three deploy images (api, web, caddy) from a release tag and
+# pushes them to GHCR as ghcr.io/<owner>/foodable-<image>, for amd64 and arm64,
+# so a self-hoster can pull a release instead of building from source.
+#
+# Tags: the exact version (0.2.0) always. The newest release also moves
+# <major>.<minor>, <major> (from 1.0.0 on) and latest; a rebuilt older tag
+# moves nothing.
+#
+# The release workflow calls this after it creates the tag (a tag pushed with
+# the workflow token starts no other workflow). Run it by hand with a tag to
+# publish, or republish, a release that has no images.
+
+on:
+    workflow_call:
+        inputs:
+            tag:
+                description: "Release tag to build, e.g. v0.2.0"
+                required: true
+                type: string
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: "Release tag to build, e.g. v0.2.0"
+                required: true
+                type: string
+
+permissions:
+    contents: read
+
+concurrency:
+    group: publish-images-${{ inputs.tag }}
+    cancel-in-progress: false
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            # Pushes to ghcr.io/<owner>/foodable-*.
+            packages: write
+        strategy:
+            fail-fast: false
+            matrix:
+                image: [api, web, caddy]
+        steps:
+            - name: Checkout the tag
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: refs/tags/${{ inputs.tag }}
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: Work out the image tags
+              id: tags
+              env:
+                  TAG: ${{ inputs.tag }}
+                  IMAGE: ${{ matrix.image }}
+                  OWNER: ${{ github.repository_owner }}
+                  REPO: ${{ github.repository }}
+                  SERVER: ${{ github.server_url }}
+              run: |
+                  if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+                    echo "::error::tag '$TAG' is not vX.Y.Z"
+                    exit 1
+                  fi
+                  major=${BASH_REMATCH[1]}
+                  minor=${BASH_REMATCH[2]}
+                  version="${TAG#v}"
+                  name="ghcr.io/${OWNER,,}/foodable-$IMAGE"
+                  tags="$name:$version"
+                  newest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+                  if [[ "$TAG" == "$newest" ]]; then
+                    tags+=",$name:$major.$minor,$name:latest"
+                    # 0.x has no stable major: 0.3 may break 0.2.
+                    if (( major >= 1 )); then
+                      tags+=",$name:$major"
+                    fi
+                  else
+                    echo "$TAG is not the newest release ($newest): only $name:$version moves."
+                  fi
+                  {
+                    echo "tags=$tags"
+                    echo "version=$version"
+                    echo "revision=$(git rev-parse HEAD)"
+                    echo "source=$SERVER/$REPO"
+                  } >> "$GITHUB_OUTPUT"
+                  echo "Tags: $tags"
+
+            - name: Set up QEMU for arm64
+              uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+            - name: Set up Buildx
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Log in to GHCR
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ github.token }}
+
+            - name: Build and push
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: .
+                  file: deploy/Dockerfile.${{ matrix.image }}
+                  platforms: linux/amd64,linux/arm64
+                  push: true
+                  provenance: mode=max
+                  sbom: true
+                  tags: ${{ steps.tags.outputs.tags }}
+                  # The source label links the package to this repo on GitHub.
+                  labels: |
+                      org.opencontainers.image.source=${{ steps.tags.outputs.source }}
+                      org.opencontainers.image.version=${{ steps.tags.outputs.version }}
+                      org.opencontainers.image.revision=${{ steps.tags.outputs.revision }}
+                      org.opencontainers.image.licenses=MIT
