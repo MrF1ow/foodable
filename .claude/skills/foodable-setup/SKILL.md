@@ -21,7 +21,7 @@ The facts behind each step live in [docs/self-hosting.md](docs/self-hosting.md) 
 
 Ask these questions together, in one message:
 
-1. Do you have a **GitHub** account? (Required. Railway deploys from your copy of the repo.)
+1. Do you have a **GitHub** account? (Required. Your copy of the repo is what you deploy from.)
 2. Do you have a **Railway** account? (Required. It runs the app's three services and the database. After the trial it needs a paid plan; send them to <https://railway.com/pricing> instead of quoting a price.)
 3. Do you want your own **domain**, like `food.example.com`? If so, is it on **Cloudflare**? (Optional. Without one you get a free `something.up.railway.app` address, and that is enough to go live.)
 4. Which **email** should go in the Open Food Facts contact string? (For barcode lookups. It is sent to Open Food Facts with each request, nowhere else.)
@@ -43,7 +43,7 @@ Tell them what you found and what comes next before going on.
 
 ## Step 1: Their own copy of the code
 
-Railway deploys from a GitHub repo they own, so updates are theirs to pull in.
+They deploy from a GitHub repo they own, so updates are theirs to pull in.
 
 ```bash
 gh repo fork MrF1ow/foodable --clone --remote
@@ -81,7 +81,6 @@ Tell them that later updates mean merging the next release tag ("Upgrading an ex
 
 1. `railway login`. A browser opens and they sign in or sign up. Use `railway login --browserless` only when this machine really has no browser (SSH, container). Then the command prints a code and waits: run it in the background and show them the URL and code right away, because the code expires in 10 minutes.
 2. `railway whoami` confirms it.
-3. Railway needs to be allowed to read their fork. In the Railway dashboard, under account settings, they connect GitHub and grant the Railway app access to the `foodable` repo. (Railway also asks for this the first time a project deploys from GitHub.)
 
 If your harness has the Railway MCP server, you can use its tools instead of the CLI. The steps stay the same.
 
@@ -94,19 +93,9 @@ railway init --name foodable --json
 railway add --database postgres --json
 ```
 
-The services come from `deploy/railway/railway.ts`, the project's config as code ("Railway" in [self-hosting.md](docs/self-hosting.md#railway) is the reference). In their fork, edit it with them:
+The services come from `deploy/railway/railway.ts`, the project's config as code ("Railway" in [self-hosting.md](docs/self-hosting.md#railway) is the reference). In their fork, set `export const REGION = "<region id>";` to their project's Railway region (the household's is `us-east4-eqdc4a`). The file declares no source and no domain: nothing deploys on a push, and each deploy is a `railway up` from a clean checkout (step 5). Run `bun run test scripts/conventions/railway-iac.test.ts` (it prints PASS), commit and push.
 
-1. `const REPO = "<github-user>/foodable";` and `const REGION = "<region id>";` (their project's Railway region; the household's is `us-east4-eqdc4a`).
-2. `export const STAGE: Stage = "live";` (caddy holds the domain and the api's jobs are on; the other stages only exist for the household's move from its old server).
-3. Delete the whole `const foodable = service("foodable", { … });` block with the comment above it (the original household's pre-split server, kept as its rollback; a new deploy has none), and change `resources: [caddy, api, web, foodable]` to `resources: [caddy, api, web]`.
-4. In caddy's service, delete the line `...(domainOn === "caddy" ? { domains: [DOMAIN] } : {}),`. `DOMAIN` is the household's `food.mrflow.dev`: plan fails on a domain Railway does not know, and they do not own that one. Step 6 puts the line back with their own domain.
-5. Leave `partial`, `DOMAIN`, `DOMAIN_ON` and `OLD_RUNS` as they are: typecheck and lint pass with them unused.
-
-Their CI must stay green, because Railway deploys a commit on `main` only after its checks pass (`checkSuites: true`). `scripts/conventions/railway-iac.test.ts` pins the household's own deploy (`STAGE` committed as `prepare`, the old `foodable` service, the household's domain) only while `REPO` is `MrF1ow/foodable`; with their `REPO` those checks skip and the rest still run. Before pushing, run `bun run test scripts/conventions/railway-iac.test.ts` (it prints PASS). When they later merge a release, keep these five edits if `railway.ts` conflicts.
-
-Commit and push it, then run `railway config plan --file deploy/railway/railway.ts` with them (three services added, nothing destroyed) and `railway config apply --file deploy/railway/railway.ts`. Pushing the file alone changes nothing. It sets each service's Dockerfile, health check, restart policy and the api's pre-deploy migration (`python -m foodable_api.migrate`).
-
-The first deploys may fail because the variables aren't set yet. That's expected; step 4 fixes it.
+Then run `railway config plan --file deploy/railway/railway.ts --environment production` with them (three services added, nothing destroyed) and `railway config apply --file deploy/railway/railway.ts --environment production`. It sets each service's Dockerfile, health check and the api's pre-deploy migration (`python -m foodable_api.migrate`); it deploys nothing.
 
 **Backups.** On the Postgres service, turn on backups now, before any household data exists. The database needs no public address: the api reaches it over Railway's private network.
 
@@ -125,7 +114,7 @@ railway variable set API_URL=http://api.railway.internal:8080 --service web --sk
 railway variable set CLIENT_IP_SOURCE=x-real-ip --service web --skip-deploys
 railway variable set API_UPSTREAM=api.railway.internal:8080 --service caddy --skip-deploys
 railway variable set WEB_UPSTREAM=web.railway.internal:8080 --service caddy --skip-deploys
-railway variable set TRUSTED_PROXIES=private_ranges --service caddy --skip-deploys
+railway variable set 'TRUSTED_PROXIES=private_ranges 100.64.0.0/10' --service caddy --skip-deploys
 ```
 
 Keep `${{Postgres.DATABASE_URL}}` in single quotes so the shell leaves it alone. Railway fills it in. Do **not** set `PORT`: Railway sets it. The web gets no secret: it reads everything through the api.
@@ -143,11 +132,19 @@ railway domain --service caddy --json
 Take the generated `https://….up.railway.app` origin, with no trailing slash, and set it on the api and the web:
 
 ```bash
-railway variable set 'PUBLIC_ORIGIN=https://<generated-domain>' --service api
-railway variable set 'PUBLIC_ORIGIN=https://<generated-domain>' --service web
+railway variable set 'PUBLIC_ORIGIN=https://<generated-domain>' --service api --skip-deploys
+railway variable set 'PUBLIC_ORIGIN=https://<generated-domain>' --service web --skip-deploys
 ```
 
-Setting it without `--skip-deploys` starts a deploy. Watch it with `railway logs --service api` (the migrations run first) and `--service web`. Once all three are live, check:
+Deploy from a clean checkout of their fork (`git status` prints nothing), one service at a time, the api first (its pre-deploy runs the migrations, and the others wait on it). Each upload is the repo root, built with the service's Dockerfile from step 3:
+
+```bash
+railway up --ci --service api
+railway up --ci --service web
+railway up --ci --service caddy
+```
+
+Each ends with `Deploy complete`; if one fails, `railway logs --service <service>` says why. Once all three are live, check:
 
 ```bash
 curl -s https://<domain>/health                                 # ok
@@ -165,8 +162,7 @@ Skip this if they're happy with the Railway address. It needs a domain they own.
 3. Cloudflare SSL/TLS mode: **Full**. Not Flexible, which makes a redirect loop, and not Full (strict), which gives intermittent 526 errors while Railway renews its certificate. This setting is per zone, so ask first if other sites already use that domain.
 4. If Railway stays on "Validating Challenges", turn the orange cloud off until the certificate is issued, then turn it back on. Check with `railway domain status <domain> --service caddy --json`.
 5. Set `PUBLIC_ORIGIN=https://<custom-domain>` on the api and the web, as in step 5, then repeat the step 5 checks against the new domain.
-6. In `deploy/railway/railway.ts`, set `const DOMAIN = { domain: "<custom-domain>", port: 8080 };` and put the line from step 3's edit 4 back in caddy's service: `...(domainOn === "caddy" ? { domains: [DOMAIN] } : {}),`. Commit and push; `railway config plan --file deploy/railway/railway.ts` then shows no change.
-7. Optional: so rate limits see each visitor rather than Cloudflare, set up `CLOUDFLARE_ORIGIN_SECRET` on the api and the web with its Cloudflare transform rule ("Client address" in self-hosting.md).
+6. Optional: so rate limits see each visitor rather than Cloudflare, set up `CLOUDFLARE_ORIGIN_SECRET` on the api and the web with its Cloudflare transform rule ("Client address" in self-hosting.md).
 
 Use a single-level name like `food.example.com`. A deeper one, like `app.food.example.com`, only works through the proxy with Cloudflare's paid Advanced Certificate Manager.
 
@@ -198,14 +194,14 @@ To test it, ask the agent to "show my fridge" or "log a glass of water". If it f
 
 - Other household members are added by the owner in **Settings, then Household**, with an email or a plain username and a password. There are no invite links. The owner hands over the logins.
 - Give the person a short summary: the site URL, the MCP URL, the Railway project name, that backups are on, and that secrets live only in Railway.
-- **Updates:** when the upstream repo (MrF1ow/foodable) gets new commits, they sync their fork on GitHub, and Railway redeploys the three services on its own, the api running migrations first.
+- **Updates:** they merge the next release tag ("Upgrading an existing deploy" in `docs/self-hosting.md`) and deploy it with step 5's `railway up` commands, the api first so its migrations run before the new code. Nothing deploys on its own.
 - **Their own backup:** the `export_all_data` tool downloads a ZIP of their data whenever they like.
 
 ## Troubleshooting
 
 | Symptom                                               | Likely cause and fix                                                                                                                  |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Deploy fails right after step 3                       | Variables aren't set yet. Finish step 4, then `railway redeploy --service <service>`.                                                 |
+| A deploy fails at boot                                | A variable is missing. Check step 4's names, then `railway up --ci --service <service>` again.                                        |
 | The api's deploy fails at pre-deploy                  | A migration failed and the old version is still serving. Read it with `railway logs --service api`. Never edit a migration file.      |
 | The api can't reach the database                      | `DATABASE_URL` was set to a literal URL or a typo. It should be exactly `${{Postgres.DATABASE_URL}}`.                                 |
 | Every page is an error page                           | The web can't reach the api: check `API_URL` on the web and that the api's deploy is live.                                            |

@@ -24,8 +24,7 @@
 // db-check-data.test.ts fails until it is put on one of the two lists.
 //
 // Take both snapshots with the writers stopped: nobody using the app, and no
-// job that writes a household table running in between (deploy/railway/
-// cutover.md says how at the cutover).
+// job that writes a household table running in between.
 //
 // It reads as the role the URL names, and refuses (exit 1) unless that role is
 // a superuser or bypasses row level security: a role the policies bind, such
