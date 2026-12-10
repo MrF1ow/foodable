@@ -9,11 +9,12 @@ served, not refused.
 
 import base64
 import json
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from starlette.requests import Request
 
+from foodable_api import version as package_version
 from foodable_api.core.actor import HouseholdActor
 from foodable_api.core.mcp import McpViewer
 from foodable_api.main import create_app
@@ -412,6 +413,30 @@ def _media(content_type: str | None) -> str:
     return (content_type or "").replace(" ", "")
 
 
+_SERVER_INFO_KEYS = ("serverInfo", "io.modelcontextprotocol/serverInfo")
+
+
+def _running_version(node: Any) -> Any:
+    """A recorded answer with each serverInfo's version swapped for the running one:
+    ``bun run release`` bumps the root package.json, which both servers read."""
+    if isinstance(node, list):
+        return [_running_version(item) for item in cast(list[Any], node)]
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {
+        key: _running_version(value)
+        for key, value in cast(dict[str, Any], node).items()
+    }
+    for key in _SERVER_INFO_KEYS:
+        info = out.get(key)
+        if isinstance(info, dict) and "version" in info:
+            out[key] = {
+                **cast(dict[str, Any], info),
+                "version": package_version.version(),
+            }
+    return out
+
+
 def _messages(text: str) -> list[Any]:
     """The JSON-RPC messages of an answer, a JSON body or an event stream."""
     if not text.startswith("event:"):
@@ -444,7 +469,7 @@ async def test_mcp_answers_a_request_as_typescript_does(
     if want.status == 200:
         # A served answer: the same messages (the two servers order a result's keys
         # differently).
-        assert _messages(got.text) == _messages(want.body)
+        assert _messages(got.text) == _running_version(_messages(want.body))
     else:
         assert got.text == want.body
     assert got.headers.get("allow") == want.headers.get("allow")
