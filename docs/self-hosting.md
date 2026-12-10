@@ -110,11 +110,7 @@ git merge <tag>   # the release you are updating to
 
 Moving from the single Bun server to the three services needs a release that has `deploy/railway/railway.ts` (`git cat-file -e <tag>:deploy/railway/railway.ts` succeeds). The first one is the next release cut after the split; until it exists, merge `upstream/main` instead of a tag.
 
-A deploy that still runs the single Bun server (one service from the old root `Dockerfile`) moves to the three services once, in the order `deploy/railway/cutover.md` gives, and does not push first: apply its prepare stage before anything reaches your `main`, and push where it says "Merge the PR" (step 8). `docs/deploy-checklist.md` lists what to do before and after it. A deploy that already runs the three services deploys by pushing `main`:
-
-```bash
-git push origin main
-```
+A deploy that still runs the single Bun server (one service from the old root `Dockerfile`) moves to the three services once: create caddy, api and web beside it (see [Railway](#railway)), set their variables from the old service's, deploy them, then move the domain to caddy and stop the old service. A deploy that already runs the three services deploys the merged checkout by hand, as `deploy/railway/cutover.md` gives (`railway up` per service, the api first); nothing deploys on a push.
 
 1. Back up. Take a host snapshot or `pg_dump`, and run `export_all_data` for each member as a second copy.
 2. Dry-run the pending migrations against a copy of your data, locally:
@@ -374,28 +370,22 @@ To allow another callback (for example a self-hosted bot), add its exact redirec
 
 ## Railway
 
-Deploy-day steps for the household's move to three services: [deploy-checklist.md](./deploy-checklist.md), which leads to `deploy/railway/cutover.md`.
+How production is deployed and rolled back: `deploy/railway/cutover.md`; what to check around a deploy: [deploy-checklist.md](./deploy-checklist.md).
 
 A Railway deploy is four resources: a Postgres database and three services built from this repo's images, `caddy` (`deploy/Dockerfile.caddy`, the only one with a public domain), `api` (`deploy/Dockerfile.api`) and `web` (`deploy/Dockerfile.web`). The api and the web are reached only over Railway's private network (`api.railway.internal`, `web.railway.internal`), so the `X-Real-IP` they trust is always the one Caddy set.
 
-`deploy/railway/railway.ts` is the project's infrastructure as code: the services, their Dockerfiles, health checks (`/readyz` on all three; Caddy's goes through the web to the api), restart policy, region, the domain, the api's start and pre-deploy commands, and deploying only after CI passes. Editing or pushing the file changes nothing on Railway. From the repo root, with Railway CLI 5.42.1 or newer and Node.js 22.6 or newer on `PATH` (the CLI evaluates the file with it):
+`deploy/railway/railway.ts` is the project's infrastructure as code: the services, their Dockerfiles, health checks (`/readyz` on all three; Caddy's goes through the web to the api), region, and the api's start and pre-deploy commands. It declares no source and no custom domain (Railway's config cannot register one). Editing or pushing the file changes nothing on Railway. From the repo root, with Railway CLI 5.42.1 or newer and Node.js 22.6 or newer on `PATH` (the CLI evaluates the file with it):
 
 ```bash
-railway config plan  --file deploy/railway/railway.ts   # what would change
-railway config apply --file deploy/railway/railway.ts   # apply it
+railway config plan  --file deploy/railway/railway.ts --environment production   # what would change
+railway config apply --file deploy/railway/railway.ts --environment production   # apply it
 ```
 
-`STAGE` at the top of the file picks one of five shapes: `prepare` (committed: the three services run beside the old single `foodable` service, which keeps the domain, with the api's jobs off), `cutover`, `live`, `rollback-prepare` and `rollback`. `deploy/railway/cutover.md` applies them in order, one apply per step, with a check after each; never skip a stage. The `foodable` service is the household's pre-split server, kept stopped as the rollback. Read every plan before its apply: a plan that deletes a service, a database or a volume is wrong.
+Read every plan before its apply: a plan that deletes a service, a database or a volume is wrong. While the file matches Railway the plan is a no-op.
 
-**In a fork**, a new deploy has no old `foodable` service to keep and does not own `food.mrflow.dev`. Before the first plan, edit the file:
+**Deploying.** No service is connected to GitHub, so a push to `main` deploys nothing and Railway posts no commit status or GitHub deployment. Deploy from a clean checkout with `railway up --ci --service <service> --environment production`, the api first, then the web, then caddy: the upload is the repo root and Railway builds it with the service's `dockerfilePath`. `deploy/railway/cutover.md` is the runbook, with the backup and rehearsal a migration needs first and the rollback. (A fork may instead connect its repo in each service's Settings › Source for automatic deploys; Railway then reports a status on every commit.)
 
-1. `const REPO = "<github-user>/foodable";` and `const REGION = "<region id>";` (your project's Railway region).
-2. `export const STAGE: Stage = "live";`
-3. Delete the `const foodable = service("foodable", { … });` block and its comment, and change `resources: [caddy, api, web, foodable]` to `resources: [caddy, api, web]`.
-4. In caddy's service, delete `...(domainOn === "caddy" ? { domains: [DOMAIN] } : {}),`: `railway config plan` fails on a domain Railway does not know. Put it back once your own domain exists, with `DOMAIN` set to it (see [Custom domain on Cloudflare](#custom-domain-on-cloudflare)).
-5. Leave `partial`, `DOMAIN`, `DOMAIN_ON` and `OLD_RUNS` as they are (unused, which typecheck and lint allow).
-
-Railway deploys only after CI passes on `main` (`checkSuites: true`), so CI must stay green. `scripts/conventions/railway-iac.test.ts` holds the household's deploy (the committed `prepare` stage, the old service, the household's domain) only while `REPO` is `MrF1ow/foodable`; with your `REPO` those checks skip and the rest still run. Run `bun run test scripts/conventions/railway-iac.test.ts` before pushing. Or create the three services by hand with the same settings and leave the file alone.
+**In a fork**, set `REGION` in the file to your project's Railway region before the first plan. `scripts/conventions/railway-iac.test.ts` checks the file's shape; run `bun run test scripts/conventions/railway-iac.test.ts` before pushing. Or create the three services by hand with the same settings and leave the file alone.
 
 **Postgres.** Add a database (New → Database → PostgreSQL). Turn on backups in its settings before the household has data in it. The api reaches it over the private network, so the database needs no public TCP proxy; add one only while you run `pg_dump`, `db:dryrun --data` or `db:import-postgres` from your own machine, and remove it afterwards.
 
@@ -407,7 +397,7 @@ Railway deploys only after CI passes on `main` (`checkSuites: true`), so CI must
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | api     | `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`, the private URL), `DATABASE_APP_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_ORIGIN`, `ALLOWED_REDIRECT_URIS`, `OFF_USER_AGENT`, `CLIENT_IP_SOURCE=x-real-ip`; optional `FOODABLE_SIGNUP_POLICY`, `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` |
 | web     | `API_URL=http://api.railway.internal:8080`, `PUBLIC_ORIGIN`, `CLIENT_IP_SOURCE=x-real-ip`; optional `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` (as on the api)                                                                                                                                                          |
-| caddy   | `API_UPSTREAM=api.railway.internal:8080`, `WEB_UPSTREAM=web.railway.internal:8080`, `TRUSTED_PROXIES` (Railway's edge range: start with `private_ranges` and check it against the address Caddy logs; several ranges space separated)                                                                                      |
+| caddy   | `API_UPSTREAM=api.railway.internal:8080`, `WEB_UPSTREAM=web.railway.internal:8080`, `TRUSTED_PROXIES=private_ranges 100.64.0.0/10` (Railway's edge reaches caddy from `100.64.0.0/10`; several ranges space separated)                                                                                                     |
 
 `APP_ENV=production` and `PORT` come from the images; do not set `PORT`, Railway injects it. Set `FOODABLE_FLAGS` on the api only if you mean to override the owner's switches.
 
@@ -424,7 +414,7 @@ Optional. The generated `*.up.railway.app` domain is enough to go live. Cloudfla
 3. Set SSL/TLS to **Full**. Flexible sends plain HTTP to Railway, and Railway redirects HTTP to HTTPS, so the browser loops. Full (strict) is also wrong for this setup: while Railway issues or renews the certificate it can briefly present the `*.up.railway.app` certificate, and strict mode answers 526. Full still encrypts the hop from Cloudflare to Railway. Source: [Railway's SSL troubleshooting](https://docs.railway.com/networking/troubleshooting/ssl).
 4. If Railway stays on "Validating Challenges", turn the Cloudflare proxy off, wait until Railway shows the certificate as issued, then turn the proxy back on.
 5. Set `PUBLIC_ORIGIN` on the api and the web to `https://your-domain` with no trailing slash, and redeploy both. OAuth metadata and the MCP icon URL follow that value.
-6. Set `DOMAIN` in `deploy/railway/railway.ts` to `{ domain: "your-domain", port: 8080 }` so the file records the custom domain on caddy (in a fork, also put back caddy's `...(domainOn === "caddy" ? { domains: [DOMAIN] } : {}),` line removed under "In a fork" above). `railway config plan --file deploy/railway/railway.ts` should then show no change.
+6. Moving the domain to another service changes its DNS target: point the CNAME at the target the new service shows. `deploy/railway/railway.ts` declares no domain, so its plan stays unchanged.
 
 Use a single-label name such as `food.example.com`. A deeper name (`app.food.example.com`) does not work through the orange cloud unless the zone has Cloudflare Advanced Certificate Manager. For that name, leave the record DNS-only.
 

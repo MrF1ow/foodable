@@ -45,14 +45,14 @@ bun run start                  # the web, http://localhost:8080
 
 `bun run generate-oauth-creds` prints `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` (signs export links). Open Food Facts barcode lookup needs `OFF_USER_AGENT` in the form `Foodable (you@example.com)`.
 
-The deploy runs on [Railway](docs/self-hosting.md#railway) as three services (caddy, api, web) beside Railway Postgres, declared in `deploy/railway/railway.ts`; the api runs `python -m foodable_api.migrate` as its pre-deploy command. Moving an existing single-service deploy is [docs/deploy-checklist.md](docs/deploy-checklist.md).
+The deploy runs on [Railway](docs/self-hosting.md#railway) as three services (caddy, api, web) beside Railway Postgres, declared in `deploy/railway/railway.ts` and deployed by hand with `railway up` (`deploy/railway/cutover.md`); the api runs `python -m foodable_api.migrate` as its pre-deploy command. What to check around a deploy is [docs/deploy-checklist.md](docs/deploy-checklist.md).
 
 ## Docs
 
 | Doc                                                  | What it is                                                                                            |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | [docs/self-hosting.md](docs/self-hosting.md)         | Services, environment, Postgres and migrations, Compose, Railway, Cloudflare, and the first-user flow |
-| [docs/deploy-checklist.md](docs/deploy-checklist.md) | Before and after the cutover to three services, and the upgrade note for checkouts                    |
+| [docs/deploy-checklist.md](docs/deploy-checklist.md) | What to check before and after a production deploy, and the upgrade note for checkouts                |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                   | What fits in the repo, and how to open a pull request                                                 |
 
 ## Connecting an agent

@@ -151,7 +151,7 @@ Example: `fix(fridge): ignore expired lines in grocery sync`.
 
 ## Releases
 
-Railway deploys `main`, so a release is not what ships code. It marks a point on `main` that a self-hosted deploy can safely update to.
+The household's deploy ships `main` by hand (`deploy/railway/cutover.md`), so a release is not what ships code. It marks a point on `main` that a self-hosted deploy can safely update to.
 
 - **Cut one** with `bun run release` on an up-to-date `main`. It reads the labels on the PRs merged since the last tag, suggests a level, bumps `version` in `package.json` on a `chore/repo-release-<version>` branch, and opens `chore(repo): release <version>` listing those PRs. Pass `patch`, `minor` or `major` to override the suggestion, and `--dry-run` to see the PR without opening it. When the PR merges, the **Release** workflow tags the commit `v<version>` and publishes a GitHub release.
 - **Level:** while the version is `0.y.z`, a `breaking` PR, a contract migration or a feature that touches the product (any area besides `repo`, `docs`, `test` and `deps`) bumps the minor version, and anything else bumps the patch version. Major is never suggested: going to `1.0.0` is a deliberate call. From then on, breaking changes and contract migrations suggest major.

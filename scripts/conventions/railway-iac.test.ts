@@ -1,10 +1,11 @@
 // The Railway IaC file (deploy/railway/railway.ts) is the production deploy's
-// shape: `railway config plan|apply --file deploy/railway/railway.ts`, in the
-// order deploy/railway/cutover.md gives. Nothing here talks to Railway: the
-// file is evaluated as the CLI evaluates it (the program's result through
-// JSON.stringify, which is what the CLI reads back), in both of its stages,
-// and the services it declares are compared with the images and the compose
-// reference deploy they must match.
+// settings: `railway config plan --file deploy/railway/railway.ts` shows a
+// no-op while it matches Railway, and deploy/railway/cutover.md is how
+// production is deployed by hand. Nothing here talks to Railway: the file is
+// evaluated as the CLI evaluates it (the program's result through
+// JSON.stringify, which is what the CLI reads back), and the services it
+// declares are compared with the images and the compose reference deploy they
+// must match.
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -14,31 +15,9 @@ import {
     type RailwayProgram,
     type ServiceNode,
 } from "railway/iac";
-import program, {
-    partial,
-    programFor,
-    STAGE,
-    type Stage,
-} from "../../deploy/railway/railway.ts";
+import program, { partial, REGION } from "../../deploy/railway/railway.ts";
 
 const root = join(import.meta.dir, "../..");
-const REGION = "us-east4-eqdc4a";
-const HOUSEHOLD_REPO = "MrF1ow/foodable";
-
-/** The GitHub repository a railway.ts deploys from (its `REPO`), or null. */
-function declaredRepo(text: string): string | null {
-    return /^const REPO = "([^"]+)";$/m.exec(text)?.[1] ?? null;
-}
-
-// A fork that deploys its own copy edits railway.ts as the foodable-setup
-// skill says (its REPO and region, no old `foodable` service, STAGE live), so
-// the household's stage and cutover pins below cannot hold there. They run
-// wherever railway.ts still deploys the household's repo, and the household's
-// own CI refuses to run without them.
-const IAC_TEXT = await Bun.file(join(root, "deploy/railway/railway.ts")).text();
-const HOUSEHOLD_IAC = declaredRepo(IAC_TEXT) === HOUSEHOLD_REPO;
-const DOMAIN = { "food.mrflow.dev": { port: 8080 } };
-
 /** The graph the CLI reads: the program's result as JSON. */
 async function compile(
     p: RailwayProgram,
@@ -56,12 +35,6 @@ async function services(p: RailwayProgram): Promise<Map<string, ServiceNode>> {
         if (node.type === "service") out.set(node.name, node as ServiceNode);
     }
     return out;
-}
-
-async function service(stage: Stage, name: string): Promise<ServiceNode> {
-    const found = (await services(programFor(stage))).get(name);
-    expect(found, `no service ${name}`).toBeDefined();
-    return found!;
 }
 
 /** The compose reference deploy, which proves the same images work together. */
@@ -87,71 +60,9 @@ async function imageCommand(dockerfile: string): Promise<string> {
     return (JSON.parse(cmd) as string[]).join(" ");
 }
 
-const STAGES: Stage[] = [
-    "prepare",
-    "cutover",
-    "live",
-    "rollback-prepare",
-    "rollback",
-];
-// The stages whose api pre-deploy migrates: not the two of the way back.
-const RUNNING: Stage[] = ["prepare", "cutover", "live"];
-
-/** The runbook's apply orders (cutover.md): each step is one apply. */
-const FORWARD: Stage[] = ["prepare", "cutover", "live"];
-const BACK_FROM_LIVE: Stage[] = [
-    "live",
-    "cutover",
-    "rollback-prepare",
-    "rollback",
-];
-const STOP_BEFORE_CUTOVER: Stage[] = ["prepare", "rollback"];
-const RE_CUTOVER: Stage[] = ["rollback", "prepare", "cutover", "live"];
-const ORDERS = [
-    ["the cutover", FORWARD],
-    ["the rollback from live", BACK_FROM_LIVE],
-    ["the stop before the cutover", STOP_BEFORE_CUTOVER],
-    ["the re-cutover", RE_CUTOVER],
-] as const;
-
-const OLD_LEDGER_VERSIONS = ["20261201100000", "20261201100100"];
-
-async function runbook(): Promise<string> {
-    return Bun.file(join(root, "deploy/railway/cutover.md")).text();
-}
-
-/** What one stage runs: the api's jobs, and whether the old service is up. */
-async function runners(stage: Stage) {
-    const all = await services(programFor(stage));
-    const replicas = (name: string) =>
-        all.get(name)!.deploy?.multiRegionConfig?.[REGION]?.numReplicas;
-    return {
-        apiJobs:
-            replicas("api") !== 0 &&
-            /FOODABLE_JOBS=on\b/.test(
-                all.get("api")!.deploy?.startCommand ?? "",
-            ),
-        oldRunning: replicas("foodable") !== 0,
-    };
-}
-
-/** Who holds the domain in one stage, and which services run there. */
-async function serving(stage: Stage) {
-    const all = await services(programFor(stage));
-    const holders = [...all]
-        .filter(([, n]) => n.networking?.customDomains)
-        .map(([name]) => name);
-    const running = [...all]
-        .filter(
-            ([, n]) => n.deploy?.multiRegionConfig?.[REGION]?.numReplicas !== 0,
-        )
-        .map(([name]) => name);
-    return { holders, running };
-}
-
 describe("deploy/Caddyfile", () => {
-    // The cutover waits on the client address caddy logs (cutover.md): the
-    // edge's range is checked there before TRUSTED_PROXIES is trusted.
+    // The visitor's address is checked in the address caddy logs: the edge's
+    // range is trusted only through TRUSTED_PROXIES (cutover.md).
     test("logs each request with the peer and the visitor, cut to their network, and never the path or the headers", async () => {
         const text = await Bun.file(join(root, "deploy/Caddyfile")).text();
         const lines = text
@@ -309,17 +220,15 @@ async function reads(glob: string, pattern: RegExp): Promise<Set<string>> {
     return out;
 }
 
-// The header is the list step 3 copies from. A name the old service had
-// and the new one reads must be on it (or the value is dropped at the
-// cutover), and a secret goes only to a service that reads it.
+// The header is the list the owner sets variables from: every name a
+// service reads is on it, and a secret goes only to a service that reads it.
 describe("railway.ts's variable list", () => {
     // Read by the code, and deliberately not on the owner's list.
     const API_NOT_SET: Record<string, string> = {
         APP_ENV: "the image sets production",
         PORT: "the image sets it",
-        FOODABLE_JOBS: "the start command of each stage sets it",
-        FOODABLE_FLAGS:
-            "the old service ignored it; step 3 says copy it only on purpose",
+        FOODABLE_JOBS: "the api's start command sets it",
+        FOODABLE_FLAGS: "overrides the owner's switches: set only on purpose",
         TRUSTED_PROXY_CIDRS: "the private ranges by default, which caddy is in",
         TRUSTED_PROXY_HOPS: "unused with CLIENT_IP_SOURCE=x-real-ip",
     };
@@ -374,295 +283,101 @@ describe("railway.ts's variable list", () => {
             expect(names).not.toContain(secret);
         }
     });
-
-    test("cutover.md's step 3 compares foodable's variable names with each new service's, names only", async () => {
-        const text = await runbook();
-        const step3 = text.slice(
-            text.indexOf("3. **Set the unmanaged variables**"),
-            text.indexOf("4. **Give caddy"),
-        );
-        for (const name of ["FOODABLE_SIGNUP_POLICY", "ALLOWED_ORIGINS"]) {
-            expect(step3, name).toContain(name);
-        }
-        expect(step3).toContain("for s in foodable api web caddy");
-        expect(step3).toContain('railway variables --service "$s"');
-        expect(step3).toContain("diff vars-foodable.txt vars-api.txt");
-        expect(step3).toContain("diff vars-foodable.txt vars-web.txt");
-        // Only the name of each line reaches the terminal, never a value.
-        expect(step3).toContain("grep -oE '^[A-Z_][A-Z0-9_]*='");
-    });
 });
 
-describe("whose deploy railway.ts declares", () => {
-    test("reads the repo from its REPO line", () => {
-        expect(declaredRepo(IAC_TEXT)).not.toBeNull();
-        expect(
-            declaredRepo('const X = 1;\nconst REPO = "someone/foodable";\n'),
-        ).toBe("someone/foodable");
-        expect(declaredRepo("const REPO = REPO_FROM_ENV;\n")).toBeNull();
-    });
+/** The one service railway.ts declares by that name. */
+async function service(name: string): Promise<ServiceNode> {
+    const found = (await services(program)).get(name);
+    expect(found, `no service ${name}`).toBeDefined();
+    return found!;
+}
 
-    test("a fork's copy, with its own REPO, skips the household's pins", () => {
-        const fork = IAC_TEXT.replace(
-            `const REPO = "${HOUSEHOLD_REPO}";`,
-            'const REPO = "someone/foodable";',
-        );
-        expect(declaredRepo(fork)).toBe("someone/foodable");
-        expect(declaredRepo(fork) === HOUSEHOLD_REPO).toBe(false);
-    });
-
-    test("in the household's own repo the pins always run: a changed REPO fails there instead of skipping them", () => {
-        if (process.env.GITHUB_REPOSITORY === HOUSEHOLD_REPO) {
-            expect(HOUSEHOLD_IAC).toBe(true);
-        }
-    });
-});
-
-describe.if(HOUSEHOLD_IAC)("deploy/railway/railway.ts", () => {
+describe("deploy/railway/railway.ts", () => {
     test("is the foodable partial, so an apply touches only what it owns", () => {
         expect(partial).toBe("foodable");
     });
 
-    test("is committed at the prepare stage, so applying it as it is in git never moves the domain", async () => {
-        expect(STAGE).toBe("prepare");
-        expect(await compile(program)).toEqual(
-            await compile(programFor("prepare")),
-        );
+    test("declares caddy, api and web, and nothing else", async () => {
+        expect([...(await services(program)).keys()].sort()).toEqual([
+            "api",
+            "caddy",
+            "web",
+        ]);
     });
 
-    test.each(STAGES)(
-        "%s declares caddy, api and web, and keeps the old foodable service",
-        async (stage) => {
-            expect(
-                [...(await services(programFor(stage))).keys()].sort(),
-            ).toEqual(["api", "caddy", "foodable", "web"]);
-        },
-    );
+    test("leaves every variable unmanaged: no service declares one", async () => {
+        expect((await compile(program)).variables).toEqual({ managed: false });
+        for (const [name, node] of await services(program)) {
+            expect(node.variables ?? {}, name).toEqual({});
+        }
+    });
 
-    test.each(STAGES)(
-        "%s leaves every variable unmanaged: no service declares one",
-        async (stage) => {
-            expect((await compile(programFor(stage))).variables).toEqual({
-                managed: false,
-            });
-            for (const [name, node] of await services(programFor(stage))) {
-                expect(node.variables ?? {}, name).toEqual({});
-            }
-        },
-    );
+    // A merge to main deploys nothing: production deploys by hand with
+    // `railway up` (cutover.md), so no service is connected to a repository
+    // and Railway posts no commit status or GitHub deployment.
+    test("declares no source and no custom domain, so nothing ties a service to GitHub or asks Railway's config to register a domain", async () => {
+        for (const [name, node] of await services(program)) {
+            expect(node.source, name).toBeUndefined();
+            expect(node.networking?.customDomains, name).toBeUndefined();
+        }
+        const text = await Bun.file(
+            join(root, "deploy/railway/railway.ts"),
+        ).text();
+        expect(text).not.toMatch(/\bgithub\(/);
+        expect(text).not.toContain("checkSuites");
+    });
 
     test.each([
         ["api", "deploy/Dockerfile.api"],
         ["web", "deploy/Dockerfile.web"],
         ["caddy", "deploy/Dockerfile.caddy"],
     ])(
-        "%s builds from %s in this repo's main branch, after CI",
+        "%s builds %s at one replica, the file `railway up` builds with",
         async (name, dockerfile) => {
-            for (const stage of STAGES) {
-                const node = await service(stage, name);
-                expect(node.build?.builder).toBe("DOCKERFILE");
-                expect(node.build?.dockerfilePath).toBe(dockerfile);
-                expect(existsSync(join(root, dockerfile)), dockerfile).toBe(
-                    true,
-                );
-                expect(node.source).toEqual({
-                    type: "github",
-                    repo: "MrF1ow/foodable",
-                    branch: "main",
-                    checkSuites: true,
-                });
-                expect(node.deploy?.multiRegionConfig).toEqual({
-                    [REGION]: { numReplicas: stage === "rollback" ? 0 : 1 },
-                });
-                expect(node.deploy?.restartPolicyType).toBe("ON_FAILURE");
-            }
+            const node = await service(name);
+            expect(node.build?.builder).toBe("DOCKERFILE");
+            expect(node.build?.dockerfilePath).toBe(dockerfile);
+            expect(existsSync(join(root, dockerfile)), dockerfile).toBe(true);
+            expect(node.deploy?.multiRegionConfig).toEqual({
+                [REGION]: { numReplicas: 1 },
+            });
         },
     );
 
     test("the api runs migrate as its pre-deploy, the command compose's migrate step runs", async () => {
         const migrate = (await compose()).migrate!;
         expect(migrate.build?.dockerfile).toBe("deploy/Dockerfile.api");
-        for (const stage of RUNNING) {
-            const node = await service(stage, "api");
-            expect(node.deploy?.preDeployCommand).toEqual([
-                migrate.command!.join(" "),
-            ]);
-            expect(node.deploy?.preDeployCommand).toEqual([
-                "python -m foodable_api.migrate",
-            ]);
-        }
+        const preDeploy = (await service("api")).deploy?.preDeployCommand;
+        expect(preDeploy).toEqual([migrate.command!.join(" ")]);
+        expect(preDeploy).toEqual(["python -m foodable_api.migrate"]);
     });
 
     test("caddy, the web and the api go live only when ready: caddy and the web wait on the api's /readyz", async () => {
-        for (const stage of STAGES) {
-            for (const name of ["api", "web", "caddy"]) {
-                const node = await service(stage, name);
-                expect(node.deploy?.healthcheckPath, name).toBe("/readyz");
-                expect(node.deploy?.healthcheckTimeout).toBeGreaterThan(0);
-            }
-            // Only the api migrates.
-            for (const name of ["caddy", "web"]) {
-                expect(
-                    (await service(stage, name)).deploy?.preDeployCommand,
-                ).toBe(undefined);
-            }
+        for (const name of ["api", "web", "caddy"]) {
+            const node = await service(name);
+            expect(node.deploy?.healthcheckPath, name).toBe("/readyz");
+            expect(node.deploy?.healthcheckTimeout).toBeGreaterThan(0);
         }
-    });
-
-    test("the api runs its image's command, with the jobs off until the cutover and on after it", async () => {
-        const cmd = await imageCommand("deploy/Dockerfile.api");
-        expect(cmd).toBe("python -m foodable_api.serve");
-        for (const stage of [
-            "prepare",
-            "cutover",
-            "rollback-prepare",
-            "rollback",
-        ] as const) {
-            expect(
-                (await service(stage, "api")).deploy?.startCommand,
-                stage,
-            ).toBe(`env FOODABLE_JOBS=off ${cmd}`);
-        }
-        expect((await service("live", "api")).deploy?.startCommand).toBe(
-            `env FOODABLE_JOBS=on ${cmd}`,
-        );
-        // Only the api's command is set: the others run their image's own.
-        for (const stage of STAGES) {
-            for (const name of ["caddy", "web", "foodable"]) {
-                expect(
-                    (await service(stage, name)).deploy?.startCommand,
-                ).toBeUndefined();
-            }
-        }
-    });
-
-    test("at prepare the domain stays on the old service, which keeps serving", async () => {
-        const all = await services(programFor("prepare"));
-        const holders = [...all]
-            .filter(([, n]) => n.networking?.customDomains)
-            .map(([name, n]) => [name, n.networking!.customDomains]);
-        expect(holders).toEqual([["foodable", DOMAIN]]);
-        expect(all.get("foodable")!.deploy?.multiRegionConfig).toEqual({
-            [REGION]: { numReplicas: 1 },
-        });
-    });
-
-    test.each(["cutover", "live"] as const)(
-        "at %s the domain is caddy's and the old service is stopped at zero replicas, not deleted",
-        async (stage) => {
-            const all = await services(programFor(stage));
-            const holders = [...all]
-                .filter(([, n]) => n.networking?.customDomains)
-                .map(([name, n]) => [name, n.networking!.customDomains]);
-            expect(holders).toEqual([["caddy", DOMAIN]]);
-            // Zero survives into the graph (the SDK drops null, not 0).
-            expect(all.get("foodable")!.deploy?.multiRegionConfig).toEqual({
-                [REGION]: { numReplicas: 0 },
-            });
-        },
-    );
-
-    // The old service's jobs take no advisory lock, so the api's must
-    // never run while it does. The apply that stops the old service leaves the
-    // jobs off; only the next one, once the runbook has seen the old
-    // deployment gone, turns them on. Going back runs the other way.
-    test.each(STAGES)(
-        "%s never declares the api's jobs on while the old service runs",
-        async (stage) => {
-            const r = await runners(stage);
-            expect(r.apiJobs && r.oldRunning).toBe(false);
-        },
-    );
-
-    test.each(ORDERS)(
-        "%s: no one apply both moves the api's jobs and the old service",
-        async (_name, order) => {
-            for (let i = 1; i < order.length; i++) {
-                const a = await runners(order[i - 1]!);
-                const b = await runners(order[i]!);
-                const moved = [
-                    a.apiJobs !== b.apiJobs ? "jobs" : null,
-                    a.oldRunning !== b.oldRunning ? "old service" : null,
-                ].filter(Boolean);
-                expect(
-                    moved.length,
-                    `${order[i - 1]} -> ${order[i]}: ${moved.join(", ")}`,
-                ).toBeLessThanOrEqual(1);
-            }
-            // The jobs come on last going forward, and go off first going back.
-            expect((await runners("live")).apiJobs).toBe(true);
-            expect((await runners("cutover")).apiJobs).toBe(false);
-        },
-    );
-
-    // In the rollback nothing of the new stack may run the api's
-    // migrate, or it writes back the ledger rows the old service's pre-deploy
-    // refuses. A push to main still deploys the api (its source is main), so
-    // the pre-deploy itself is a no-op there: an absent preDeploy is dropped
-    // by the SDK and would leave Railway's migrate in place.
-    test("rollback: caddy, api and web at zero replicas, the api's pre-deploy a no-op, the old service back on the domain", async () => {
-        const all = await services(programFor("rollback"));
-        for (const name of ["caddy", "api", "web"]) {
-            expect(all.get(name)!.deploy?.multiRegionConfig, name).toEqual({
-                [REGION]: { numReplicas: 0 },
-            });
-            expect(all.get(name)!.networking?.customDomains, name).toBe(
+        // Only the api migrates.
+        for (const name of ["caddy", "web"]) {
+            expect((await service(name)).deploy?.preDeployCommand).toBe(
                 undefined,
             );
         }
-        const preDeploy = all.get("api")!.deploy?.preDeployCommand;
-        expect(preDeploy).toEqual(["echo rollback stage: migrate skipped"]);
-        expect(preDeploy!.join(" ")).not.toContain("foodable_api");
-        const old = all.get("foodable")!;
-        expect(old.deploy?.multiRegionConfig).toEqual({
-            [REGION]: { numReplicas: 1 },
-        });
-        expect(old.networking?.customDomains).toEqual(DOMAIN);
-        expect(old.deploy?.preDeployCommand).toEqual(["bun run db:migrate"]);
     });
 
-    // The way back must not take the household offline while the ledger
-    // rows are deleted and the old service redeploys. The domain only ever
-    // moves to a service that already ran in the stage before, and every
-    // stage has a running service holding it.
-    test.each(ORDERS)(
-        "%s: the domain is always held by a running service, and moves only to one already running",
-        async (_name, order) => {
-            for (const stage of order) {
-                const s = await serving(stage);
-                expect(s.holders.length, stage).toBe(1);
-                expect(s.running, stage).toContain(s.holders[0]!);
-            }
-            for (let i = 1; i < order.length; i++) {
-                const a = await serving(order[i - 1]!);
-                const b = await serving(order[i]!);
-                if (a.holders[0] === b.holders[0]) continue;
-                expect(
-                    a.running,
-                    `${order[i - 1]} -> ${order[i]}: ${b.holders[0]} was not running`,
-                ).toContain(b.holders[0]!);
-            }
-        },
-    );
-
-    test("rollback-prepare: the new stack keeps serving with the domain while the api's pre-deploy is a no-op, and the old service comes back without it", async () => {
-        const all = await services(programFor("rollback-prepare"));
-        for (const name of ["caddy", "api", "web", "foodable"]) {
-            expect(all.get(name)!.deploy?.multiRegionConfig, name).toEqual({
-                [REGION]: { numReplicas: 1 },
-            });
-        }
-        expect(all.get("caddy")!.networking?.customDomains).toEqual(DOMAIN);
-        expect(all.get("foodable")!.networking?.customDomains).toBe(undefined);
-        expect(all.get("api")!.deploy?.preDeployCommand).toEqual([
-            "echo rollback stage: migrate skipped",
-        ]);
-        expect(all.get("api")!.deploy?.startCommand).toContain(
-            "FOODABLE_JOBS=off",
+    test("the api runs its image's command with its jobs on; caddy and the web run their image's own", async () => {
+        const cmd = await imageCommand("deploy/Dockerfile.api");
+        expect(cmd).toBe("python -m foodable_api.serve");
+        expect((await service("api")).deploy?.startCommand).toBe(
+            `env FOODABLE_JOBS=on ${cmd}`,
         );
+        for (const name of ["caddy", "web"]) {
+            expect((await service(name)).deploy?.startCommand).toBeUndefined();
+        }
     });
 
-    test("no config-as-code file in the repo could put migrate back on a deploy from main", () => {
+    test("no config-as-code file in the repo could change a service's settings on a deploy", () => {
         const found = [
             ...new Bun.Glob("**/railway.{json,toml}").scanSync({
                 cwd: root,
@@ -671,213 +386,48 @@ describe.if(HOUSEHOLD_IAC)("deploy/railway/railway.ts", () => {
         ].filter((f) => !f.includes("node_modules"));
         expect(found).toEqual([]);
     });
+});
 
-    test("cutover.md's rollback turns the jobs off, makes migrate a no-op, deletes the ledger rows, redeploys the old service, and only then moves the domain back", async () => {
+describe("deploy/railway/cutover.md, the deploy and rollback runbook", () => {
+    const runbook = () =>
+        Bun.file(join(root, "deploy/railway/cutover.md")).text();
+
+    test("backs up and rehearses before a deploy that migrates, then deploys the api before the web and caddy", async () => {
         const text = await runbook();
-        const rollback = text.slice(text.indexOf("## Rollback"));
-        const jobsOff = rollback.indexOf('STAGE = "cutover"');
-        const noop = rollback.indexOf('STAGE = "rollback-prepare"');
-        const del = rollback.indexOf("delete from foodable_migrations");
-        const redeploy = rollback.indexOf("Redeploy");
-        const domainBack = rollback.indexOf('STAGE = "rollback"', redeploy);
-        expect(jobsOff).toBeGreaterThan(-1);
-        expect(noop).toBeGreaterThan(jobsOff);
-        expect(del).toBeGreaterThan(noop);
-        expect(redeploy).toBeGreaterThan(del);
-        expect(domainBack).toBeGreaterThan(redeploy);
-        // Step 10's stop takes the same road.
-        const stop = text.slice(
-            text.indexOf("10. **Snapshot after**"),
-            text.indexOf("## Cutover"),
-        );
-        expect(stop).toContain("Rollback");
-    });
-
-    test("cutover.md's stage table names the five stages in the order the file declares them", async () => {
-        const text = await runbook();
-        const header = text
-            .split("\n")
-            .find((l) => l.startsWith("|") && l.includes('STAGE = "prepare"'))!;
-        expect(header).toBeDefined();
-        const named = [...header.matchAll(/STAGE = "([\w-]+)"/g)].map(
-            (m) => m[1],
-        );
-        expect(named).toEqual(STAGES);
-    });
-
-    test.each(STAGES)(
-        "%s keeps the old foodable service as it was for rollback",
-        async (stage) => {
-            const node = await service(stage, "foodable");
-            // Its last image's pre-deploy is the Bun runner from that image; the
-            // rollback (cutover.md) redeploys that image with it, unchanged.
-            expect(node.deploy?.preDeployCommand).toEqual([
-                "bun run db:migrate",
-            ]);
-            expect(node.deploy?.healthcheckPath).toBe("/health");
-            expect(node.build?.dockerfilePath).toBe("Dockerfile");
-        },
-    );
-
-    test("the graph sends no deployment trigger branch for the old service: there is no field for 'off', so cutover.md turns it off by hand", async () => {
-        for (const stage of STAGES) {
-            // railway@3.17.0 drops a null branch before the graph: the source
-            // the CLI reads has no branch at all, and no other field of the
-            // SDK means "no trigger". The test pins the graph, not the input.
-            expect((await service(stage, "foodable")).source).toEqual({
-                type: "github",
-                repo: "MrF1ow/foodable",
-                checkSuites: true,
-            });
-        }
-        const runbook = await Bun.file(
-            join(root, "deploy/railway/cutover.md"),
-        ).text();
-        expect(runbook).toContain("Disable");
-        expect(runbook).toMatch(/automatic deployments/i);
-    });
-
-    test("cutover.md says db:rehearse fails while rolled back, and why", async () => {
-        const runbook = await Bun.file(
-            join(root, "deploy/railway/cutover.md"),
-        ).text();
-        const rollback = runbook.slice(runbook.indexOf("## Rollback"));
-        expect(rollback).toContain("`bun run db:rehearse` fails");
-        expect(rollback).toContain(
-            'relation "public.feature_flag_values" does not exist',
-        );
-        // The two ledger rows the rollback deletes are the two new migrations.
-        for (const version of OLD_LEDGER_VERSIONS) {
-            expect(rollback).toContain(`'${version}'`);
-            expect(
-                [
-                    ...new Bun.Glob(`${version}_*.sql`).scanSync(
-                        join(root, "db/migrations"),
-                    ),
-                ].length,
-                version,
-            ).toBe(1);
-        }
-    });
-
-    test("cutover.md names both stages and the checks the cutover waits on", async () => {
-        const runbook = await Bun.file(
-            join(root, "deploy/railway/cutover.md"),
-        ).text();
-        for (const needed of [
-            'STAGE = "prepare"',
-            'STAGE = "cutover"',
-            'STAGE = "live"',
-            'STAGE = "rollback-prepare"',
-            'STAGE = "rollback"',
-            "db:check-data",
-            "/readyz",
-            "2025-11-25",
-            "2026-07-28",
-            "TRUSTED_PROXIES",
-            "client_ip",
-            "Rollback",
-        ]) {
-            expect(runbook, needed).toContain(needed);
-        }
-    });
-
-    // Food.mrflow.dev is behind Cloudflare's proxy, so caddy's
-    // client_ip there is a Cloudflare address; the visitor shows in the api's
-    // rate-limit key, through CF-Connecting-IP and the origin secret.
-    test("cutover.md checks the visitor's address behind Cloudflare in the api's rate-limit key, not in caddy's log", async () => {
-        const text = await runbook();
-        const step13 = text.slice(
-            text.indexOf("Check the new stack on the real domain"),
+        const deploy = text.slice(
+            text.indexOf("## Deploy"),
             text.indexOf("## Rollback"),
         );
-        expect(step13).toContain("Cloudflare");
-        expect(step13).toContain("rate_limit_buckets");
-        expect(step13).toContain("CF-Connecting-IP");
+        const backup = deploy.indexOf("pg_dump");
+        const rehearse = deploy.indexOf("bun run db:rehearse");
+        const api = deploy.indexOf("--service api --environment production");
+        const web = deploy.indexOf("--service web");
+        const caddy = deploy.indexOf("--service caddy");
+        expect(backup).toBeGreaterThan(-1);
+        expect(rehearse).toBeGreaterThan(backup);
+        expect(api).toBeGreaterThan(rehearse);
+        expect(web).toBeGreaterThan(api);
+        expect(caddy).toBeGreaterThan(web);
+        expect(deploy).toContain("railway up");
+        expect(deploy).toContain("/readyz");
+        expect(deploy).toContain("dockerfilePath");
     });
 
-    /** One numbered step of the runbook, up to the next one. */
-    async function step(n: number, next: string): Promise<string> {
+    test("rolls back by redeploying the last good deployment, and restores data only from the backup", async () => {
         const text = await runbook();
-        const start = text.indexOf(`\n${n}. **`);
-        expect(start, `step ${n}`).toBeGreaterThan(-1);
-        return text.slice(start, text.indexOf(next, start));
-    }
-
-    // PUBLIC_ORIGIN names the real domain, so step 9's sign-in on
-    // caddy's generated domain lands on the old service; the page checks must
-    // run back on $G.
-    test("cutover.md's step 9 sends the owner back to the generated domain after sign-in, before any page check", async () => {
-        const step9 = await step(9, "\n10. **");
-        const signIn = step9.indexOf("Sign in at `https://$G/login`");
-        const back = step9.indexOf("Go back to `https://$G/`");
-        const pages = step9.indexOf(
-            "open Today, Kitchen, Recipes and Settings",
-        );
-        expect(signIn).toBeGreaterThan(-1);
-        expect(step9).toContain("`PUBLIC_ORIGIN` names it");
-        expect(back).toBeGreaterThan(signIn);
-        expect(pages).toBeGreaterThan(back);
-        expect(step9).toContain("address bar");
+        const rollback = text.slice(text.indexOf("## Rollback"));
+        expect(rollback).toContain("Redeploy");
+        expect(rollback).toContain("dump");
+        // The pre-split rollback (deleting the split's ledger rows) is gone.
+        expect(text).not.toContain("delete from foodable_migrations");
     });
 
-    async function writersStopped(): Promise<string> {
+    test("records what the cutover taught: no stop or domain through railway config, the DNS target, and the edge's range", async () => {
         const text = await runbook();
-        return text.slice(
-            text.indexOf("## Writers stopped"),
-            text.indexOf("## Prepare"),
-        );
-    }
-
-    // In schedules mode the old restock runner is due every day once
-    // local time passes restock.time, and each run stamps households.
-    test("cutover.md's step 7 starts only once today's restock has run, or restock is off", async () => {
-        const step7 = await step(7, "\n8. **");
-        const restock = step7.indexOf("`restock_last_run_on` = today");
-        expect(restock).toBeGreaterThan(-1);
-        expect(restock).toBeLessThan(step7.indexOf("B64="));
-        expect(step7).toContain("`restock_enabled` false");
-        expect(await writersStopped()).toContain("on **any** day");
-    });
-
-    // A sign-in on a legacy bcrypt hash rewrites users.password_hash,
-    // which stays in the check.
-    test("cutover.md's step 7 starts only once no password is a legacy bcrypt hash", async () => {
-        const step7 = await step(7, "\n8. **");
-        const bcrypt = step7.indexOf(
-            "select count(*) from users where password_hash like '$2%';",
-        );
-        expect(bcrypt).toBeGreaterThan(-1);
-        expect(bcrypt).toBeLessThan(step7.indexOf("B64="));
-        expect(await writersStopped()).toContain("`users.password_hash`");
-    });
-
-    // While rolled back the two ledger rows are gone and db:rehearse
-    // fails, so the re-cutover puts them back (the apply of prepare) before
-    // the rehearsal.
-    test("cutover.md's re-cutover applies prepare before it rehearses, so every step can pass", async () => {
-        const text = await runbook();
-        const re = text.slice(text.indexOf("7. **Re-cutover**"));
-        const prepare = re.indexOf('apply `STAGE = "prepare"`');
-        const rehearse = re.indexOf("`bun run db:rehearse`");
-        const snapshot = re.indexOf("Step 7: snapshot before");
-        expect(snapshot).toBeGreaterThan(-1);
-        expect(prepare).toBeGreaterThan(snapshot);
-        expect(rehearse).toBeGreaterThan(prepare);
-        expect(re).toContain("`nothing pending`");
-    });
-
-    // The 2026-07-28 era refuses a request without its _meta (HTTP 400): the
-    // runbook gives the body the api's own test client sends.
-    test("cutover.md gives the /mcp 2026-07-28 request with the headers and params._meta that era needs", async () => {
-        const text = await runbook();
-        for (const needed of [
-            "mcp-protocol-version: 2026-07-28",
-            "mcp-method: tools/list",
-            '"io.modelcontextprotocol/protocolVersion": "2026-07-28"',
-            '"io.modelcontextprotocol/clientCapabilities": {}',
-        ]) {
-            expect(text, needed).toContain(needed);
-        }
+        expect(text).toContain("0 replicas is refused");
+        expect(text).toContain("custom domain");
+        expect(text).toContain("DNS target");
+        expect(text).toContain("TRUSTED_PROXIES");
+        expect(text).toContain("private_ranges 100.64.0.0/10");
     });
 });

@@ -23,9 +23,11 @@ Known limit, shared with the Bun runner: the transaction guard (`sql_text.py`, a
 
 `scripts/lib/pg/migrate-python.test.ts` proves the Python runner writes the ledger and schema the Bun runner wrote for the same files, and that each reads the other's ledger. The Bun runner (`scripts/lib/pg/migrate.ts`) stays only to migrate the TS test databases (`scripts/lib/pg/migrated.ts`); nothing in a deploy runs it.
 
-## Rolling back the cutover
+## Rolling back a deploy
 
-A migration that is only tables, policies and grants must be re-runnable (`create table if not exists`, a policy created only when missing, repeatable grants). The split's two migrations (`site_sessions` and `feature_flag_values`) are, so rolling the cutover back is: make the api's pre-deploy a no-op, delete their two ledger rows (the tables stay; nothing old reads them), and redeploy the old service, whose runner then stops refusing an unknown version. A later cutover applies both files again, harmlessly. Do it only in the order of `deploy/railway/cutover.md` ("Rollback"): a migrate that runs after the rows are deleted writes them back, and the old service's pre-deploy refuses them again. `migrate-python.test.ts` runs the ledger half of that path with two throwaway files.
+A migration that is only tables, policies and grants must be re-runnable (`create table if not exists`, a policy created only when missing, repeatable grants).
+
+Migrations do not roll back. They ship expand, backfill, switch, contract, so the previous code runs on the newer schema, and rolling a deploy back is redeploying the last good deployment (`deploy/railway/cutover.md`, "Rollback"); lost data comes back only from the backup taken before the deploy.
 
 ## `db:dryrun`
 

@@ -1036,10 +1036,7 @@ describe("what the migration docs say about production's runner", () => {
         const iac = await Bun.file(
             join(root, "deploy/railway/railway.ts"),
         ).text();
-        // Every stage but the rollback (railway-iac.test.ts pins that one).
-        for (const stage of ["prepare", "cutover", "live"]) {
-            expect(iac).toContain(`${stage}: "python -m foodable_api.migrate"`);
-        }
+        expect(iac).toContain('preDeploy: "python -m foodable_api.migrate"');
         expect(await flat(".github/workflows/ci.yml")).toMatch(
             /the one the api image runs as Railway's pre-deploy/,
         );

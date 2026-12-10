@@ -1,12 +1,13 @@
 name: CI
 
-# Runs on every pull request and on every push to main. Railway deploys main,
-# so this is the last gate before a change reaches the household's deploy.
+# Runs on every pull request and on every push to main. Production is deployed
+# by hand from main (deploy/railway/cutover.md), so a green main is the gate
+# before a change can reach the household's deploy.
 #
 # The `checks` job runs `scripts/check-changed.ts` on a pull request, the same
 # mapping as `bun run check:changed`: format, lint, typecheck and tests for what
 # the PR changed. A push to main does not go through that script: a PR can edit
-# it, and the push run is the last check before Railway deploys, so it lists
+# it, and the push run is the last check before main is deployed, so it lists
 # every command as its own step instead. The format check keeps the tree
 # formatter-clean (`bun fmt`), which is what makes `bun run format` safe to run: it only ever
 # touches files you actually edited.
