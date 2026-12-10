@@ -3,7 +3,14 @@
 # this file is how anyone else runs them, and how the repo proves they work
 # together.
 #
-#   docker compose -f deploy/compose.yml up --build
+#   docker compose -f deploy/compose.yml up -d            # the released images
+#   docker compose -f deploy/compose.yml up -d --build    # built from this checkout
+#
+# The api, web and caddy images are published to GHCR on each release
+# (.github/workflows/publish-images.yml). FOODABLE_VERSION picks the tag:
+# latest (default), a release line such as 0.2, or an exact 0.2.0. To update,
+# `docker compose -f deploy/compose.yml pull` and `up -d` again: that reruns
+# migrate before the new api starts (see "Updating" in docs/self-hosting.md).
 #
 # Variables come from the shell or from deploy/.env (beside this file; the repo's
 # own .env is never read). Set DATABASE_PASSWORD, OAUTH_CLIENT_ID,
@@ -60,6 +67,7 @@ services:
             retries: 10
 
     migrate:
+        image: ghcr.io/mrf1ow/foodable-api:${FOODABLE_VERSION:-latest}
         build:
             context: ..
             dockerfile: deploy/Dockerfile.api
@@ -71,6 +79,7 @@ services:
                 condition: service_healthy
 
     api:
+        image: ghcr.io/mrf1ow/foodable-api:${FOODABLE_VERSION:-latest}
         build:
             context: ..
             dockerfile: deploy/Dockerfile.api
@@ -91,6 +100,7 @@ services:
                 condition: service_completed_successfully
 
     web:
+        image: ghcr.io/mrf1ow/foodable-web:${FOODABLE_VERSION:-latest}
         build:
             context: ..
             dockerfile: deploy/Dockerfile.web
@@ -106,6 +116,7 @@ services:
 
     caddy:
         # The image production runs: the Caddyfile baked in and validated at build.
+        image: ghcr.io/mrf1ow/foodable-caddy:${FOODABLE_VERSION:-latest}
         build:
             context: ..
             dockerfile: deploy/Dockerfile.caddy

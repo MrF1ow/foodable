@@ -2,9 +2,11 @@ name: Release
 
 # A release is a merged PR that bumps the version in package.json. When that
 # lands on main this tags the commit v<version> and publishes a GitHub release
-# with notes grouped by PR label (.github/release.yml). Nothing is built or
-# uploaded: deploys build from source. Run it by hand to tag the current
-# version if the tag is missing; an existing tag is left alone.
+# with notes grouped by PR label (.github/release.yml), then publishes the
+# deploy images to GHCR (publish-images.yml). Production still deploys from
+# source; the images are for self-hosters. Run it by hand to tag the current
+# version if the tag is missing; an existing tag is left alone (run
+# publish-images.yml by hand to rebuild its images).
 
 on:
     push:
@@ -23,6 +25,8 @@ jobs:
     release:
         if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
+        outputs:
+            tag: ${{ steps.release.outputs.tag }}
         permissions:
             # Creates the tag and the release.
             contents: write
@@ -33,6 +37,7 @@ jobs:
                   persist-credentials: false
 
             - name: Tag and publish if the version is new
+              id: release
               env:
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
@@ -53,3 +58,14 @@ jobs:
                     --target "$SHA" \
                     --title "$tag" \
                     --generate-notes
+                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+    images:
+        needs: release
+        if: needs.release.outputs.tag != ''
+        permissions:
+            contents: read
+            packages: write
+        uses: ./.github/workflows/publish-images.yml # zizmor: ignore[self-repository] — actionlint 1.7.12 rejects the $/ form
+        with:
+            tag: ${{ needs.release.outputs.tag }}
