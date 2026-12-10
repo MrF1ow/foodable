@@ -7,10 +7,10 @@
         "@foodable/contract": "workspace:*",
         "@foodable/tokens": "workspace:*",
         "@hotwired/turbo": "8.0.23",
-        "hono": "^4.13.19",
+        "hono": "^4.13.23",
         "parse-ingredient": "3.2.1",
         "zod": "^4.6.7",
-        "zxing-wasm": "3.1.7"
+        "zxing-wasm": "3.1.8"
     },
     "devDependencies": {
         "@modelcontextprotocol/client": "^2.4.0",
