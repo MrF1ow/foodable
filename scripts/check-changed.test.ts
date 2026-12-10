@@ -52,8 +52,6 @@ const FILES = [
     "scripts/conventions/conventions.test.ts",
     "scripts/conventions/skills.test.ts",
     "apps/web/tests/parity/goldens.test.ts",
-    "apps/web/tests/parity/pages.test.ts",
-    "apps/web/tests/parity/goldens-fresh.test.ts",
     "apps/web/tests/db/today-view.db.test.ts",
     "apps/web/tests/db/recipes-plan.db.test.ts",
     "apps/web/tests/support/db.db.test.ts",
@@ -317,12 +315,9 @@ describe("changedChecks", () => {
             "scripts/parity/calls.ts",
             "apps/api/tests/parity/goldens/get_meals.json",
             "apps/api/tests/fixtures/passwords.json",
-            "apps/web/tests/parity/pages/index.owner.html",
-            "apps/web/tests/parity/assets.json",
         ]) {
             const cmd = byId(run([path]), "test").cmd;
             expect(cmd).toContain("apps/web/tests/parity/goldens.test.ts");
-            expect(cmd).toContain("apps/web/tests/parity/pages.test.ts");
         }
     });
 
@@ -1069,10 +1064,10 @@ describe("changedChecks: the api and its contract", () => {
         ]);
     });
 
-    test("an api source file runs the web's db tests and the page goldens, which render from it", () => {
+    test("an api source file runs the web's db tests, which render from it", () => {
         // The web's Today, Log, Trends, notices and plan pages are the api's
         // views and services now: a change there must be judged by the tests
-        // that drive the real api and by a fresh recording of every page.
+        // that drive the real api.
         for (const path of [
             "apps/api/foodable_api/domains/views/service.py",
             "apps/api/foodable_api/domains/nutrition/service.py",
@@ -1088,9 +1083,6 @@ describe("changedChecks: the api and its contract", () => {
             expect(tests, path).toContain(
                 "apps/web/tests/db/recipes-plan.db.test.ts",
             );
-            expect(tests, path).toContain(
-                "apps/web/tests/parity/goldens-fresh.test.ts",
-            );
             expect(tests, path).not.toContain(
                 "apps/web/tests/support/db.db.test.ts",
             );
@@ -1102,7 +1094,7 @@ describe("changedChecks: the api and its contract", () => {
         ]) {
             const test = run([path]).find((c) => c.id === "test");
             expect(test?.cmd ?? [], path).not.toContain(
-                "apps/web/tests/parity/goldens-fresh.test.ts",
+                "apps/web/tests/db/today-view.db.test.ts",
             );
         }
     });

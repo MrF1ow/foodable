@@ -611,7 +611,7 @@ def install_parity_source(
     user_agent: str | None, env: Mapping[str, str] | None = None
 ) -> None:
     """A parity run whose recording names its canned folder reads Open Food Facts
-    from it, as the recording's web does (``tests/parity/network.ts``)."""
+    from it, as the recording's web did."""
     folder = (os.environ if env is None else env).get(PARITY_OFF_DIR_ENV)
     if folder:
         install(OffFoodSource(user_agent, transport=canned_transport(Path(folder))))

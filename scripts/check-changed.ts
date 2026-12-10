@@ -217,7 +217,7 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         // the goldens, fixtures and call list from disk, and re-record from
         // seed.sql, which no import reaches.
         {
-            when: /^(scripts\/parity\/|apps\/api\/tests\/(parity|fixtures)\/|apps\/web\/tests\/parity\/(pages\/|assets\.json))/,
+            when: /^(scripts\/parity\/|apps\/api\/tests\/(parity|fixtures)\/|apps\/web\/tests\/parity\/)/,
             tests: /^apps\/web\/tests\/parity\/.+\.test\.ts$/,
         },
         // The Bun migrate runner's tests read every migration file and
@@ -229,13 +229,13 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         // The web's pages render from the api: Today, Log, Trends, the
         // notices, the plan and every other page read its views and services,
         // so a change to the api's code or its dependencies runs the web tests
-        // that drive the real api and the fresh recording of every page golden.
+        // that drive the real api.
         // No import reaches across the languages, and which api module a page
         // reads is not worth keeping a map of: these 44 files took 6 minutes
         // on a laptop (2026-12-06), beside api:test's 13.
         {
             when: /^apps\/api\/(foodable_api\/.+\.py|pyproject\.toml|uv\.lock)$/,
-            tests: /^apps\/web\/tests\/(db\/.+\.db\.test\.ts|parity\/goldens-fresh\.test\.ts)$/,
+            tests: /^apps\/web\/tests\/db\/.+\.db\.test\.ts$/,
         },
         // api-failure-log.test.ts reads the api's secret path prefixes
         // (core/log_paths.py) to hold the web's list (net.ts) in step.

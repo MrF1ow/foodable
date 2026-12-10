@@ -15,7 +15,7 @@ const AGENT_ACTIONS_OFF_TEXT_AT_D3BB0311 =
     "Nothing was changed.";
 import { requirements } from "./role-rules.js";
 import { seedId } from "./spec.js";
-import { GOLDENS, PAGES_DIR, json, walk } from "./golden-files.js";
+import { GOLDENS, json, walk } from "./golden-files.js";
 
 const SNAPSHOT: string[] = json(
     join(
@@ -1298,10 +1298,7 @@ describe("clock values keep the form they were written in", () => {
     // The plan's risk: Python writes `2026-11-30T14:00:00.000000+00:00` where
     // TypeScript writes `...+00:00`, or `Z`. The placeholder must carry the
     // form, or a golden cannot tell them apart.
-    const recordings = [
-        ...walk(GOLDENS),
-        ...walk(join(PAGES_DIR, "pages")),
-    ].filter((p) => p.endsWith(".json") || p.endsWith(".html"));
+    const recordings = walk(GOLDENS).filter((p) => p.endsWith(".json"));
 
     test("no timestamp or month-day placeholder is without its form", () => {
         const bare: string[] = [];

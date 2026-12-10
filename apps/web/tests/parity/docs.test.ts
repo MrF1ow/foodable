@@ -53,16 +53,11 @@ describe("the foodable-test skill", () => {
         JSON.parse(read("package.json")) as { scripts: Record<string, string> }
     ).scripts;
 
-    test("names the parity commands and what goldens-fresh costs", () => {
-        for (const script of ["parity:record", "parity:pages"]) {
+    test("names the parity commands", () => {
+        for (const script of ["parity:record", "parity:fixtures"]) {
             expect(scripts[script]).toBeDefined();
             expect(skill).toContain(script);
         }
-        expect(skill).toContain("goldens-fresh.test.ts");
-    });
-
-    test("tells the re-record to write elsewhere with --out, so the committed goldens are not overwritten", () => {
-        expect(skill).toMatch(/parity:record.*--out "\$\(mktemp -d\)"/);
     });
 });
 
@@ -85,111 +80,7 @@ describe("the parity database's timezone", () => {
     });
 });
 
-describe("snapshot.ts", () => {
-    const source = readFileSync(
-        fileURLToPath(new URL("./snapshot.ts", import.meta.url)),
-        "utf8",
-    ).split("\n");
-
-    test("every column or table it drops or masks has a one-line reason above it", () => {
-        const bare = source
-            .map((line, i) => ({ line, above: source[i - 1] ?? "" }))
-            .filter(({ line }) => /^\s*when '\w+' then /.test(line))
-            .filter(({ above }) => !/^\s*--\s+\S/.test(above))
-            .map(({ line }) => line.trim().slice(0, 40));
-        expect(bare).toEqual([]);
-        // users.last_seen_at is dropped, and says why
-        const users = source.findIndex((l) => l.includes("when 'users' then"));
-        expect(source[users - 1]).toContain("stamped by the site middleware");
-    });
-
-    test("every table left out of every call's rows has a reason", () => {
-        const start = source.findIndex((l) => l.startsWith("const EXCLUDED"));
-        const end = source.findIndex((l, i) => i > start && l.startsWith("];"));
-        let commented = false;
-        const bare: string[] = [];
-        for (const line of source.slice(start + 1, end)) {
-            if (/^\s*\/\/\s+\S/.test(line)) commented = true;
-            else if (/^\s*"\w+",?$/.test(line)) {
-                if (!commented) bare.push(line.trim());
-            } else commented = false;
-        }
-        expect(bare).toEqual([]);
-    });
-});
-
-describe("the replay contract of the pages", () => {
-    const readme = read("scripts", "parity", "README.md");
-    const section = readme.slice(
-        readme.indexOf("## Replaying the pages"),
-        readme.indexOf("## The page queries"),
-    );
-
-    test("the README has the section, and it names the order a replay must keep", () => {
-        expect(section.length).toBeGreaterThan(500);
-        expect(section).toContain("One process, one database");
-        expect(section).toContain(
-            "`owner`, `admin`, `member`, `nohome`, `anon`",
-        );
-        expect(section).toContain("The viewer order");
-        expect(section).toContain("The file order");
-        expect(section).toContain("Assets last");
-    });
-
-    test("it says why a page depends on the ones before it: the asset ?v= hashes and the notification sync", () => {
-        expect(section).toContain("?v=");
-        expect(section).toContain("renderLoginPage");
-        expect(section).toContain("authorize/valid");
-        expect(section).toContain("notification sync");
-        expect(section).toContain("mark");
-        expect(section).toContain(".rows.json");
-    });
-
-    test("it says which of the two ways it took", () => {
-        expect(section).toContain("**Decided:**");
-    });
-
-    test("the order it states is the order the recorder keeps", () => {
-        const pagesRecord = readFileSync(
-            fileURLToPath(new URL("./pages-record.ts", import.meta.url)),
-            "utf8",
-        );
-        // viewers outermost, then the requests, sorted by file name
-        expect(
-            pagesRecord.indexOf("for (const viewer of PAGE_VIEWERS)"),
-        ).toBeLessThan(
-            pagesRecord.indexOf("for (const req of pageRequests())"),
-        );
-        expect(pagesRecord).toContain("a.file < b.file");
-        // the assets after every page, in the flag-off run only
-        expect(
-            pagesRecord.indexOf("for (const viewer of PAGE_VIEWERS)"),
-        ).toBeLessThan(pagesRecord.indexOf("if (!flagOn) {"));
-    });
-});
-
-describe("the recording commands refuse a deploy-like shell", () => {
-    const readme = read("scripts", "parity", "README.md");
-
-    test("the README says where they run, naming both variables", () => {
-        const where = readme.slice(
-            readme.indexOf("## Where the commands run"),
-            readme.indexOf("## Files"),
-        );
-        expect(where).toContain("NODE_ENV");
-        expect(where).toContain("APP_ENV");
-        expect(where).toContain("refuses to start");
-    });
-
-    test("every recorder starts by asking the guard", () => {
-        for (const file of [
-            ["scripts", "parity", "pages.ts"],
-            ["apps", "web", "tests", "parity", "pages-record.ts"],
-        ]) {
-            expect(read(...file), file.join("/")).toContain("startParityRun(");
-        }
-    });
-
+describe("the recording commands", () => {
     test("the commands that asked the TypeScript server refuse outright", () => {
         for (const file of [
             ["scripts", "parity", "record.ts"],
@@ -198,7 +89,6 @@ describe("the recording commands refuse a deploy-like shell", () => {
         ]) {
             const text = read(...file);
             expect(text, file.join("/")).toContain("process.exit(2)");
-            expect(text, file.join("/")).not.toContain("startParityRun(");
         }
     });
 });

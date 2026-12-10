@@ -54,7 +54,6 @@
         "contract:check": "bun run contract:gen && git diff --exit-code packages/contract",
         "check:changed": "bun --no-env-file scripts/check-changed.ts",
         "parity:record": "bun --no-env-file scripts/parity/record.ts",
-        "parity:pages": "bun --no-env-file scripts/parity/pages.ts",
         "parity:fixtures": "bun --no-env-file scripts/parity/fixtures.ts",
         "db:dryrun": "bun run scripts/migration-dryrun.ts",
         "db:rehearse": "bun run scripts/db-rehearse.ts",

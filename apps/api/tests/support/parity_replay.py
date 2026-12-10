@@ -122,7 +122,7 @@ SEED_KINDS = [
 SEED_USER = {"owner": 1, "admin": 2, "member": 3, "nohome": 4}
 HOUSEHOLD = "00000000-0000-4000-8000-020000000001"
 
-# snapshot.ts EXCLUDED, plus the api's own flag table: the replay sets a call's flag
+# The TS recorder's snapshot EXCLUDED list (snapshot.ts, retired), plus the api's own flag table: the replay sets a call's flag
 # state there the way the recorder set it in memory (setFlagsForTests), so it is the
 # harness's, never a call's.
 EXCLUDED = (
@@ -377,7 +377,7 @@ type TableDiff = dict[str, list[Any]]
 
 
 class Snapshotter:
-    """Every table before and after a call, diffed by primary key (``snapshot.ts``)."""
+    """Every table before and after a call, diffed by primary key (as the TS recorder did)."""
 
     def __init__(self, owner_url: str) -> None:
         self._conn = psycopg.connect(owner_url, autocommit=True)

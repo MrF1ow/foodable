@@ -99,7 +99,7 @@ bun run db:dev status   # "stopped", exit 1
 - **App-wide middleware (body limit, CORS):** import `app` from `apps/web/src/index.ts`.
 - **MCP tools and both protocol eras:** `bun run api:test tests/mcp` drives both eras in-process.
 - **MCP end to end through a real agent:** `bun run e2e:agent --list`, then `--only <ids>`; only when asked.
-- **Parity goldens:** `parity:record` and `parity:fixtures` refuse (the TS server they asked is gone); `parity:pages` (`--out "$(mktemp -d)"`, `diff -r` the tree; bare rewrites it). A fresh worktree needs `bun run gen:all` first (`ENOENT … ./public/login.html`). `parity:pages` starts the real api itself (uv); `goldens-fresh.test.ts` re-records the pages in the tests.
+- **Parity goldens:** `parity:record` and `parity:fixtures` refuse (the TS server they asked is gone); the recorded MCP answers replay in `bun run api:test tests/parity`. There are no page goldens: pages are checked with `check:nav`, the previews and e2e.
 - **Migrations:** `bun run db:dryrun` (throwaway Postgres; needs `initdb`, `uv`) applies the files with the Python runner (`apps/api`); `db:dev migrate` runs it on the dev DB. Not `bun run db:migrate`: it reads `.env`'s `DATABASE_URL`.
 - **Data unchanged:** `printf '%s' "$URL" | bun run db:check-data --url -` (the isolated URL on stdin: `bun run` echoes its arguments, password included) prints each household table's row count and md5 as JSON; two runs on the same data `diff` empty.
 - **Types, lint, format:** `bun run typecheck`, `lint`, `format[:check]`. `bun fmt` needs Bun ≥ 1.4.4 (CI: 1.4.5); local: `$(mise where bun@1.4.4)/bin` first on PATH.
