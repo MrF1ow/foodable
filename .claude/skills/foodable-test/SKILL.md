@@ -64,13 +64,13 @@ for i in $(seq 40); do curl -sf "http://127.0.0.1:$APP_PORT/health" >/dev/null &
 curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$APP_PORT/"   # 200 = sign-in page
 ```
 
-Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open` on the api, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. The web hands `/register`, `/authorize`, `/approve` and `/token` to the api (`apps/web/src/web/api-handoff.ts`); it keeps no session of its own. An agent's OAuth sign-in needs one origin: use the compose stack, or the household token on the bare api's `/mcp`.
+Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open` on the api, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. The web hands the OAuth paths to the api (`apps/web/src/web/api-handoff.ts`) and keeps no session. An agent's OAuth sign-in needs one origin: use the compose stack, or the household token on the bare api's `/mcp`.
 
-For row level security, set a throwaway `foodable_app` password (`psql`) and add `DATABASE_APP_URL` for that user (the api).
+For row level security, give `foodable_app` a throwaway password (`psql`) and pass the api its `DATABASE_APP_URL`.
 
 Both bind `0.0.0.0`/`::` (LAN): keep runs short. The first sign-up is the owner (`docs/self-hosting.md`).
 
-**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the Caddy-fronted run and the end-to-end check, and what latency is measured on. A throwaway project, a free port and an env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, with `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT`, `FOODABLE_PORT` and `FOODABLE_VERSION=test-<unique>` in it: the services name their GHCR images, so `--build` tags the build `ghcr.io/mrf1ow/foodable-*:$FOODABLE_VERSION`, and the default (`latest`) would overwrite a pulled release. Remove it after: `docker compose -p <unique> … down -v`, then `docker image rm ghcr.io/mrf1ow/foodable-{api,web,caddy}:test-<unique>` (`--rmi local` skips named images). Never prune.
+**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the Caddy-fronted end-to-end and latency check. Throwaway project, free port, env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, the env holding `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT`, `FOODABLE_PORT` and `FOODABLE_VERSION=test-<unique>` (builds take that tag; `latest` would replace a pulled release). After: `… down -v`, then `docker image rm` those three tags. Never prune.
 
 Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files: only in a fresh worktree or after login/token changes) and `--watch`; its inner `bun` loads `.env`.
 
