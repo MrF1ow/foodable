@@ -53,7 +53,7 @@ x-secrets: &secrets
 
 services:
     postgres:
-        image: postgres:17
+        image: postgres:19
         environment:
             POSTGRES_USER: postgres
             POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD}
