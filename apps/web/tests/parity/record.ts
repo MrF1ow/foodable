@@ -11,8 +11,7 @@ export const DEFAULT_INSTANT = "2026-11-30T14:00:00.000Z";
 
 export const RECORD_REFUSAL =
     "parity:record cannot run: the TypeScript recorder was retired with the old TypeScript server whose tools it recorded. " +
-    "The tool goldens in apps/api/tests/parity/goldens/ stay as recorded; the api's test_parity.py replays them. " +
-    "Page goldens are still recorded by `bun run parity:pages`.";
+    "The tool goldens in apps/api/tests/parity/goldens/ stay as recorded; the api's test_parity.py replays them.";
 
 if (import.meta.main) {
     console.error(RECORD_REFUSAL);

@@ -14,7 +14,7 @@ The app runs, and its tests run, with this folder as the working directory; the 
 - `src/web/routes/`: one Hono sub-app per area. `src/web/pages/` and `pages/v2/`: page builders. `src/web/components/v2/`: the `fd-` components. `src/web/shell.ts` (head, theme, `renderBarePage`, the gate pages) and `shell-v2.ts` (the shell). `src/web/client/` is plain browser JS concatenated as `/app.js`, `client/v2/` as `/app-v2.js`. `src/web/form.ts` parses forms. `src/copy/` holds the user-facing words.
 - `public/`: `app/` stylesheets, `brand/`, `fonts/`, icons, and the generated `login.html` (`bun run gen:all`; never hand-edit it).
 - `scripts/`: the dev and check tools (`dev-db.ts`, `nav-check.ts`, `app-preview.ts`, `widget-harness.ts`, `e2e-agent.ts`, `flicker-check.ts`, `preview-diff.ts`, `gen-login.ts`).
-- `tests/db/`: tests against a real api on a throwaway database (`tests/support/real-api.ts`). `tests/parity/`: the page goldens and the parity tooling.
+- `tests/db/`: tests against a real api on a throwaway database (`tests/support/real-api.ts`). `tests/parity/`: the MCP parity tooling (the api replays its goldens).
 
 ## Rules
 
@@ -29,4 +29,4 @@ The app runs, and its tests run, with this folder as the working directory; the 
 
 - `bun run test apps/web/src/<file>.test.ts`: unit tests run against `FakeApi` (`src/test-support/fake-api.ts`, installed by the preload), which answers `/api/v1/me` and whatever paths a test declares; an unanswered path is a 501 that names it.
 - `bun run test apps/web/tests/db/<file>.db.test.ts`: a throwaway Postgres plus the real api (`startRealApi`, through uv); needs `initdb` and uv, else skipped.
-- `CHROME_BIN=/usr/bin/chromium bun run check:nav` for pages, nav and Turbo; `bun run preview:app --shots` for the look; `bun run parity:pages` for the page goldens. The `foodable-test` skill has each recipe and the isolated stack.
+- `CHROME_BIN=/usr/bin/chromium bun run check:nav` for pages, nav and Turbo; `bun run preview:app --shots` for the look. The `foodable-test` skill has each recipe and the isolated stack.

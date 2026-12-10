@@ -2,7 +2,7 @@
  * The one clock every writer and reader in the app asks for the time.
  *
  * Outside a parity run it is the wall clock and nothing else: `now()` is
- * `new Date()`. A parity run (`bun run parity:pages`) sets FOODABLE_PARITY_NOW
+ * `new Date()`. A parity run sets FOODABLE_PARITY_NOW
  * to one ISO instant, a Monday, and every read answers it, so a recording made
  * on any day is byte-identical (weekday names, "days left", expiry windows, the clock line
  * the agent sees).

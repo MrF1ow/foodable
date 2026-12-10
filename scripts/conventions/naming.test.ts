@@ -36,12 +36,7 @@ describe("namingViolations", () => {
         expect(
             pathProblem("apps/api/foodable_api/core/rate-limit.py"),
         ).toContain("snake_case");
-        // Recorded parity data mirrors tool names, URL paths and viewer ids.
-        expect(
-            pathProblem(
-                "apps/web/tests/parity/pages/api/foods/search/milk.owner.html",
-            ),
-        ).toBeNull();
+        // Recorded parity data mirrors tool names.
         expect(
             pathProblem("apps/api/tests/parity/goldens/oauth/token-use.json"),
         ).toBeNull();

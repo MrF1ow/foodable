@@ -169,14 +169,13 @@ function pythonTestMirrorProblem(
 /** Why `path` breaks the convention, or null. Ignores GRANDFATHERED. */
 /**
  * Recorded parity data: file names mirror what was recorded (tool names, URL
- * paths, viewer ids, OFF barcodes), so they cannot follow a naming rule. The
+ * paths, OFF barcodes), so they cannot follow a naming rule. The
  * api's copy of TS's tools/list snapshot keeps TS's file name.
  */
 export const RECORDED_PREFIXES = [
     "apps/api/tests/parity/goldens/",
     "apps/api/tests/fixtures/",
     "apps/api/tests/snapshots/",
-    "apps/web/tests/parity/pages/",
 ] as const;
 
 function isRecorded(path: string): boolean {

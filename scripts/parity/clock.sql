@@ -1,4 +1,4 @@
--- Parity databases only (bun run parity:record, parity:pages). Never a migration.
+-- Parity databases only (the api's parity replay and the web's harness). Never a migration.
 --
 -- A recording runs at one frozen instant. The app reads time through
 -- src/domain/clock.ts; this file does the same for SQL. It makes `now()`, and

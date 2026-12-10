@@ -21,7 +21,7 @@
 
 export const PARITY_NOW_ENV = "FOODABLE_PARITY_NOW";
 export const PARITY_IDS_ENV = "FOODABLE_PARITY_IDS";
-/** Set to 1 by `bun run parity:record`, `parity:pages` and `parity:fixtures`. */
+/** Set to 1 by a parity run (the api's replay, and the tests that start one). */
 export const PARITY_RUN_ENV = "FOODABLE_PARITY_RUN";
 
 type Env = Record<string, string | undefined>;

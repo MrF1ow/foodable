@@ -412,7 +412,6 @@ const MEDIUM_PREFIXES: Readonly<Array<{ prefix: string; area: string }>> = [
     // api to match. A change to a golden is a change to the contract.
     { prefix: "apps/api/tests/parity/", area: "mcp" },
     { prefix: "apps/api/tests/fixtures/", area: "mcp" },
-    { prefix: "apps/web/tests/parity/pages/", area: "web" },
     { prefix: "apps/web/tests/parity/", area: "mcp" },
     { prefix: "apps/web/public/app/", area: "web" },
     { prefix: "apps/web/src/web/components/", area: "web" },
