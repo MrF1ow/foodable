@@ -18,7 +18,7 @@ risk:
 check_changed: "bun run check:changed"
 test_setup: "bun install --frozen-lockfile"
 test_one: "bun test {file} -t {pattern}"
-deploy_on_merge: "Railway builds main and deploys it to production, running db:migrate first"
+deploy_on_merge: false # a merge deploys nothing; the owner runs railway up by hand (deploy/railway/cutover.md, #374)
 testing_skill: .claude/skills/foodable-test/SKILL.md
 design: "~/Projects/designs/Foodable/Foodable Design.figcraft" # read-only FigCraft file the UI checks compare against
 checks:
@@ -41,3 +41,4 @@ history:
     - "2026-12-07: flow setup: risk.paths removed (flow now reads risky paths from .flow/blueprint.yaml; owner decision full send, review-only blueprint); test_setup and test_one turn on the red check; deploy_on_merge recorded (Railway deploys main); unused spec key removed; migration rehearse-and-backup rule restored from the user's 2026-11-14 correction"
     - "2026-12-08: full send: no area with proofs or merge: owner (1 review-only area in .flow/blueprint.yaml)"
     - "2026-12-08: full send: no area with proofs or merge: owner (2 review-only areas in .flow/blueprint.yaml)"
+    - "2026-12-12: deploy_on_merge false: since #374 a merge deploys nothing, the owner runs railway up; blueprint legacy-risk-paths repointed from pre-split src/ paths to apps/api, apps/web and deploy/ (plans audit)"
