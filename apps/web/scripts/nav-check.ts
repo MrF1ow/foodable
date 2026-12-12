@@ -799,7 +799,7 @@ try {
         };
     })()`);
     record(
-        "v2 today at 1440px: Two columns, the title, week strip, gauge, macros and nutrient line on the left and the meals and This week on the right, side by side, with no rail",
+        "v2 today at 1440px: Two columns, the title, week strip, gauge, macros and nutrient line on the left and the meals on the right, side by side, with no rail",
         todayDesk.layout === "flex" &&
             todayDesk.direction === "row" &&
             todayDesk.columns === 2 &&
@@ -809,7 +809,7 @@ try {
             !todayDesk.rail &&
             todayDesk.left ===
                 "fd-page-header__title|fd-week-strip|fd-calorie-gauge|fd-macro-bar|fd-macro-bar|fd-macro-bar|fd-nutrient-line" &&
-            todayDesk.right === "Breakfast|Lunch|Dinner|Snacks|This week",
+            todayDesk.right === "Breakfast|Lunch|Dinner|Snacks",
         { todayDesk, ex: drain() },
     );
 
@@ -980,27 +980,6 @@ try {
         { deskMenu, ex: drain() },
     );
 
-    // The plan entries under This week: a one-off's ⋯ has Remove alone; a day
-    // of a repeat has This day and The whole series for that one repeat.
-    const planItems = await ev<{
-        oneOff: string[];
-        repeat: string[];
-        rows: number;
-    }>(`(() => {
-        const labels = (row) => [...row.querySelectorAll(".fd-menu__panel > .fd-menu__item .fd-menu__label, .fd-menu__panel > .fd-menu__confirm > .fd-menu__item .fd-menu__label")].map((e) => e.textContent);
-        const rows = [...document.querySelectorAll(".fd-plan-week [data-fd-sheet-row]")];
-        const repeat = rows.find((r) => /The whole series/.test(r.textContent));
-        const oneOff = rows.find((r) => !/The whole series/.test(r.textContent));
-        return { oneOff: oneOff ? labels(oneOff) : [], repeat: repeat ? labels(repeat) : [], rows: rows.length };
-    })()`);
-    record(
-        "v2 today: each plan entry under This week is one row with a ⋯; a one-off offers Remove, and a day of a repeat offers This day and The whole series",
-        planItems.rows >= 2 &&
-            planItems.oneOff.join("|") === "Edit|Remove" &&
-            planItems.repeat.join("|") === "Edit|This day|The whole series",
-        { planItems, ex: drain() },
-    );
-
     // The meal's edit sheet: Time is the meal's own time and a Pick a time
     // chip, which shows the time field; the meal's chip puts the field away.
     const pressEsc = async () => {
@@ -1062,161 +1041,6 @@ try {
         { timeBefore, timePicking, timeKept, ex: drain() },
     );
 
-    // A plan entry's edit sheet: titled with the day and the meal under it;
-    // Recipe, Meal and Repeat are rows with pull-downs (the row's value follows
-    // the choice), Day is a month calendar that opens under its row.
-    await clickSel(".fd-plan-week [data-fd-sheet-row] [data-fd-menu-trigger]");
-    await sleep(150);
-    await clickSel(
-        '.fd-plan-week [data-fd-sheet-row] [commandfor^="fd-plan-edit-"]',
-    );
-    await sleep(300);
-    await clickSel(
-        "dialog[id^='fd-plan-edit-'][open] [data-anchor='row'] [data-fd-menu-trigger]",
-    );
-    await sleep(200);
-    const planSheet = await ev<{
-        open: boolean;
-        side: boolean;
-        title: string | null;
-        subtitle: string | null;
-        rows: string[];
-        values: string[];
-        recipeChoices: number;
-        valueAfter: string | null;
-        fieldAfter: string | null;
-        form: boolean;
-    }>(`(() => {
-        const d = document.querySelector("dialog[id^='fd-plan-edit-'][open]");
-        const rows = [...(d?.querySelectorAll("[data-anchor='row']") ?? [])];
-        const items = [...(rows[0]?.querySelectorAll("[data-fd-menu-value]") ?? [])];
-        const values = rows.map((r) => r.querySelector(".fd-item-row__value")?.textContent ?? "");
-        // Another recipe than the one the entry is on.
-        items.find((i) => i.textContent.trim() !== values[0])?.click();
-        return {
-            open: !!d,
-            side: d?.classList.contains("fd-sheet--side") ?? false,
-            title: d?.querySelector(".fd-sheet__title")?.textContent ?? null,
-            subtitle: d?.querySelector(".fd-sheet__subtitle")?.textContent ?? null,
-            rows: rows.map((r) => r.querySelector(".fd-item-row__title")?.textContent ?? ""),
-            values,
-            recipeChoices: items.length,
-            valueAfter: rows[0]?.querySelector(".fd-item-row__value")?.textContent ?? null,
-            fieldAfter: rows[0]?.querySelector("[data-fd-menu-field]")?.value ?? null,
-            form: !!d?.querySelector("form[data-fd-plan-form]"),
-        };
-    })()`);
-    // Day: its row opens the calendar, a day picked closes it and reads in the row.
-    const planDay = await ev<{
-        rowTitle: string | null;
-        shown: boolean;
-        inside: boolean;
-        want: string | null;
-        field: string | null;
-        value: string | null;
-        closed: boolean;
-    }>(`(() => {
-        const d = document.querySelector("dialog[id^='fd-plan-edit-'][open]");
-        const toggle = d.querySelector("[data-fd-month-toggle]");
-        toggle.click();
-        const p = d.querySelector("[data-fd-month-picker]");
-        const panel = d.querySelector(".fd-sheet-panel").getBoundingClientRect();
-        const shown = !p.hidden && p.getClientRects().length > 0;
-        const days = [...p.querySelectorAll("[data-fd-month-day]")];
-        const inside = days.every((b) => { const r = b.getBoundingClientRect(); return r.left >= panel.left - 1 && r.right <= panel.right + 1; });
-        const open = days.filter((b) => !b.disabled);
-        const pick = open[open.length - 1];
-        const want = pick?.getAttribute("data-fd-month-day") ?? null;
-        pick?.click();
-        return {
-            rowTitle: toggle.querySelector(".fd-item-row__title")?.textContent ?? null,
-            shown,
-            inside,
-            want,
-            field: d.querySelector("[data-fd-month-field]").value,
-            value: toggle.querySelector(".fd-item-row__value")?.textContent ?? null,
-            closed: p.hidden,
-        };
-    })()`);
-    await pressEsc();
-    record(
-        "v2 today: a plan entry's edit sheet is a side sheet titled with the day and the meal under it, with Recipe, Meal and Repeat as pull-down rows whose value follows the choice, Repeat starting on how the entry repeats, and Day opening a month calendar whose pick reads in its row",
-        planSheet.open &&
-            planSheet.side &&
-            planSheet.form &&
-            /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/.test(
-                planSheet.title ?? "",
-            ) &&
-            /^(Breakfast|Lunch|Dinner|Snack)$/.test(planSheet.subtitle ?? "") &&
-            planSheet.rows.join("|") === "Recipe|Meal|Repeat" &&
-            planSheet.values[2] === "Once" &&
-            planSheet.recipeChoices >= 3 &&
-            planSheet.valueAfter != null &&
-            planSheet.valueAfter !== planSheet.values[0] &&
-            (planSheet.fieldAfter ?? "") !== "" &&
-            planDay.rowTitle === "Day" &&
-            planDay.shown &&
-            planDay.inside &&
-            /^\d{4}-\d{2}-\d{2}$/.test(planDay.field ?? "") &&
-            planDay.field === planDay.want &&
-            planDay.closed,
-        { planSheet, planDay, ex: drain() },
-    );
-
-    // A plan edit saved over Turbo morphs the week: the rows are reused under
-    // each other's sheets, and a tap on a row still opens exactly its sheet.
-    await goto("/");
-    await setMarker();
-    const planRowSel = ".fd-plan-week [data-fd-sheet-row]";
-    const sheetIdsBefore = await ev<string[]>(
-        `[...document.querySelectorAll(${JSON.stringify(planRowSel)})].map((r) => r.dataset.sheetId)`,
-    );
-    await clickSel(`${planRowSel} [data-fd-menu-trigger]`);
-    await sleep(150);
-    await clickSel(`${planRowSel} [commandfor^="fd-plan-edit-"]`);
-    await sleep(300);
-    await ev(
-        `[...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent.trim() === "Save").click()`,
-    );
-    await sleep(700);
-    const tapRow = async (index: number) => {
-        await ev(
-            `document.querySelectorAll(${JSON.stringify(planRowSel)})[${index}].querySelector(".fd-item-row__title").click()`,
-        );
-        await sleep(300);
-        const state = await ev<{ open: string[]; want: string }>(`({
-            open: [...document.querySelectorAll("dialog[open]")].map((d) => d.id),
-            want: document.querySelectorAll(${JSON.stringify(planRowSel)})[${index}].dataset.sheetId,
-        })`);
-        await menuEsc();
-        await sleep(100);
-        return state;
-    };
-    const sheetIdsAfter = await ev<string[]>(
-        `[...document.querySelectorAll(${JSON.stringify(planRowSel)})].map((r) => r.dataset.sheetId)`,
-    );
-    const morphDone = await ev<{ done: boolean; marker: string | null }>(
-        `({ done: !!document.getElementById("done"), marker: window.__marker ?? null })`,
-    );
-    const tapSecond = await tapRow(1);
-    const tapFirst = await tapRow(0);
-    record(
-        "v2 today: after a plan edit is saved and the week morphs, a tap on a plan row opens exactly one sheet, the row's own",
-        morphDone.done &&
-            morphDone.marker === "stay" &&
-            sheetIdsBefore.length === 2 &&
-            sheetIdsAfter.join("|") !== sheetIdsBefore.join("|") &&
-            tapSecond.open.join("|") === tapSecond.want &&
-            tapFirst.open.join("|") === tapFirst.want,
-        {
-            sheetIdsBefore,
-            sheetIdsAfter,
-            morphDone,
-            tapSecond,
-            tapFirst,
-            ex: drain(),
-        },
-    );
     await goto("/");
     await setMarker();
 
@@ -1401,15 +1225,6 @@ try {
         const planPosts = (await stats()).posts.filter(
             (p) => p.path === "/recipes/r-alfredo/plan",
         );
-        // Today's This week Plan starts picking a day: the first day with
-        // nothing planned (the fixture plans the 10th and the 11th).
-        await goto("/");
-        await clickSel(".fd-plan-week .fd-section-header__action");
-        await sleep(600);
-        const fromToday = await ev<{ at: string; subtitle: string | null }>(`({
-            at: location.pathname + location.search,
-            subtitle: document.querySelector(".fd-page-header__subtitle")?.textContent ?? null,
-        })`);
         // Picking a day: each row's plus goes to the recipe's sheet for it.
         await goto("/recipes?plan_date=2026-11-12");
         const pick = await ev<{
@@ -1661,8 +1476,6 @@ try {
             entry(planPosts[0], "slot") != null &&
             entry(planPosts[0], "servings") != null &&
             /^Pick one for /.test(pick.subtitle ?? "") &&
-            fromToday.at === "/recipes?plan_date=2026-11-12" &&
-            fromToday.subtitle === "Pick one for Thu 12 Nov" &&
             pick.plus.length === 3 &&
             pick.plus.every((h) =>
                 /^\/recipes\/r-[a-z]+\?plan=1&date=2026-11-12$/.test(h ?? ""),
@@ -1740,7 +1553,6 @@ try {
             planOpen,
             addButtons,
             planPosts,
-            fromToday,
             pick,
             pickOpen,
             edit,
@@ -1761,7 +1573,7 @@ try {
         recipesOk = recipesOk && ok;
     }
     record(
-        "v2 recipes at 390 and 1440: the list, the filter pull-down (a Turbo visit), a pasted link's Go posting the import, a row's ⋯ Plan into the Add to plan sheet, Today's Plan into picking a day (its filter links keep the day), a planned card's edit sheet (Recipe, Meal and Repeat items reachable, Day's calendar inside the sheet with even spacing, Save posting recipe and repeat, Remove asking first) and the missing link; every sheet button measured and the page never wider than the screen",
+        "v2 recipes at 390 and 1440: the list, the filter pull-down (a Turbo visit), a pasted link's Go posting the import, a row's ⋯ Plan into the Add to plan sheet, picking a day (its filter links keep the day), a planned card's edit sheet (Recipe, Meal and Repeat items reachable, Day's calendar inside the sheet with even spacing, Save posting recipe and repeat, Remove asking first) and the missing link; every sheet button measured and the page never wider than the screen",
         recipesOk,
         { ...recipesRes, ex: drain() },
     );

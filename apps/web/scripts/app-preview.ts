@@ -78,7 +78,6 @@ import {
 import {
     buildPreviewTodayPageData,
     buildPreviewTodayView,
-    buildPreviewTodayViewWithSuggestions,
     buildPreviewTodayViewWithYesterdayHint,
     renderTodayV2Page,
 } from "../src/web/pages/v2/today.js";
@@ -1623,7 +1622,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
     const nutrition = renderTodayV2Page({
         ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
         view: buildPreviewTodayView("2026-11-10"),
-        plan: previewWeekPlan(),
     });
     const nutritionEditSheet = renderTodayV2Page({
         ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
@@ -2845,21 +2843,6 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
         "recipes-plan-move-error": recipesListV2({
             week: previewMoveError(),
         }),
-        "nutrition-plan-move-error": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayView("2026-11-10"),
-            plan: previewMoveError(),
-        }),
-        "nutrition-plan-missing": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayView("2026-11-10"),
-            plan: previewWeekPlan("missing"),
-        }),
-        "nutrition-plan-edit": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayView("2026-11-10"),
-            plan: previewWeekPlan("plan"),
-        }),
         settings: renderSettingsHomeV2Page({
             chrome,
             displayName: "Ethan Flow",
@@ -3496,10 +3479,6 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
         "nutrition-today-yesterday": renderTodayV2Page({
             ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
             view: buildPreviewTodayViewWithYesterdayHint("2026-11-10"),
-        }),
-        "nutrition-today-suggestions": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayViewWithSuggestions("2026-11-10"),
         }),
         "kitchen-fridge-use-in": (() => {
             const items = fridgeView(chrome)

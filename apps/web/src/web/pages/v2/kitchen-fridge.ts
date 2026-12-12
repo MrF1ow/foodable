@@ -6,7 +6,7 @@ import {
 } from "../../../view/lib/fridge.js";
 import { usualLowLevel, type Food } from "../../../view/lib/foods.js";
 import type { Notice } from "../../../view/lib/notices.js";
-import type { ExpiringUse } from "../../../view/lib/suggestions.js";
+import type { ExpiringUse } from "../../../view/lib/use-soon.js";
 import {
     daysUntilExpiry,
     expiryLevel,

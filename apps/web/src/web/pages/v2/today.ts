@@ -15,7 +15,6 @@ import {
     type WeekStripLayout,
 } from "../../../view/lib/today.js";
 import { KCAL_PER_GRAM } from "../../../view/lib/geometry.js";
-import type { SlotSuggestion } from "../../../view/lib/suggestions.js";
 import { shiftLocalDate } from "../../../view/lib/tz.js";
 import type { AppChromeBase } from "../../attention.js";
 import { calorieGauge } from "../../components/v2/calorie-gauge.js";
@@ -24,7 +23,6 @@ import { itemRow } from "../../components/v2/item-row.js";
 import { listGroup } from "../../components/v2/list-group.js";
 import { macroBar } from "../../components/v2/macro-bar.js";
 import { menu } from "../../components/v2/menu.js";
-import { button } from "../../components/v2/button.js";
 import { nutrientLine } from "../../components/v2/nutrient-line.js";
 import { pageHeader } from "../../components/v2/page-header.js";
 import { pageLayout } from "../../components/v2/page-layout.js";
@@ -43,12 +41,6 @@ import type { TodayView } from "../../loaders-today.js";
 import { renderAppShell } from "../../shell.js";
 import { renderTodayEditSheets } from "./today-edit-sheet.js";
 import { todayEditSheetId } from "../../../view/lib/today-edit.js";
-import {
-    renderMissingSheet,
-    renderPlanEditSheets,
-    renderWeekSection,
-    type WeekPlanView,
-} from "./recipes-plan.js";
 
 export type TodayPageChrome = AppChromeBase & {
     subjectLabel?: string;
@@ -63,8 +55,6 @@ export type TodayPageData = {
     error?: string;
     openEditMealId?: string;
     editError?: string;
-    /** The household's week plan: This week, its sheets. */
-    plan?: WeekPlanView;
 };
 
 const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"] as const;
@@ -371,21 +361,14 @@ function groupForType(
     return groups.find((g) => g.mealType === mealType) ?? null;
 }
 
-/** "Salmon & rice fits" and what it uses up, for one suggestion. */
-export function slotSuggestionText(suggestion: SlotSuggestion): string {
-    const used = suggestion.usesExpiring.length;
-    if (used === 0) return `${suggestion.name} fits`;
-    return `${suggestion.name} fits · uses ${used} ${used === 1 ? "thing" : "things"} expiring`;
-}
-
-/** Rows that stand in for an empty slot: the copy of yesterday, then what fits. */
+/** Rows that stand in for an empty slot: the copy of yesterday, or Nothing yet. */
 function emptySlotRows(mealType: MealTypeSlot, data: TodayPageData): Html[] {
     const rows: Html[] = [];
     const returnTo = todayHref({
         date: data.view.date,
         member: data.memberQuery,
     });
-    // A peer's day is read-only: nothing to copy, nothing to plan.
+    // A peer's day is read-only: nothing to copy.
     const hint = isReadOnlyPeer(data)
         ? undefined
         : data.view.yesterdayCopy?.[mealType];
@@ -408,32 +391,6 @@ function emptySlotRows(mealType: MealTypeSlot, data: TodayPageData): Html[] {
                     },
                 },
                 className: "fd-today-yesterday",
-            }),
-        );
-    }
-    const fits = isReadOnlyPeer(data)
-        ? []
-        : (data.view.slotSuggestions?.[mealType] ?? []);
-    for (const suggestion of fits) {
-        const used = suggestion.usesExpiring.length;
-        rows.push(
-            itemRow({
-                title: `${suggestion.name} fits`,
-                subtitle:
-                    used > 0
-                        ? `Uses ${used} ${used === 1 ? "thing" : "things"} expiring`
-                        : undefined,
-                lead: { kind: "icon", name: "star" },
-                trailing: {
-                    kind: "control",
-                    html: button({
-                        label: `Open ${suggestion.name}`,
-                        round: true,
-                        icon: "plus",
-                        href: `/recipes/${suggestion.recipeId}`,
-                    }),
-                },
-                className: "fd-today-suggest",
             }),
         );
     }
@@ -494,20 +451,14 @@ export function renderTodayBody(data: TodayPageData): Html {
                           ? { [data.openEditMealId]: data.editError }
                           : undefined,
               });
-    // The week plan is the household's, not the day's: a peer's day has none.
-    const plan = isReadOnlyPeer(data) ? undefined : data.plan;
-    const planSection = plan ? renderWeekSection(plan, "today") : "";
-    const planSheets = plan
-        ? `${renderPlanEditSheets(plan, "today")}\n${renderMissingSheet(plan, "today")}`
-        : "";
     const left = raw(
         `${banner}<div class="fd-today-day"><div class="fd-today-top">${String(headerMarkup(data))}${String(weekStripMarkup(data))}</div><section class="fd-today-summary" aria-label="Day summary">${String(gaugeMarkup(view))}${String(macroBarsMarkup(view))}${String(nutrientLineMarkup(view))}</section></div>`,
     );
     const right = raw(
-        `<div class="fd-today-meals">${String(mealsMarkup(data))}</div>${planSection}`,
+        `<div class="fd-today-meals">${String(mealsMarkup(data))}</div>`,
     );
     return raw(
-        `${String(pageLayout({ layout: "two-columns", left, right, className: "fd-today-page" }))}${sheets}${planSheets}`,
+        `${String(pageLayout({ layout: "two-columns", left, right, className: "fd-today-page" }))}${sheets}`,
     );
 }
 
@@ -768,7 +719,6 @@ export function buildPreviewTodayView(today: string): TodayView {
         streak: 4,
         notices: [],
         yesterdayCopy: {},
-        slotSuggestions: {},
     };
 }
 
@@ -782,46 +732,6 @@ export function buildPreviewTodayViewWithYesterdayHint(
     view.editMeals = view.editMeals.filter((m) => m.meal_type !== "dinner");
     view.yesterdayCopy = {
         dinner: { label: "Eggs & toast", kcal: 432 },
-    };
-    return view;
-}
-
-/** Preview: breakfast has a copy-yesterday hint, and dinner a fitting recipe that uses two expiring items. */
-export function buildPreviewTodayViewWithSuggestions(today: string): TodayView {
-    const view = buildPreviewTodayView(today);
-    view.meals = view.meals.filter(
-        (g) => g.mealType !== "dinner" && g.mealType !== "breakfast",
-    );
-    view.editMeals = view.editMeals.filter(
-        (m) => m.meal_type !== "dinner" && m.meal_type !== "breakfast",
-    );
-    view.yesterdayCopy = { breakfast: { label: "Eggs & toast", kcal: 432 } };
-    const used = [
-        {
-            id: "fr-salmon",
-            displayName: "Salmon",
-            expiresOn: shiftLocalDate(today, 1),
-        },
-        {
-            id: "fr-spinach",
-            displayName: "Baby spinach",
-            expiresOn: shiftLocalDate(today, 2),
-        },
-    ];
-    view.slotSuggestions = {
-        dinner: [
-            {
-                recipeId: "r-salmon-rice",
-                name: "Salmon & rice",
-                macrosPerPortion: {
-                    calories: 640,
-                    protein_g: 48,
-                    carbs_g: 62,
-                    fat_g: 20,
-                },
-                usesExpiring: used,
-            },
-        ],
     };
     return view;
 }

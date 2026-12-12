@@ -86,7 +86,7 @@
     background: transparent;
     color: var(--text-secondary);
 }
-/* A row that opens the meal's or the plan's sheet. */
+/* A row that opens the meal's sheet. */
 .fd-today-section [data-fd-sheet-row] {
     cursor: pointer;
 }

@@ -1,7 +1,7 @@
 ---
 name: foodable-test
 description: Run, start, verify, test, preview or screenshot Foodable safely - isolated local stack, which verification tool fits which change, and what never to touch. Use before running the server, tests, check:nav, previews, the widget harness or e2e.
-updated: "9a67c9448b9fc0ed5f41c18dfe6df2929d9c3e8a"
+updated: "a811a175633259b561ba44d5a801755819dabe2c"
 watches:
     - package.json#scripts
     - apps/web/package.json#scripts
