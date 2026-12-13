@@ -1,12 +1,12 @@
 """``POST /api/v1/notices/notices/{code}/act``: the one-tap action of an open notice
-(``actOnNotice``, the web's ``POST /notices/:code/act``), on twin databases.
+(``actOnNotice``, the web's ``POST /notices/:code/act``).
 
-One seeded kitchen, copied twice: TypeScript acts on one copy, the api on the other,
-and both leave the same grocery lines and give the same answers. Eggs (2 left, below
-6) and kitchen roll (1 left, below 2) are usuals running low; a recipe planned for
-today needs 200 g of flour for two portions (100 g for the one serving planned), and
-the only flour in the house is one bag, which cannot be counted in grams, so it is
-added at the recipe's amount and flagged to check.
+One seeded kitchen: eggs (2 left, below 6) and kitchen roll (1 left, below 2) are
+usuals running low; a recipe meal pre-logged for today needs 200 g of flour for two
+portions (100 g for the one portion eaten), and the only flour in the house is one
+bag, which cannot be counted in grams, so it is added at the recipe's amount and
+flagged to check. The answers below are the ones the TypeScript server gave for the
+same kitchen (recorded at d3bb0311, when the recipe was planned instead of eaten).
 """
 
 import asyncio
@@ -17,14 +17,17 @@ from typing import Any
 import psycopg
 import pytest
 
+from foodable_api.core.actor import UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.domains.recipes import repository as recipes_repo
+from foodable_api.domains.recipes import service as recipes
 from tests.core.conftest import (
     HOUSEHOLD_ID,
     LONER_ID,
     MEMBER_ID,
     OWNER_ID,
+    RealDb,
     auth_app,
     served,
 )
@@ -34,61 +37,16 @@ from tests.domains.kitchen.conftest import (
     FRIDGE,
     MILK,
     ROLL,
-    Twins,
 )
-from tests.support.ts_server import run_ts, user_actor
 
 NOW = "2026-11-30T12:00:00.000Z"
 TODAY = "2026-11-30"
 RECIPE = "00000000-0000-4000-8000-0a0000000a01"
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 
-TS_ACT = """
-process.env.BUN_ENV = "test";
-process.env.FOODABLE_PARITY_NOW = input.now;
-const { liveFoodsStore } = await import(src + "/db/foods.ts");
-const { liveFridgeStore } = await import(src + "/db/fridge.ts");
-const { liveGroceryStore } = await import(src + "/db/grocery.ts");
-const { liveNoticeDismissalsStore } = await import(src + "/db/notice-dismissals.ts");
-const { liveRecipePlansStore, planTransaction } = await import(src + "/db/plans.ts");
-const recipesDb = await import(src + "/db/recipes.ts");
-const { liveRecipesStore, liveRecipeVariantsStore } = recipesDb;
-const { householdClock } = await import(src + "/db/restock.ts");
-const { liveSettingsStore } = await import(src + "/db/settings.ts");
-const { liveWeighInStore } = await import(src + "/db/weigh-ins.ts");
-const { actOnNotice } = await import(src + "/domain/notice-actions.ts");
-const deps = {
-    foods: liveFoodsStore(),
-    fridge: liveFridgeStore(),
-    recipes: liveRecipesStore(),
-    dismissals: liveNoticeDismissalsStore(),
-    grocery: liveGroceryStore(),
-    plans: liveRecipePlansStore(),
-    variants: liveRecipeVariantsStore(),
-    weighIns: liveWeighInStore(),
-    settings: liveSettingsStore(),
-    transaction: planTransaction("plan-missing", input.householdId),
-};
-const out = [];
-for (const [code, subjectId] of input.acts) {
-    const clock = await householdClock(input.householdId);
-    try {
-        const r = await actOnNotice(deps, input.householdId, { code, subjectId }, clock);
-        out.push(
-            r.status === "gone"
-                ? { status: "gone" }
-                : { status: r.status, name: r.name, count: r.count, check_names: r.checkNames },
-        );
-    } catch (err) {
-        out.push({ error: err.message });
-    }
-}
-return out;
-"""
-
 
 def seed_actionable(url: str) -> None:
-    """The same rows in each copy, with the same ids."""
+    """The household's usuals, stock and recipe, with fixed ids."""
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute(
             "update public.foods set restock_when_low = true, restock_low_level = 6 "
@@ -126,11 +84,6 @@ def seed_actionable(url: str) -> None:
             "(%s, %s, 'food', 'Flour', 200, 'g', %s)",
             (HOUSEHOLD_ID, RECIPE, FLOUR),
         )
-        conn.execute(
-            "insert into public.recipe_plans (household_id, recipe_id, date, slot, "
-            "created_by) values (%s, %s, %s, 'dinner', %s)",
-            (HOUSEHOLD_ID, RECIPE, TODAY, OWNER_ID),
-        )
 
 
 def grocery_lines(url: str) -> list[tuple[Any, ...]]:
@@ -146,31 +99,26 @@ def grocery_lines(url: str) -> list[tuple[Any, ...]]:
 
 
 @pytest.fixture
-def actionable(twins: Twins, monkeypatch: pytest.MonkeyPatch) -> Twins:
+async def actionable(kitchen: RealDb, monkeypatch: pytest.MonkeyPatch) -> RealDb:
     monkeypatch.setenv(PARITY_NOW_ENV, NOW)
-    seed_actionable(twins.mixed.owner_url)
-    seed_actionable(twins.ts_owner_url)
-    return twins
-
-
-def ts_acts(twins: Twins, tmp_path: Path, acts: list[tuple[str, str]]) -> Any:
-    return run_ts(
-        twins.ts_owner_url,
-        twins.ts_app_url,
-        tmp_path,
-        TS_ACT,
-        actor=user_actor(OWNER_ID, HOUSEHOLD_ID),
-        householdId=HOUSEHOLD_ID,
-        now=NOW,
-        acts=acts,
+    seed_actionable(kitchen.owner_url)
+    # The owner eats one portion of the pancakes tonight.
+    await recipes.log_recipe_for_people(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        HOUSEHOLD_ID,
+        RECIPE,
+        [recipes.MemberPortion(OWNER_ID, 1)],
+        day=TODAY,
+        meal_type="dinner",
     )
+    return kitchen
 
 
 async def api_acts(
-    twins: Twins, acts: list[tuple[str, str]], user_id: str = OWNER_ID
+    real: RealDb, acts: list[tuple[str, str]], user_id: str = OWNER_ID
 ) -> list[Any]:
     out: list[Any] = []
-    async with served(auth_app(twins.mixed), twins.mixed) as client:
+    async with served(auth_app(real), real) as client:
         client.cookies.set("nm_session", await create_session(user_id, None, None))
         for code, subject_id in acts:
             res = await client.post(
@@ -187,9 +135,7 @@ async def api_acts(
     return out
 
 
-async def test_a_running_low_usual_goes_on_the_list_as_typescript_puts_it(
-    actionable: Twins, tmp_path: Path
-) -> None:
+async def test_a_running_low_usual_goes_on_the_list(actionable: RealDb) -> None:
     """A food and a supply, each added once in the usual's store; a second tap on
     the same notice finds it gone (the usual is on the list now)."""
     acts = [
@@ -197,23 +143,20 @@ async def test_a_running_low_usual_goes_on_the_list_as_typescript_puts_it(
         ("grocery.running_low", ROLL),
         ("grocery.running_low", EGGS),
     ]
-    want = ts_acts(actionable, tmp_path, acts)
-    assert want == [
+    assert await api_acts(actionable, acts) == [
         {"status": "added", "name": "Eggs", "count": 1, "check_names": []},
         {"status": "added", "name": "Kitchen roll", "count": 1, "check_names": []},
         {"status": "gone"},
     ]
-    assert await api_acts(actionable, acts) == want
-    lines = grocery_lines(actionable.ts_owner_url)
+    lines = grocery_lines(actionable.owner_url)
     assert [(r[3], r[8]) for r in lines] == [
         ("Eggs", "restock"),
         ("Kitchen roll", "restock"),
     ]
-    assert grocery_lines(actionable.mixed.owner_url) == lines
 
 
-async def test_what_a_plan_is_missing_goes_on_the_list_as_typescript_puts_it(
-    actionable: Twins, tmp_path: Path
+async def test_what_a_pre_logged_meal_is_missing_goes_on_the_list(
+    actionable: RealDb,
 ) -> None:
     """Only the food the notice names, at the recipe's amount when its stock
     cannot be counted (flagged to check); then the notice is gone."""
@@ -221,96 +164,100 @@ async def test_what_a_plan_is_missing_goes_on_the_list_as_typescript_puts_it(
         ("plan.missing_ingredient", FLOUR),
         ("plan.missing_ingredient", FLOUR),
     ]
-    want = ts_acts(actionable, tmp_path, acts)
-    assert want == [
+    assert await api_acts(actionable, acts) == [
         {"status": "added", "name": "Flour", "count": 1, "check_names": ["Flour"]},
         {"status": "gone"},
     ]
-    assert await api_acts(actionable, acts) == want
-    lines = grocery_lines(actionable.ts_owner_url)
+    lines = grocery_lines(actionable.owner_url)
     assert [(r[3], r[4], r[5], r[8], r[9]) for r in lines] == [
         ("Flour", 100.0, "g", "plan", "Check what you have"),
     ]
-    assert grocery_lines(actionable.mixed.owner_url) == lines
 
 
-async def test_a_notice_that_is_gone_writes_nothing_in_either_server(
-    actionable: Twins, tmp_path: Path
-) -> None:
-    """Not open (milk is no usual, eggs are no plan's), dismissed, or another
+async def test_a_notice_that_is_gone_writes_nothing(actionable: RealDb) -> None:
+    """Not open (milk is no usual, eggs are no meal's), dismissed, or another
     household's food: ``gone``, and no line is written."""
-    for url in (actionable.mixed.owner_url, actionable.ts_owner_url):
-        with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute(
-                "insert into public.notice_dismissals (household_id, code, "
-                "subject_kind, subject_id, related_key, dismissed_by) values "
-                "(%s, 'grocery.running_low', 'food', %s, '', %s)",
-                (HOUSEHOLD_ID, ROLL, OWNER_ID),
-            )
+    with psycopg.connect(actionable.owner_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into public.notice_dismissals (household_id, code, "
+            "subject_kind, subject_id, related_key, dismissed_by) values "
+            "(%s, 'grocery.running_low', 'food', %s, '', %s)",
+            (HOUSEHOLD_ID, ROLL, OWNER_ID),
+        )
     acts = [
         ("grocery.running_low", MILK),
         ("plan.missing_ingredient", EGGS),
         ("grocery.running_low", ROLL),
         ("grocery.running_low", "not-a-food"),
     ]
-    want = ts_acts(actionable, tmp_path, acts)
-    assert want == [{"status": "gone"}] * 4
-    assert await api_acts(actionable, acts) == want
-    assert grocery_lines(actionable.ts_owner_url) == []
-    assert grocery_lines(actionable.mixed.owner_url) == []
+    assert await api_acts(actionable, acts) == [{"status": "gone"}] * 4
+    assert grocery_lines(actionable.owner_url) == []
 
 
-async def test_a_supply_usual_with_no_usual_amount_is_refused_as_typescript_does(
-    actionable: Twins, tmp_path: Path
+async def test_a_dismissed_missing_notice_is_gone_for_the_week(
+    actionable: RealDb,
+) -> None:
+    """Dismissed under the week of today's Monday, the notice is not open to act on."""
+    with psycopg.connect(actionable.owner_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into public.notice_dismissals (household_id, code, "
+            "subject_kind, subject_id, related_key, dismissed_by) values "
+            "(%s, 'plan.missing_ingredient', 'food', %s, 'week:2026-11-30', %s)",
+            (HOUSEHOLD_ID, FLOUR, OWNER_ID),
+        )
+    assert await api_acts(actionable, [("plan.missing_ingredient", FLOUR)]) == [
+        {"status": "gone"}
+    ]
+    assert grocery_lines(actionable.owner_url) == []
+
+
+async def test_a_supply_usual_with_no_usual_amount_is_refused(
+    actionable: RealDb,
 ) -> None:
     """``addGrocerySupply`` with no amount, no unit and no usual pair: "Enter a
     unit.", and nothing is written."""
-    for url in (actionable.mixed.owner_url, actionable.ts_owner_url):
-        with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute(
-                "update public.foods set usual_amount = null, usual_unit = null "
-                "where id = %s",
-                (ROLL,),
-            )
-    acts = [("grocery.running_low", ROLL)]
-    assert ts_acts(actionable, tmp_path, acts) == [{"error": "Enter a unit."}]
-    (refused,) = await api_acts(actionable, acts)
+    with psycopg.connect(actionable.owner_url, autocommit=True) as conn:
+        conn.execute(
+            "update public.foods set usual_amount = null, usual_unit = null "
+            "where id = %s",
+            (ROLL,),
+        )
+    (refused,) = await api_acts(actionable, [("grocery.running_low", ROLL)])
     assert (refused["status_code"], refused["code"], refused["detail"]) == (
         422,
         "invalid_input",
         "Enter a unit.",
     )
-    assert grocery_lines(actionable.ts_owner_url) == []
-    assert grocery_lines(actionable.mixed.owner_url) == []
+    assert grocery_lines(actionable.owner_url) == []
 
 
 async def test_a_code_with_no_action_or_no_household_is_refused(
-    actionable: Twins,
+    actionable: RealDb,
 ) -> None:
     (weigh_in,) = await api_acts(actionable, [("nutrition.weigh_in_due", MEMBER_ID)])
     assert (weigh_in["status_code"], weigh_in["code"]) == (404, "not_found")
     (loner,) = await api_acts(actionable, [("grocery.running_low", EGGS)], LONER_ID)
     assert (loner["status_code"], loner["code"]) == (403, "no_household")
-    assert grocery_lines(actionable.mixed.owner_url) == []
+    assert grocery_lines(actionable.owner_url) == []
 
 
-async def test_the_plan_add_waits_on_typescripts_plan_missing_lock(
-    actionable: Twins,
+async def test_the_missing_add_waits_on_the_households_plan_missing_lock(
+    actionable: RealDb,
 ) -> None:
-    """The add runs under ``plan-missing:<household>``, the key and bigint TS's
-    ``planTransaction`` takes (``tests/fixtures/advisory_locks.json``): while
-    another session holds it, the api's add waits."""
+    """The add runs under ``plan-missing:<household>``, the key and bigint the TS
+    server took (``tests/fixtures/advisory_locks.json``): while another session holds
+    it, the add waits."""
     fixture = json.loads((FIXTURES / "advisory_locks.json").read_text())
     (entry,) = [e for e in fixture["hashed"] if e["key"].startswith("plan-missing:")]
     assert recipes_repo.plan_lock_key("plan-missing", HOUSEHOLD_ID) == entry["key"]
-    with psycopg.connect(actionable.mixed.owner_url) as holder:
+    with psycopg.connect(actionable.owner_url) as holder:
         holder.execute("select pg_advisory_xact_lock(%s::bigint)", (entry["hash"],))
         acting = asyncio.create_task(
             api_acts(actionable, [("plan.missing_ingredient", FLOUR)])
         )
         await asyncio.sleep(1)
         assert not acting.done()
-        assert grocery_lines(actionable.mixed.owner_url) == []
+        assert grocery_lines(actionable.owner_url) == []
         holder.commit()
     (done,) = await acting
     assert (done["status"], done["count"]) == ("added", 1)

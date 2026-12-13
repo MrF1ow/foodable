@@ -53,7 +53,7 @@ const FILES = [
     "scripts/conventions/skills.test.ts",
     "apps/web/tests/parity/goldens.test.ts",
     "apps/web/tests/db/today-view.db.test.ts",
-    "apps/web/tests/db/recipes-plan.db.test.ts",
+    "apps/web/tests/db/recipes-log.db.test.ts",
     "apps/web/tests/support/db.db.test.ts",
     "apps/web/src/flags.test.ts",
     "apps/web/src/web/routes/fridge.test.ts",
@@ -1081,7 +1081,7 @@ describe("changedChecks: the api and its contract", () => {
                 "apps/web/tests/db/today-view.db.test.ts",
             );
             expect(tests, path).toContain(
-                "apps/web/tests/db/recipes-plan.db.test.ts",
+                "apps/web/tests/db/recipes-log.db.test.ts",
             );
             expect(tests, path).not.toContain(
                 "apps/web/tests/support/db.db.test.ts",

@@ -3,6 +3,7 @@
 member it names, in the cook's own transaction; while ``log_meal`` and
 ``log_recipe_portion`` stay with the person the agent acts for."""
 
+from datetime import date, timedelta
 from typing import Any, cast
 
 import pytest
@@ -12,6 +13,7 @@ from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.domains.foods import tools as foods_tools
+from foodable_api.domains.notices import tools as notices_tools
 from foodable_api.domains.nutrition import tools as nutrition_tools
 from foodable_api.domains.recipes import tools
 from tests.core.conftest import (
@@ -59,6 +61,7 @@ async def call_tool(
     tools.register(mcp)
     nutrition_tools.register(mcp)
     foods_tools.register(mcp)
+    notices_tools.register(mcp)
     found = await mcp.get_tool(name)
     assert isinstance(found, RecordedTool)
     with _as(actor):
@@ -509,3 +512,175 @@ async def test_filling_a_food_from_a_recipe_line_by_barcode_updates_another_reci
     )
     assert not failed(added), text(added)
     assert _cola_kcal(kitchen) == [None, 42]
+
+
+# ---- add_missing_to_groceries: what the recipe meals of a range still need
+
+
+def _list(real: RealDb) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select display_name, amount::float8, unit, source from public.grocery_lines "
+        "order by display_name"
+    )
+
+
+async def _omelette_tomorrow(real: RealDb) -> str:
+    """The owner eats one portion of the omelette tomorrow: 2 eggs and 50 ml milk."""
+    rid = await _recipe(real)
+    logged = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": rid,
+            "date": plan_day(1),
+            "meal_type": "dinner",
+            "member_ids": [OWNER_ID],
+            "portions": 1,
+        },
+    )
+    assert not failed(logged), text(logged)
+    return rid
+
+
+async def test_add_missing_to_groceries_previews_a_range_without_adding(
+    kitchen: RealDb,
+) -> None:
+    await _omelette_tomorrow(kitchen)
+    result = await call_tool(
+        OWNER,
+        "add_missing_to_groceries",
+        {"from": plan_day(1), "to": plan_day(1), "preview": True},
+    )
+    assert not failed(result), text(result)
+    structured = result["structuredContent"]
+    assert (structured["from"], structured["to"], structured["preview"]) == (
+        plan_day(1),
+        plan_day(1),
+        True,
+    )
+    assert [
+        (m["display_name"], m["amount"], m["unit"]) for m in structured["missing"]
+    ] == [
+        ("Eggs", 2, "each"),
+        ("Milk", 50, "ml"),
+    ]
+    assert structured["added"] == []
+    assert text(result).startswith(
+        f"Missing for the recipe meals on {plan_day(1)}:\n- Eggs 2 each"
+    )
+    assert _list(kitchen) == []
+
+
+async def test_add_missing_to_groceries_puts_the_missing_foods_on_the_list_as_plan_lines(
+    kitchen: RealDb,
+) -> None:
+    await _omelette_tomorrow(kitchen)
+    result = await call_tool(
+        OWNER, "add_missing_to_groceries", {"from": plan_day(1), "to": plan_day(2)}
+    )
+    assert not failed(result), text(result)
+    assert [a["display_name"] for a in result["structuredContent"]["added"]] == [
+        "Eggs",
+        "Milk",
+    ]
+    assert text(result).startswith("Added 2 to the grocery list: Eggs")
+    assert _list(kitchen) == [
+        ("Eggs", 2.0, "each", "plan"),
+        ("Milk", 50.0, "ml", "plan"),
+    ]
+    # Asked again, the same foods are already on the list.
+    again = await call_tool(
+        OWNER, "add_missing_to_groceries", {"from": plan_day(1), "to": plan_day(2)}
+    )
+    assert again["structuredContent"]["added"] == []
+    assert len(_list(kitchen)) == 2
+
+
+async def test_add_missing_to_groceries_adds_only_the_foods_given(
+    kitchen: RealDb,
+) -> None:
+    await _omelette_tomorrow(kitchen)
+    result = await call_tool(
+        OWNER,
+        "add_missing_to_groceries",
+        {"from": plan_day(1), "to": plan_day(1), "food_ids": [MILK]},
+    )
+    assert not failed(result), text(result)
+    assert [a["display_name"] for a in result["structuredContent"]["added"]] == ["Milk"]
+    assert _list(kitchen) == [("Milk", 50.0, "ml", "plan")]
+    nothing = await call_tool(
+        OWNER,
+        "add_missing_to_groceries",
+        {"from": plan_day(1), "to": plan_day(1), "food_ids": []},
+    )
+    assert text(nothing) == "No foods were chosen, so nothing was added."
+    assert len(_list(kitchen)) == 1
+
+
+async def test_add_missing_to_groceries_reads_the_next_seven_days_by_default(
+    kitchen: RealDb,
+) -> None:
+    await _omelette_tomorrow(kitchen)  # day 1
+    result = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
+    assert not failed(result), text(result)
+    structured = result["structuredContent"]
+    assert (structured["from"], structured["to"]) == (plan_day(0), plan_day(6))
+    assert [m["display_name"] for m in structured["missing"]] == ["Eggs", "Milk"]
+
+
+async def test_the_add_missing_preview_carries_the_marks_dismiss_notice_takes(
+    kitchen: RealDb,
+) -> None:
+    """The missing-food marks come with the preview, each with the ``dismiss`` fields
+    ``dismiss_notice`` takes: dismissed, the mark is gone from the next preview."""
+    await _omelette_tomorrow(kitchen)
+    first = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
+    assert not failed(first), text(first)
+    marks = first["structuredContent"]["notices"]
+    assert [(n["code"], n["title"]) for n in marks] == [
+        ("plan.missing_ingredient", "Eggs"),
+        ("plan.missing_ingredient", "Milk"),
+    ]
+    today = date.fromisoformat(plan_day(0))
+    monday = (today - timedelta(days=today.weekday())).isoformat()
+    assert marks[0]["dismiss"] == {
+        "code": "plan.missing_ingredient",
+        "subject_kind": "food",
+        "subject_id": EGGS,
+        "related_id": f"week:{monday}",
+    }
+    dismissed = await call_tool(OWNER, "dismiss_notice", marks[0]["dismiss"])
+    assert not failed(dismissed), text(dismissed)
+    assert dismissed["structuredContent"] == {"dismissed": True}
+    after = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
+    assert [n["title"] for n in after["structuredContent"]["notices"]] == ["Milk"]
+    # What is missing is still listed: only the mark is gone.
+    assert [m["display_name"] for m in after["structuredContent"]["missing"]] == [
+        "Eggs",
+        "Milk",
+    ]
+    # Adding to the list carries no marks.
+    added = await call_tool(OWNER, "add_missing_to_groceries", {})
+    assert added["structuredContent"]["notices"] == []
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"from": "2026-12-09", "to": "2026-12-08"}, "from must not be after to."),
+        ({"from": "soon"}, "from must be a date (YYYY-MM-DD)."),
+        ({"from": "2026-12-01", "to": "2027-03-01"}, "within 62 days"),
+        (
+            {"from": "9999-12-31", "to": "9999-12-31"},
+            "to must be before 9999-12-31.",
+        ),
+    ],
+)
+async def test_add_missing_to_groceries_refuses_a_range_that_makes_no_sense(
+    kitchen: RealDb, arguments: dict[str, Any], message: str
+) -> None:
+    await _omelette_tomorrow(kitchen)
+    result = await call_tool(OWNER, "add_missing_to_groceries", arguments)
+    assert failed(result)
+    assert message in text(result)
+    assert _list(kitchen) == []

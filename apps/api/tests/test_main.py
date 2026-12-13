@@ -353,14 +353,11 @@ P11_OPERATIONS = [
     "/api/v1/kitchen/stores/{store_id}",
 ]
 
-# What the recipes domain adds: 25 paths, 32 operations (P12_METHODS).
+# What the recipes domain adds: 22 paths, 28 operations (P12_METHODS).
 P12_OPERATIONS = [
     "/api/v1/recipes/imports/shared",
     "/api/v1/recipes/imports/text",
     "/api/v1/recipes/imports/url",
-    "/api/v1/recipes/plans",
-    "/api/v1/recipes/plans/missing/grocery",
-    "/api/v1/recipes/plans/{plan_id}",
     "/api/v1/recipes/recipes",
     "/api/v1/recipes/recipes/{recipe_id}",
     "/api/v1/recipes/recipes/{recipe_id}/cook",
@@ -381,7 +378,7 @@ P12_OPERATIONS = [
     "/api/v1/recipes/share-links",
     "/api/v1/recipes/share-links/{link_id}",
 ]
-P12_METHODS = 32
+P12_METHODS = 28
 
 # What the notices and exports add: the inbox and the one-tap notice actions (notices), the
 # AI-connections list and undo (agent), and Settings > Export (nutrition).
@@ -453,7 +450,6 @@ P16_OPERATIONS = [
 
 P17_OPERATIONS = [
     "/api/v1/recipes/fetch-refusals",
-    "/api/v1/recipes/plan-rows",
     "/api/v1/recipes/recipe-rows",
     "/api/v1/recipes/recipes/{recipe_id}/favourites/me",
     "/api/v1/recipes/recipes/{recipe_id}/mention-dismissals",
@@ -510,15 +506,15 @@ def test_the_kitchen_serves_22_paths_and_30_operations() -> None:
 
 # The recipe pages' operations (the raw rows, the star, the mention and unresolved-line
 # writes, the refusals clear): one method each.
-P17_RECIPE_METHODS = 9
+P17_RECIPE_METHODS = 8
 
 
-def test_the_recipes_domain_serves_37_paths_and_44_operations() -> None:
+def test_the_recipes_domain_serves_33_paths_and_40_operations() -> None:
     paths = create_app(make_settings(APP_ENV="production")).openapi()["paths"]
     recipes = {p: ops for p, ops in paths.items() if p.startswith("/api/v1/recipes/")}
     p17 = [p for p in P17_OPERATIONS if p.startswith("/api/v1/recipes/")]
     assert len(recipes) == len(P12_OPERATIONS) + len(p17) + len(RECIPE_LOG_OPERATIONS)
-    assert len(recipes) == 37
+    assert len(recipes) == 33
     assert sum(len(ops) for ops in recipes.values()) == (
         P12_METHODS + P17_RECIPE_METHODS + len(RECIPE_LOG_OPERATIONS)
     )

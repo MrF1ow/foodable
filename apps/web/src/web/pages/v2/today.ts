@@ -305,14 +305,17 @@ function recipeOfMeal(data: TodayPageData, mealId: string): string | null {
 
 /**
  * Cooked it on a recipe meal: the recipe's cook sheet for that day and meal with
- * logging off, the people who have the recipe there ticked.
+ * logging off, the people who have the recipe there ticked. `mealId` is the meal
+ * itself, which the sheet carries to the cook so the api counts that meal (and no
+ * other of the recipe) as cooked.
  */
 export function cookedItHref(
     recipeId: string,
     day: string,
     mealType: MealTypeSlot,
+    mealId: string,
 ): string {
-    return `/recipes/${encodeURIComponent(recipeId)}?cook=1&meal_date=${encodeURIComponent(day)}&meal_type=${encodeURIComponent(mealType)}&log=0`;
+    return `/recipes/${encodeURIComponent(recipeId)}?cook=1&meal_date=${encodeURIComponent(day)}&meal_type=${encodeURIComponent(mealType)}&log=0&meal_id=${encodeURIComponent(mealId)}`;
 }
 
 function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
@@ -364,6 +367,7 @@ function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
                                           recipeId,
                                           data.view.date,
                                           row.mealType,
+                                          row.mealId,
                                       ),
                                   },
                               ]

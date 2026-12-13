@@ -65,7 +65,6 @@ import {
     buildPreviewTodayPageData,
     renderTodayV2Page,
 } from "../src/web/pages/v2/today.js";
-import { buildWeekPlanView } from "../src/web/pages/v2/recipes-plan.js";
 import { renderCookPreviewRegion } from "../src/web/pages/v2/recipes-page-cook.js";
 import {
     renderRecipeDetailV2Page,
@@ -552,55 +551,6 @@ function householdPage(chrome: ReturnType<typeof fixtureChrome>) {
         duplicatePairs: [],
         refCounts: new Map(),
     } as never);
-}
-
-/** This week on Today: a one-off dinner and a day of a weekly repeat. Moved,
- * the one-off sits on the day after the repeat's day, so a save re-orders the
- * two rows and each row ends up under the other's sheet. */
-function fixtureWeekPlan(moved = false, three = false) {
-    const plan = (
-        id: string,
-        recipeId: string,
-        date: string,
-        ruleId?: string,
-    ) => ({
-        id,
-        householdId: "hh",
-        recipeId,
-        date,
-        slot: "dinner" as const,
-        servings: 2,
-        createdBy: null,
-        createdAt: "2026-11-09T10:00:00.000Z",
-        ...(ruleId ? { ruleId } : {}),
-    });
-    const recipe = (id: string, name: string) => ({
-        id,
-        name,
-        yieldPortions: 2,
-        ingredients: [
-            {
-                displayName: "Kidney beans",
-                foodId: "f-beans",
-                quantity: { amount: 400, unit: "g" },
-            },
-        ],
-    });
-    return buildWeekPlanView({
-        today: "2026-11-10",
-        plans: [
-            plan("pl1", "r-salmon", moved ? "2026-11-12" : "2026-11-10"),
-            plan("rule:rl1:2026-11-11", "r-chili", "2026-11-11", "rl1"),
-            ...(three ? [plan("pl3", "r-tacos", "2026-11-12")] : []),
-        ],
-        recipes: [
-            recipe("r-salmon", "Salmon, rice & spinach"),
-            recipe("r-chili", "Beef chili"),
-            recipe("r-tacos", "Chicken thigh tacos"),
-        ],
-        stock: [],
-        foodsById: new Map(),
-    });
 }
 
 /**
@@ -1121,7 +1071,6 @@ function fixtureRecipesList(
         filters: [],
         totalCount: 3,
         cards: fixtureRecipeCards(),
-        week: fixtureWeekPlan(),
         sharedImportEnabled: true,
         ...extra,
     });
@@ -1280,7 +1229,7 @@ function fixtureComparePage(chrome: unknown): string {
 function fixtureRecipePage(
     chrome: unknown,
     opts: {
-        open?: "plan" | "cook" | "log";
+        open?: "cook" | "log";
         share?: boolean;
         draft?: boolean;
         /** The draft is the importer's first landing after the import (`?imported=1`): the leave guard is on. */
@@ -1527,16 +1476,6 @@ function fixtureRecipePage(
             submitKey: "fixture",
             open: opts.open === "cook",
         };
-        view.plan = {
-            recipeId: recipe.id,
-            recipeName: recipe.name,
-            yieldPortions: recipe.yieldPortions,
-            today: "2026-11-10",
-            date: "2026-11-10",
-            slot: "dinner",
-            servings: recipe.yieldPortions,
-            open: opts.open === "plan",
-        };
         view.log = {
             recipeId: recipe.id,
             recipeName: recipe.name,
@@ -1727,13 +1666,9 @@ async function pages(
                 (c) => (c.recipe as { id: string }).id === "r-alfredo",
             ),
         }),
-        "recipes-pick": fixtureRecipesList(chrome, { planDate: "2026-11-12" }),
         // A share link pasted in the search field that failed: the card
         // answers right under the field (403910).
         "recipes-failed-link": fixtureRecipesList(chrome, {
-            // Three planned cards are wider than the phone: the row scrolls
-            // inside its own box, never the page.
-            week: fixtureWeekPlan(false, true),
             sharedImport: {
                 error: "That share link doesn't work any more",
                 reason: "Revoked, expired, or not a recipe link",
@@ -1744,7 +1679,6 @@ async function pages(
         // The same failure from the Import from another Foodable box: it
         // answers inside the open box.
         "recipes-failed-box": fixtureRecipesList(chrome, {
-            week: fixtureWeekPlan(false, true),
             importUrl:
                 "https://kitchen.example/s/q7Wm4xTz2LpR9vYb1KcN8dFhJ3sGaE5uOiXt6ZeBnVw",
             sharedImport: {
@@ -1758,7 +1692,6 @@ async function pages(
         }),
         // The recipe page, and the pages its sheets and states lead to.
         recipe: fixtureRecipePage(chrome),
-        "recipe-plan": fixtureRecipePage(chrome, { open: "plan" }),
         "recipe-cook": fixtureRecipePage(chrome, { open: "cook" }),
         "recipe-log": fixtureRecipePage(chrome, { open: "log" }),
         "recipe-share-off": fixtureRecipePage(chrome, { share: false }),
@@ -2043,7 +1976,6 @@ const ROUTE_BASE: Record<string, string> = {
     "/kitchen/usuals?camera=off": "usuals-camera-off",
     "/recipes": "recipes",
     "/recipes?filter=protein": "recipes-protein",
-    "/recipes?plan_date=2026-11-12": "recipes-pick",
     "/recipes?failed=1": "recipes-failed-link",
     "/recipes?failed=box": "recipes-failed-box",
     "/recipes?share=off": "recipes-share-off",
@@ -2059,8 +1991,6 @@ const ROUTE_BASE: Record<string, string> = {
     "/recipes/r-draft?imported=1": "recipe-draft-landing",
     "/recipes/r-draft?theirs=1": "recipe-draft",
     "/recipes/r-draft?saved=1": "recipe-saved",
-    "/recipes/r-alfredo?plan=1": "recipe-plan",
-    "/recipes/r-alfredo?plan=1&date=2026-11-12": "recipe-plan",
     "/trends": "trends",
     "/settings": "settings",
     "/settings/account": "settings-account",

@@ -448,3 +448,56 @@ async def test_only_the_viewer_s_own_today_reads_yesterday_s_meals(
     assert peer_today["yesterday_meals"] == []
     peer_today_as_member = await _page(seeded, f"{TODAY}?member={OWNER_ID}", MEMBER_ID)
     assert peer_today_as_member["yesterday_meals"] == []
+
+
+async def test_the_recipe_pages_still_carry_the_empty_week_an_older_web_reads(
+    seeded: RealDb, at_now: None
+) -> None:
+    """The api deploys before the web, so the web one release back still reads
+    ``week`` on the recipe list and ``upcoming`` on a recipe's page: both stay for
+    one release, with no rows, in the shape that web reads."""
+    empty: dict[str, Any] = {
+        "today": "2026-12-02",
+        "timezone": "UTC",
+        "plans": [],
+        "rules": [],
+        "overrides": [],
+        "portions": [],
+    }
+    listing, one = await get_all(
+        seeded,
+        OWNER_ID,
+        "/api/v1/views/recipe-pages/list",
+        f"/api/v1/views/recipe-pages/recipes/{SOUP}",
+    )
+    assert (listing.status_code, one.status_code) == (200, 200)
+    assert listing.json()["page"]["week"] == empty
+    assert one.json()["page"]["upcoming"] == empty
+
+
+async def test_the_week_view_an_older_web_reads_for_today_answers_empty(
+    seeded: RealDb, at_now: None
+) -> None:
+    """The web one release back reads ``/recipe-pages/week`` for every member's
+    Today (only a 403 is caught), so the route stays for one release: the owner and
+    a member both get 200 and an empty week in the shape that web reads."""
+    empty: dict[str, Any] = {
+        "today": "2026-12-02",
+        "timezone": "UTC",
+        "plans": [],
+        "rules": [],
+        "overrides": [],
+        "portions": [],
+    }
+    path = "/api/v1/views/recipe-pages/week"
+    (owner,) = await get_all(seeded, OWNER_ID, path)
+    (member,) = await get_all(seeded, MEMBER_ID, path)
+    assert (owner.status_code, member.status_code) == (200, 200)
+    for answer, who in ((owner, OWNER_ID), (member, MEMBER_ID)):
+        body = answer.json()
+        assert body["viewer"]["user"]["id"] == who
+        assert sorted(body["page"]) == ["foods", "fridge", "profile", "recipes", "week"]
+        assert body["page"]["week"] == empty
+        assert body["page"]["recipes"]["recipes"] == []
+    (alone,) = await get_all(seeded, LONER_ID, path)
+    assert alone.json()["page"] is None

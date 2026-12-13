@@ -14,6 +14,7 @@ household, settings), never from its repository.
 
 import logging
 import math
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -126,6 +127,8 @@ _SCOPED_CODES = frozenset(
 _PAIR_CODES = frozenset({"food.possible_duplicate"})
 
 WEIGH_IN_DUE_AFTER_DAYS = 7
+# How many days ahead (today included) a recipe meal can raise a recipe allergen notice.
+ALLERGEN_NOTICE_DAYS = 7
 SWEEP_AFTER_DAYS = 30
 _DAY_MS = 86_400_000
 
@@ -287,13 +290,22 @@ class _IngredientInput:
 
 
 @dataclass(frozen=True, slots=True)
+class _MealInput:
+    """One recipe meal of the days ahead: the person who eats it and the
+    ingredients of the version they were logged on."""
+
+    recipe: _RecipeInput
+    day: str
+    person: kitchen.AllergenMember
+    ingredients: Sequence[_IngredientInput]
+
+
+@dataclass(frozen=True, slots=True)
 class _AllergenInput:
     today: str
     members: Sequence[kitchen.AllergenMember]
     lines: Sequence[kitchen.Line]
-    plans: Sequence[tuple[str, str]]  # (recipe id, date)
-    recipes: Sequence[_RecipeInput]
-    ingredients: Sequence[_IngredientInput]
+    meals: Sequence[_MealInput]
     items: Sequence[kitchen.Item]
     foods_by_id: Mapping[str, foods.EffectiveFood]
 
@@ -321,20 +333,9 @@ def _grocery_conflicts(i: _AllergenInput) -> list[Condition]:
 
 
 def _recipe_conflicts(i: _AllergenInput) -> list[Condition]:
-    last = recipes.add_plan_days(i.today, recipes.WEEK_PLAN_DAYS - 1)
-    first_planned: dict[str, str] = {}
-    for recipe_id, day in i.plans:
-        if day < i.today or day > last:
-            continue
-        seen = first_planned.get(recipe_id)
-        if seen is None or day < seen:
-            first_planned[recipe_id] = day
     out: list[Condition] = []
-    for recipe in i.recipes:
-        planned_on = first_planned.get(recipe.id)
-        if planned_on is None:
-            continue
-        rows = [r for r in i.ingredients if r.recipe_id == recipe.id]
+    for meal in i.meals:
+        rows = meal.ingredients
         found_foods = [
             i.foods_by_id[r.food_id]
             for r in rows
@@ -343,7 +344,7 @@ def _recipe_conflicts(i: _AllergenInput) -> list[Condition]:
         all_catalogued = all(r.food_id and r.food_id in i.foods_by_id for r in rows)
         match = kitchen.match_allergens(
             " ".join(r.display_name for r in rows),
-            i.members,
+            [meal.person],
             [a for f in found_foods for a in (f.food.allergens or [])]
             if all_catalogued
             else None,
@@ -351,16 +352,17 @@ def _recipe_conflicts(i: _AllergenInput) -> list[Condition]:
         if match is None or match == "unknown":
             continue
         hit, labels = match
-        out.append(
+        _merge_recipe_allergen(
+            out,
             Condition(
                 "recipe.allergen",
                 "recipe",
-                recipe.id,
+                meal.recipe.id,
                 {
                     "allergens": labels,
-                    "name": recipe.name,
-                    "recipeName": recipe.name,
-                    "plannedOn": planned_on,
+                    "name": meal.recipe.name,
+                    "recipeName": meal.recipe.name,
+                    "plannedOn": meal.day,
                 },
                 [
                     {
@@ -370,7 +372,7 @@ def _recipe_conflicts(i: _AllergenInput) -> list[Condition]:
                     }
                     for m in hit
                 ],
-            )
+            ),
         )
     return out
 
@@ -432,7 +434,7 @@ def _fridge_conflicts(i: _AllergenInput) -> list[Condition]:
 
 def allergen_conditions(i: _AllergenInput) -> list[Condition]:
     """``allergenConditionNotices``: one block notice per conflict, open grocery
-    lines, then recipes planned this week, then fridge items."""
+    lines, then the recipe meals of the next week, then fridge items."""
     if not any(m.allergens for m in i.members):
         return []
     return [*_grocery_conflicts(i), *_recipe_conflicts(i), *_fridge_conflicts(i)]
@@ -496,7 +498,7 @@ async def household_conditions(
     if any(m.allergens for m in members):
         raw.extend(
             await _allergen_conditions_of(
-                actor, household_id, today, members, items, lines, listed
+                actor, household_id, today, tz, members, items, lines, listed
             )
         )
     return sort_conditions(raw)
@@ -506,25 +508,46 @@ async def _allergen_conditions_of(
     actor: Actor,
     household_id: str,
     today: str,
+    zone: str,
     members: Sequence[kitchen.AllergenMember],
     items: Sequence[kitchen.Item],
     lines: Sequence[kitchen.Line],
     listed: Sequence[foods.Food],
 ) -> list[Condition]:
     db = recipes.Db(actor)
-    recipe_rows = await db.list_recipes(household_id)
-    all_ingredients = await db.list_household_ingredients(household_id)
-    plans = await recipes.PlanStore(db).list_plans(
-        household_id,
-        today,
-        recipes.add_plan_days(today, recipes.WEEK_PLAN_DAYS - 1),
+    allergic = {
+        m.user_id.lower(): m for m in members if m.user_id is not None and m.allergens
+    }
+    async with run(actor) as tx:
+        upcoming = await recipes.upcoming_recipe_needs(
+            tx,
+            household_id,
+            today,
+            recipes.shift_day(today, ALLERGEN_NOTICE_DAYS - 1),
+            recipes.household_days(zone),
+        )
+    # Only a person's own meal can hurt them: the one who eats it, on the version
+    # they logged it on.
+    meals = [m for m in upcoming if m.owner_id.lower() in allergic]
+    recipe_ids = list(dict.fromkeys(m.recipe_id for m in meals))
+    bases = {
+        recipe_id: list(await db.list_ingredients(household_id, recipe_id))
+        for recipe_id in recipe_ids
+    }
+    overrides = (
+        list(await db.list_overrides_for_recipes(household_id, recipe_ids))
+        if any(m.recipe_version != "base" for m in meals)
+        else []
     )
     foods_by_id = dict(foods.effective_foods_from_listed(listed))
     async with run(actor) as tx:
         catalog = await foods.effective_foods_by_ids(
             foods.store_of(tx),
             household_id,
-            [r.food_id for r in all_ingredients if r.food_id],
+            [
+                *(r.food_id for rows in bases.values() for r in rows if r.food_id),
+                *(o.food_id for o in overrides if o.food_id),
+            ],
         )
         for food_id, food in catalog.items():
             foods_by_id.setdefault(food_id, food)
@@ -541,66 +564,37 @@ async def _allergen_conditions_of(
                     foods.store_of(tx), household_id, unlisted
                 )
             )
-    versions = await recipes.load_plan_version_sources(
-        db, household_id, plans, all_ingredients
-    )
-    recipe_inputs = [_RecipeInput(r.id, r.name) for r in recipe_rows]
-    ingredient_inputs = [
-        _IngredientInput(r.recipe_id, r.display_name, r.food_id)
-        for r in all_ingredients
-    ]
 
-    def is_named(plan: recipes.RecipePlan) -> bool:
-        return versions is not None and len(plan.member_ids) > 0
+    def ingredients_of(meal: recipes.UpcomingRecipeMeal) -> list[_IngredientInput]:
+        base = bases[meal.recipe_id]
+        if meal.recipe_version == "base":
+            return [
+                _IngredientInput(r.recipe_id, r.display_name, r.food_id) for r in base
+            ]
+        mine = recipes.variant_for(meal.recipe_id, base, overrides, meal.owner_id)
+        return [
+            _IngredientInput(meal.recipe_id, v.line.display_name, v.line.food_id)
+            for v in mine.lines
+        ]
 
-    found = allergen_conditions(
+    return allergen_conditions(
         _AllergenInput(
             today=today,
             members=members,
             lines=lines,
-            plans=[(p.recipe_id, p.date) for p in plans if not is_named(p)],
-            recipes=recipe_inputs,
-            ingredients=ingredient_inputs,
+            meals=[
+                _MealInput(
+                    _RecipeInput(m.recipe_id, m.recipe_name),
+                    m.day,
+                    allergic[m.owner_id.lower()],
+                    ingredients_of(m),
+                )
+                for m in meals
+            ],
             items=items,
             foods_by_id=foods_by_id,
         )
     )
-    for plan in (p for p in plans if is_named(p)):
-        for user_id in plan.member_ids:
-            person = next(
-                (
-                    m
-                    for m in members
-                    if m.user_id is not None and recipes.same_member(m.user_id, user_id)
-                ),
-                None,
-            )
-            recipe = next((r for r in recipe_inputs if r.id == plan.recipe_id), None)
-            if person is None or recipe is None or versions is None:
-                continue
-            mine = recipes.variant_for(
-                recipe.id,
-                [r for r in versions.ingredients if r.recipe_id == recipe.id],
-                versions.overrides,
-                user_id,
-            )
-            for n in allergen_conditions(
-                _AllergenInput(
-                    today=today,
-                    members=[person],
-                    lines=[],
-                    plans=[(recipe.id, plan.date)],
-                    recipes=[recipe],
-                    ingredients=[
-                        _IngredientInput(recipe.id, v.line.display_name, v.line.food_id)
-                        for v in mine.lines
-                    ],
-                    items=[],
-                    foods_by_id=foods_by_id,
-                )
-            ):
-                _merge_recipe_allergen(found, n)
-    return found
 
 
 # ---------------------------------------------------------------------------
@@ -622,7 +616,7 @@ async def _open_marks(
         return [
             _from_notice(n)
             for n in await recipes.open_plan_notices(
-                actor, household_id, today, include_dismissed=True
+                actor, household_id, today, at.timezone, include_dismissed=True
             )
         ]
     if code == "food.possible_duplicate":
@@ -694,7 +688,7 @@ async def dismiss_mark(
 
 # ---------------------------------------------------------------------------
 # The one-tap actions (``notice-actions.ts``): a usual running low goes on the
-# grocery list, and what a planned recipe is missing goes on it. What to add is
+# grocery list, and what the recipe meals are missing goes on it. What to add is
 # never the caller's: the notice is looked up again from the household's data as it
 # is now, and an action on a notice that is no longer open writes nothing.
 
@@ -771,7 +765,9 @@ async def act_on_notice(
     plan_notice = next(
         (
             n
-            for n in await recipes.open_plan_notices(actor, household_id, at.today)
+            for n in await recipes.open_plan_notices(
+                actor, household_id, at.today, at.timezone
+            )
             if n.subject_kind == "food" and n.subject_id == subject_id
         ),
         None,
@@ -779,7 +775,7 @@ async def act_on_notice(
     if plan_notice is None:
         return GONE
     lines = await recipes.plan_missing_lines_of_food(
-        actor, household_id, at.today, subject_id
+        actor, household_id, at.today, at.timezone, subject_id
     )
     if not lines:
         return GONE
@@ -1283,6 +1279,59 @@ def _place_text(slot: Any, day: Any) -> str | None:
     return f"{where} on {_day_text(d)}" if where else _day_text(d)
 
 
+# What a ``week_plan_changes`` event said about a repeat: the notices already stored
+# keep reading, whatever the week plan is now.
+_SUNDAY_FIRST = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+_WEEKDAY_LONG = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+_CALENDAR_DAY = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+
+
+def _is_calendar_day(value: object) -> bool:
+    """A real calendar day written ``YYYY-MM-DD``."""
+    if not isinstance(value, str):
+        return False
+    match = _CALENDAR_DAY.fullmatch(value)
+    if match is None:
+        return False
+    year, month, day = (int(g) for g in match.groups())
+    if year < 1:
+        return False
+    try:
+        datetime(year, month, day)
+    except ValueError:
+        return False
+    return True
+
+
+def _list_words(items: Sequence[str]) -> str:
+    if len(items) <= 1:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _repeat_words(repeat: str, days: Sequence[int], starts_on: str) -> str:
+    """How a repeat repeats, in words: ``every day``, ``on weekdays``, ``on Mon and
+    Sat`` (``days`` count from Sunday)."""
+    if repeat == "daily":
+        return "every day"
+    if repeat == "weekly":
+        weekday = datetime.fromisoformat(starts_on[:10]).weekday()
+        return f"every week on {_WEEKDAY_LONG[weekday]}"
+    if repeat == "weekdays":
+        return "on weekdays"
+    return "on " + _list_words(
+        [_SUNDAY_FIRST[d] for d in sorted(days, key=lambda d: (d + 6) % 7)]
+    )
+
+
 def _repeat_text(repeat: Any, days: Any, day: Any) -> str | None:
     listed: list[Any] = cast("list[Any]", days) if isinstance(days, list) else []
     picked = [
@@ -1294,18 +1343,16 @@ def _repeat_text(repeat: Any, days: Any, day: Any) -> str | None:
         and 0 <= d <= 6
     ]
     if repeat in ("daily", "weekdays"):
-        return recipes.repeat_pattern_words(str(repeat), [], "")
+        return _repeat_words(str(repeat), [], "")
     if repeat == "weekly":
         return (
-            recipes.repeat_pattern_words("weekly", [], day)
-            if isinstance(day, str) and recipes.is_plan_date(day)
+            _repeat_words("weekly", [], day)
+            if isinstance(day, str) and _is_calendar_day(day)
             else "every week"
         )
     if repeat == "days":
         return (
-            recipes.repeat_pattern_words("days", list(dict.fromkeys(picked)), "")
-            if picked
-            else None
+            _repeat_words("days", list(dict.fromkeys(picked)), "") if picked else None
         )
     return None
 
@@ -2424,7 +2471,7 @@ async def page_notices(
 ) -> PageNotices:
     """``noticesFor`` (actionable, dismissed ones included) as a page reads it, in its
     order: each recipe's ingredient notices, the fridge, the possible duplicates,
-    the restocked lines, then running low, missing for the plan and weigh-in due;
+    the restocked lines, then running low, missing for the recipe meals and weigh-in due;
     sorted block, warn, info; then the dismissed ones taken out."""
     today, tz = at.today, at.timezone
     db = recipes.Db(actor)
@@ -2502,7 +2549,7 @@ async def page_notices(
     for c in _running_low(listed, items, lines, today):
         add(c.code, c.subject_kind, c.subject_id, c.params, list(c.related))
     for n in await recipes.open_plan_notices(
-        actor, household_id, today, include_dismissed=True
+        actor, household_id, today, tz, include_dismissed=True
     ):
         add(n.code, n.subject_kind, n.subject_id, n.params, _related_of(n))
     for c in _weigh_ins_due(latest, today, tz):

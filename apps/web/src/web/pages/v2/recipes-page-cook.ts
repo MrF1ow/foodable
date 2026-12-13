@@ -10,7 +10,7 @@
  * 967945), only Cooked it shows, and the chips say who that meal was logged for.
  *
  * The recipe's Log sheet (`renderRecipeLogSheet`, "Recipe · log", 963774) logs a
- * recipe for people on a day or a range of days, beside Add to plan.
+ * recipe for people on a day or a range of days.
  *
  * The preview comes from `previewCookRecipe` (src/domain/stock.ts), the dry run
  * of the cook the confirm route then performs. It sits in one region
@@ -88,6 +88,8 @@ export type CookSheetView = {
     ateIt?: boolean;
     /** The day of that meal, kept through a refused confirm. */
     mealDate?: string;
+    /** That meal's id: Cooked it posts it so the api counts that meal as cooked. */
+    mealId?: string;
     /** The meal that was logged (`ateIt` false): named in the subtitle, kept through a refused confirm. */
     loggedSlot?: CookSlot;
     /** The household's today: how the logged meal's day is named ("today"). */
@@ -339,7 +341,7 @@ function portionsUnit(portions: number): string {
     return portions === 1 ? "portion" : "portions";
 }
 
-/** The meals a recipe is logged under, as the Plan sheet's Meal row lists them. */
+/** The meals a recipe is logged under, as the Log sheet's Meal row lists them. */
 const MEAL_CHOICES: readonly { value: CookSlot; label: string }[] = [
     { value: "breakfast", label: "Breakfast" },
     { value: "lunch", label: "Lunch" },
@@ -498,6 +500,7 @@ export function renderCookSheet(view: CookSheetView): string {
         ateIt ? "" : hidden("log_only", "1"),
         !ateIt && view.loggedSlot ? hidden("meal_type", view.loggedSlot) : "",
         view.mealDate ? hidden("meal_date", view.mealDate) : "",
+        !ateIt && view.mealId ? hidden("meal_id", view.mealId) : "",
     ].join("");
     const body = `<form id="${COOK_FORM_ID}" class="fd-recipe-cook-form" method="post" action="/recipes/${recipeId}/cook/confirm" data-fd-cook-form data-fd-cook-preview-url="/recipes/${recipeId}/cook/preview${view.version ? `/${esc(encodeURIComponent(view.version))}` : ""}">
 ${err}${String(servings)}

@@ -1260,10 +1260,15 @@ def js(value: float) -> str:
     return number_to_string(float(value))
 
 
+async def household_timezone(actor: Actor, household_id: str) -> str:
+    """The household's time zone name (its own, else the default)."""
+    config = await household.config_wire(actor, household_id)
+    return str(config["effective_timezone"])
+
+
 async def household_today(actor: Actor, household_id: str) -> str:
     """``householdToday``: the date in the household's time zone."""
-    config = await household.config_wire(actor, household_id)
-    return profile.today_in_tz(str(config["effective_timezone"]))
+    return profile.today_in_tz(await household_timezone(actor, household_id))
 
 
 # ---- reads

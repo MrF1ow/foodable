@@ -59,7 +59,6 @@ async def test_every_kind_reads_its_default_until_the_person_chooses(
         ("running_low", "Running low", True, True),
         ("weigh_in_due", "Weigh-in due", True, True),
         ("recipe_changes", "Recipe changes by others", False, True),
-        ("week_plan_changes", "Week plan changes", False, True),
         ("new_usuals", "New usual products", False, True),
     ]
 
@@ -80,6 +79,24 @@ async def test_a_choice_off_the_default_is_a_row_and_back_on_it_is_none(
     assert prefs(seeded) == [(MEMBER_ID, "running_low", False)]
     on = await call(seeded, MEMBER_ID, "PUT", f"{PATH}/running_low", {"enabled": True})
     assert on.json()["enabled"] is True
+    assert prefs(seeded) == []
+
+
+async def test_a_choice_for_the_kind_nothing_sends_any_more_is_ignored_without_error(
+    seeded: RealDb,
+) -> None:
+    """An agent that read the old list echoes its settings back: the kind nothing
+    sends is answered as off and stores nothing."""
+    res = await call(
+        seeded, OWNER_ID, "PUT", f"{PATH}/week_plan_changes", {"enabled": True}
+    )
+    assert res.status_code == 200
+    assert res.json() == {
+        "kind": "week_plan_changes",
+        "label": "Week plan changes",
+        "enabled": False,
+        "can_turn_off": True,
+    }
     assert prefs(seeded) == []
 
 

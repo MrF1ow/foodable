@@ -17,7 +17,7 @@ Follow [`deploy/railway/cutover.md`](../deploy/railway/cutover.md) ("Deploy"), o
 
 `cutover.md` checks `/readyz` after each service. These are the household-wide checks it leaves out, for a deploy that changes them.
 
-- [ ] **Every member's agents.** Each member's connectors (Claude, ChatGPT, Claude Code, Grok) still list the tools at `https://<domain>/mcp`: 104 with production's flags (108 once the owner switches `mcp-share-links` on in Settings › Flags). Reconnect any that asks to sign in again.
+- [ ] **Every member's agents.** Each member's connectors (Claude, ChatGPT, Claude Code, Grok) still list the tools at `https://<domain>/mcp`: 100 with production's flags (104 once the owner switches `mcp-share-links` on in Settings › Flags). Reconnect any that asks to sign in again.
 - [ ] **Bots.** A bot with the household token (`Authorization: Bearer nt_hh_…`) still answers, passing `user_id` for the person it acts for.
 - [ ] **Sign-in edge cases.** A username member signs in with just the username; a second sign-up attempt at `/` gets "Wrong email, username or password." under the `closed` policy.
 - [ ] **Roles.** As a member (not the owner), adding a person and rotating the token in Settings › Household are both refused. An admin can add a person but cannot rotate the token.

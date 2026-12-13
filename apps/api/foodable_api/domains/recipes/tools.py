@@ -1,5 +1,6 @@
 """The recipe tools: thin adapters over the recipe services (``mcp/tools/recipes.ts``,
-``plan.ts``, ``sharing.ts`` and ``log_recipe_portion`` of ``nutrition.ts``)."""
+``sharing.ts`` and ``log_recipe_portion`` of ``nutrition.ts``; the plan tools are
+gone)."""
 
 import math
 import re
@@ -980,94 +981,25 @@ async def clear_recipe_variant(args: s.ClearRecipeVariantArgs) -> object:
     )
 
 
-# ---- the week plan
+# ---- what the recipe meals are missing
 
 
-async def get_week_plan(args: s.GetWeekPlanArgs) -> object:
+async def add_missing_to_groceries(args: s.AddMissingToGroceriesArgs) -> object:
     ctx = current_context()
 
     async def handle() -> ToolResult:
         household_id = await ctx.caller_household_id()
-        text, payload = await service.get_week_plan_read(
-            ctx.actor, household_id, args.from_
-        )
-        return text_result(text, payload)
-
-    return await ctx.analytics("get_week_plan", handle)
-
-
-async def plan_recipe(args: s.PlanRecipeArgs) -> object:
-    ctx = current_context()
-
-    async def handle() -> ToolResult:
-        me = await ctx.caller_actor()
-        if not service.repo.is_uuid(args.recipe_id):
-            raise ValueError("Recipe not found.")
-        recipe = await Db(ctx.actor).get_recipe(me.household_id, args.recipe_id)
-        if recipe is None:
-            raise ValueError("Recipe not found.")
-        # Naming people is a read of their versions: any member may be named.
-        member_ids = [
-            await ctx.require_household_member_id(i) for i in args.member_ids or []
-        ]
-        text, payload = await service.plan_recipe_as_tool(
+        text, payload = await service.add_missing_read(
             ctx.actor,
-            me,
-            recipe_id=args.recipe_id,
-            day=args.date,
-            slot=args.slot,
-            servings=args.servings,
-            repeat=args.repeat,
-            days=args.days,
-            member_ids=member_ids,
+            household_id,
+            args.from_,
+            args.to,
+            args.food_ids,
+            bool(args.preview),
         )
         return text_result(text, payload)
 
-    return await ctx.analytics("plan_recipe", handle)
-
-
-async def unplan_recipe(args: s.UnplanRecipeArgs) -> object:
-    ctx = current_context()
-
-    async def handle() -> object:
-        return await service.unplan_as_agent(ctx.caller, args.plan_id, args.scope)
-
-    return await ctx.analytics("unplan_recipe", handle, outcome=destructive_outcome)
-
-
-async def update_plan(args: s.UpdatePlanArgs) -> object:
-    ctx = current_context()
-
-    async def handle() -> object:
-        return await service.update_plan_as_agent(
-            ctx.caller,
-            args.plan_id,
-            service.PlanPatch(
-                recipe_id=args.recipe_id,
-                day=args.date,
-                slot=args.slot,
-                servings=args.servings,
-                repeat=args.repeat,
-                days=args.days,
-            ),
-        )
-
-    return await ctx.analytics("update_plan", handle, outcome=destructive_outcome)
-
-
-async def add_plan_missing_to_groceries(
-    args: s.AddPlanMissingToGroceriesArgs,
-) -> object:
-    ctx = current_context()
-
-    async def handle() -> ToolResult:
-        household_id = await ctx.caller_household_id()
-        text, payload = await service.add_plan_missing_read(
-            ctx.actor, household_id, args.from_, args.food_ids
-        )
-        return text_result(text, payload)
-
-    return await ctx.analytics("add_plan_missing_to_groceries", handle)
+    return await ctx.analytics("add_missing_to_groceries", handle)
 
 
 # ---- share links (flag mcp-share-links)
@@ -1296,16 +1228,8 @@ async def import_shared_recipe(args: s.ImportSharedRecipeArgs) -> object:
 
 def register(mcp: FastMCP) -> None:
     mcp.add_tool(
-        s.GET_WEEK_PLAN_SPEC.tool(
-            s.GetWeekPlanArgs, get_week_plan, widget_meta=s.widget_meta("week-plan")
-        )
-    )
-    mcp.add_tool(s.PLAN_RECIPE_SPEC.tool(s.PlanRecipeArgs, plan_recipe))
-    mcp.add_tool(s.UNPLAN_RECIPE_SPEC.tool(s.UnplanRecipeArgs, unplan_recipe))
-    mcp.add_tool(s.UPDATE_PLAN_SPEC.tool(s.UpdatePlanArgs, update_plan))
-    mcp.add_tool(
-        s.ADD_PLAN_MISSING_TO_GROCERIES_SPEC.tool(
-            s.AddPlanMissingToGroceriesArgs, add_plan_missing_to_groceries
+        s.ADD_MISSING_TO_GROCERIES_SPEC.tool(
+            s.AddMissingToGroceriesArgs, add_missing_to_groceries
         )
     )
     mcp.add_tool(

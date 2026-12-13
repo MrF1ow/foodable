@@ -966,19 +966,6 @@
               {
                 "alcohol_g": null,
                 "caffeine_mg": null,
-                "calories": 353,
-                "carbs_g": 22.2,
-                "date": null,
-                "description": "1 portion Chicken fried rice",
-                "fat_g": 11,
-                "fiber_g": 0.9,
-                "meal_type": "dinner",
-                "protein_g": 38.5,
-                "sugar_g": 0.3
-              },
-              {
-                "alcohol_g": null,
-                "caffeine_mg": null,
                 "calories": 143,
                 "carbs_g": 0.7,
                 "date": null,
@@ -992,19 +979,6 @@
               {
                 "alcohol_g": null,
                 "caffeine_mg": null,
-                "calories": 400,
-                "carbs_g": 0,
-                "date": null,
-                "description": "Household bot lunch",
-                "fat_g": 0,
-                "fiber_g": 0,
-                "meal_type": "lunch",
-                "protein_g": 0,
-                "sugar_g": 0
-              },
-              {
-                "alcohol_g": null,
-                "caffeine_mg": null,
                 "calories": 371,
                 "carbs_g": 75,
                 "date": null,
@@ -1014,6 +988,32 @@
                 "meal_type": "dinner",
                 "protein_g": 13,
                 "sugar_g": 2.7
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 353,
+                "carbs_g": 22.2,
+                "date": null,
+                "description": "1 portion Chicken fried rice",
+                "fat_g": 11,
+                "fiber_g": 0.9,
+                "meal_type": "dinner",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 400,
+                "carbs_g": 0,
+                "date": null,
+                "description": "Household bot lunch",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "lunch",
+                "protein_g": 0,
+                "sugar_g": 0
               }
             ],
             "similar_foods": [],

@@ -70,8 +70,7 @@ export const NOTIFICATION_KINDS: Record<
         canDisable: true,
         noticeCodes: ["nutrition.weigh_in_due"],
     },
-    // Events: written by deleteRecipe, planRecipe / unplanRecipe, and
-    // setUsualProduct / Add a usual.
+    // Events: written by deleteRecipe and setUsualProduct / Add a usual.
     recipe_changes: {
         id: "recipe_changes",
         source: "event",
@@ -80,6 +79,8 @@ export const NOTIFICATION_KINDS: Record<
         canDisable: true,
         noticeCodes: [],
     },
+    // Retired with the week plan: nothing writes it any more, and Settings has no
+    // row for it, but a stored event of it still reads in the inbox.
     week_plan_changes: {
         id: "week_plan_changes",
         source: "event",
@@ -98,14 +99,13 @@ export const NOTIFICATION_KINDS: Record<
     },
 };
 
-/** Registry order: the order Settings lists them in. */
+/** Registry order: the order Settings lists them in (the retired kind has no row). */
 export const NOTIFICATION_KIND_IDS: readonly NotificationKind[] = [
     "allergens",
     "food_expiring",
     "running_low",
     "weigh_in_due",
     "recipe_changes",
-    "week_plan_changes",
     "new_usuals",
 ];
 

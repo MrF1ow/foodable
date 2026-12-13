@@ -28,7 +28,6 @@ from foodable_api.domains.notices.schemas import DismissalKeys
 from foodable_api.domains.nutrition.schemas import MealItemOut
 from foodable_api.domains.profile.schemas import ProfileOut
 from foodable_api.domains.recipes.schemas import (
-    PlanRows,
     RecipeEatenRows,
     RecipeRows,
     ShareLinkList,
@@ -219,14 +218,29 @@ class SettingsDuplicatesView(BaseModel):
 # ---- the recipe pages: the rows each one lays out
 
 
+class WeekKeptEmpty(BaseModel):
+    """Deprecated: always empty, kept for one release so a web one release back,
+    which still reads it, keeps working. The next release removes it. ``today`` and
+    ``timezone`` are the household's."""
+
+    today: str
+    timezone: str
+    plans: list[str] = []
+    rules: list[str] = []
+    overrides: list[str] = []
+    portions: list[str] = []
+
+
 class RecipeListPage(BaseModel):
-    """Recipes: every recipe and ingredient, the catalog, the fridge and the week."""
+    """Recipes: every recipe and ingredient, the catalog and the fridge. ``week`` is
+    deprecated (always empty, removed next release)."""
 
     profile: ProfileOut
+    timezone: str
     recipes: RecipeRows
     foods: FoodCatalog
     fridge: FridgeRows
-    week: PlanRows
+    week: WeekKeptEmpty = Field(json_schema_extra={"deprecated": True})
 
 
 class RecipeListView(BaseModel):
@@ -237,15 +251,17 @@ class RecipeListView(BaseModel):
 class RecipePagePage(BaseModel):
     """One recipe's page (and its compare page and cook sheet): the recipe's rows
     (none when it is not the household's), the members, the catalog, the fridge, the
-    list and the recipe's plans of the weeks ahead."""
+    list, and who has the recipe in a meal today. ``upcoming`` is deprecated (always
+    empty, removed next release)."""
 
     profile: ProfileOut
+    timezone: str
     recipes: RecipeRows
     members: MemberDirectory
     foods: FoodCatalog
     fridge: FridgeRows
     grocery: GroceryRows
-    upcoming: PlanRows
+    upcoming: WeekKeptEmpty = Field(json_schema_extra={"deprecated": True})
     eaten: RecipeEatenRows
 
 
@@ -255,11 +271,12 @@ class RecipePageView(BaseModel):
 
 
 class RecipeWeekPage(BaseModel):
-    """This week as Today shows it: the plans, every recipe and ingredient, the
-    fridge and the catalog."""
+    """Deprecated: kept for one release so a web one release back, which reads it
+    for every member's Today, keeps working. ``week`` is always empty; the rest are
+    the household's rows as the recipe list sends them."""
 
     profile: ProfileOut
-    week: PlanRows
+    week: WeekKeptEmpty
     recipes: RecipeRows
     fridge: FridgeRows
     foods: FoodCatalog

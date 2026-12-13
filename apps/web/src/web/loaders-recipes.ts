@@ -1,8 +1,7 @@
 // The Recipes pages on the api: the list, a recipe's page, its compare
-// page, the cook sheet, This week (Recipes and Today) and Settings › Household ›
-// Shared links. Each reads one composite view (`/api/v1/views/recipe-pages/*`,
+// page, the cook sheet and Settings › Household › Shared links. Each reads one composite view (`/api/v1/views/recipe-pages/*`,
 // `/settings/shared-links`) with the viewer in it; the page is worked out from
-// those rows by today's pure recipe and plan functions over read-only readers
+// those rows by today's pure recipe functions over read-only readers
 // (`view/recipes.ts`), so it renders as it did from the TS stores. The shell's
 // chrome (notices, bell) still loads through `attention.ts` (the web's call).
 import type { Context } from "hono";
@@ -23,7 +22,6 @@ import {
     variantsReader,
     type RecipeSet,
 } from "../view/recipes.js";
-import { weekPlanViewOf } from "./loaders-plan.js";
 import { newId } from "../view/lib/ids.js";
 import { groceryFamilyOf } from "../view/lib/grocery.js";
 import { usualProductRows } from "../view/lib/foods.js";
@@ -55,7 +53,6 @@ import {
     previewCookRecipe,
     type CookPreview,
 } from "../view/lib/stock.js";
-import { isPlanDate, type PlanSlot } from "../view/lib/plan.js";
 import { dateInTz, guessMealType, validateTz } from "../view/lib/tz.js";
 import type { ApiSchemas } from "@foodable/contract";
 import { ApiCallError, unwrap, webApi } from "./api.js";
@@ -66,7 +63,6 @@ import { viewerMay } from "./middleware.js";
 import {
     RECIPE_LIST_VIEW,
     RECIPE_PAGE_VIEW,
-    RECIPE_WEEK_VIEW,
     SETTINGS_SHARED_LINKS_VIEW,
     apiView,
 } from "./views-api.js";
@@ -100,13 +96,6 @@ import {
     buildSharedLinkRows,
     renderSharedLinksPage,
 } from "./pages/v2/settings-household-shared-links.js";
-import {
-    PLAN_SHEET_ID,
-    withPlanEditDraft,
-    type PlanEditDraft,
-    type PlanSheetView,
-    type WeekPlanView,
-} from "./pages/v2/recipes-plan.js";
 import type { RecipeSourceKind } from "../view/lib/recipe-import.js";
 
 type RecipePage = NonNullable<ApiSchemas["RecipePageView"]["page"]>;
@@ -154,10 +143,6 @@ export type RecipesListOpts = {
         input?: string;
         via?: "field" | "form";
     };
-    /** v2: picking a recipe for this day (`?plan_date=`). */
-    planDate?: string;
-    /** v2: a plan move that failed its checks: its edit sheet opens with this. */
-    planEdit?: PlanEditDraft;
 };
 
 /**
@@ -269,15 +254,6 @@ export async function renderRecipesListPage(
         ).map((recipe) => recipe.id),
     );
     const filtered = cards.filter((card) => kept.has(card.recipe.id));
-    const loadedWeek = await weekPlanViewOf({
-        week: page.week,
-        recipes: set,
-        fridge,
-        catalog,
-    });
-    const week = opts.planEdit
-        ? (withPlanEditDraft(loadedWeek, opts.planEdit) ?? loadedWeek)
-        : loadedWeek;
     return {
         status: 200,
         html: renderRecipesListV2Page({
@@ -286,11 +262,6 @@ export async function renderRecipesListPage(
             filters: v2Filters,
             cards: filtered,
             totalCount: recipes.length,
-            week,
-            planDate:
-                opts.planDate && isPlanDate(opts.planDate)
-                    ? opts.planDate
-                    : undefined,
             importError: opts.importError,
             importErrorReason: opts.importErrorReason,
             importPasteStep: opts.importPasteStep,
@@ -312,23 +283,10 @@ export async function renderRecipesListPage(
                 set,
                 viewerUserId,
                 viewerMay(viewer, "recipe.delete_any"),
-                page.week.timezone,
+                page.timezone,
             ),
         }),
     };
-}
-
-/** This week for Today: the plans of the next seven days and what they need. */
-export async function loadTodayWeek(c: Context): Promise<WeekPlanView> {
-    const view = await apiView(c, RECIPE_WEEK_VIEW);
-    const page = view.page;
-    if (!page) throw new Error("This week needs a household.");
-    return weekPlanViewOf({
-        week: page.week,
-        recipes: recipeSetOf(page.recipes),
-        fridge: fridgeOf(page.fridge),
-        catalog: catalogOf(page.foods),
-    });
 }
 
 /** A recipe's page rows, read once per request; the `recipe_id` a form names goes through `rowId`. */
@@ -406,42 +364,6 @@ export async function loadCookPreview(
         }
         throw err;
     }
-}
-
-function planSheetView(
-    today: string,
-    recipeId: string,
-    recipe: { name: string; yieldPortions: number },
-    values: {
-        open?: boolean;
-        date?: string;
-        slot?: string;
-        servings?: number;
-        repeat?: string;
-        days?: number[];
-    } = {},
-    error: string | undefined,
-    failed: boolean,
-): PlanSheetView {
-    const date = values.date ?? today;
-    return {
-        recipeId,
-        recipeName: recipe.name,
-        yieldPortions: recipe.yieldPortions,
-        today,
-        date: isPlanDate(date) || failed ? date : today,
-        slot: values.slot ?? "dinner",
-        servings:
-            values.servings != null &&
-            Number.isFinite(values.servings) &&
-            values.servings > 0
-                ? values.servings
-                : recipe.yieldPortions,
-        repeat: values.repeat,
-        days: values.days,
-        open: values.open === true || failed,
-        error,
-    };
 }
 
 /**
@@ -592,15 +514,22 @@ export type RecipeDetailOpts = {
     /**
      * The address names the meal Today's Cooked it started from: its day and meal
      * (the people who have the recipe there start ticked) and, with `logOnly`
-     * (`log=0`), the sheet offers only Cooked it, as the meal is already logged.
+     * (`log=0`), the sheet offers only Cooked it, as the meal is already logged,
+     * and it carries `mealId` to the cook (the sheet from Recipes has none).
      */
-    cookMeal?: { date: string; mealType?: string; logOnly: boolean };
+    cookMeal?: {
+        date: string;
+        mealType?: string;
+        logOnly: boolean;
+        mealId?: string;
+    };
     /** What a refused cook confirm had: who was ticked at what portions, and the meal. */
     cookForm?: {
         people: { memberId: string; portions: number }[];
         mealType?: string;
         logOnly: boolean;
         mealDate?: string;
+        mealId?: string;
     };
     /** The Log sheet: open on load (a refused log), and what the refused log had. */
     log?: {
@@ -612,15 +541,6 @@ export type RecipeDetailOpts = {
     };
     /** The days a Log just wrote (`?logged=`): the page offers what they lack. */
     logged?: { from: string; to: string };
-    /** v2: the Add to plan sheet: open on load (`?plan=1`, or after a failed add), and the values a failed add re-renders with. */
-    plan?: {
-        open?: boolean;
-        date?: string;
-        slot?: string;
-        servings?: number;
-        repeat?: string;
-        days?: number[];
-    };
     didYouMean?: import("./components/did-you-mean.js").DidYouMeanModal;
     /** The address carries `imported=1`: the importer's first landing on a draft. */
     imported?: boolean;
@@ -884,11 +804,12 @@ export async function renderRecipeDetailRoute(
             people,
             ateIt: !(opts.cookForm?.logOnly ?? opts.cookMeal?.logOnly ?? false),
             mealDate: opts.cookForm?.mealDate ?? opts.cookMeal?.date,
+            mealId: opts.cookForm?.mealId ?? opts.cookMeal?.mealId,
             loggedSlot:
                 cookMeal?.mealType && SLOTS.includes(cookMeal.mealType)
                     ? (cookMeal.mealType as CookSlot)
                     : undefined,
-            today: page.upcoming.today,
+            today: page.eaten.today,
             version: cookVersion,
             places,
             submitKey: newId(),
@@ -899,8 +820,8 @@ export async function renderRecipeDetailRoute(
         logSheet = {
             recipeId,
             recipeName: view.name,
-            today: page.upcoming.today,
-            date: opts.log?.date ?? page.upcoming.today,
+            today: page.eaten.today,
+            date: opts.log?.date ?? page.eaten.today,
             through: opts.log?.through ?? "",
             slot: (opts.log?.slot && SLOTS.includes(opts.log.slot)
                 ? opts.log.slot
@@ -940,10 +861,7 @@ export async function renderRecipeDetailRoute(
             }
         }
     }
-    const timezone = page.upcoming.timezone;
-    const planned: { date: string; slot: PlanSlot }[] = page.upcoming.plans
-        .filter((p) => p.recipe_id === recipeId)
-        .map((p) => ({ date: p.date, slot: p.slot }));
+    const timezone = page.timezone;
     return {
         status: 200,
         html: renderRecipeDetailV2Page({
@@ -999,15 +917,6 @@ export async function renderRecipeDetailRoute(
             share: chrome.flags.mcpShareLinks
                 ? { open: opts.openModalId === RECIPE_SHARE_SHEET_ID }
                 : undefined,
-            planned,
-            plan: planSheetView(
-                page.upcoming.today,
-                recipeId,
-                view,
-                opts.plan,
-                opts.openModalId === PLAN_SHEET_ID ? opts.error : undefined,
-                opts.openModalId === PLAN_SHEET_ID,
-            ),
             error:
                 opts.error ?? (editable ? undefined : refusalWithNoSheet(opts)),
         }),

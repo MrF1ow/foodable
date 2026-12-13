@@ -10,11 +10,28 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import pytest
+from starlette.requests import Request
 
+from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.auth.bearer import bearer_viewer
+from foodable_api.core.config import Settings
 from foodable_api.core.http import BODY_LIMIT_BYTES, has_bare_constant
+from foodable_api.core.mcp import McpViewer
+from foodable_api.domains.recipes import service as recipes
 from foodable_api.main import create_app
 from foodable_api.version import version
+from tests.core.conftest import (
+    CLIENT_ID,
+    CLIENT_SECRET,
+    HOUSEHOLD_ID,
+    MEMBER_ID,
+    OWNER_ID,
+    SECRET,
+    RealDb,
+    served,
+)
+from tests.domains.kitchen.conftest import EGGS, MILK
+from tests.domains.recipes.conftest import plan_day
 from tests.support.app import make_settings, serving
 from tests.support.bun_eval import bun_eval
 from tests.support.mcp import (
@@ -381,3 +398,170 @@ async def test_a_repeated_content_type_is_one_ts_refuses(era: str) -> None:
             ],
         )
     assert (res.status_code, res.text) == (415, _TS_415)
+
+
+# ---- planning is pre-logging: the five plan tools are gone
+
+REMOVED_PLAN_TOOLS = (
+    "plan_recipe",
+    "get_week_plan",
+    "update_plan",
+    "unplan_recipe",
+    "add_plan_missing_to_groceries",
+)
+PRE_LOGGING_TOOLS = (
+    "log_recipe_for_people",
+    "add_missing_to_groceries",
+    "get_meals",
+    "delete_meal",
+    "update_meal",
+)
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_the_plan_tools_are_not_listed_and_the_pre_logging_ones_are(
+    era: str,
+) -> None:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
+        listed = await result(client, "tools/list", era=era)
+    names = {t["name"] for t in listed["tools"]}
+    assert names.isdisjoint(REMOVED_PLAN_TOOLS)
+    assert set(PRE_LOGGING_TOOLS) <= names
+
+
+@pytest.mark.parametrize("era", ERAS)
+@pytest.mark.parametrize("name", REMOVED_PLAN_TOOLS)
+async def test_calling_a_removed_plan_tool_is_the_unknown_tool_error(
+    era: str, name: str
+) -> None:
+    async with serving(
+        create_app(make_settings(), viewer_resolver=bearer_viewer)
+    ) as client:
+        gone = parse_body(
+            await rpc(client, "tools/call", {"name": name, "arguments": {}}, era=era)
+        )
+        nothing = parse_body(
+            await rpc(client, "tools/call", {"name": "nope", "arguments": {}}, era=era)
+        )
+        there = parse_body(
+            await rpc(
+                client,
+                "tools/call",
+                {
+                    "name": "add_missing_to_groceries",
+                    "arguments": {"from": "2026-01-02", "to": "2026-01-01"},
+                },
+                era=era,
+            )
+        )
+    # The replacement tool is there: it answers (here, with the sign-in refusal)
+    # where a removed one is an unknown tool.
+    assert "error" not in there
+    assert there["result"]["content"][0]["text"] == "Error: Sign in required"
+    assert gone["error"]["code"] == nothing["error"]["code"]
+    assert gone["error"]["message"] == f"Tool {name} not found"
+    assert nothing["error"]["message"] == "Tool nope not found"
+
+
+def _settings(real: RealDb) -> Settings:
+    return Settings.from_env(
+        {
+            "DATABASE_URL": real.owner_url,
+            "DATABASE_APP_URL": real.app_url,
+            "SESSION_SECRET": SECRET,
+            "OAUTH_CLIENT_ID": CLIENT_ID,
+            "OAUTH_CLIENT_SECRET": CLIENT_SECRET,
+            "APP_ENV": "test",
+        }
+    )
+
+
+async def _omelette(real: RealDb, eggs: str, milk: str) -> str:
+    """A saved omelette for two portions: 4 eggs and 100 ml of milk."""
+    db = recipes.Db(UserActor(OWNER_ID, HOUSEHOLD_ID))
+    made = await recipes.create_recipe(
+        db,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        name="Omelette",
+        yield_portions=2,
+    )
+    await recipes.add_ingredient_by_id(
+        db, HOUSEHOLD_ID, made.id, eggs, amount=4, unit="each"
+    )
+    await recipes.add_ingredient_by_id(
+        db, HOUSEHOLD_ID, made.id, milk, amount=100, unit="ml"
+    )
+    return made.id
+
+
+async def _tool(client: Any, era: str, name: str, arguments: dict[str, Any]) -> Any:
+    answered = parse_body(
+        await rpc(client, "tools/call", {"name": name, "arguments": arguments}, era=era)
+    )
+    assert "error" not in answered, answered
+    assert answered["result"].get("isError") is not True, answered
+    return answered["result"]
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_pre_logged_meals_read_back_and_their_missing_foods_go_on_the_list(
+    kitchen: RealDb, era: str
+) -> None:
+    """The household token pre-logs the omelette for two members over three days,
+    ``get_meals`` shows each of them the meals, and ``add_missing_to_groceries`` puts
+    what the six meals need on the list."""
+    eggs, milk = EGGS, MILK
+    omelette = await _omelette(kitchen, eggs, milk)
+    first, last = plan_day(1), plan_day(3)
+
+    async def household(_: Request) -> McpViewer:
+        return McpViewer(
+            kind="household",
+            widgets=True,
+            goals=True,
+            actor=HouseholdActor(HOUSEHOLD_ID),
+        )
+
+    app = create_app(_settings(kitchen), viewer_resolver=household)
+    async with served(app, kitchen) as client:
+        logged = await _tool(
+            client,
+            era,
+            "log_recipe_for_people",
+            {
+                "recipe_id": omelette,
+                "date": first,
+                "through": last,
+                "meal_type": "dinner",
+                "member_ids": [OWNER_ID, MEMBER_ID],
+                "portions": 1,
+            },
+        )
+        assert len(logged["structuredContent"]["meal_ids"]) == 6
+        for person in (OWNER_ID, MEMBER_ID):
+            read = await _tool(
+                client,
+                era,
+                "get_meals",
+                {"from": first, "to": last, "user_id": person},
+            )
+            meals = read["content"][0]["text"]
+            for day in (plan_day(1), plan_day(2), plan_day(3)):
+                assert f"## {day} (1 meal)" in meals
+            assert meals.count("Description: 1 portion Omelette") == 3
+        added = await _tool(
+            client, era, "add_missing_to_groceries", {"from": first, "to": last}
+        )
+    structured = added["structuredContent"]
+    assert [
+        (a["display_name"], a["amount"], a["unit"]) for a in structured["added"]
+    ] == [
+        ("Eggs", 12, "each"),
+        ("Milk", 300, "ml"),
+    ]
+    assert kitchen.rows(
+        "select display_name, source from public.grocery_lines order by display_name"
+    ) == [("Eggs", "plan"), ("Milk", "plan")]

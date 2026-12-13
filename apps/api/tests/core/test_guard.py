@@ -455,7 +455,7 @@ async def test_a_person_who_is_not_a_member_has_no_switch_and_is_refused(
 
 
 async def test_every_guarded_tool_has_a_permission_rule() -> None:
-    assert len(TOOL_ACTIONS) == 29
+    assert len(TOOL_ACTIONS) == 27
 
 
 # ---------------------------------------------------------------------------

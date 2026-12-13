@@ -87,9 +87,7 @@ function bindSearch(form) {
     sync();
 }
 
-// The Plan sheet (renderPlanSheet): the Starts row opens a month picker, a
-// Repeat of "Pick days" shows the weekday chips, and the chips keep one hidden
-// `days` field each, so the form posts the same fields with or without them.
+// A day as the Log sheet's rows read it: Today, Tomorrow, or "Wed 11 Nov".
 const MONTHS = [
     "January",
     "February",
@@ -114,14 +112,6 @@ const WEEKDAYS = [
     "Saturday",
 ];
 
-function pad(n) {
-    return String(n).padStart(2, "0");
-}
-
-function isoDay(year, month, day) {
-    return `${year}-${pad(month + 1)}-${pad(day)}`;
-}
-
 function dayLabel(day, today) {
     const at = new Date(`${day}T00:00:00Z`);
     if (Number.isNaN(at.getTime())) return day;
@@ -130,151 +120,6 @@ function dayLabel(day, today) {
     next.setUTCDate(next.getUTCDate() + 1);
     if (day === next.toISOString().slice(0, 10)) return "Tomorrow";
     return `${WEEKDAYS[at.getUTCDay()].slice(0, 3)} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()].slice(0, 3)}`;
-}
-
-function showMonth(picker, year, month) {
-    const grid = picker.querySelector("[data-fd-month-grid]");
-    const field = picker
-        .closest("form")
-        ?.querySelector("[data-fd-month-field]");
-    if (!grid) return;
-    const today = picker.getAttribute("data-today") || "";
-    const min = picker.getAttribute("data-min") || "";
-    const picked = field ? field.value : "";
-    picker.setAttribute("data-month", `${year}-${pad(month + 1)}`);
-    const label = picker.querySelector("[data-fd-month-label]");
-    if (label) label.textContent = `${MONTHS[month]} ${year}`;
-    const prev = picker.querySelector("[data-fd-month-prev]");
-    if (prev) prev.disabled = min !== "" && isoDay(year, month, 1) <= min;
-    grid.textContent = "";
-    for (let i = 0; i < new Date(Date.UTC(year, month, 1)).getUTCDay(); i++) {
-        const blank = document.createElement("span");
-        blank.className = "fd-month-picker__blank";
-        blank.setAttribute("aria-hidden", "true");
-        grid.append(blank);
-    }
-    const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    for (let n = 1; n <= length; n++) {
-        const day = isoDay(year, month, n);
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "fd-month-picker__day";
-        if (day === picked)
-            button.classList.add("fd-month-picker__day--picked");
-        if (day === today) {
-            button.classList.add("fd-month-picker__day--today");
-            button.setAttribute("aria-current", "date");
-        }
-        button.setAttribute("data-fd-month-day", day);
-        button.setAttribute("aria-pressed", String(day === picked));
-        button.setAttribute(
-            "aria-label",
-            `${WEEKDAYS[new Date(Date.UTC(year, month, n)).getUTCDay()]} ${n} ${MONTHS[month]}`,
-        );
-        button.disabled = min !== "" && day < min;
-        button.textContent = String(n);
-        grid.append(button);
-    }
-}
-
-function syncRepeat(form) {
-    const field = form.querySelector('[data-fd-menu-field][name="repeat"]');
-    const days = form.querySelector("[data-fd-plan-days]");
-    if (!field || !days) return;
-    const picking = field.value === "days";
-    days.hidden = !picking;
-    const fields = days.querySelector("[data-fd-plan-days-fields]");
-    // Weekdays go with a repeat of days only, so the others post none.
-    if (fields && !picking) fields.textContent = "";
-    if (fields && picking && fields.children.length === 0) {
-        for (const chip of days.querySelectorAll(".fd-pill-chip--on")) {
-            addDay(fields, chip.getAttribute("data-value"));
-        }
-    }
-}
-
-function addDay(fields, value) {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "days";
-    input.value = value;
-    fields.append(input);
-}
-
-const boundPlans = new WeakSet();
-
-function bindPlan(form) {
-    if (boundPlans.has(form)) return;
-    boundPlans.add(form);
-    form.addEventListener("click", (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        if (!target) return;
-        const toggle = target.closest("[data-fd-month-toggle]");
-        const picker = form.querySelector("[data-fd-month-picker]");
-        if (!picker) return;
-        if (toggle) {
-            const open = picker.hidden;
-            picker.hidden = !open;
-            toggle.setAttribute("aria-expanded", String(open));
-            return;
-        }
-        const [year, month] = (picker.getAttribute("data-month") || "")
-            .split("-")
-            .map(Number);
-        if (target.closest("[data-fd-month-prev]")) {
-            showMonth(picker, month === 1 ? year - 1 : year, (month + 10) % 12);
-            return;
-        }
-        if (target.closest("[data-fd-month-next]")) {
-            showMonth(picker, month === 12 ? year + 1 : year, month % 12);
-            return;
-        }
-        const day = target.closest("[data-fd-month-day]");
-        if (!day || day.disabled) return;
-        const value = day.getAttribute("data-fd-month-day");
-        const field = form.querySelector("[data-fd-month-field]");
-        if (field) field.value = value;
-        const shown = form.querySelector(
-            "[data-fd-month-toggle] .fd-item-row__value",
-        );
-        if (shown) {
-            shown.textContent = dayLabel(
-                value,
-                picker.getAttribute("data-today") || "",
-            );
-        }
-        for (const other of picker.querySelectorAll("[data-fd-month-day]")) {
-            const on = other === day;
-            other.setAttribute("aria-pressed", String(on));
-            other.classList.toggle("fd-month-picker__day--picked", on);
-        }
-        picker.hidden = true;
-        form.querySelector("[data-fd-month-toggle]")?.setAttribute(
-            "aria-expanded",
-            "false",
-        );
-    });
-    form.addEventListener("change", (event) => {
-        const target = event.target;
-        if (
-            target instanceof HTMLInputElement &&
-            target.getAttribute("name") === "repeat"
-        ) {
-            syncRepeat(form);
-            return;
-        }
-        const chips = target instanceof Element ? target : null;
-        if (
-            !chips?.matches("[data-fd-chips]") ||
-            !chips.closest("[data-fd-plan-days]")
-        ) {
-            return;
-        }
-        const fields = form.querySelector("[data-fd-plan-days-fields]");
-        if (!fields) return;
-        fields.textContent = "";
-        for (const value of event.detail?.values ?? []) addDay(fields, value);
-    });
 }
 
 // The importer's first landing on a draft asks before anything leaves it: the
@@ -424,31 +269,6 @@ function guardLeaving() {
     });
 }
 
-// Missing for the plan: the button counts the ticked foods, and is off at none.
-const boundMissing = new WeakSet();
-
-function bindMissing(form) {
-    if (boundMissing.has(form)) return;
-    boundMissing.add(form);
-    const add = document.querySelector(
-        '[data-fd-plan-missing-add][form="' + form.id + '"]',
-    );
-    function sync() {
-        if (!add) return;
-        // Per food: a food on two rows is one box, and counts once.
-        const foods = new Set();
-        for (const box of form.querySelectorAll('input[name="food_ids[]"]')) {
-            if (box.checked) foods.add(box.value);
-        }
-        const n = foods.size;
-        const text = add.querySelector(".fd-btn__label") || add;
-        text.textContent = "Add " + n + " to groceries";
-        add.disabled = n === 0;
-    }
-    form.addEventListener("change", sync);
-    sync();
-}
-
 // The Log sheet: "Log for N" counts the ticked people (and is off at none), and
 // a day picked in the Day or Through row is what that row reads. The rows are
 // plain date inputs under the words, so the form posts with no script.
@@ -583,12 +403,6 @@ FoodableApp.onLoad((root) => {
     }
     for (const form of root.querySelectorAll("[data-fd-recipes-search]")) {
         bindSearch(form);
-    }
-    for (const form of root.querySelectorAll("[data-fd-plan-missing]")) {
-        bindMissing(form);
-    }
-    for (const form of root.querySelectorAll("[data-fd-plan-form]")) {
-        bindPlan(form);
     }
     guardLeaving();
 });

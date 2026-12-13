@@ -382,12 +382,12 @@ test("a row reused by a morph under a new sheet id opens one sheet, the new one"
     load();
     expect(listeners.click).toHaveLength(1);
     expect(listeners.keydown).toHaveLength(1);
-    const { row, target } = sheetRow("fd-plan-edit-1");
+    const { row, target } = sheetRow("fd-meal-edit-1");
     listeners.click[0]!({ target: target(false), preventDefault() {} });
-    expect(opened).toEqual(["fd-plan-edit-1"]);
-    row.id = "fd-plan-edit-2";
+    expect(opened).toEqual(["fd-meal-edit-1"]);
+    row.id = "fd-meal-edit-2";
     listeners.click[0]!({ target: target(false), preventDefault() {} });
-    expect(opened).toEqual(["fd-plan-edit-1", "fd-plan-edit-2"]);
+    expect(opened).toEqual(["fd-meal-edit-1", "fd-meal-edit-2"]);
     // A tap on a button, link, form or menu inside the row opens nothing.
     listeners.click[0]!({ target: target(true), preventDefault() {} });
     expect(opened).toHaveLength(2);

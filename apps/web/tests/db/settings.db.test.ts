@@ -12,7 +12,7 @@ import {
     upsertNutritionGoals,
     upsertProfile,
 } from "../support/fixtures.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 import { dateInTz } from "../../src/view/lib/tz.js";
 import { settingsRoutes } from "../../src/web/routes/settings.js";
