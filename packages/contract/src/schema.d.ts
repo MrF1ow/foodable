@@ -1509,7 +1509,13 @@ export interface paths {
         get: operations["nutrition_get_meal"];
         put?: never;
         post?: never;
-        /** Delete one of the signed-in person's meals */
+        /**
+         * Delete one of the signed-in person's meals, or it and the later days of its range
+         * @description ``scope=one`` (the default) deletes the meal and answers 204. ``following``
+         *     deletes the person's meals of the same ``log_batch_id`` on or after the meal's
+         *     day, edited ones included (just this meal when it has no batch), and answers
+         *     200 with how many went and their ids.
+         */
         delete: operations["nutrition_delete_meal"];
         options?: never;
         head?: never;
@@ -5002,6 +5008,8 @@ export interface components {
              */
             recipe_version: "viewer" | "base";
             sugar_g?: components["schemas"]["MacroG"] | null;
+            /** @description YYYY-MM-DD: write one copy of the meal on every day from its day through this day (at most 62 days, both ends included), all sharing one log_batch_id. With no logged_at the range starts today. A range stores its key as <idempotency_key>:<day> on each copy. */
+            through?: components["schemas"]["PostgresText"] | null;
         };
         /** MealItemIn */
         MealItemIn: {
@@ -5011,8 +5019,7 @@ export interface components {
             name?: components["schemas"]["PostgresText"] | null;
             /** New Food */
             new_food?: boolean | null;
-            /** Portions */
-            portions?: number | null;
+            portions?: components["schemas"]["Portions"] | null;
             recipe_id?: components["schemas"]["PostgresText"] | null;
             unit?: components["schemas"]["PostgresText"] | null;
         };
@@ -5140,6 +5147,17 @@ export interface components {
             idempotency_key: string | null;
             /** Items */
             items?: components["schemas"]["MealItemOut"][];
+            /**
+             * Later In Batch
+             * @description How many other meals of this person's in the same batch a scope=following delete takes with this one: those on or after this meal's local day (0 for a meal with no batch). Filled by the reads that show a day or a range, 0 elsewhere.
+             * @default 0
+             */
+            later_in_batch: number;
+            /**
+             * Log Batch Id
+             * @description Set when the meal was written as one day of a range (a log with a Through day); the range's meals share it. An edit never changes it.
+             */
+            log_batch_id?: string | null;
             /** Logged At */
             logged_at: string;
             /** Meal Type */
@@ -5180,6 +5198,13 @@ export interface components {
             idempotency_key: string | null;
             /** Items */
             items?: components["schemas"]["MealItemRow"][];
+            /**
+             * Later In Batch
+             * @default 0
+             */
+            later_in_batch: number;
+            /** Log Batch Id */
+            log_batch_id?: string | null;
             /** Logged At */
             logged_at: string;
             /** Meal Type */
@@ -5197,13 +5222,13 @@ export interface components {
         };
         /**
          * MealSheetEdit
-         * @description The Today edit sheet as typed. Numbers may come as the form's text: a blank
+         * @description The Today edit sheet as typed: the slot, the time on the meal's own day, and
+         *     the amounts. It has no day: a meal moves to another day through ``PATCH
+         *     /meals/{id}``. Numbers may come as the form's text: a blank
          *     or missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its
          *     own words.
          */
         MealSheetEdit: {
-            /** @default  */
-            date: components["schemas"]["PostgresText"];
             /** Item Amounts */
             item_amounts?: {
                 [key: string]: components["schemas"]["FormNumber"];
@@ -5244,14 +5269,31 @@ export interface components {
         /**
          * MealWritten
          * @description The meal as saved; ``deduplicated`` when an idempotent retry found it, and
-         *     ``warnings`` for figures that were ignored or are unknown.
+         *     ``warnings`` for figures that were ignored or are unknown. A range (``through``)
+         *     answers its earliest day's meal as ``meal``, every meal's id in date order as
+         *     ``meal_ids`` and the batch they share as ``log_batch_id`` (null for one day).
          */
         MealWritten: {
             /** Deduplicated */
             deduplicated: boolean;
+            /** Log Batch Id */
+            log_batch_id: string | null;
             meal: components["schemas"]["MealOut"];
+            /** Meal Ids */
+            meal_ids: string[];
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * MealsDeleted
+         * @description A ``scope=following`` delete: how many meals went, and their ids in date
+         *     order.
+         */
+        MealsDeleted: {
+            /** Deleted */
+            deleted: number;
+            /** Meal Ids */
+            meal_ids: string[];
         };
         /** MemberCheck */
         MemberCheck: {
@@ -5959,6 +6001,7 @@ export interface components {
             /** Portion Count */
             portion_count: number;
         };
+        Portions: number;
         /**
          * PossibleDuplicates
          * @description The pairs nobody kept separate, and how many rows use each food.
@@ -13263,7 +13306,9 @@ export interface operations {
     };
     nutrition_delete_meal: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "one" | "following";
+            };
             header?: never;
             path: {
                 meal_id: string;
@@ -13272,6 +13317,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description scope=following: the meal and the later meals of its range went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealsDeleted"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {

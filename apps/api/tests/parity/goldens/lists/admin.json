@@ -471,7 +471,7 @@
     "revoke_share_link",
     "import_shared_recipe"
   ],
-  "tools_list_chars": 237414,
-  "tools_list_sha256": "2e734e4f840304fc58e3e01cefb9eb927a8c09a961e8cbe2a49e76e73e940f3c",
+  "tools_list_chars": 238874,
+  "tools_list_sha256": "c8ca871bd9fa752f288b817c343d64a205cee4b31f6a8c74be2d600532d3403b",
   "viewer": "admin"
 }

@@ -254,8 +254,8 @@ describe("tools/list for the five viewers", () => {
             expect(list(v).tools_list_chars).toBeGreaterThan(200_000);
             expect(list(v).tools_list_chars).toBeLessThan(260_000);
         }
-        // The household token's list is the one the 237,539 budget guards today.
-        expect(list("household").tools_list_chars).toBeLessThanOrEqual(237_539);
+        // The household token's list is the one the 238,992 budget guards today.
+        expect(list("household").tools_list_chars).toBeLessThanOrEqual(238_992);
     });
 
     test("sixteen resources, each read, for every viewer", () => {

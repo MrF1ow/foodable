@@ -335,6 +335,20 @@ function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
                         },
                         { kind: "opens", label: "Edit", sheetId },
                         { kind: "destructive", label: "Delete", ...del },
+                        ...(row.laterInBatch > 0
+                            ? [
+                                  {
+                                      kind: "destructive" as const,
+                                      label: "Delete this and later",
+                                      confirmLabel: `Delete ${row.laterInBatch + 1} meals`,
+                                      action: del.action,
+                                      fields: {
+                                          ...del.fields,
+                                          scope: "following",
+                                      },
+                                  },
+                              ]
+                            : []),
                     ],
                 }),
             },
@@ -489,6 +503,7 @@ export function renderTodayV2Page(data: TodayPageData): string {
         v2Timezone: data.view.timezone,
         v2LogSheet: {
             ...data.logSheet,
+            day: data.view.date,
             copyYesterday: yesterdaySheetOpts(data),
         },
         body: renderTodayBody(data),

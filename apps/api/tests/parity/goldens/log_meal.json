@@ -122,6 +122,7 @@
               "fiber_g": 0,
               "id": "{{id:log_meal#1/0}}",
               "idempotency_key": "parity-meal-1",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "snack",
               "notes": "parity",
@@ -310,6 +311,7 @@
               "portions": null,
               "protein_g": 12.6,
               "recipe_id": null,
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0.4,
               "unit": "each",
@@ -329,6 +331,7 @@
               "fiber_g": 0,
               "id": "{{id:log_meal#2/0}}",
               "idempotency_key": "auto:ac5959c4a520c33825fe5e57aadd5f41d5f3756b3bea3701b946bd42e5596fa5",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -567,6 +570,7 @@
               "portions": null,
               "protein_g": 12.6,
               "recipe_id": null,
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0.4,
               "unit": "each",
@@ -586,6 +590,7 @@
               "fiber_g": 0,
               "id": "{{id:log_meal#4/0}}",
               "idempotency_key": "auto:88e5d35ebd1b56e0051f3dcbbf975203673ee6059c4482b107e447a32886ddbc",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "lunch",
               "notes": null,
@@ -1040,6 +1045,7 @@
               "fiber_g": null,
               "id": "{{id:log_meal#9/0}}",
               "idempotency_key": "auto:74226c56fda2b64ff01800db746d0452915867a70869e060359a59fbdeec6b6b",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "lunch",
               "notes": null,
@@ -1178,6 +1184,7 @@
               "fiber_g": null,
               "id": "{{id:log_meal#10/0}}",
               "idempotency_key": "auto:19263fa94f2d0661a1ba6045d0376582f1532f81e6c90b098de1d2868218ffc2",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -1339,6 +1346,7 @@
               "fiber_g": null,
               "id": "{{id:log_meal#11/0}}",
               "idempotency_key": "auto:5683f46ea4c3639f340057303e303949e9fb94d4b29a8bcbb1a4d0309b8399f8",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -1450,7 +1458,11 @@
             "maximum": 5000
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "notes": {
@@ -2012,7 +2024,11 @@
             "maximum": 5000
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "notes": {
@@ -2580,7 +2596,11 @@
             "maximum": 5000
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "notes": {
@@ -3149,7 +3169,11 @@
             "maximum": 5000
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "notes": {
@@ -3711,7 +3735,11 @@
             "maximum": 5000
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "notes": {

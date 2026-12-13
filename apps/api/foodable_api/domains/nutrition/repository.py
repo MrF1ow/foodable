@@ -24,6 +24,7 @@ MEAL_ITEM_COLS = (
     "unit",
     "grams",
     "portions",
+    "recipe_version",
     "calories",
     "protein_g",
     "carbs_g",
@@ -66,6 +67,7 @@ _MEAL_INSERT = (
     "logged_at",
     "notes",
     "idempotency_key",
+    "log_batch_id",
 )
 
 
@@ -276,14 +278,19 @@ async def search(
     column: str,
     limit: int,
     since_iso: str | None,
+    before_iso: str | None = None,
 ) -> list[dict[str, Any]]:
     """Meals whose ``column`` (``description`` or ``notes``) contains every token,
-    newest first (``searchMealsQuery``)."""
+    newest first (``searchMealsQuery``), logged at or after ``since_iso`` and
+    before ``before_iso`` when given."""
     conditions: list[sql.Composable] = [sql.SQL("user_id = %s")]
     params: list[Any] = [user_id]
     if since_iso:
         conditions.append(sql.SQL("logged_at >= %s"))
         params.append(since_iso)
+    if before_iso:
+        conditions.append(sql.SQL("logged_at < %s"))
+        params.append(before_iso)
     for token in tokens:
         conditions.append(sql.SQL("{} ilike %s").format(sql.Identifier(column)))
         params.append(f"%{escape_like(token)}%")
@@ -298,13 +305,64 @@ async def search(
         )
 
 
-async def delete(tx: Tx, user_id: str, meal_id: str) -> bool:
-    with failing_as("delete meal"):
-        gone = await tx.rows(
-            "delete from public.meals where id = %s and user_id = %s returning id",
+async def lock_one(tx: Tx, user_id: str, meal_id: str) -> dict[str, Any] | None:
+    """The person's meal, locked ``for update`` until the transaction ends."""
+    with failing_as("lock meal"):
+        return await tx.maybe_one(
+            "select * from public.meals where id = %s and user_id = %s for update",
             (meal_id, user_id),
+            "lock meal",
         )
-    return bool(gone)
+
+
+async def lock_batch(tx: Tx, user_id: str, batch_id: str) -> list[dict[str, Any]]:
+    """Every meal of the person's ``log_batch_id``, locked ``for update`` by one
+    statement in id order: an order no edit can change, so concurrent deletes of
+    one batch take its rows in the same order, wait on each other and never
+    deadlock. The caller sorts them by time."""
+    with failing_as("lock meals"):
+        return await tx.rows(
+            "select * from public.meals where user_id = %s and log_batch_id = %s "
+            "order by id asc for update",
+            (user_id, batch_id),
+        )
+
+
+async def delete_ids(tx: Tx, user_id: str, ids: Sequence[str]) -> int:
+    """Delete exactly these meals of the person; how many went."""
+    if not ids:
+        return 0
+    with failing_as("delete meals"):
+        gone = await tx.rows(
+            "delete from public.meals where user_id = %s and id = any(%s::uuid[]) "
+            "returning id",
+            (user_id, list(ids)),
+        )
+    return len(gone)
+
+
+async def batch_meals(tx: Tx, user_id: str, batch_id: str) -> list[dict[str, Any]]:
+    """Every meal of the person with this ``log_batch_id``, oldest first."""
+    with failing_as("get batch meals"):
+        return await tx.rows(
+            "select * from public.meals where user_id = %s and log_batch_id = %s "
+            "order by logged_at asc, id asc",
+            (user_id, batch_id),
+        )
+
+
+async def batch_times(
+    tx: Tx, user_id: str, batch_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """``(log_batch_id, logged_at)`` of the person's meals in these batches."""
+    if not batch_ids:
+        return []
+    with failing_as("get batch times"):
+        return await tx.rows(
+            "select log_batch_id, logged_at from public.meals where user_id = %s "
+            "and log_batch_id = any(%s::uuid[])",
+            (user_id, list(batch_ids)),
+        )
 
 
 async def update(

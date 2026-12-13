@@ -191,6 +191,7 @@
               "fiber_g": null,
               "id": "{{id:bulk_import_meals#2/0}}",
               "idempotency_key": "import:912df31be8148f09e3609a49f3e6bb4b95fb861dc8b6a442e9f75ded2a1b4042:0",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 07:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "snack",
               "notes": null,

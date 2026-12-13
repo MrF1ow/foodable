@@ -4,22 +4,31 @@ TypeScript resolves it over a generated corpus, and ``meals.csv`` exported,
 re-imported through either server and exported again, byte for byte."""
 
 import asyncio
+import contextlib
 import io
 import itertools
 import json
+import time
 import zipfile
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+import psycopg
 import pytest
+from fastmcp import FastMCP
 
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.db import run
+from foodable_api.core.errors import ApiError
+from foodable_api.core.guard import undo_agent_action
+from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.nutrition import repository, service
+from foodable_api.domains.recipes import tools as recipe_tools
+from foodable_api.domains.water import tools as water_tools
 from foodable_api.registry import DOMAINS
 from tests.core.conftest import (
     ADMIN_ID,
@@ -32,6 +41,7 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
 from tests.domains.nutrition.conftest import EGGS, MILK, MYSTERY, ts
 from tests.domains.nutrition.test_tools import call_tool, text
 from tests.support.bun_eval import bun_eval, bun_live
@@ -731,6 +741,104 @@ async def test_meals_csv_re_imports_as_a_no_op(seeded: RealDb, frozen: None) -> 
     assert seeded.rows("select * from public.meals order by id") == before
 
 
+async def test_a_meal_pre_logged_a_month_ahead_exports_and_re_imports(
+    seeded: RealDb, frozen: None
+) -> None:
+    """The export holds a meal 30 days ahead and the importer, whose future
+    limit is a year, takes it back once it is gone."""
+    seed_history(seeded)
+    ahead = await service.insert_meal(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.MealWrite(
+            description="Stew",
+            meal_type="dinner",
+            calories=500,
+            logged_at="2026-12-30T18:00:00.000Z",
+        ),
+    )
+    await service.export_all_data(UserActor(OWNER_ID, HOUSEHOLD_ID), OWNER_ID, SECRET)
+    meals_csv = files_of(archive_of(seeded, OWNER_ID))["meals.csv"]
+    rows = bun_live(WIDGET_PARSE, {"csv": meals_csv})
+    assert [r["source_id"] for r in rows] == [MEAL_1, MEAL_2, ahead.meal["id"]]
+    seeded.execute("delete from public.meals where id = %s", (ahead.meal["id"],))
+    result = await service.import_meals(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.BulkImport(
+            meals=[service.ImportRow(**r) for r in rows],
+            expected_row_count=len(rows),
+        ),
+    )
+    assert isinstance(result, service.ImportResult)
+    assert (result.summary["created"], result.summary["deduplicated"]) == (1, 2)
+    assert seeded.rows(
+        "select to_char(logged_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI'), "
+        "description from public.meals where id <> all(%s) order by logged_at",
+        ([MEAL_1, MEAL_2],),
+    ) == [("2026-12-30T18:00", "Stew")]
+
+
+async def test_an_import_row_a_year_ahead_is_taken_and_one_further_out_is_refused(
+    seeded: RealDb, frozen: None
+) -> None:
+    """The importer's future limit is 365 days, not 48 hours."""
+    actor = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    rows = [
+        service.ImportRow(
+            description="Near", meal_type="dinner", calories=400,
+            logged_at="2027-11-20T18:00:00Z", source_line=1,
+        ),
+        service.ImportRow(
+            description="Far", meal_type="dinner", calories=400,
+            logged_at="2028-02-01T18:00:00Z", source_line=2,
+        ),
+    ]  # fmt: skip
+    result = await service.import_meals(
+        actor, OWNER_ID, service.BulkImport(meals=rows, expected_row_count=2)
+    )
+    assert isinstance(result, service.ImportResult)
+    assert result.summary["created"] == 1
+    assert [r["status"] for r in result.results] == ["created", "failed"]
+    assert result.results[1]["error"]["message"] == (
+        'logged_at is invalid ("2028-02-01T18:00:00Z"): '
+        "more than 365 days in the future"
+    )
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_an_import_row_on_the_last_day_a_meal_may_be_logged_is_taken_at_any_hour(
+    seeded: RealDb,
+) -> None:
+    """F9: import's future limit is the manual write's, by local calendar day,
+    so a meal logged at 20:00 on the last allowed day (2027-12-12 in New York,
+    after 365 x 24 h from now) re-imports; the next day is refused."""
+    seeded.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, %s) "
+        "on conflict (user_id) do update set timezone = excluded.timezone",
+        (OWNER_ID, "America/New_York"),
+    )
+    rows = [
+        service.ImportRow(
+            description="Last day", meal_type="dinner", calories=400,
+            logged_at="2027-12-12T20:00:00", source_line=1,
+        ),
+        service.ImportRow(
+            description="Day after", meal_type="dinner", calories=400,
+            logged_at="2027-12-13T08:00:00", source_line=2,
+        ),
+    ]  # fmt: skip
+    result = await service.import_meals(
+        PRELOG_ACTOR, OWNER_ID, service.BulkImport(meals=rows, expected_row_count=2)
+    )
+    assert isinstance(result, service.ImportResult)
+    assert [r["status"] for r in result.results] == ["created", "failed"]
+    assert result.results[1]["error"]["message"] == (
+        'logged_at is invalid ("2027-12-13T08:00:00"): more than 365 days in the future'
+    )
+    assert seeded.scalar("select count(*) from public.meals") == 1
+
+
 async def test_a_bare_carriage_return_is_quoted_and_re_imports_whole(
     seeded: RealDb, frozen: None
 ) -> None:
@@ -1159,3 +1267,838 @@ async def test_two_concurrent_meals_with_one_key_store_one_row_and_both_answer_i
         "select description, calories from public.meals where user_id = %s",
         (OWNER_ID,),
     ) == [("Toast", 200)]
+
+
+# ---- pre-logging: any day, Through, Delete this and later
+#
+# Pre-logging: a meal on any day up to a year ahead, a Through day that writes one
+# meal per day under one ``log_batch_id``, and Delete this and later.
+#
+# The clock is frozen at Saturday 2026-12-12 15:00Z (the same day in UTC and in New
+# York), so "+3 days" and "+400 days" are exact.
+
+
+PRELOG_NOW = "2026-12-12T15:00:00.000Z"
+PRELOG_ACTOR = UserActor(OWNER_ID, HOUSEHOLD_ID)
+
+
+@pytest.fixture
+def prelog_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, PRELOG_NOW)
+
+
+async def _household() -> str:
+    return HOUSEHOLD_ID
+
+
+def _breakfast(logged_at: str | None = "2027-01-10T08:00:00.000Z", **kw: Any) -> Any:
+    return service.MealWrite(
+        description="Eggs and toast",
+        meal_type="breakfast",
+        calories=300,
+        logged_at=logged_at,
+        **kw,
+    )
+
+
+async def _range(
+    write: service.MealWrite, through: str, items: Any = None
+) -> service.Logged:
+    return await service.log_meal(
+        PRELOG_ACTOR, OWNER_ID, write, items, _household, "create", through=through
+    )
+
+
+def _days(real: RealDb) -> list[tuple[str, str | None, str | None]]:
+    """(UTC day, batch id, idempotency key) of every meal, oldest first."""
+    return [
+        (str(r[0]), r[1], r[2])
+        for r in real.rows(
+            "select to_char(logged_at at time zone 'UTC', 'YYYY-MM-DD'), "
+            "log_batch_id::text, idempotency_key from public.meals "
+            "order by logged_at, id"
+        )
+    ]
+
+
+def _count(real: RealDb) -> int:
+    return int(real.scalar("select count(*) from public.meals"))
+
+
+# ---- any day: log_meal three days ahead, 400 days ahead, water for tomorrow
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_log_meal_three_days_ahead_is_accepted_400_refused_and_water_tomorrow_refused(
+    seeded: RealDb,
+) -> None:
+    """A meal takes +3 days and refuses +400; water still refuses
+    tomorrow."""
+    ahead = await call_tool(
+        OWNER,
+        "log_meal",
+        {"meal_type": "dinner", "description": "Stew", "calories": 500,
+         "logged_at": "2026-12-15"},
+    )  # fmt: skip
+    assert ahead.get("isError") is not True, text(ahead)
+    assert text(ahead).startswith("Meal logged:")
+    assert _days(seeded)[0][0] == "2026-12-15"
+    far = await call_tool(
+        OWNER,
+        "log_meal",
+        {"meal_type": "dinner", "description": "Stew", "calories": 500,
+         "logged_at": "2028-01-16"},
+    )  # fmt: skip
+    assert far["isError"] is True
+    assert "logged_at is more than a year ahead (2028-01-16)" in text(far)
+    assert _count(seeded) == 1
+    mcp = FastMCP("water")
+    water_tools.register(mcp)
+    tool = await mcp.get_tool("log_water")
+    assert isinstance(tool, RecordedTool)
+    with _as(OWNER):
+        answered = await tool.run({"amount_ml": 250, "logged_at": "2026-12-13"})
+    refused = (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+    assert refused["isError"] is True
+    assert "logged_at is in the future (2026-12-13)" in text(refused)
+    assert seeded.scalar("select count(*) from public.water_log") == 0
+
+
+# ---- Through: one meal per day under one batch
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_through_over_five_days_writes_five_meals_with_one_batch_and_a_retry_writes_none(
+    seeded: RealDb,
+) -> None:
+    """Five days, both ends included, one batch id, a key per
+    day; the same call again answers the stored meals and writes nothing."""
+    write = _breakfast(idempotency_key="k-1")
+    first = await _range(write, "2027-01-14")
+    assert first.deduplicated is False
+    assert len(first.meal_ids) == 5
+    assert first.meal["id"] == first.meal_ids[0]
+    batch = first.log_batch_id
+    assert batch is not None
+    assert _days(seeded) == [
+        ("2027-01-10", batch, "k-1:2027-01-10"),
+        ("2027-01-11", batch, "k-1:2027-01-11"),
+        ("2027-01-12", batch, "k-1:2027-01-12"),
+        ("2027-01-13", batch, "k-1:2027-01-13"),
+        ("2027-01-14", batch, "k-1:2027-01-14"),
+    ]
+    assert (
+        seeded.scalar("select count(distinct logged_at::time) from public.meals") == 1
+    )
+    retry = await _range(write, "2027-01-14")
+    assert retry.deduplicated is True
+    assert retry.meal_ids == first.meal_ids
+    assert retry.log_batch_id == batch
+    assert _count(seeded) == 5
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_retry_whose_first_day_key_exists_answers_the_stored_batch_even_if_the_range_differs(
+    seeded: RealDb,
+) -> None:
+    """The first day's key decides; a longer retry writes nothing."""
+    first = await _range(_breakfast(idempotency_key="k-2"), "2027-01-12")
+    longer = await _range(_breakfast(idempotency_key="k-2"), "2027-01-20")
+    assert longer.deduplicated is True
+    assert longer.meal_ids == first.meal_ids
+    assert _count(seeded) == 3
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_key_that_already_wrote_a_later_day_refuses_the_whole_range(
+    seeded: RealDb,
+) -> None:
+    """A range reusing a key whose copies cover only its later days is
+    a different request, so nothing is written."""
+    await _range(
+        _breakfast("2027-01-12T08:00:00.000Z", idempotency_key="k-3"), "2027-01-13"
+    )
+    with pytest.raises(ApiError) as caught:
+        await _range(
+            _breakfast("2027-01-10T08:00:00.000Z", idempotency_key="k-3"), "2027-01-13"
+        )
+    assert "idempotency_key" in str(caught.value.detail)
+    assert _count(seeded) == 2
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_keyless_range_replays_to_the_same_meals_and_a_one_day_meal_never_matches_it(
+    seeded: RealDb,
+) -> None:
+    """With no key the content key carries `through`, so a
+    one-day meal logged first does not swallow the range's first day, and a replay
+    of the range still writes nothing."""
+    one = await service.log_meal(
+        PRELOG_ACTOR, OWNER_ID, _breakfast(), None, _household, "create"
+    )
+    assert one.log_batch_id is None
+    assert one.meal_ids == (one.meal["id"],)
+    ranged = await _range(_breakfast(), "2027-01-12")
+    assert ranged.deduplicated is False
+    assert len(ranged.meal_ids) == 3
+    assert one.meal["id"] not in ranged.meal_ids
+    assert _count(seeded) == 4
+    replay = await _range(_breakfast(), "2027-01-12")
+    assert replay.deduplicated is True
+    assert replay.meal_ids == ranged.meal_ids
+    assert _count(seeded) == 4
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_keyless_range_overlapping_an_earlier_identical_one_writes_a_fresh_batch(
+    seeded: RealDb,
+) -> None:
+    """F7: with no key sent, an identical range that starts a day earlier and
+    shares its later days is not a replay (its first day is new), so it writes
+    every day as fresh meals under a new batch (identical meals are allowed) and
+    leaves the first batch alone; repeating it writes nothing."""
+    first = await _range(_breakfast("2027-01-10T08:00:00.000Z"), "2027-01-14")
+    earlier = await _range(_breakfast("2027-01-09T08:00:00.000Z"), "2027-01-14")
+    assert earlier.deduplicated is False
+    assert len(earlier.meal_ids) == 6
+    assert earlier.log_batch_id is not None
+    assert earlier.log_batch_id != first.log_batch_id
+    assert not set(earlier.meal_ids) & set(first.meal_ids)
+    assert _count(seeded) == 11
+    assert (
+        seeded.scalar(
+            "select count(*) from public.meals where log_batch_id = %s::uuid",
+            (first.log_batch_id,),
+        )
+        == 5
+    )
+    replay = await _range(_breakfast("2027-01-09T08:00:00.000Z"), "2027-01-14")
+    assert replay.deduplicated is True
+    assert replay.meal_ids == earlier.meal_ids
+    assert _count(seeded) == 11
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_keyless_range_logged_again_after_its_first_day_was_deleted_writes_every_day(
+    seeded: RealDb,
+) -> None:
+    """F7: the same keyless range after its first day was deleted is a new log,
+    not a refusal naming a key nobody sent: all five days exist again, as fresh
+    meals under a new batch."""
+    first = await _range(_breakfast(), "2027-01-14")
+    await service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, first.meal_ids[0], "one")
+    assert _count(seeded) == 4
+    again = await _range(_breakfast(), "2027-01-14")
+    assert again.deduplicated is False
+    assert len(again.meal_ids) == 5
+    assert again.log_batch_id != first.log_batch_id
+    assert _count(seeded) == 9
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_through_equal_to_the_day_writes_one_meal_with_no_batch(
+    seeded: RealDb,
+) -> None:
+    """A one-day range is a plain meal under the plain key."""
+    logged = await _range(_breakfast(idempotency_key="k-4"), "2027-01-10")
+    assert logged.log_batch_id is None
+    assert _days(seeded) == [("2027-01-10", None, "k-4")]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_two_identical_keyless_log_meal_calls_still_make_one_meal(
+    seeded: RealDb,
+) -> None:
+    """A plain one-day log_meal with the same content and time is a retry."""
+    args = {"meal_type": "lunch", "description": "Soup", "calories": 300,
+            "logged_at": "2026-12-12T12:00:00Z"}  # fmt: skip
+    first = await call_tool(OWNER, "log_meal", args)
+    second = await call_tool(OWNER, "log_meal", args)
+    assert text(first).startswith("Meal logged:")
+    assert text(second).startswith("Meal already logged (idempotent retry):")
+    assert _count(seeded) == 1
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_two_concurrent_ranges_with_one_key_store_one_batch_and_both_answer_it(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both calls pass the first look; the second hits the unique index on day
+    one, rolls back and answers the first call's meals."""
+    real_keys = repository.existing_keys
+    both_looked = asyncio.Barrier(2)
+
+    async def look_then_wait(tx: Any, user_id: str, keys: Any) -> Any:
+        found = await real_keys(tx, user_id, keys)
+        await both_looked.wait()
+        return found
+
+    monkeypatch.setattr(repository, "existing_keys", look_then_wait)
+    write = _breakfast(idempotency_key="k-5")
+    first, second = await asyncio.wait_for(
+        asyncio.gather(_range(write, "2027-01-12"), _range(write, "2027-01-12")),
+        timeout=30,
+    )
+    assert sorted([first.deduplicated, second.deduplicated]) == [False, True]
+    assert first.meal_ids == second.meal_ids
+    assert _count(seeded) == 3
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_62_day_range_for_one_person_finishes_under_two_seconds(
+    seeded: RealDb,
+) -> None:
+    """62 food-backed meals in one transaction."""
+    started = time.perf_counter()
+    logged = await _range(
+        _breakfast("2027-01-01T08:00:00.000Z"),
+        "2027-03-03",
+        [service.MealItemSpec(food_id=EGGS, amount=2, unit="each")],
+    )
+    elapsed = time.perf_counter() - started
+    assert len(logged.meal_ids) == 62
+    assert _count(seeded) == 62
+    assert seeded.scalar("select count(*) from public.meal_items") == 62
+    assert elapsed < 2, elapsed
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_range_keeps_the_local_clock_time_through_a_daylight_saving_change(
+    seeded: RealDb,
+) -> None:
+    """02:30 in New York exists on 2027-03-13 (07:30Z), is skipped on
+    03-14 (lands on 03:30 EDT, 07:30Z) and exists again on 03-15 (06:30Z)."""
+    seeded.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, "
+        "'America/New_York')",
+        (OWNER_ID,),
+    )
+    await _range(
+        _breakfast("2027-03-13T07:30:00.000Z", idempotency_key="dst"), "2027-03-15"
+    )
+    stored = [
+        str(r[0])
+        for r in seeded.rows(
+            "select to_char(logged_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI') "
+            "from public.meals order by logged_at"
+        )
+    ]
+    assert stored == ["2027-03-13T07:30", "2027-03-14T07:30", "2027-03-15T06:30"]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+@pytest.mark.parametrize(
+    ("logged_at", "through", "message"),
+    [
+        ("2027-01-10T08:00:00.000Z", "2027-01-09", "through must not be before the day"),
+        ("2027-01-10T08:00:00.000Z", "2027-03-13", "through must be within 62 days of the day"),
+        ("2027-01-10T08:00:00.000Z", "", "through must be a date (YYYY-MM-DD)"),
+        ("2027-01-10T08:00:00.000Z", "2026-1-5", "through must be a date (YYYY-MM-DD)"),
+        ("2027-01-10T08:00:00.000Z", "2026-02-30", "through must be a date (YYYY-MM-DD)"),
+        ("2027-01-10T08:00:00.000Z", "0002-11-04", "through must be a date (YYYY-MM-DD)"),
+        ("2027-01-10T08:00:00.000Z", "2026-12-31T23:59:60Z", "through must be a date (YYYY-MM-DD)"),
+        ("2027-01-10T08:00:00.000Z", "9999-12-31", "through is more than a year ahead"),
+        ("2027-12-10T08:00:00.000Z", "2027-12-14", "through is more than a year ahead"),
+    ],
+)  # fmt: skip
+async def test_a_bad_through_is_refused_by_name_and_nothing_is_written(
+    seeded: RealDb, logged_at: str, through: str, message: str
+) -> None:
+    """The printed awkward dates and the span limits."""
+    with pytest.raises(ApiError) as caught:
+        await _range(_breakfast(logged_at), through)
+    assert str(caught.value.detail).startswith(message), caught.value.detail
+    assert _count(seeded) == 0
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_range_with_no_logged_at_starts_today_at_the_clock_time(
+    seeded: RealDb,
+) -> None:
+    """`through` with no `logged_at` starts today at the current local time."""
+    logged = await _range(_breakfast(None), "2026-12-14")
+    assert len(logged.meal_ids) == 3
+    assert [d for d, _, _ in _days(seeded)] == [
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+    ]
+    assert (
+        seeded.scalar(
+            "select to_char(min(logged_at) at time zone 'UTC', 'HH24:MI:SS') "
+            "from public.meals"
+        )
+        == "15:00:00"
+    )
+
+
+# ---- Delete this and later
+
+
+async def _batch(real: RealDb) -> list[str]:
+    """Five meals on 2027-01-10 to 14 under one batch, oldest first, plus a second
+    batch overlapping days 12 to 13 and a one-day meal on day 12."""
+    first = await _range(_breakfast(idempotency_key="a"), "2027-01-14")
+    await _range(
+        _breakfast("2027-01-12T09:00:00.000Z", idempotency_key="b"), "2027-01-13"
+    )
+    await service.log_meal(
+        PRELOG_ACTOR,
+        OWNER_ID,
+        _breakfast("2027-01-12T10:00:00.000Z"),
+        None,
+        _household,
+        "create",
+    )
+    return list(first.meal_ids)
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_keyless_later_subrange_with_same_through_is_written_and_a_replay_is_not(
+    seeded: RealDb,
+) -> None:
+    """A keyless range that starts later but ends on the same day as an earlier
+    identical one is its own range (8 meals, two batches); only a true replay of the
+    same range (same first day, same through) writes nothing."""
+    first = await _range(_breakfast("2027-01-10T08:00:00.000Z"), "2027-01-14")
+    later = await _range(_breakfast("2027-01-12T08:00:00.000Z"), "2027-01-14")
+    assert later.deduplicated is False
+    assert len(later.meal_ids) == 3
+    assert later.log_batch_id != first.log_batch_id
+    assert _count(seeded) == 8
+    replay = await _range(_breakfast("2027-01-12T08:00:00.000Z"), "2027-01-14")
+    assert replay.deduplicated is True
+    assert replay.log_batch_id == later.log_batch_id
+    assert _count(seeded) == 8
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_following_from_day_3_leaves_days_1_and_2_deletes_an_edited_day_4_and_another_batch(
+    seeded: RealDb,
+) -> None:
+    """`following` removes this batch's meals on or after the day,
+    the edited one included, and nothing else."""
+    ids = await _batch(seeded)
+    await service.update_meal(
+        PRELOG_ACTOR, OWNER_ID, ids[3],
+        service.MealPatch(description="Edited by hand", calories=999),
+    )  # fmt: skip
+    gone = await service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[2], "following")
+    assert gone == ids[2:]
+    left = seeded.rows(
+        "select description, to_char(logged_at at time zone 'UTC', 'YYYY-MM-DD') "
+        "from public.meals order by logged_at, id"
+    )
+    assert [(d, day) for d, day in left] == [
+        ("Eggs and toast", "2027-01-10"),
+        ("Eggs and toast", "2027-01-11"),
+        ("Eggs and toast", "2027-01-12"),
+        ("Eggs and toast", "2027-01-12"),
+        ("Eggs and toast", "2027-01-13"),
+    ]
+    assert _count(seeded) == 5
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_scope_one_or_a_meal_with_no_batch_deletes_that_meal_only(
+    seeded: RealDb,
+) -> None:
+    """`one` takes one meal of a batch; `following` on a batchless meal too."""
+    ids = await _batch(seeded)
+    assert await service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[1], "one") == [
+        ids[1]
+    ]
+    single = seeded.scalar(
+        "select id::text from public.meals where log_batch_id is null"
+    )
+    assert await service.delete_meal_scoped(
+        PRELOG_ACTOR, OWNER_ID, single, "following"
+    ) == [single]
+    assert _count(seeded) == 6
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_meal_that_is_not_found_deletes_nothing(seeded: RealDb) -> None:
+    """An unknown id, or another person's meal, is not found; nothing goes."""
+    await _batch(seeded)
+    other = "00000000-0000-4000-8000-0000000000aa"
+    assert (
+        await service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, other, "following")
+        == []
+    )
+    assert _count(seeded) == 8
+
+
+@pytest.mark.usefixtures("prelog_clock")
+@pytest.mark.parametrize(
+    "awkward",
+    [
+        "",
+        "0",
+        "-1",
+        "not-a-uuid",
+        "00000000-0000-0000-0000-000000000000",
+        "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "id with space",
+        "../x",
+        "a" * 200,
+    ],
+)
+async def test_every_awkward_id_is_not_found_and_deletes_nothing(
+    seeded: RealDb, awkward: str
+) -> None:
+    """An id that is no uuid, or no meal of the person's, takes nothing, for both
+    scopes, and does not reach the database as a uuid."""
+    await _batch(seeded)
+    for scope in ("one", "following"):
+        assert (
+            await service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, awkward, scope)  # type: ignore[arg-type]
+            == []
+        )
+    assert _count(seeded) == 8
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_person_s_following_delete_leaves_another_person_s_batch_meals(
+    seeded: RealDb,
+) -> None:
+    """Only the acting person's own meals go, even for the same batch id."""
+    ids = await _batch(seeded)
+    batch = seeded.scalar(
+        "select log_batch_id::text from public.meals where id = %s", (ids[0],)
+    )
+    seeded.execute(
+        "insert into public.meals (user_id, description, meal_type, logged_at, "
+        "log_batch_id, idempotency_key) values (%s, 'Max', 'lunch', "
+        "'2027-01-13T12:00Z', %s, 'max-1')",
+        (MEMBER_ID, batch),
+    )
+    await service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[2], "following")
+    # The owner's days 3 to 5 went; the other person's meal in that batch stayed.
+    assert (
+        seeded.scalar(
+            "select count(*) from public.meals where user_id = %s", (OWNER_ID,)
+        )
+        == 5
+    )
+    assert (
+        seeded.scalar(
+            "select count(*) from public.meals where user_id = %s", (MEMBER_ID,)
+        )
+        == 1
+    )
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_the_mcp_following_delete_is_undone_to_exactly_days_3_to_5(
+    seeded: RealDb,
+) -> None:
+    """The guard locks, records, then deletes the days; undo
+    brings back exactly those, with their items."""
+    seeded.execute("update public.household_members set agents_can_delete = true")
+    first = await _range(
+        _breakfast(idempotency_key="u"),
+        "2027-01-14",
+        [service.MealItemSpec(food_id=EGGS, amount=2, unit="each")],
+    )
+    ids = list(first.meal_ids)
+    before = seeded.rows(
+        "select to_jsonb(m) from public.meals m union all "
+        "select to_jsonb(i) from public.meal_items i order by 1"
+    )
+    result = await call_tool(OWNER, "delete_meal", {"id": ids[2], "scope": "following"})
+    assert result.get("isError") is not True, text(result)
+    assert result["structuredContent"]["deleted"] == 3
+    assert result["structuredContent"]["meal_ids"] == ids[2:]
+    assert [d for d, _, _ in _days(seeded)] == ["2027-01-10", "2027-01-11"]
+    assert seeded.scalar("select count(*) from public.meal_items") == 2
+    action_id = seeded.scalar(
+        "select id::text from public.agent_actions where tool = 'delete_meal'"
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action_id))
+    assert undone.status == "undone"
+    assert (
+        seeded.rows(
+            "select to_jsonb(m) from public.meals m union all "
+            "select to_jsonb(i) from public.meal_items i order by 1"
+        )
+        == before
+    )
+
+
+# ---- log_recipe_portion takes the same Through day
+
+
+RECIPE = "00000000-0000-4000-8000-0f0000000a01"
+
+
+async def _recipe_portion(arguments: dict[str, Any]) -> dict[str, Any]:
+    mcp = FastMCP("recipes")
+    recipe_tools.register(mcp)
+    tool = await mcp.get_tool("log_recipe_portion")
+    assert isinstance(tool, RecordedTool)
+    with _as(OWNER):
+        answered = await tool.run(arguments)
+    return (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+
+
+def _seed_recipe(real: RealDb) -> None:
+    real.execute(
+        "insert into public.recipes (id, household_id, creator_id, name, "
+        "yield_portions, verification) values (%s, %s, %s, 'Omelette', 2, 'verified')",
+        (RECIPE, HOUSEHOLD_ID, OWNER_ID),
+    )
+    real.execute(
+        "insert into public.recipe_ingredients (id, household_id, recipe_id, kind, "
+        "display_name, amount, unit, food_id) values "
+        "('00000000-0000-4000-8000-0f0000000a02', %s, %s, 'food', 'Eggs', 4, 'each', %s)",
+        (HOUSEHOLD_ID, RECIPE, EGGS),
+    )
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_log_recipe_portion_through_writes_one_portion_a_day_in_one_batch(
+    seeded: RealDb,
+) -> None:
+    """A recipe portion may be logged ahead and over a range."""
+    _seed_recipe(seeded)
+    done = await _recipe_portion(
+        {"recipe_id": RECIPE, "portions": 1, "meal_type": "dinner",
+         "logged_at": "2026-12-14T18:00:00.000Z", "through": "2026-12-16"},
+    )  # fmt: skip
+    assert done.get("isError") is not True, text(done)
+    assert text(done).startswith("Meal logged:")
+    assert "Logged 3 meals in one range (log_batch_id " in text(done)
+    rows = _days(seeded)
+    assert [r[0] for r in rows] == ["2026-12-14", "2026-12-15", "2026-12-16"]
+    assert len({r[1] for r in rows}) == 1
+    assert rows[0][1] is not None
+    assert seeded.scalar("select count(*) from public.meal_items") == 3
+    again = await _recipe_portion(
+        {"recipe_id": RECIPE, "portions": 1, "meal_type": "dinner",
+         "logged_at": "2026-12-14T18:00:00.000Z", "through": "2026-12-16"},
+    )  # fmt: skip
+    assert text(again).startswith("Meal already logged (idempotent retry):")
+    assert _count(seeded) == 3
+
+
+@pytest.mark.usefixtures("prelog_clock")
+@pytest.mark.parametrize(
+    ("portions", "message"),
+    [
+        (1000, "Error: portions must be 999 or less."),
+        (0, "portions: Too small: expected number to be >0"),
+    ],
+)
+async def test_log_recipe_portion_refuses_a_portion_of_zero_or_over_999(
+    seeded: RealDb, portions: int, message: str
+) -> None:
+    """Refused by name, nothing written."""
+    _seed_recipe(seeded)
+    refused = await _recipe_portion(
+        {"recipe_id": RECIPE, "portions": portions, "meal_type": "dinner"},
+    )
+    assert refused["isError"] is True
+    assert message in text(refused)
+    assert _count(seeded) == 0
+
+
+# ---- pre-logging: history readers stop at today
+#
+# History readers stop at today: an explicit end in the future (a pre-logged
+# meal can sit there now) is read as today, so a trend, a pattern or a summary never
+# averages over days that have not happened.
+#
+# The clock is frozen at Saturday 2026-12-12 15:00Z.
+
+
+async def _log_ahead(logged_at: str, description: str) -> None:
+    done = await call_tool(
+        OWNER,
+        "log_meal",
+        {"meal_type": "dinner", "description": description, "calories": 500,
+         "logged_at": logged_at},
+    )  # fmt: skip
+    assert done.get("isError") is not True, text(done)
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_get_trends_with_a_future_end_ends_at_today(seeded: RealDb) -> None:
+    """A trend asked to end next week ends today, and a pre-logged meal in
+    between is not on its last day."""
+    await _log_ahead("2026-12-11T18:00:00.000Z", "Soup")
+    await _log_ahead("2026-12-15T18:00:00.000Z", "Stew")
+    read = await call_tool(OWNER, "get_trends", {"end_date": "2027-03-01", "days": 7})
+    shown = read["structuredContent"]
+    assert shown["end_date"] == "2026-12-12"
+    assert [d["date"] for d in shown["days"]][-2:] == ["2026-12-11", "2026-12-12"]
+    assert shown["days"][-2]["calories"] == 500
+    assert shown["days"][-1]["calories"] == 0
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_get_meal_patterns_with_a_future_end_reads_the_same_as_today(
+    seeded: RealDb,
+) -> None:
+    """A pattern read to a future day answers as one read to today."""
+    await _log_ahead("2026-12-11T18:00:00.000Z", "Soup")
+    await _log_ahead("2026-12-15T18:00:00.000Z", "Stew")
+    today = await call_tool(OWNER, "get_meal_patterns", {"end_date": "2026-12-12"})
+    ahead = await call_tool(OWNER, "get_meal_patterns", {"end_date": "2027-03-01"})
+    assert ahead.get("isError") is not True, text(ahead)
+    assert text(ahead) == text(today)
+    assert text(ahead).startswith(
+        "Patterns — 2026-11-13 to 2026-12-12 (1 logged days of 30)"
+    )
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_search_meals_finds_past_meals_only_never_a_pre_logged_one(
+    seeded: RealDb,
+) -> None:
+    """A meal pre-logged after today is not a past meal: search_meals finds
+    yesterday's soup and not next week's, even newest first with a limit of 1."""
+    await _log_ahead("2026-12-11T18:00:00.000Z", "Soup")
+    await _log_ahead("2026-12-15T18:00:00.000Z", "Soup")
+    read = await call_tool(OWNER, "search_meals", {"queries": ["soup"], "limit": 1})
+    assert read.get("isError") is not True, text(read)
+    assert "2026-12-11" in text(read)
+    assert "2026-12-15" not in text(read)
+    assert text(read).startswith("Found 1 past meal")
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_get_nutrition_summary_with_a_future_end_ends_at_today(
+    seeded: RealDb,
+) -> None:
+    """A summary over 12-01 to next March covers 12-01 to today, and the
+    pre-logged meal is not in it."""
+    await _log_ahead("2026-12-11T18:00:00.000Z", "Soup")
+    await _log_ahead("2026-12-15T18:00:00.000Z", "Stew")
+    read = await call_tool(
+        OWNER,
+        "get_nutrition_summary",
+        {"start_date": "2026-12-01", "end_date": "2027-03-01"},
+    )
+    shown = read["structuredContent"]
+    assert shown["end_date"] == "2026-12-12"
+    assert shown["days_in_range"] == 12
+    assert [d["date"] for d in shown["days"]] == ["2026-12-11"]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_get_nutrition_summary_starting_after_today_says_those_days_have_not_happened(
+    seeded: RealDb,
+) -> None:
+    """F8: a summary that starts after today answers plainly that the days
+    have not happened yet and that a summary covers days up to today (named),
+    never "between 2027-01-10 and 2026-12-12"; the pre-logged meal in it is
+    not summarised."""
+    await _log_ahead("2027-01-11T18:00:00.000Z", "Stew")
+    read = await call_tool(
+        OWNER,
+        "get_nutrition_summary",
+        {"start_date": "2027-01-10", "end_date": "2027-01-14"},
+    )
+    assert read.get("isError") is not True, text(read)
+    assert text(read) == (
+        "Nothing to summarise: 2027-01-10 to 2027-01-14 is after today "
+        "(2026-12-12), so those days haven't happened yet. A summary covers days "
+        "up to today, 2026-12-12."
+    )
+    shown = read["structuredContent"]
+    assert shown["start_date"] == "2027-01-10"
+    assert shown["end_date"] == "2027-01-14"
+    assert shown["logged_days"] == 0
+    assert shown["days"] == []
+    assert shown["meals"] == []
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_two_following_deletes_with_a_same_day_batch_meal_do_not_deadlock(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Day 4 was moved by an edit onto day 3, an hour earlier; two `following`
+    deletes tapping the two same-day meals overlap (a barrier holds each after its
+    first lock): both finish, never `deadlock detected`."""
+    r = await _range(
+        _breakfast("2027-01-10T08:00:00.000Z", idempotency_key="d"), "2027-01-14"
+    )
+    ids = list(r.meal_ids)
+    seeded.execute(
+        "update public.meals set logged_at = '2027-01-12T07:00:00Z' where id = %s",
+        (ids[3],),
+    )
+    barrier = asyncio.Barrier(2)
+
+    def hold(real: Any) -> Any:
+        async def locked(*args: Any, **kwargs: Any) -> Any:
+            got = await real(*args, **kwargs)
+            # the other delete may be waiting on our lock: carry on after 2 s
+            with contextlib.suppress(TimeoutError, asyncio.BrokenBarrierError):
+                await asyncio.wait_for(barrier.wait(), 2)
+            return got
+
+        return locked
+
+    for name in ("lock_one", "lock_batch"):
+        monkeypatch.setattr(repository, name, hold(getattr(repository, name)))
+    results = await asyncio.gather(
+        service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[2], "following"),
+        service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[3], "following"),
+        return_exceptions=True,
+    )
+    assert not any(isinstance(x, BaseException) for x in results)
+    assert _count(seeded) == 2
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_two_following_deletes_racing_an_edit_that_moves_a_batch_meal_do_not_deadlock(
+    seeded: RealDb,
+) -> None:
+    """The batch is locked in an order no edit can change. An open edit holds day
+    2; delete A locks day 1 and waits on it; an edit then moves day 3 before day
+    1; delete B starts. Ordered by time, B would take day 3 first and A would wait
+    on B: `deadlock detected`. Both finish."""
+    r = await _range(
+        _breakfast("2027-01-10T08:00:00.000Z", idempotency_key="race"), "2027-01-12"
+    )
+    ids = list(r.meal_ids)
+    edit = psycopg.connect(seeded.owner_url)
+    try:
+        edit.execute("update public.meals set notes = notes where id = %s", (ids[1],))
+        a = asyncio.create_task(
+            service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[0], "following")
+        )
+        await asyncio.sleep(0.5)
+        # In a thread: with the fix, delete A may already hold day 3's row.
+        move = asyncio.create_task(
+            asyncio.to_thread(
+                seeded.execute,
+                "update public.meals set logged_at = '2027-01-09T08:00:00Z' "
+                "where id = %s",
+                (ids[2],),
+            )
+        )
+        await asyncio.sleep(0.3)
+        b = asyncio.create_task(
+            service.delete_meal_scoped(PRELOG_ACTOR, OWNER_ID, ids[0], "following")
+        )
+        await asyncio.sleep(0.5)
+        edit.commit()
+    finally:
+        edit.close()
+    results = await asyncio.gather(a, b, move, return_exceptions=True)
+    assert not any(isinstance(x, BaseException) for x in results), results
+    # Days 1 and 2 are gone. Day 3 went with delete A if A locked it before the
+    # move (ids are random), else it stays, moved before day 1.
+    left = seeded.rows("select id::text from public.meals")
+    assert left in ([], [(ids[2],)])

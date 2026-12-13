@@ -355,6 +355,8 @@ class MealRow(BaseModel):
     servings: float | None
     notes: str | None
     idempotency_key: str | None
+    log_batch_id: str | None = None
+    later_in_batch: int = 0
     items: list[MealItemRow] = Field(default_factory=list[MealItemRow])
 
 

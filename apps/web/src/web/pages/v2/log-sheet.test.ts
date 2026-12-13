@@ -7,6 +7,7 @@ import {
     isStepValid,
     logAmountUnitChips,
     logResultRow,
+    rangeDays,
     renderLogSheets,
     weighInLastSubtitle,
 } from "./log-sheet.js";
@@ -343,7 +344,105 @@ describe("renderLogSheets", () => {
         expect(sub).toBe("Generic");
     });
 
-    test("validation reopen selects pick-a-time when logged_at is set", () => {
+    test("the amount sheet's When rows are Day, Through and Time, with Day on today", () => {
+        setSystemTime(new Date("2026-12-12T15:00:00Z"));
+        try {
+            const html = renderLogSheets({ timezone: "America/New_York" });
+            const amount = html.slice(
+                html.indexOf(`id="${FD_LOG_AMOUNT_SHEET_ID}"`),
+                html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
+            );
+            expect(amount).toMatch(
+                /<input [^>]*name="day" type="date" value="2026-12-12"[^>]*>/,
+            );
+            expect(amount).toMatch(
+                /<input [^>]*name="through" type="date" value=""[^>]*>/,
+            );
+            expect(amount).toMatch(
+                /<input [^>]*name="time" type="time" value=""[^>]*>/,
+            );
+            expect(amount).toContain("Blank is just that day.");
+            expect(amount).toContain("Blank is now.");
+            // The old When chips and the date-time box are gone from a meal sheet.
+            expect(amount).not.toContain("fd_log_time_mode");
+            expect(amount).not.toContain("datetime-local");
+            expect(amount).not.toContain('name="logged_at"');
+            expect(amount).toContain('class="fd-sheet__label">When</h3>');
+        } finally {
+            setSystemTime();
+        }
+    });
+
+    test("quick calories has the same Day, Through and Time rows", () => {
+        setSystemTime(new Date("2026-12-12T15:00:00Z"));
+        try {
+            const html = renderLogSheets({ timezone: "America/New_York" });
+            const quick = html.slice(
+                html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
+                html.indexOf(`id="${FD_LOG_WEIGH_IN_SHEET_ID}"`),
+            );
+            expect(quick).toMatch(
+                /<input [^>]*name="day" type="date" value="2026-12-12"[^>]*>/,
+            );
+            expect(quick).toMatch(
+                /<input [^>]*name="through" type="date" value=""[^>]*>/,
+            );
+            expect(quick).toMatch(
+                /<input [^>]*name="time" type="time" value=""[^>]*>/,
+            );
+            expect(quick).not.toContain("datetime-local");
+        } finally {
+            setSystemTime();
+        }
+    });
+
+    test("the weigh-in sheet keeps its Today / Pick a time chips", () => {
+        const html = renderLogSheets({ timezone: "UTC" });
+        const weigh = html.slice(
+            html.indexOf(`id="${FD_LOG_WEIGH_IN_SHEET_ID}"`),
+        );
+        expect(weigh).toContain('name="fd_weigh_time_mode"');
+        expect(weigh).toContain('type="datetime-local"');
+        expect(weigh).not.toContain('name="through"');
+    });
+
+    test("each open sheet posts its own submit key, and a reopen keeps it", () => {
+        const first = renderLogSheets({ timezone: "UTC" });
+        const keys = [...first.matchAll(/name="submit_key" value="([^"]+)"/g)];
+        // The amount sheet and quick calories: one key each, never the same.
+        expect(keys.length).toBe(2);
+        expect(keys[0]![1]).not.toBe(keys[1]![1]);
+        const reopened = renderLogSheets({
+            timezone: "UTC",
+            amountOpenOnLoad: true,
+            amount: {
+                name: "Egg",
+                food_id: "egg",
+                submit_key: "key-from-first-try",
+            },
+        });
+        expect(reopened).toContain(
+            'name="submit_key" value="key-from-first-try"',
+        );
+    });
+
+    test("both meal sheets post the person's today as drawn, even on another day's page", () => {
+        setSystemTime(new Date("2026-12-12T15:00:00.000Z"));
+        try {
+            const html = renderLogSheets({
+                timezone: "America/New_York",
+                day: "2027-01-11",
+            });
+            const drawn = [
+                ...html.matchAll(/name="opened_today" value="([^"]+)"/g),
+            ].map((m) => m[1]);
+            expect(drawn).toEqual(["2026-12-12", "2026-12-12"]);
+        } finally {
+            setSystemTime();
+        }
+    });
+
+    test("a reopened range keeps its Day, Through and Time and the button names the days", () => {
         const html = renderLogSheets({
             timezone: "America/Los_Angeles",
             amountOpenOnLoad: true,
@@ -353,17 +452,39 @@ describe("renderLogSheets", () => {
                 amount: 5001,
                 unit: "g",
                 unit_hints: ["g"],
-                logged_at: "2026-11-01T09:00",
+                meal_type: "dinner",
+                day: "2027-01-05",
+                through: "2027-01-09",
+                time: "18:30",
             },
         });
-        const amount = html.slice(html.indexOf(FD_LOG_AMOUNT_SHEET_ID));
-        expect(amount).toMatch(/name="fd_log_time_mode" value="pick" checked/);
-        expect(amount).not.toMatch(
-            /name="fd_log_time_mode" value="now"[^>]*checked/,
+        const amount = html.slice(
+            html.indexOf(`id="${FD_LOG_AMOUNT_SHEET_ID}"`),
+            html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
         );
-        expect(amount).toContain('name="logged_at"');
-        expect(amount).not.toContain('name="logged_at" value=""');
-        expect(amount).toContain("data-fd-log-time-pick>");
+        expect(amount).toMatch(/name="day" type="date" value="2027-01-05"/);
+        expect(amount).toMatch(/name="through" type="date" value="2027-01-09"/);
+        expect(amount).toMatch(/name="time" type="time" value="18:30"/);
+        expect(amount).toContain("Add to dinner · 5 days");
+    });
+
+    test("a quick calories reopen keeps the range too", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            quickCaloriesOpenOnLoad: true,
+            quickCalories: {
+                calories: 300,
+                meal_type: "lunch",
+                day: "2027-01-05",
+                through: "2027-01-06",
+            },
+        });
+        const quick = html.slice(
+            html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
+            html.indexOf(`id="${FD_LOG_WEIGH_IN_SHEET_ID}"`),
+        );
+        expect(quick).toMatch(/name="through" type="date" value="2027-01-06"/);
+        expect(quick).toContain("Add to lunch · 2 days");
     });
 
     test("preview empty mode still shows fixture recents", () => {
@@ -658,5 +779,20 @@ describe("renderLogSheets", () => {
         } finally {
             setSystemTime();
         }
+    });
+});
+
+describe("rangeDays", () => {
+    test("counts both ends", () => {
+        expect(rangeDays("2027-01-05", "2027-01-09")).toBe(5);
+        expect(rangeDays("2026-12-30", "2027-01-02")).toBe(4);
+    });
+
+    test("a single day, a backwards range or a blank has no count", () => {
+        expect(rangeDays("2027-01-05", "2027-01-05")).toBeNull();
+        expect(rangeDays("2027-01-05", "2027-01-04")).toBeNull();
+        expect(rangeDays("2027-01-05", "")).toBeNull();
+        expect(rangeDays("2027-01-05", undefined)).toBeNull();
+        expect(rangeDays("soon", "2027-01-09")).toBeNull();
     });
 });

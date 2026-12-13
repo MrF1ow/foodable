@@ -25,7 +25,7 @@ SNAPSHOT = (
 )
 NAMES: list[str] = json.loads(SNAPSHOT.read_text("utf-8"))
 # What ``mcp.test.ts`` budgets: JSON.stringify(tools).length and tools.length.
-TOOLS_LIST_MAX_CHARS = 237539
+TOOLS_LIST_MAX_CHARS = 238992
 TOOLS_LIST_MAX_COUNT = 107
 SHARING_TOOLS = frozenset(
     {

@@ -505,11 +505,22 @@ function isLogTriggerInput(el) {
 // Quick calories and Weigh in replace the search sheet, so one sheet shows.
 const REPLACES_SEARCH = new Set([QUICK_CAL_ID, WEIGH_IN_ID]);
 
+// A sheet's submit key is spent once it writes, and Back restores the page with
+// that key still in the form. Every opening mints its own, so a new log is
+// never taken for the retry of an earlier one; a double submit of one open
+// sheet still carries one key and writes once.
+function renewSubmitKeys(root) {
+    root?.querySelectorAll?.("[data-fd-log-submit-key]").forEach((input) => {
+        input.value = againSubmitKey();
+    });
+}
+
 function openSheet(id, opener) {
     if (opener) lastLogOpener = focusableOpener(opener);
     if (REPLACES_SEARCH.has(id)) closeSheet(SEARCH_ID);
     const d = document.getElementById(id);
     if (d instanceof HTMLDialogElement && typeof d.showModal === "function") {
+        if (!d.open) renewSubmitKeys(d);
         if (!d.open) d.showModal();
     }
 }
@@ -589,13 +600,48 @@ function syncMealToAmount(root, mealType) {
         if (el.value === mealType) el.checked = true;
     }
     const submit = amount.querySelector("[data-fd-log-submit]");
-    if (submit) setSubmitLabel(submit, mealType);
+    if (submit) setSubmitLabel(submit, mealType, amount.querySelector("form"));
 }
 
-// The submit button's text is its label span, not the button itself.
-function setSubmitLabel(button, mealType) {
+// How many days Day through Through covers, both ends counted; null for one
+// day or for dates that are not a range (the api says what is wrong with those).
+function rangeDays(day, through) {
+    const date = /^(\d{4})-(\d{2})-(\d{2})$/;
+    const from = date.exec(String(day ?? "").trim());
+    const to = date.exec(String(through ?? "").trim());
+    if (!from || !to) return null;
+    const ms = (m) => Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const days = Math.round((ms(to) - ms(from)) / 86400000) + 1;
+    return days > 1 ? days : null;
+}
+
+// "Add to dinner", or "Add to dinner · 5 days" for a range.
+function submitLabelFor(mealType, day, through) {
+    const base = MEAL_LABEL[mealType] ?? MEAL_LABEL.dinner;
+    const days = rangeDays(day, through);
+    return days === null ? base : `${base} · ${days} days`;
+}
+
+// The submit button's text is its label span, not the button itself. The form
+// says the range, when the sheet has the When rows.
+function setSubmitLabel(button, mealType, form) {
     const label = button.querySelector(".fd-btn__label") ?? button;
-    label.textContent = MEAL_LABEL[mealType] ?? MEAL_LABEL.dinner;
+    label.textContent = submitLabelFor(
+        mealType,
+        form?.querySelector('[name="day"]')?.value,
+        form?.querySelector('[name="through"]')?.value,
+    );
+}
+
+// A change to Day or Through: Through cannot come before Day, and the button
+// names the days the range covers.
+function syncWhenRows(form, submit) {
+    const day = form.querySelector('[name="day"]');
+    const through = form.querySelector('[name="through"]');
+    if (day && through) through.min = day.value;
+    if (!submit) return;
+    const meal = form.querySelector('input[name="meal_type"]:checked')?.value;
+    setSubmitLabel(submit, meal, form);
 }
 
 const searchSheetInit = new WeakSet();
@@ -973,11 +1019,16 @@ function bindQuickCalSheet(root) {
     const form = dialog.querySelector("#fd-log-quick-cal-form");
     const submit = dialog.querySelector("[data-fd-quick-cal-submit]");
     form?.addEventListener("change", (event) => {
+        // Edited content is a new log, not the retry of a refused one.
+        renewSubmitKeys(form);
         if (event.target?.name === "meal_type" && submit) {
             const meal = form.querySelector(
                 'input[name="meal_type"]:checked',
             )?.value;
-            setSubmitLabel(submit, meal);
+            setSubmitLabel(submit, meal, form);
+        }
+        if (event.target?.name === "day" || event.target?.name === "through") {
+            syncWhenRows(form, submit);
         }
     });
 }
@@ -1021,11 +1072,16 @@ function bindAmountSheet(root) {
 
     form?.addEventListener("input", refreshMacros);
     form?.addEventListener("change", (event) => {
+        // Edited content is a new log, not the retry of a refused one.
+        renewSubmitKeys(form);
         if (event.target?.name === "meal_type" && submit) {
             const meal = form.querySelector(
                 'input[name="meal_type"]:checked',
             )?.value;
-            setSubmitLabel(submit, meal);
+            setSubmitLabel(submit, meal, form);
+        }
+        if (event.target?.name === "day" || event.target?.name === "through") {
+            syncWhenRows(form, submit);
         }
         if (event.target?.name === "unit") {
             // A portion count and a mass or volume are different scales:
@@ -1039,9 +1095,6 @@ function bindAmountSheet(root) {
                 );
             }
             refreshMacros();
-        }
-        if (event.target?.name === "fd_log_time_mode") {
-            syncTimePick(form, "fd_log_time_mode");
         }
     });
     dialog.addEventListener("toggle", () => {
@@ -1064,7 +1117,6 @@ function bindAmountSheet(root) {
 /** @param {EventTarget | null} target */
 function shouldAmountEnterSubmit(target) {
     if (!(target instanceof HTMLElement)) return false;
-    if (target.closest("[data-fd-log-time-pick]")) return false;
     if (target.closest("[data-fd-step]")) return false;
     if (target.closest(".fd-chip")) return false;
     if (target.closest(".fd-segmented")) return false;
@@ -1140,7 +1192,7 @@ function pickItem(item) {
             `input[name="meal_type"][value="${searchMeal}"]`,
         );
         if (mealInput) mealInput.checked = true;
-        if (submit) setSubmitLabel(submit, searchMeal);
+        if (submit) setSubmitLabel(submit, searchMeal, form);
         const stepperUnit = form.querySelector(".fd-stepper-control__unit");
         if (stepperUnit) stepperUnit.textContent = unit;
         form.dataset.fdUnit = unit;
@@ -1392,6 +1444,11 @@ if (typeof window !== "undefined" && window.FOODABLE_EXPOSE_LOG_MACROS) {
         currentUnit,
         macroValueHtml,
         renderMacroTiles,
+        submitLabelFor,
+        setSubmitLabel,
+        syncWhenRows,
+        openSheet,
+        renewSubmitKeys,
     });
 }
 

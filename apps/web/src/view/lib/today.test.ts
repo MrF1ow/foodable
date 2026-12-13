@@ -172,10 +172,31 @@ describe("weekDots", () => {
                 },
             ],
             goalsOn,
+            "2026-03-05",
         );
         expect(dots).toEqual([
             { date: "2026-03-02", state: "empty" },
             { date: "2026-03-03", state: "hit" },
+        ]);
+    });
+
+    test("a day after today has no dot, even with pre-logged meals", () => {
+        const goalsOn: GoalsByDate = () => goals2000;
+        const day = (date: string) => ({
+            date,
+            meals: [meal({ calories: 2000 })],
+            waterMl: 0,
+            calories: 2000,
+        });
+        const dots = weekDots(
+            [day("2026-03-04"), day("2026-03-05"), day("2026-03-06")],
+            goalsOn,
+            "2026-03-05",
+        );
+        expect(dots).toEqual([
+            { date: "2026-03-04", state: "hit" },
+            { date: "2026-03-05", state: "hit" },
+            { date: "2026-03-06", state: "empty" },
         ]);
     });
 });
@@ -219,6 +240,17 @@ describe("week calendar helpers", () => {
 });
 
 describe("mealRows", () => {
+    test("a row carries how many later meals share its range", () => {
+        const rows = mealRows([
+            { ...meal({ id: "a" }), later_in_batch: 2 },
+            meal({ id: "b", logged_at: "2026-03-02T13:00:00.000Z" }),
+        ]).flatMap((g) => g.rows);
+        expect(rows.map((r) => [r.mealId, r.laterInBatch])).toEqual([
+            ["a", 2],
+            ["b", 0],
+        ]);
+    });
+
     test("multi-item meal uses distinct title when description matches item list", () => {
         const itemDefs = [
             {

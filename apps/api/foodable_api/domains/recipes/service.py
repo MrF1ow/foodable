@@ -13746,7 +13746,7 @@ async def cook_from_sheet(
     except Exception:
         if inserted_id is not None:
             try:
-                await nutrition.delete_meal(actor, viewer_id, str(inserted_id))
+                await nutrition.delete_meal_scoped(actor, viewer_id, str(inserted_id))
             except Exception:
                 logging.getLogger(__name__).exception(
                     "cook sheet: could not remove the meal after a failed cook"

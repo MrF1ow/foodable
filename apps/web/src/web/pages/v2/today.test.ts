@@ -379,6 +379,20 @@ describe("renderTodayV2Page", () => {
         expect(html).not.toContain("Eaten");
     });
 
+    test("a day 30 days ahead shows its meals, ring and header with no plan", () => {
+        const view = buildPreviewTodayView(today);
+        view.date = "2027-01-11";
+        const html = String(renderTodayBody({ ...data, view }));
+        expect(html).toContain("Monday");
+        expect(html).toContain("11 January");
+        expect(html).toContain("fd-calorie-gauge__figure");
+        expect(html).toContain("Chicken bowl");
+        expect(html).toContain('data-fd-meal-id="m3"');
+        // Its meal actions come back to that day.
+        expect(html).toContain('name="return_to" value="/?date=2027-01-11"');
+        expect(html).not.toMatch(/fd-plan|This week|Plan missing/);
+    });
+
     test("with no calorie goal and meals logged the gauge still states the day's total", () => {
         const view = buildPreviewTodayView(today);
         view.goals = null;
@@ -494,6 +508,59 @@ describe("a meal row", () => {
         expect(r).toContain('name="return_to" value="/?date=2026-11-10"');
     });
 
+    test("a meal with later days in its range adds Delete this and later, posting scope=following", () => {
+        const batch = buildPreviewTodayPageData(chrome, today);
+        batch.view.meals
+            .flatMap((g) => g.rows)
+            .find((r) => r.mealId === "m3")!.laterInBatch = 2;
+        const r = String(renderTodayBody(batch)).match(
+            /<li data-fd-meal-id="m3"[^>]*>[\s\S]*?<\/li>/,
+        )![0];
+        // The menu's own items: a destructive one arms in place, its Cancel and
+        // confirming verb sit in a row that stays hidden until then.
+        const armed = r.replace(
+            /<div class="fd-menu__confirm-row"[\s\S]*?<\/form><\/div>/g,
+            "",
+        );
+        const items = [
+            ...armed.matchAll(
+                /role="menuitem"[^>]*>[\s\S]*?fd-menu__label">([^<]+)</g,
+            ),
+        ].map((m) => m[1]);
+        expect(items).toEqual([
+            "Again",
+            "Edit",
+            "Delete",
+            "Delete this and later",
+        ]);
+        // It confirms in place, names the meals it removes, and posts the scope.
+        expect(r).toContain('aria-label="Confirm Delete 3 meals"');
+        expect(r).toMatch(
+            /action="\/meals\/m3\/delete"[^]*?name="scope" value="following"/,
+        );
+        // The plain Delete and the swipe still remove this meal alone.
+        expect(r.match(/name="scope"/g)).toHaveLength(1);
+    });
+
+    test("a meal with no later days in its range has no Delete this and later", () => {
+        const single = buildPreviewTodayPageData(chrome, today);
+        const r = String(renderTodayBody(single)).match(
+            /<li data-fd-meal-id="m3"[^>]*>[\s\S]*?<\/li>/,
+        )![0];
+        const armed = r.replace(
+            /<div class="fd-menu__confirm-row"[\s\S]*?<\/form><\/div>/g,
+            "",
+        );
+        const items = [
+            ...armed.matchAll(
+                /role="menuitem"[^>]*>[\s\S]*?fd-menu__label">([^<]+)</g,
+            ),
+        ].map((m) => m[1]);
+        expect(items).toEqual(["Again", "Edit", "Delete"]);
+        expect(r).not.toContain("Delete this and later");
+        expect(r).not.toContain('name="scope"');
+    });
+
     test("a peer's row is plain: no menu, no swipe, no sheet", () => {
         const peer = buildPreviewTodayPageData(peerChrome, today);
         const body = String(renderTodayBody(peer));
@@ -588,6 +655,23 @@ describe("copy yesterday", () => {
     });
 });
 
+describe("the log sheet's Day", () => {
+    const data = buildPreviewTodayPageData(chrome, today);
+    // The Day box of a sheet, by its id: its value is what the sheet posts.
+    const dayOf = (html: string, id: string): string | undefined =>
+        new RegExp(`<input[^>]*id="${id}"[^>]*>`)
+            .exec(html)?.[0]
+            .match(/value="([^"]*)"/)?.[1];
+
+    test("opens on the day Today is showing: a day 30 days ahead, in the amount sheet and quick calories", () => {
+        const view = buildPreviewTodayView(today);
+        view.date = "2027-01-11";
+        const html = renderTodayV2Page({ ...data, view });
+        expect(dayOf(html, "fd-log-day")).toBe("2027-01-11");
+        expect(dayOf(html, "fd-log-quick-day")).toBe("2027-01-11");
+    });
+});
+
 describe("the edit sheet", () => {
     test("posts Again beside Save, with its own submit key", () => {
         const data = buildPreviewTodayPageData(chrome, today);
@@ -627,6 +711,21 @@ describe("the edit sheet", () => {
         expect(time).toMatch(
             /<input[^>]*type="time"[^>]*name="logged_time"|<input[^>]*name="logged_time"[^>]*type="time"/,
         );
+    });
+
+    test("has no Day field: a meal stays on its day, and the page's day rides along hidden", () => {
+        const data = buildPreviewTodayPageData(chrome, today);
+        data.openEditMealId = "m3";
+        const html = renderTodayV2Page(data);
+        const sheet = html.slice(html.indexOf('id="fd-edit-meal-m3-form"'));
+        const form = sheet.slice(0, sheet.indexOf("</form>"));
+        expect(form).toContain('action="/meals/m3/edit"');
+        expect(form).not.toContain('type="date"');
+        expect(form).not.toContain('type="datetime-local"');
+        expect(form).not.toMatch(/fd-field__label">Day</);
+        // The only date the form carries is the hidden one the page reopens on.
+        expect(form.match(/name="date"/g)).toHaveLength(1);
+        expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="date"/);
     });
 
     test("the subtitle reads the meal and its kcal", () => {
