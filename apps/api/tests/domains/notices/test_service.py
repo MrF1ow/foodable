@@ -391,6 +391,21 @@ def test_week_of_is_the_last_day_of_seven() -> None:
     assert (week.start, week.end) == ("2026-02-23", "2026-03-01")
 
 
+def test_a_week_of_in_the_future_is_the_week_ending_today(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The digest never reads days that have not happened."""
+    monkeypatch.setenv(PARITY_NOW_ENV, "2026-12-12T15:00:00.000Z")
+    week = service.parse_week_end("2027-03-01", "UTC")
+    assert (week.start, week.end, week.today) == (
+        "2026-12-06",
+        "2026-12-12",
+        "2026-12-12",
+    )
+    kept = service.parse_week_end("2026-12-12", "UTC")
+    assert (kept.start, kept.end) == ("2026-12-06", "2026-12-12")
+
+
 @pytest.mark.parametrize(
     ("week_of", "message"),
     [

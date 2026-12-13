@@ -1839,13 +1839,16 @@ class Week:
 
 
 def parse_week_end(week_of: str | None, tz: str) -> Week:
-    """``parseDigestWeekEnd``: the seven days ending ``week_of`` (today when blank)."""
+    """``parseDigestWeekEnd``: the seven days ending ``week_of`` (today when blank, and
+    today at the latest: a pre-logged day ahead is not read)."""
     today = profile.today_in_tz(tz)
     end = (js_trim(week_of) if week_of is not None else "") or today
     if not _is_digits_date(end):
         raise ApiError(Code.invalid_input, WEEK_OF_FORMAT)
     if not ins.is_calendar_date(end):
         raise ApiError(Code.invalid_input, WEEK_OF_DATE)
+    if end > today:
+        end = today
     return Week(shift_local_date(end, -6), end, today)
 
 

@@ -315,6 +315,34 @@ async def test_a_cook_takes_the_ingredients_through_the_ledger(kitchen: RealDb) 
     assert await ledger_holds() == []
 
 
+async def test_a_cook_that_fails_takes_back_the_portion_it_logged(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cook sheet logs one portion first; when the cook then fails, that meal
+    goes again, so nothing is left behind."""
+    recipe = await omelette(kitchen)
+
+    async def refuses(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("the ledger is down")
+
+    monkeypatch.setattr(service, "cook_recipe", refuses)
+    cooked = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        f"/recipes/{recipe['id']}/cook",
+        {
+            "total_portions": 2,
+            "log_serving": True,
+            "meal_type": "dinner",
+            "submit_key": "k-fail",
+        },
+    )
+    assert cooked.status_code == 500, cooked.text
+    assert kitchen.scalar("select count(*) from public.meals") == 0
+    assert kitchen.scalar("select count(*) from public.meal_items") == 0
+
+
 _TS_COOK_SETUP = """
 const R = await import(src + "/domain/recipes.ts");
 const V = await import(src + "/domain/recipe-variants.ts");

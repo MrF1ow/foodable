@@ -119,6 +119,51 @@ async def test_a_failing_migration_leaves_earlier_files_recorded_and_rolls_back(
     assert scalar(empty_url, "select to_regclass('public.should_roll_back') is null")
 
 
+async def test_a_file_failing_after_the_batch_columns_keeps_them_and_rolls_itself_back(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    # The real file that adds meals.log_batch_id, on stand-in tables, then a file that
+    # fails: the deploy stops with the columns recorded and the failing file's own
+    # change undone. Running the same file again changes nothing.
+    batch = next(
+        f for f in list_migration_files() if f.name == "add_meals_log_batch_id"
+    )
+    write(
+        migrations,
+        "20260101120000_stand_ins",
+        "create table public.meals (id uuid primary key, user_id uuid);\n"
+        "create table public.meal_items (id uuid primary key);",
+    )
+    write(migrations, "20260101130000_batch_columns", batch.text())
+    write(
+        migrations,
+        "20260101140000_bad",
+        "create table public.should_roll_back (id int);\n"
+        "select * from table_does_not_exist;",
+    )
+    with pytest.raises(MigrationError, match="20260101140000_bad"):
+        await migrate(pool, directory=migrations)
+    assert [r[0] for r in rows(empty_url, LEDGER)] == [
+        "20260101120000",
+        "20260101130000",
+    ]
+    columns = (
+        "select table_name || '.' || column_name || ':' || data_type "
+        "from information_schema.columns where table_schema = 'public' "
+        "and column_name in ('log_batch_id', 'recipe_version') order by 1"
+    )
+    assert [r[0] for r in rows(empty_url, columns)] == [
+        "meal_items.recipe_version:text",
+        "meals.log_batch_id:uuid",
+    ]
+    assert scalar(empty_url, "select to_regclass('public.should_roll_back') is null")
+    execute(empty_url, batch.text())
+    assert [r[0] for r in rows(empty_url, columns)] == [
+        "meal_items.recipe_version:text",
+        "meals.log_batch_id:uuid",
+    ]
+
+
 async def test_the_ledger_row_is_inside_the_files_transaction(
     pool: Pool, empty_url: str, migrations: Path
 ) -> None:

@@ -158,7 +158,12 @@ async def today(
         meals = await nutrition.with_meal_items(
             tx,
             subject_id,
-            await nutrition.meals_in_window(tx, subject_id, day_lo, day_hi),
+            await nutrition.mark_batches(
+                tx,
+                subject_id,
+                await nutrition.meals_in_window(tx, subject_id, day_lo, day_hi),
+                tz,
+            ),
         )
         yesterday: list[dict[str, object]] = []
         if wants_yesterday:
@@ -288,11 +293,11 @@ async def log_history(found: Viewer, query: str, limit: int) -> tuple[bool, list
     ``limit`` of them), else every meal of the last ``RECENT_LOG_SCAN_DAYS`` local
     days for ``recentLogs`` to keep the distinct ones. ``(recent, meals)``."""
     trimmed = js_trim(query)
+    tz = await profile.user_timezone(found.actor, found.user_id)
     if trimmed:
         return False, await nutrition.search_meals(
-            found.actor, found.user_id, [trimmed], limit, ""
+            found.actor, found.user_id, [trimmed], limit, "", tz
         )
-    tz = await profile.user_timezone(found.actor, found.user_id)
     end = profile.date_in_tz(clock.now(), tz)
     start = nutrition.shift_local_date(end, -RECENT_LOG_SCAN_DAYS)
     return True, await nutrition.meals_between(

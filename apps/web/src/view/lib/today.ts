@@ -80,13 +80,21 @@ export function weekDotState(
     return diff <= WEEK_DOT_TOLERANCE_KCAL ? "hit" : "off";
 }
 
+/**
+ * The week strip's dots. A day after `today` gets none (`empty`): a meal
+ * logged ahead is a plan, not a day that happened, so it never colours a dot.
+ */
 export function weekDots(
     days: readonly WeekDayTotals[],
     goalsByDay: GoalsByDate,
+    today: string,
 ): WeekDot[] {
     return days.map((day) => ({
         date: day.date,
-        state: weekDotState(day, goalsByDay(day.date)),
+        state:
+            day.date > today
+                ? "empty"
+                : weekDotState(day, goalsByDay(day.date)),
     }));
 }
 
@@ -159,6 +167,11 @@ export type MealRow = {
     carbs_g: number | null;
     fat_g: number | null;
     itemCount: number;
+    /**
+     * How many later meals share this one's range (the api's `later_in_batch`):
+     * above 0, the ⋯ menu offers Delete this and later.
+     */
+    laterInBatch: number;
 };
 
 export type MealTypeGroup = {
@@ -239,8 +252,11 @@ function multiItemMealTitle(
     return `${label} + ${items.length - 1} more`;
 }
 
-export function mealRows(meals: readonly Meal[]): MealTypeGroup[] {
-    const byType = new Map<MealTypeSlot, Meal[]>();
+/** A day's meal as the api reads it: a range's meals say how many follow them. */
+type DayMeal = Meal & { later_in_batch?: number };
+
+export function mealRows(meals: readonly DayMeal[]): MealTypeGroup[] {
+    const byType = new Map<MealTypeSlot, DayMeal[]>();
     for (const slot of MEAL_TYPE_ORDER) byType.set(slot, []);
     const sorted = [...meals].sort((a, b) =>
         a.logged_at.localeCompare(b.logged_at),
@@ -279,6 +295,7 @@ export function mealRows(meals: readonly Meal[]): MealTypeGroup[] {
                 carbs_g: meal.carbs_g,
                 fat_g: meal.fat_g,
                 itemCount: items.length,
+                laterInBatch: meal.later_in_batch ?? 0,
             };
         });
         groups.push({

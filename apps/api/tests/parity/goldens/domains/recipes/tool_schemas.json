@@ -5889,7 +5889,11 @@
               ]
             },
             "logged_at": {
-              "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+              "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+              "type": "string"
+            },
+            "through": {
+              "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
               "type": "string"
             },
             "target_member": {
@@ -6343,7 +6347,11 @@
               ]
             },
             "logged_at": {
-              "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+              "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+              "type": "string"
+            },
+            "through": {
+              "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
               "type": "string"
             },
             "target_member": {

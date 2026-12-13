@@ -49,6 +49,7 @@
                       "fiber_g": 0,
                       "id": "{{id:log_meal#2/0}}",
                       "idempotency_key": "auto:ac5959c4a520c33825fe5e57aadd5f41d5f3756b3bea3701b946bd42e5596fa5",
+                      "log_batch_id": null,
                       "logged_at": "{{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
                       "meal_type": "breakfast",
                       "notes": null,
@@ -79,6 +80,7 @@
                       "portions": null,
                       "protein_g": 12.6,
                       "recipe_id": null,
+                      "recipe_version": null,
                       "sort_order": 0,
                       "sugar_g": 0.4,
                       "unit": "each",
@@ -118,6 +120,7 @@
               "portions": null,
               "protein_g": 12.6,
               "recipe_id": null,
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0.4,
               "unit": "each",
@@ -137,6 +140,7 @@
               "fiber_g": 0,
               "id": "{{id:log_meal#2/0}}",
               "idempotency_key": "auto:ac5959c4a520c33825fe5e57aadd5f41d5f3756b3bea3701b946bd42e5596fa5",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -518,7 +522,7 @@
     "admin": {
       "name": "delete_meal",
       "title": "Delete Meal",
-      "description": "Delete a meal entry by ID",
+      "description": "Delete a meal entry by ID. With scope following it also deletes the later meals of the same range (the batch a log with through wrote), from that meal's day on.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -526,6 +530,14 @@
           "id": {
             "type": "string",
             "description": "UUID of the meal to delete"
+          },
+          "scope": {
+            "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+            "type": "string",
+            "enum": [
+              "one",
+              "following"
+            ]
           },
           "target_member": {
             "description": "Only the person you act for; another member is refused.",
@@ -552,7 +564,7 @@
     "flags-off": {
       "name": "delete_meal",
       "title": "Delete Meal",
-      "description": "Delete a meal entry by ID",
+      "description": "Delete a meal entry by ID. With scope following it also deletes the later meals of the same range (the batch a log with through wrote), from that meal's day on.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -560,6 +572,14 @@
           "id": {
             "type": "string",
             "description": "UUID of the meal to delete"
+          },
+          "scope": {
+            "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+            "type": "string",
+            "enum": [
+              "one",
+              "following"
+            ]
           },
           "target_member": {
             "description": "Only the person you act for; another member is refused.",
@@ -586,7 +606,7 @@
     "household": {
       "name": "delete_meal",
       "title": "Delete Meal",
-      "description": "Delete a meal entry by ID",
+      "description": "Delete a meal entry by ID. With scope following it also deletes the later meals of the same range (the batch a log with through wrote), from that meal's day on.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -594,6 +614,14 @@
           "id": {
             "type": "string",
             "description": "UUID of the meal to delete"
+          },
+          "scope": {
+            "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+            "type": "string",
+            "enum": [
+              "one",
+              "following"
+            ]
           },
           "target_member": {
             "description": "Only the person you act for; another member is refused.",
@@ -621,7 +649,7 @@
     "member": {
       "name": "delete_meal",
       "title": "Delete Meal",
-      "description": "Delete a meal entry by ID",
+      "description": "Delete a meal entry by ID. With scope following it also deletes the later meals of the same range (the batch a log with through wrote), from that meal's day on.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -629,6 +657,14 @@
           "id": {
             "type": "string",
             "description": "UUID of the meal to delete"
+          },
+          "scope": {
+            "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+            "type": "string",
+            "enum": [
+              "one",
+              "following"
+            ]
           },
           "target_member": {
             "description": "Only the person you act for; another member is refused.",
@@ -655,7 +691,7 @@
     "owner": {
       "name": "delete_meal",
       "title": "Delete Meal",
-      "description": "Delete a meal entry by ID",
+      "description": "Delete a meal entry by ID. With scope following it also deletes the later meals of the same range (the batch a log with through wrote), from that meal's day on.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -663,6 +699,14 @@
           "id": {
             "type": "string",
             "description": "UUID of the meal to delete"
+          },
+          "scope": {
+            "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+            "type": "string",
+            "enum": [
+              "one",
+              "following"
+            ]
           },
           "target_member": {
             "description": "Only the person you act for; another member is refused.",

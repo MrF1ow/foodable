@@ -11,6 +11,7 @@ from fastmcp.server.dependencies import get_http_request
 from fastmcp.tools.base import ToolResult
 
 from foodable_api.core.actor import HouseholdActor
+from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.guard import destructive_outcome
 from foodable_api.core.js_number import js_json, js_sum
 from foodable_api.core.mcp import text_result
@@ -783,6 +784,9 @@ async def cook_recipe(args: s.CookRecipeArgs) -> object:
     return await ctx.analytics("cook_recipe", handle)
 
 
+MAX_PORTIONS = 999
+
+
 async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
     ctx = current_context()
 
@@ -790,8 +794,12 @@ async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
         user_id = await ctx.write_user_id(args.user_id, args.target_member)
         household_id = await ctx.caller_household_id()
         display = await nutrition.display_for(ctx.actor)
+        if args.portions > MAX_PORTIONS:
+            raise ApiError(
+                Code.invalid_input, f"portions must be {MAX_PORTIONS} or less."
+            )
         iso, note = await profile.resolve_write_timestamp(
-            ctx.actor, user_id, args.logged_at
+            ctx.actor, user_id, args.logged_at, allow_future=True
         )
         computed = await nutrition.meal_write_from_items(
             ctx.actor,
@@ -800,7 +808,7 @@ async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
             None,
             user_id,
         )
-        inserted = await nutrition.insert_meal(
+        logged = await nutrition.log_computed(
             ctx.actor,
             user_id,
             nutrition.MealWrite(
@@ -813,11 +821,12 @@ async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
                 items=computed.items,
                 item_digest=computed.item_digest,
             ),
+            args.through,
         )
-        meal = inserted.meal
+        meal = logged.meal
         header = (
             "Meal already logged (idempotent retry):"
-            if inserted.deduplicated
+            if logged.deduplicated
             else "Meal logged:"
         )
         progress = await nutrition.meal_progress(
@@ -831,7 +840,7 @@ async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
         return text_result(
             f"{header}\n{nutrition.format_meal(meal, display.alcohol)}"
             f"{progress.section}{alcohol}{nutrition.missing_nutrient_note(meal)}"
-            f"{note}{computed.unknown_note}",
+            f"{note}{computed.unknown_note}{nutrition.range_note(logged)}",
             progress.structured,
         )
 

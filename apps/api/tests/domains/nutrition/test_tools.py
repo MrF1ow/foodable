@@ -9,6 +9,7 @@ import pytest
 from fastmcp import FastMCP
 
 from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.domains.goals import tools as goals_tools
@@ -481,6 +482,26 @@ async def test_an_item_amount_that_makes_a_total_infinite_answers_typescript_s_t
     assert seeded.scalar("select count(*) from public.meal_items") == 0
 
 
+async def test_an_item_with_more_than_999_portions_is_refused_naming_portions(
+    seeded: RealDb,
+) -> None:
+    """F10: log_meal and update_meal refuse a recipe item of 1000 portions as
+    log_recipe_portion does, by name, and write nothing."""
+    items = [{"recipe_id": "00000000-0000-4000-8000-000000000001", "portions": 1000}]
+    logged = await _log(OWNER, items=items)
+    assert logged.get("isError") is True
+    assert "portions" in text(logged), text(logged)
+    assert "<=999" in text(logged), text(logged)
+    assert _meals(seeded, OWNER_ID) == []
+    await _log(OWNER)
+    meal_id = seeded.scalar("select id::text from public.meals")
+    edited = await call_tool(OWNER, "update_meal", {"id": meal_id, "items": items})
+    assert edited.get("isError") is True
+    assert "portions" in text(edited), text(edited)
+    assert "<=999" in text(edited), text(edited)
+    assert seeded.scalar("select count(*) from public.meal_items") == 0
+
+
 async def test_foods_a_meal_creates_by_name_stay_when_a_later_item_fails(
     seeded: RealDb,
 ) -> None:
@@ -577,3 +598,19 @@ async def test_search_orders_meals_in_a_second_as_locale_compare_does(
     )
     assert "Oatmeal whole" in str(want[0]["text"])
     assert got == want
+
+
+async def test_mcp_keyless_later_subrange_with_same_through_writes_its_days(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dec 14-18 then Dec 16-18, no key: 5 + 3 meals, the second is no retry."""
+    monkeypatch.setenv(PARITY_NOW_ENV, "2026-12-12T15:00:00.000Z")
+    base = {"meal_type": "breakfast", "description": "Oatmeal", "calories": 300}
+    await call_tool(
+        OWNER, "log_meal", {**base, "logged_at": "2026-12-14", "through": "2026-12-18"}
+    )
+    second = await call_tool(
+        OWNER, "log_meal", {**base, "logged_at": "2026-12-16", "through": "2026-12-18"}
+    )
+    assert "idempotent retry" not in text(second)
+    assert int(seeded.scalar("select count(*) from public.meals")) == 8

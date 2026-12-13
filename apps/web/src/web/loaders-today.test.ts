@@ -14,6 +14,7 @@ import type { RecipesListPrefetch } from "../view/lib/notices-for.js";
 import { listExpiring } from "../view/lib/stock.js";
 import { useSoonFor } from "../view/lib/use-soon.js";
 import { loadTodayView } from "./loaders.js";
+import { todayViewOf, type TodayRows } from "./loaders-today.js";
 
 const viewer = { userId: "11111111-1111-4111-8111-111111111111" };
 
@@ -191,5 +192,99 @@ describe("loading Today", () => {
                 call.path.endsWith("/views/log-pages/today"),
             ),
         ).toHaveLength(1);
+    });
+});
+
+describe("Today opened on a day ahead", () => {
+    const profile = {
+        alcohol_tracking_enabled: false,
+        hidden_nutrients: [],
+        preferred_drink_unit: null,
+        preferred_weight_unit: null,
+        theme: null,
+        timezone: "UTC",
+        user_id: viewer.userId,
+        widgets_enabled: true,
+    };
+    const stew = (id: string, loggedAt: string, later: number) => ({
+        id,
+        user_id: viewer.userId,
+        logged_at: loggedAt,
+        meal_type: "dinner",
+        description: "Stew",
+        calories: 500,
+        protein_g: 30,
+        carbs_g: 40,
+        fat_g: 20,
+        fiber_g: null,
+        sugar_g: null,
+        alcohol_g: null,
+        caffeine_mg: null,
+        servings: null,
+        notes: null,
+        idempotency_key: null,
+        log_batch_id: "b0000000-0000-4000-8000-000000000001",
+        later_in_batch: later,
+        items: [],
+    });
+
+    test("shows a day 30 days ahead with its meals and ring, and no week dots", () => {
+        const rows = {
+            date: "2027-01-11",
+            today: "2026-12-12",
+            household_today: "2026-12-12",
+            goal_days: [],
+            goals: {
+                user_id: viewer.userId,
+                daily_calories: 2000,
+                daily_protein_g: null,
+                daily_carbs_g: null,
+                daily_fat_g: null,
+                daily_fiber_g: null,
+                daily_sugar_g: null,
+                daily_alcohol_g: null,
+                daily_caffeine_mg: null,
+                daily_water_ml: null,
+            },
+            latest_weight: null,
+            logged_dates: ["2026-12-11"],
+            meals: [stew("m1", "2027-01-11T18:00:00.000Z", 1)],
+            subject_id: viewer.userId,
+            subject_name: null,
+            subject_profile: profile,
+            viewer_profile: profile,
+            week_meals: [
+                stew("m1", "2027-01-11T18:00:00.000Z", 1),
+                stew("m2", "2027-01-12T18:00:00.000Z", 0),
+            ],
+            week_water: [],
+            yesterday_meals: [],
+        } as unknown as TodayRows;
+        const view = todayViewOf(rows, { notices: [], readOnly: false });
+        expect(view.date).toBe("2027-01-11");
+        expect(view.totals.calories).toBe(500);
+        expect(view.goals?.daily_calories).toBe(2000);
+        expect(view.meals.flatMap((g) => g.rows.map((r) => r.mealId))).toEqual([
+            "m1",
+        ]);
+        expect(view.week.days.map((d) => d.isToday)).toEqual([
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+        ]);
+        expect(view.week.dots.map((d) => d.state)).toEqual([
+            "empty",
+            "empty",
+            "empty",
+            "empty",
+            "empty",
+            "empty",
+            "empty",
+        ]);
+        expect(view.yesterdayCopy).toEqual({});
     });
 });

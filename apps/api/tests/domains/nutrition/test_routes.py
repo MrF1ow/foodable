@@ -211,6 +211,31 @@ async def test_an_item_amount_that_makes_a_total_infinite_is_invalid_input(
     assert kept.json()["calories"] == 300
 
 
+async def test_an_item_with_more_than_999_portions_is_invalid_input_naming_portions(
+    seeded: RealDb,
+) -> None:
+    """F10: the 999-portion cap of a recipe log holds for a meal's recipe items
+    too, on POST and PATCH: refused as invalid input naming ``portions``, nothing
+    written; 999 itself passes the schema."""
+    path = "/api/v1/nutrition/meals"
+    recipe = "00000000-0000-4000-8000-000000000001"
+    meal = (await _create(seeded)).json()["meal"]
+    over = [{"recipe_id": recipe, "portions": 1000}]
+    res = await _create(seeded, items=over)
+    assert (res.status_code, res.json()["code"]) == (422, "invalid_input"), res.text
+    assert "portions" in res.text, res.text
+    assert "999" in res.text, res.text
+    edit = await call(
+        seeded, OWNER_ID, "PATCH", f"{path}/{meal['id']}", {"items": over}
+    )
+    assert (edit.status_code, edit.json()["code"]) == (422, "invalid_input"), edit.text
+    assert "portions" in edit.text, edit.text
+    assert "999" in edit.text, edit.text
+    assert seeded.scalar("select count(*) from public.meals") == 1
+    at_cap = await _create(seeded, items=[{"recipe_id": recipe, "portions": 999}])
+    assert "portions" not in at_cap.text, at_cap.text
+
+
 async def test_an_item_id_that_is_not_a_uuid_is_invalid_input(
     seeded: RealDb,
 ) -> None:
@@ -563,7 +588,7 @@ async def test_the_edit_sheet_recomputes_an_item_whose_amount_changed(
     item = meal["items"][0]["id"]
     res = await call(
         seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
-        {"meal_type": "dinner", "date": "2026-12-01", "logged_time": "03:30",
+        {"meal_type": "dinner", "logged_time": "03:30",
          "item_amounts": {item: 3}},
     )  # fmt: skip
     assert res.status_code == 200, res.text
@@ -577,7 +602,7 @@ async def test_the_edit_sheet_scales_a_quick_meal_by_its_servings(
 ) -> None:
     meal = await _meal(seeded, description="Soup", calories=300, protein_g=10)
     path = f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit"
-    body = {"meal_type": "lunch", "date": "2026-12-01", "logged_time": "03:30"}
+    body = {"meal_type": "lunch", "logged_time": "03:30"}
     res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": 2})
     assert res.status_code == 200, res.text
     edited = res.json()["meal"]
@@ -601,7 +626,7 @@ async def test_the_edit_sheet_refuses_in_the_words_the_sheet_shows(
     meal = await _meal(seeded, description="Soup", calories=300)
     res = await call(
         seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
-        {"meal_type": "lunch", "date": "2026-12-01", "logged_time": "03:30", **change},
+        {"meal_type": "lunch", "logged_time": "03:30", **change},
     )  # fmt: skip
     assert res.status_code == 422
     assert res.json()["detail"] == message
@@ -612,7 +637,7 @@ async def test_an_item_amount_of_zero_is_refused(seeded: RealDb, at_now: None) -
     item = meal["items"][0]["id"]
     res = await call(
         seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
-        {"meal_type": "lunch", "date": "2026-12-01", "logged_time": "03:30",
+        {"meal_type": "lunch", "logged_time": "03:30",
          "item_amounts": {item: 0}},
     )  # fmt: skip
     assert res.status_code == 422
@@ -676,7 +701,7 @@ async def test_a_sheet_saved_as_it_opened_writes_nothing(
     before = version()
     res = await call(
         seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
-        {"meal_type": "lunch", "date": "2026-12-02", "logged_time": "03:30",
+        {"meal_type": "lunch", "logged_time": "03:30",
          "item_amounts": {item: "2"}},
     )  # fmt: skip
     assert res.status_code == 200, res.text
@@ -695,7 +720,7 @@ async def test_the_sheet_reads_an_unchanged_time_in_the_person_s_zone(
     )  # fmt: skip
     res = await call(
         seeded, OWNER_ID, "POST", f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit",
-        {"meal_type": "dinner", "date": "2026-12-01", "logged_time": "15:15",
+        {"meal_type": "dinner", "logged_time": "15:15",
          "servings": "1"},
     )  # fmt: skip
     assert res.status_code == 200, res.text
@@ -709,7 +734,7 @@ async def test_typed_servings_are_rounded_to_two_places_before_they_scale(
 ) -> None:
     meal = await _meal(seeded, description="Soup", calories=300)
     path = f"/api/v1/nutrition/meals/{meal['id']}/sheet-edit"
-    body = {"meal_type": "lunch", "date": "2026-12-02", "logged_time": "03:30"}
+    body = {"meal_type": "lunch", "logged_time": "03:30"}
     # 1.004 is the 1 the meal opened at: nothing is scaled.
     res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": "1.004"})
     assert res.status_code == 200, res.text
@@ -718,3 +743,334 @@ async def test_typed_servings_are_rounded_to_two_places_before_they_scale(
     res = await call(seeded, OWNER_ID, "POST", path, {**body, "servings": "2.333"})
     assert (res.json()["meal"]["calories"], res.json()["meal"]["servings"]) == (
         699, 2.33)  # fmt: skip
+
+
+# ---- pre-logging over REST
+#
+# ``/api/v1/nutrition`` and pre-logging: a Through day on the create route, the
+# answer's ``meal_ids`` and ``log_batch_id``, ``scope=following`` on the delete
+# route, a future day on edit, and the batch fields on every read.
+#
+# The clock is frozen at Saturday 2026-12-12 15:00Z.
+
+
+PRELOG_NOW = "2026-12-12T15:00:00.000Z"
+MEALS = "/api/v1/nutrition/meals"
+
+
+@pytest.fixture
+def prelog_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, PRELOG_NOW)
+
+
+async def _range(real: RealDb, **body: object) -> dict[str, Any]:
+    sent = {
+        "meal_type": "dinner",
+        "description": "Stew",
+        "calories": 500,
+        "logged_at": "2026-12-14T18:00:00.000Z",
+        "through": "2026-12-18",
+        **body,
+    }
+    res = await call(real, OWNER_ID, "POST", MEALS, sent)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def _days(real: RealDb) -> list[str]:
+    return [
+        str(r[0])
+        for r in real.rows(
+            "select to_char(logged_at at time zone 'UTC', 'YYYY-MM-DD') "
+            "from public.meals order by logged_at, id"
+        )
+    ]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_post_with_through_answers_every_meal_id_and_one_batch(
+    seeded: RealDb,
+) -> None:
+    """The answer lists the ids in date order and names the batch."""
+    answered = await _range(seeded)
+    ids = answered["meal_ids"]
+    assert len(ids) == 5
+    assert answered["meal"]["id"] == ids[0]
+    assert answered["log_batch_id"] is not None
+    assert _days(seeded) == [
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+    ]
+    batches = seeded.rows("select distinct log_batch_id::text from public.meals")
+    assert [r[0] for r in batches] == [answered["log_batch_id"]]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_one_day_meal_then_a_range_starting_that_day_writes_every_day(
+    seeded: RealDb,
+) -> None:
+    """The web range carries a submit key, so it never matches the meal
+    logged that day without one."""
+    single = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "dinner", "description": "Stew", "calories": 500,
+         "logged_at": "2026-12-14T18:00:00.000Z"},
+    )  # fmt: skip
+    assert single.status_code == 201, single.text
+    assert single.json()["log_batch_id"] is None
+    await _range(seeded, idempotency_key="sheet-1", through="2026-12-16")
+    assert _days(seeded) == ["2026-12-14", "2026-12-14", "2026-12-15", "2026-12-16"]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_a_retried_range_answers_the_stored_batch_with_200(
+    seeded: RealDb,
+) -> None:
+    """The same key again writes nothing and answers the first batch."""
+    first = await _range(seeded, idempotency_key="sheet-2")
+    again = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "dinner", "description": "Stew", "calories": 500,
+         "logged_at": "2026-12-14T18:00:00.000Z", "through": "2026-12-18",
+         "idempotency_key": "sheet-2"},
+    )  # fmt: skip
+    assert again.status_code == 200, again.text
+    assert again.json()["meal_ids"] == first["meal_ids"]
+    assert again.json()["log_batch_id"] == first["log_batch_id"]
+    assert len(_days(seeded)) == 5
+
+
+@pytest.mark.usefixtures("prelog_clock")
+@pytest.mark.parametrize(
+    ("through", "message"),
+    [
+        ("2026-12-13", "through must not be before the day (2026-12-14)."),
+        ("next week", "through must be a date (YYYY-MM-DD)."),
+        (
+            "2027-03-01",
+            "through must be within 62 days of the day (2026-12-14 to 2027-03-01 is 78 days).",
+        ),
+    ],
+)
+async def test_a_bad_through_is_a_422_and_writes_nothing(
+    seeded: RealDb, through: str, message: str
+) -> None:
+    """Refused by name before anything is written."""
+    res = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "dinner", "description": "Stew", "calories": 500,
+         "logged_at": "2026-12-14T18:00:00.000Z", "through": through},
+    )  # fmt: skip
+    assert res.status_code == 422, res.text
+    assert res.json()["detail"] == message
+    assert _days(seeded) == []
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_the_day_reads_carry_the_batch_and_the_later_days(
+    seeded: RealDb,
+) -> None:
+    """A day's list says how many later days its range has; the meal read by
+    id says it too; a meal with no batch says 0."""
+    answered = await _range(seeded, through="2026-12-16")
+    ids = answered["meal_ids"]
+    assert isinstance(ids, list)
+    day = await call(seeded, OWNER_ID, "GET", f"{MEALS}?date=2026-12-14")
+    meal = day.json()["meals"][0]
+    assert (meal["log_batch_id"], meal["later_in_batch"]) == (
+        answered["log_batch_id"],
+        2,
+    )
+    last = await call(seeded, OWNER_ID, "GET", f"{MEALS}/{ids[2]}")
+    assert (last.json()["log_batch_id"], last.json()["later_in_batch"]) == (
+        answered["log_batch_id"],
+        0,
+    )
+    plain = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "lunch", "description": "Soup", "calories": 300,
+         "logged_at": "2026-12-14T12:00:00.000Z"},
+    )  # fmt: skip
+    one = plain.json()["meal"]
+    got = await call(seeded, OWNER_ID, "GET", f"{MEALS}/{one['id']}")
+    assert (got.json()["log_batch_id"], got.json()["later_in_batch"]) == (None, 0)
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_later_in_batch_counts_what_following_would_delete_besides_the_meal(
+    seeded: RealDb,
+) -> None:
+    """A batch meal moved onto another meal's day still counts: the number
+    on the button is the delete's count minus the meal itself."""
+    answered = await _range(seeded)  # 14th to 18th
+    ids = answered["meal_ids"]
+    assert isinstance(ids, list)
+    moved = await call(
+        seeded, OWNER_ID, "PATCH", f"{MEALS}/{ids[3]}",
+        {"logged_at": "2026-12-16T20:00:00.000Z"},
+    )  # fmt: skip
+    assert moved.status_code == 200, moved.text
+    day = await call(seeded, OWNER_ID, "GET", f"{MEALS}?date=2026-12-16")
+    counts = {m["id"]: m["later_in_batch"] for m in day.json()["meals"]}
+    assert counts == {ids[2]: 2, ids[3]: 2}
+    following = await call(
+        seeded, OWNER_ID, "DELETE", f"{MEALS}/{ids[2]}?scope=following"
+    )
+    assert following.status_code == 200, following.text
+    assert following.json()["deleted"] == counts[ids[2]] + 1
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_delete_following_answers_200_with_the_ids_and_one_answers_204(
+    seeded: RealDb,
+) -> None:
+    """Scope=following takes this day and the later ones; scope=one keeps
+    the 204."""
+    answered = await _range(seeded)
+    ids = answered["meal_ids"]
+    assert isinstance(ids, list)
+    one = await call(seeded, OWNER_ID, "DELETE", f"{MEALS}/{ids[4]}?scope=one")
+    assert one.status_code == 204
+    following = await call(
+        seeded, OWNER_ID, "DELETE", f"{MEALS}/{ids[2]}?scope=following"
+    )
+    assert following.status_code == 200, following.text
+    assert following.json() == {"deleted": 2, "meal_ids": [ids[2], ids[3]]}
+    assert _days(seeded) == ["2026-12-14", "2026-12-15"]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_delete_with_a_bad_scope_is_a_422_and_an_unknown_meal_a_404(
+    seeded: RealDb,
+) -> None:
+    """The scope is one of two words; a meal that is not found, another
+    person's meal, and an id that is no uuid all answer 404 and delete nothing."""
+    answered = await _range(seeded, through="2026-12-15")
+    ids = answered["meal_ids"]
+    assert isinstance(ids, list)
+    bad = await call(seeded, OWNER_ID, "DELETE", f"{MEALS}/{ids[0]}?scope=all")
+    assert bad.status_code == 422
+    missing = await call(
+        seeded, OWNER_ID, "DELETE",
+        f"{MEALS}/00000000-0000-4000-8000-00000000dead?scope=following",
+    )  # fmt: skip
+    assert missing.status_code == 404
+    other = await call(seeded, MEMBER_ID, "DELETE", f"{MEALS}/{ids[0]}?scope=following")
+    assert other.status_code == 404
+    notuuid = await call(seeded, OWNER_ID, "DELETE", f"{MEALS}/nope?scope=following")
+    assert notuuid.status_code == 422
+    assert len(_days(seeded)) == 2
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_an_edit_may_move_a_meal_to_a_day_ahead_but_not_past_a_year(
+    seeded: RealDb,
+) -> None:
+    """PATCH takes tomorrow and a day a month ahead, refuses more than a
+    year, and never changes the batch."""
+    answered = await _range(seeded, through="2026-12-15")
+    ids = answered["meal_ids"]
+    assert isinstance(ids, list)
+    moved = await call(
+        seeded, OWNER_ID, "PATCH", f"{MEALS}/{ids[0]}",
+        {"logged_at": "2027-01-12T18:00:00.000Z"},
+    )  # fmt: skip
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["meal"]["logged_at"] == "2027-01-12T18:00:00+00:00"
+    assert moved.json()["meal"]["log_batch_id"] == answered["log_batch_id"]
+    far = await call(
+        seeded, OWNER_ID, "PATCH", f"{MEALS}/{ids[1]}",
+        {"logged_at": "2028-01-16T18:00:00.000Z"},
+    )  # fmt: skip
+    assert far.status_code == 422
+    assert "logged_at is more than a year ahead" in far.json()["detail"]
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_the_edit_sheet_keeps_a_meals_local_day_when_it_sends_no_date(
+    seeded: RealDb,
+) -> None:
+    """With no Day field the sheet changes the time on the meal's own local day,
+    not on the UTC day (a 9 pm meal in New York is the next day in UTC)."""
+    seeded.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, %s)",
+        (OWNER_ID, NY),
+    )
+    made = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "dinner", "description": "Soup", "calories": 300,
+         "logged_at": "2026-12-10T21:00:00-05:00"},
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    meal = made.json()["meal"]
+    assert meal["logged_at"] == "2026-12-11T02:00:00+00:00"
+    res = await call(
+        seeded, OWNER_ID, "POST", f"{MEALS}/{meal['id']}/sheet-edit",
+        {"meal_type": "dinner", "logged_time": "20:30", "servings": 1},
+    )  # fmt: skip
+    assert res.status_code == 200, res.text
+    assert res.json()["meal"]["logged_at"] == "2026-12-11T01:30:00+00:00"
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_the_edit_sheet_changes_the_time_of_a_meal_logged_ahead(
+    seeded: RealDb,
+) -> None:
+    """A pre-logged meal's time is editable on its own future day."""
+    made = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "dinner", "description": "Soup", "calories": 300,
+         "logged_at": "2026-12-30T18:00:00.000Z"},
+    )  # fmt: skip
+    meal = made.json()["meal"]
+    res = await call(
+        seeded, OWNER_ID, "POST", f"{MEALS}/{meal['id']}/sheet-edit",
+        {"meal_type": "dinner", "logged_time": "19:15", "servings": 1},
+    )  # fmt: skip
+    assert res.status_code == 200, res.text
+    assert res.json()["meal"]["logged_at"] == "2026-12-30T19:15:00+00:00"
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_again_on_a_day_ahead_logs_the_meal_on_that_day(seeded: RealDb) -> None:
+    """Again on a day the page opened ahead writes the copy on that day."""
+    made = await call(
+        seeded, OWNER_ID, "POST", MEALS,
+        {"meal_type": "dinner", "description": "Soup", "calories": 300,
+         "logged_at": "2026-12-10T18:00:00.000Z"},
+    )  # fmt: skip
+    meal = made.json()["meal"]
+    res = await call(
+        seeded, OWNER_ID, "POST", f"{MEALS}/{meal['id']}/again", {"date": "2026-12-20"}
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["meal"]["logged_at"] == "2026-12-20T12:00:00+00:00"
+
+
+@pytest.mark.usefixtures("prelog_clock")
+async def test_the_today_view_opens_a_day_ahead_with_its_meals_and_batch_fields(
+    seeded: RealDb,
+) -> None:
+    """A day 30 days ahead reads like any day: its pre-logged meals,
+    each with the batch it belongs to and how many later days that batch has."""
+    answered = await _range(
+        seeded,
+        logged_at="2027-01-11T18:00:00.000Z",
+        through="2027-01-13",
+    )
+    res = await call(
+        seeded, OWNER_ID, "GET", "/api/v1/views/log-pages/today?date=2027-01-12"
+    )
+    assert res.status_code == 200, res.text
+    page = res.json()["page"]
+    assert (page["date"], page["today"]) == ("2027-01-12", "2026-12-12")
+    (meal,) = page["meals"]
+    assert (meal["description"], meal["log_batch_id"], meal["later_in_batch"]) == (
+        "Stew",
+        answered["log_batch_id"],
+        1,
+    )
+    assert [m["description"] for m in page["week_meals"]] == ["Stew", "Stew", "Stew"]

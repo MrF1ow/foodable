@@ -133,7 +133,7 @@ export function todayViewOf(
         tz,
     );
     const weekDayInputs = weekBuckets.map(weekDayTotalsFromBucket);
-    const dots = weekDots(weekDayInputs, forDate);
+    const dots = weekDots(weekDayInputs, forDate, today);
     const bounds = adjacentWeekStarts(weekStart);
     const week = {
         ...annotateWeekDays(weekDates(weekStart), today, targetDate, bounds),

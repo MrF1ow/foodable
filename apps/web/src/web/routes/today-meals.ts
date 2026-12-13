@@ -91,6 +91,8 @@ todayMealsRoutes.post("/meals/:id/edit", requireMember, async (c) => {
     const memberQuery = new URL(returnTo, "http://local").searchParams.get(
         "member",
     );
+    // The page's day, only to reopen the sheet on it after a refusal: the
+    // sheet changes the slot, the time and the amounts, never the day.
     const day = formText(body, "date");
     try {
         await unwrap(
@@ -98,7 +100,6 @@ todayMealsRoutes.post("/meals/:id/edit", requireMember, async (c) => {
                 params: { path: { meal_id: rowId(id) } },
                 body: {
                     meal_type: formText(body, "meal_type"),
-                    date: day,
                     logged_time: formText(body, "logged_time"),
                     item_amounts: itemAmountsOf(body),
                     // Absent and blank both read 0 (`Number("")`), as the
@@ -129,10 +130,17 @@ todayMealsRoutes.post("/meals/:id/delete", requireMember, async (c) => {
     const id = c.req.param("id");
     const body = await c.req.parseBody();
     const returnTo = safeReturnPath(formText(body, "return_to"), "/");
+    // Delete this and later (a batch meal's ⋯) posts `scope=following`. The
+    // scope goes to the api as typed: it checks it (one or following) and
+    // deletes the meal and every later one of its batch under one lock.
+    const scope = formText(body, "scope") as "one" | "following" | "";
     try {
         await unwrap(
             webApi(c).DELETE("/api/v1/nutrition/meals/{meal_id}", {
-                params: { path: { meal_id: rowId(id) } },
+                params: {
+                    path: { meal_id: rowId(id) },
+                    ...(scope ? { query: { scope } } : {}),
+                },
             }),
         );
     } catch (err) {
