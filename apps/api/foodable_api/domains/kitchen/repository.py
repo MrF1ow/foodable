@@ -130,11 +130,14 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 # batch lock, locks its recipes (``for update``, by id), then its foods (``update``
 # to archive, ``key share`` for those its recipes' lines and versions name), then
 # archives and deletes; the batch lock keeps two batches from crossing. A cook
-# locks no recipe row and writes no row under it (a movement names the recipe
-# without a foreign key): it key-share locks every food its lines and versions
-# draw and the food of every item it may draw from (step 0), then those items
-# (step 1), and reads its lines again once both are held, so a line a merge
-# repointed meanwhile is cooked from the kept food (``lock_foods_then_items``).
+# that only takes stock (Cooked it) locks no recipe row and writes no row under it
+# (a movement names the recipe without a foreign key); one that logs meals (Ate it)
+# writes meals that hold the recipe ``for share``, so it takes that lock first, at
+# the start of its transaction, before any food. Either key-share locks every food
+# its lines and versions draw and the food of every item it may draw from (step 0),
+# then those items (step 1), and reads its lines again once both are held, so a
+# line a merge repointed meanwhile is cooked from the kept food
+# (``lock_foods_then_items``).
 # Every other decrement (an eat, a toss, a quantity edit, an item delete) takes
 # its foods and items the same way, and so does a put-away, before its lines. An
 # import or a recipe's grocery add holds each food it files a line under (key

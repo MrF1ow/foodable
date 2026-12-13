@@ -224,6 +224,20 @@ const PLAN = {
     servings: 4,
 };
 
+const LOG = {
+    recipeId: "r1",
+    recipeName: "Pancakes",
+    today: "2026-11-12",
+    date: "2026-11-12",
+    through: "",
+    slot: "dinner" as const,
+    people: [
+        { memberId: "u1", name: "Alice", portions: 1, checked: true },
+        { memberId: "u2", name: "Bob", portions: 2, checked: true },
+    ],
+    submitKey: "k9",
+};
+
 const COOK = {
     recipeId: "r1",
     recipeName: "Pancakes",
@@ -237,7 +251,9 @@ const COOK = {
         unmeasured: [],
     },
     slot: "dinner" as const,
-    viewerName: "Alice",
+    people: [
+        { memberId: "u-alice", name: "Alice", portions: 1, checked: true },
+    ],
     submitKey: "k1",
 };
 
@@ -300,6 +316,94 @@ describe("renderRecipeDetailBody", () => {
         expect(html).toContain('id="fd-recipe-method-heading"');
         expect(html).toContain(">Steps</h2>");
         expect(html).toContain("fd-dot--protein");
+    });
+
+    test("Log sits beside Plan and opens the Log sheet, which posts to the recipe's log", () => {
+        const html = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            plan: PLAN,
+            log: LOG,
+        });
+        const bar = first(
+            html,
+            /<div class="fd-recipe-bar" id="fd-recipe-cook-heading">[\s\S]*?<\/div>/,
+        );
+        const plan = bar.indexOf('commandfor="fd-recipe-plan-sheet"');
+        const log = bar.indexOf('commandfor="fd-recipe-log-sheet"');
+        const cook = bar.indexOf('commandfor="fd-recipe-cook-sheet"');
+        expect(plan).toBeGreaterThan(-1);
+        expect(log).toBeGreaterThan(plan);
+        expect(cook).toBeGreaterThan(log);
+        expect(html).toContain('id="fd-recipe-log-sheet"');
+        expect(html).toContain('action="/recipes/r1/log"');
+    });
+
+    test("a page without a Log sheet has no Log button", () => {
+        const html = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            plan: PLAN,
+        });
+        expect(html).not.toContain("fd-recipe-log-sheet");
+    });
+
+    test("what a Log just wrote is a line with the days and, when foods are lacking, Add to groceries", () => {
+        const some = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            plan: PLAN,
+            log: LOG,
+            logged: {
+                from: "2026-11-12",
+                to: "2026-11-14",
+                missing: [{ foodId: "f-rice" }, { foodId: "f-oats" }],
+            },
+        });
+        const line = first(
+            some,
+            /<div class="fd-recipe-caption fd-recipe-logged"[\s\S]*?<\/form><\/div>/,
+        );
+        expect(line).toContain("Logged ·");
+        expect(line).toContain("2 missing");
+        expect(line).toContain("Add to groceries");
+        expect(line).toContain('action="/recipes/r1/log/add-missing"');
+        expect(line).toContain('name="from" value="2026-11-12"');
+        expect(line).toContain('name="to" value="2026-11-14"');
+        expect(line).toContain('name="food_ids[]" value="f-rice"');
+        expect(line).toContain('name="food_ids[]" value="f-oats"');
+        const none = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            plan: PLAN,
+            log: LOG,
+            logged: { from: "2026-11-12", to: "2026-11-12", missing: [] },
+        });
+        expect(none).toContain("Logged ·");
+        expect(none).not.toContain("/log/add-missing");
+        expect(
+            renderRecipeDetailBody({
+                ...viewBase,
+                cook: COOK,
+                plan: PLAN,
+                log: LOG,
+            }),
+        ).not.toContain("Logged ·");
+    });
+
+    test("a refused Log re-opens its sheet with the api's words and no page banner", () => {
+        const html = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            plan: PLAN,
+            log: { ...LOG, open: true, error: "Pick a day." },
+        });
+        const sheet = first(
+            html,
+            /<dialog[^>]*fd-recipe-log-sheet[\s\S]*?<\/dialog>/,
+        );
+        expect(sheet).toContain("data-sheet-open-on-load");
+        expect(sheet).toContain("Pick a day.");
     });
 
     test("the Detail bar goes back to Recipes, and a page with nothing else to offer has no empty menu", () => {

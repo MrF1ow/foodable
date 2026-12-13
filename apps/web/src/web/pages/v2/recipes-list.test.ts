@@ -847,3 +847,25 @@ test("recipes.css: the row's Missing line stays on one line and ends in an ellip
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
     expect(rule).toMatch(/overflow:\s*hidden/);
 });
+
+test("recipes.css: a ticked person on the Log sheet is the frame's plain green dot, the tick hidden (963774)", () => {
+    const css = readFileSync(
+        join(import.meta.dir, "../../../../public/app/v2/recipes.css"),
+        "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(
+        /\.fd-recipe-person\s+\.fd-item-row__check-input:checked\s+\+\s+\.fd-item-row__check-box\s+\.fd-icon\s*\{\s*opacity: 0;/,
+    );
+});
+
+test("recipes.css: the portions read with fractions only once the script has run (963774)", () => {
+    const css = readFileSync(
+        join(import.meta.dir, "../../../../public/app/v2/recipes.css"),
+        "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    // Off by default, so a page with no script shows the plain number.
+    expect(css).toMatch(/\.fd-recipe-person__shown\s*\{\s*display: none;/);
+    expect(css).toMatch(
+        /\[data-fd-log-ready\] \.fd-recipe-person__shown \{\s*display: inline;/,
+    );
+});

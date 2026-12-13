@@ -6,25 +6,28 @@ import { join } from "node:path";
 import { CALLS, type Json } from "../../../../scripts/parity/calls.js";
 import { TOOL_DOMAINS } from "../../../../scripts/parity/domains.js";
 import { TOOL_ACTIONS } from "../../src/view/lib/permissions.js";
-import { GOLDENS, json, walk } from "./golden-files.js";
+import { API_ONLY_TOOLS, GOLDENS, json, walk } from "./golden-files.js";
 import { requirements } from "./role-rules.js";
 import { SEED_KINDS, seedId } from "./spec.js";
 
-const SNAPSHOT: string[] = JSON.parse(
-    readFileSync(
-        join(
-            import.meta.dir,
-            "..",
-            "..",
-            "..",
-            "api",
-            "tests",
-            "snapshots",
-            "tools-list.snapshot.json",
+// The recorded tools: the api's snapshot less the tools only the api has.
+const SNAPSHOT: string[] = (
+    JSON.parse(
+        readFileSync(
+            join(
+                import.meta.dir,
+                "..",
+                "..",
+                "..",
+                "api",
+                "tests",
+                "snapshots",
+                "tools-list.snapshot.json",
+            ),
+            "utf8",
         ),
-        "utf8",
-    ),
-);
+    ) as string[]
+).filter((tool) => !API_ONLY_TOOLS.includes(tool));
 
 describe("the call list", () => {
     test("the snapshot holds the 107 recorded tools", () => {

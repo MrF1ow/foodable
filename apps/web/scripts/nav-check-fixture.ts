@@ -1280,7 +1280,7 @@ function fixtureComparePage(chrome: unknown): string {
 function fixtureRecipePage(
     chrome: unknown,
     opts: {
-        open?: "plan" | "cook";
+        open?: "plan" | "cook" | "log";
         share?: boolean;
         draft?: boolean;
         /** The draft is the importer's first landing after the import (`?imported=1`): the leave guard is on. */
@@ -1502,8 +1502,21 @@ function fixtureRecipePage(
             preview: draft
                 ? { ...FIXTURE_COOK_PREVIEW, shortfalls: [] }
                 : FIXTURE_COOK_PREVIEW,
-            slot: "dinner",
-            viewerName: "Ethan",
+            people: [
+                {
+                    memberId: "u-ethan",
+                    name: "Ethan",
+                    portions: 1,
+                    checked: true,
+                },
+                { memberId: "u-mia", name: "Mia", portions: 1, checked: true },
+                {
+                    memberId: "u-sam",
+                    name: "Sam",
+                    portions: 1,
+                    checked: false,
+                },
+            ],
             version:
                 opts.version === "base"
                     ? undefined
@@ -1523,6 +1536,25 @@ function fixtureRecipePage(
             slot: "dinner",
             servings: recipe.yieldPortions,
             open: opts.open === "plan",
+        };
+        view.log = {
+            recipeId: recipe.id,
+            recipeName: recipe.name,
+            today: "2026-11-10",
+            date: "2026-11-10",
+            through: "",
+            slot: "dinner",
+            people: [
+                {
+                    memberId: "u-ethan",
+                    name: "Ethan",
+                    portions: 1,
+                    checked: true,
+                },
+                { memberId: "u-mia", name: "Mia", portions: 1, checked: true },
+            ],
+            submitKey: "fixture",
+            open: opts.open === "log",
         };
     }
     return renderRecipeDetailV2Page(view);
@@ -1728,6 +1760,7 @@ async function pages(
         recipe: fixtureRecipePage(chrome),
         "recipe-plan": fixtureRecipePage(chrome, { open: "plan" }),
         "recipe-cook": fixtureRecipePage(chrome, { open: "cook" }),
+        "recipe-log": fixtureRecipePage(chrome, { open: "log" }),
         "recipe-share-off": fixtureRecipePage(chrome, { share: false }),
         // Whose version: the base, Mia's, and a member (no Compare versions).
         "recipe-base": fixtureRecipePage(chrome, { version: "base" }),
@@ -2016,6 +2049,7 @@ const ROUTE_BASE: Record<string, string> = {
     "/recipes?share=off": "recipes-share-off",
     "/recipes/r-alfredo": "recipe",
     "/recipes/r-alfredo?cook=1": "recipe-cook",
+    "/recipes/r-alfredo?log=1": "recipe-log",
     "/recipes/r-alfredo?share=off": "recipe-share-off",
     "/recipes/r-alfredo?member=base": "recipe-base",
     "/recipes/r-alfredo?member=u-mia": "recipe-mia",

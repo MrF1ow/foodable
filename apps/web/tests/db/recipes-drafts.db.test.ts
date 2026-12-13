@@ -283,7 +283,7 @@ describeDb(realApiAvailable, "drafts in the app", (getCtx) => {
         const res = await req("POST", `/recipes/${id}/cook/confirm`, {
             servings: "2",
             meal_type: "dinner",
-            log_serving: "1",
+            log_meals: "0",
             submit_key: "k",
         });
         expect([res.status, res.location]).toEqual([303, `/recipes/${id}`]);

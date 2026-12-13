@@ -52,7 +52,7 @@ from psycopg import errors as pg_errors
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from foodable_api.core import clock
+from foodable_api.core import clock, recipe_follow
 from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
 from foodable_api.core.db import (
     OpenTransactionError,
@@ -2041,6 +2041,9 @@ async def undo_agent_action(
         "transaction would go on as the member the agent acted as.",
     )
     at = now or clock.now()
+    undone: UndoResult
+    foods_put_back: list[str]
+    recipes_put_back: list[str]
     try:
         async with run(UserActor(user_id, household_id)) as tx:
             record = (
@@ -2083,11 +2086,53 @@ async def undo_agent_action(
                 "undone_by = %s where id = %s",
                 (_iso_ms(at), user_id, record.id),
             )
-            return UndoResult("undone", UNDO_TEXTS["undone"] + record.summary)
+            undone = UndoResult("undone", UNDO_TEXTS["undone"] + record.summary)
+            foods_put_back, recipes_put_back = _followed_by_undo(changes)
     except _UndoRefusedError as refused:
         return refused.result
     except AgentUndoConflictError as err:
         return UndoResult("conflict", str(err))
+    # The rows are back and committed: the recipes whose future meals read them
+    # follow, as they follow the write that was undone (a failure is logged there).
+    actor = UserActor(user_id, household_id)
+    await recipe_follow.after_food_write(actor, household_id, foods_put_back)
+    await recipe_follow.after_recipe_write(actor, household_id, recipes_put_back)
+    return undone
+
+
+# The column naming a recipe, on the tables whose rows decide what a recipe makes,
+# and on the meal items that carry one (a meal put back brings its old snapshot).
+_RECIPE_COLUMN = MappingProxyType(
+    {
+        "recipes": "id",
+        "recipe_ingredients": "recipe_id",
+        "recipe_variant_overrides": "recipe_id",
+        "meal_items": "recipe_id",
+    }
+)
+
+
+def _followed_by_undo(changes: Sequence[Change]) -> tuple[list[str], list[str]]:
+    """The foods and the recipes whose rows an undo writes, as the recipes' future
+    meals follow them: a food row put back and the foods the rows it writes name (a
+    line's food, the plain food a product is filed under, a usual product), and the
+    recipe a recipe, line, person's version row or meal item belongs to."""
+    foods: list[object] = []
+    recipes: list[object] = []
+    for change in changes:
+        for row in (change.row, change.after):
+            if not row:
+                continue
+            if change.table == "foods":
+                foods.append(row.get("id"))
+            foods.extend(row.get(column) for column in _FOOD_REFERENCE_COLUMNS)
+            recipe_column = _RECIPE_COLUMN.get(change.table)
+            if recipe_column:
+                recipes.append(row.get(recipe_column))
+    return (
+        [i for i in dict.fromkeys(foods) if isinstance(i, str) and i],
+        [i for i in dict.fromkeys(recipes) if isinstance(i, str) and i],
+    )
 
 
 # Kitchen's one lock order (``domains/kitchen/repository.py``, above ``lock_places``):

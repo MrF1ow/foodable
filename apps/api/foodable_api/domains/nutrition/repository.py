@@ -458,3 +458,126 @@ async def logged_at_between(
             (user_id, start_iso, end_iso),
         )
     return [str(r["logged_at"]) for r in found]
+
+
+async def meals_by_keys(
+    tx: Tx, user_id: str, keys: Sequence[str]
+) -> list[dict[str, Any]]:
+    """The person's meals these idempotency keys wrote, oldest first."""
+    if not keys:
+        return []
+    with failing_as("get meals by key"):
+        return await tx.rows(
+            "select * from public.meals where user_id = %s "
+            "and idempotency_key = any(%s::text[]) order by logged_at asc, id asc",
+            (user_id, list(keys)),
+        )
+
+
+async def member_timezones(tx: Tx, household_id: str) -> list[tuple[str, str | None]]:
+    """Each current member's stored zone (``None`` when they set none). Postgres
+    never parses it: a person's days are read in the zone the api resolves
+    (``validate_tz``), which Postgres reads differently (``+12:00``) or not at all
+    (an ICU alias such as ``US/Pacific-New``)."""
+    with failing_as("list member zones"):
+        found = await tx.rows(
+            "select hm.user_id::text as user_id, p.timezone "
+            "from public.household_members hm "
+            "left join public.profiles p on p.user_id = hm.user_id "
+            "where hm.household_id = %s::uuid order by hm.user_id",
+            (household_id,),
+        )
+    return [
+        (str(r["user_id"]), None if r["timezone"] is None else str(r["timezone"]))
+        for r in found
+    ]
+
+
+async def recipe_meals_between(
+    tx: Tx, household_id: str, windows: Sequence[tuple[str, str, str]]
+) -> list[dict[str, Any]]:
+    """One row per recipe item of a member's meal logged inside that member's own
+    window ``(user_id, from, to)`` (UTC instants, ``from`` included, ``to`` not;
+    the start of their first local day to the start of the one after the last):
+    only the recipe item's own columns and the meal's ``logged_at``, never another
+    member's other foods. A recipe that is gone (the item's ``recipe_id`` is null)
+    or is now a draft is skipped."""
+    if not windows:
+        return []
+    with failing_as("get upcoming recipe meals"):
+        return await tx.rows(
+            "select m.id::text as meal_id, m.user_id::text as owner_id, "
+            "mi.recipe_id::text as recipe_id, mi.recipe_version, "
+            "m.logged_at, m.meal_type, mi.portions "
+            "from unnest(%s::uuid[], %s::timestamptz[], %s::timestamptz[]) "
+            "as w(user_id, lo, hi) "
+            "join public.meals m on m.user_id = w.user_id "
+            "and m.logged_at >= w.lo and m.logged_at < w.hi "
+            "join public.meal_items mi on mi.meal_id = m.id and mi.user_id = m.user_id "
+            "join public.recipes r on r.id = mi.recipe_id "
+            "and r.household_id = %s::uuid and r.verification <> 'unverified' "
+            "where mi.recipe_id is not null and mi.portions is not null "
+            "order by m.id asc, mi.sort_order asc",
+            (
+                [w[0] for w in windows],
+                [w[1] for w in windows],
+                [w[2] for w in windows],
+                household_id,
+            ),
+        )
+
+
+async def lock_future_recipe_meals(
+    tx: Tx, recipe_ids: Sequence[str], since: Sequence[tuple[str, str]]
+) -> list[str]:
+    """The ids of meals that hold an item of one of these recipes and were logged
+    at or after their owner's ``since`` (``(user_id, instant)``: the start of that
+    member's today, in their own zone), locked ``for update`` in id order."""
+    if not recipe_ids or not since:
+        return []
+    with failing_as("lock recipe meals"):
+        found = await tx.rows(
+            "select m.id::text as id "
+            "from unnest(%s::uuid[], %s::timestamptz[]) as w(user_id, since) "
+            "join public.meals m on m.user_id = w.user_id and m.logged_at >= w.since "
+            "where exists (select 1 from public.meal_items mi "
+            "where mi.meal_id = m.id and mi.user_id = m.user_id "
+            "and mi.recipe_id = any(%s::uuid[]) and mi.portions is not null) "
+            "order by m.id asc for update of m",
+            ([w[0] for w in since], [w[1] for w in since], list(recipe_ids)),
+        )
+    return [str(r["id"]) for r in found]
+
+
+async def recipe_items_of_meals(
+    tx: Tx, meal_ids: Sequence[str], recipe_ids: Sequence[str]
+) -> list[dict[str, Any]]:
+    """The items of these recipes in these meals, in meal id then line order."""
+    if not meal_ids or not recipe_ids:
+        return []
+    with failing_as("list recipe items"):
+        return await tx.rows(
+            sql.SQL(
+                "select {cols} from public.meal_items where meal_id = any(%s::uuid[]) "
+                "and recipe_id = any(%s::uuid[]) and portions is not null "
+                "order by meal_id asc, sort_order asc, id asc"
+            ).format(cols=_ITEM_SELECT),
+            (list(meal_ids), list(recipe_ids)),
+        )
+
+
+async def update_item_figures(
+    tx: Tx, item_id: str, user_id: str, figures: dict[str, Any]
+) -> None:
+    """Rewrite a stored item's nutrient columns."""
+    with failing_as("update meal item"):
+        await tx.execute(
+            sql.SQL(
+                "update public.meal_items set {sets} where id = %s and user_id = %s"
+            ).format(
+                sets=sql.SQL(", ").join(
+                    sql.SQL("{} = %s").format(sql.Identifier(c)) for c in figures
+                )
+            ),
+            (*figures.values(), item_id, user_id),
+        )

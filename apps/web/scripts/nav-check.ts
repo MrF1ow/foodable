@@ -1720,26 +1720,42 @@ try {
             ticked: number;
             greyed: number;
             greyedTitle: string | null;
-            logChips: string[];
+            sections: string[];
+            people: string[];
+            ticked_people: number;
+            posting: number;
+            buttons: string[];
             fits: boolean;
         }>(`(() => {
             const d = document.querySelector("#fd-recipe-cook-sheet");
-            const boxes = [...d.querySelectorAll('.fd-item-row input[type="checkbox"]')];
+            const region = d.querySelector("[data-fd-cook-region]");
+            const boxes = [...region.querySelectorAll('.fd-item-row input[type="checkbox"]')];
             return {
                 open: d.open,
                 title: d.querySelector(".fd-sheet__title")?.textContent ?? null,
-                rows: d.querySelectorAll(".fd-item-row").length,
-                ticked: d.querySelectorAll(".fd-item-row__done").length,
+                rows: region.querySelectorAll(".fd-item-row").length,
+                ticked: region.querySelectorAll(".fd-item-row__done").length,
                 greyed: boxes.filter((b) => b.disabled && !b.checked).length,
                 greyedTitle: boxes[0]?.closest(".fd-item-row")?.querySelector(".fd-item-row__title")?.textContent ?? null,
-                logChips: [...d.querySelectorAll(".fd-choice-group .fd-chip__label")].map((e) => e.textContent),
+                sections: [...d.querySelectorAll(".fd-sheet__label")].map((e) => e.textContent),
+                people: [...d.querySelectorAll("[data-fd-cook-people] .fd-pill-chip")].map((c) => c.textContent.trim()),
+                ticked_people: d.querySelectorAll('[data-fd-cook-people] .fd-pill-chip[aria-pressed="true"]').length,
+                posting: d.querySelectorAll('input[name="person"]:not(:disabled)').length,
+                buttons: [...d.querySelectorAll(".fd-sheet__actions .fd-btn")].map((b) => b.textContent.trim()),
                 fits: document.documentElement.scrollWidth <= ${width} + 1,
             };
         })()`);
         const cookControls = await dialogControls();
         const cookButtons = await sheetButtons();
+        // A chip decides who the form posts: Sam on adds her, off takes her out.
+        const samOn = await ev<number>(
+            `(() => { document.querySelector('#fd-recipe-cook-sheet [data-fd-cook-people] [data-value="u-sam"]').click(); return document.querySelectorAll('#fd-recipe-cook-sheet input[name="person"]:not(:disabled)').length; })()`,
+        );
+        const samOff = await ev<number>(
+            `(() => { document.querySelector('#fd-recipe-cook-sheet [data-fd-cook-people] [data-value="u-sam"]').click(); return document.querySelectorAll('#fd-recipe-cook-sheet input[name="person"]:not(:disabled)').length; })()`,
+        );
         await ev(
-            `document.querySelector('#fd-recipe-cook-sheet [type="submit"]').click()`,
+            `document.querySelector('#fd-recipe-cook-sheet [name="log_meals"][value="1"]').click()`,
         );
         await sleep(600);
         const cookPosts = (await stats()).posts.filter(
@@ -1756,6 +1772,50 @@ try {
             `!!document.querySelector("#fd-recipe-plan-sheet[open]")`,
         );
         const planButtons = await sheetButtons();
+        // Log: the bar's Log opens the sheet (Day, Through, Meal, People) and
+        // posts the ticked people to the recipe's log.
+        await goto("/recipes/r-alfredo");
+        await setMarker();
+        await control("reset=posts");
+        await clickSel('.fd-recipe-bar [commandfor="fd-recipe-log-sheet"]');
+        await sleep(500);
+        const logSheet = await ev<{
+            open: boolean;
+            title: string | null;
+            fields: string[];
+            people: number;
+            ticked: number;
+            rows: string[];
+            button: string;
+        }>(`(() => {
+            const d = document.querySelector("#fd-recipe-log-sheet");
+            return {
+                open: d.open,
+                title: d.querySelector(".fd-sheet__title")?.textContent ?? null,
+                fields: [...d.querySelectorAll("input[name], [name=meal_type]")].map((e) => e.name).filter((n, i, a) => a.indexOf(n) === i && !n.startsWith("portions_") && n !== "person"),
+                people: d.querySelectorAll('input[name="person"]').length,
+                ticked: d.querySelectorAll('input[name="person"]:checked').length,
+                rows: [...d.querySelectorAll(".fd-recipe-log__day, .fd-item-row:has([name=meal_type])")].map((r) => [".fd-item-row__title", ".fd-item-row__value"].map((q) => r.querySelector(q)?.textContent ?? "").join(" ")),
+                button: d.querySelector("[data-fd-log-submit]")?.textContent.trim() ?? "",
+            };
+        })()`);
+        const logControls = await dialogControls();
+        const logButtons = await sheetButtons();
+        // The button follows who is ticked.
+        const logUntick = await ev<string>(
+            `(() => { const d = document.querySelector("#fd-recipe-log-sheet"); const box = d.querySelector('input[name="person"]:checked'); box.click(); const text = d.querySelector("[data-fd-log-submit]").textContent.trim(); box.click(); return text; })()`,
+        );
+        await ev(
+            `document.querySelector('#fd-recipe-log-sheet [type="submit"]').click()`,
+        );
+        await sleep(600);
+        const logPosts = (await stats()).posts.filter(
+            (p) => p.path === "/recipes/r-alfredo/log",
+        );
+        const logEntries = (name: string) =>
+            (logPosts[0]?.entries ?? [])
+                .filter(([k]) => k === name)
+                .map(([, v]) => v);
         // `mcp-share-links` off: no Share, and no ⋯ with nothing in it.
         await goto("/recipes/r-alfredo?share=off");
         const shareOff = await ev<{
@@ -1837,7 +1897,7 @@ try {
             page.subtitle === "4 servings · 30 min · from seriouseats.com" &&
             page.rows === 4 &&
             page.rowMenus === 4 &&
-            page.bar.join() === "Plan,Cook" &&
+            page.bar.join() === "Plan,Log,Cook" &&
             page.barHeights.every((h) => h === (width < 1024 ? 48 : 40)) &&
             page.barClear &&
             page.fits &&
@@ -1874,17 +1934,43 @@ try {
             cook.ticked === 3 &&
             cook.greyed === 1 &&
             cook.greyedTitle === "Heavy cream" &&
-            cook.logChips.join() === "Ethan,No one" &&
+            cook.sections.join() ===
+                "Servings,Takes,Ate it logs a portion for" &&
+            cook.people.join() === "Ethan,Mia,Sam" &&
+            cook.ticked_people === 2 &&
+            cook.posting === 2 &&
+            samOn === 3 &&
+            samOff === 2 &&
+            cook.buttons.join() === "Cooked it,Ate it" &&
             cook.fits &&
             cookControls.ok &&
             cookButtons.ok &&
-            cookButtons.n === 1 &&
+            cookButtons.n === 2 &&
             cookPosts.length === 1 &&
             cookEntry("servings") === "4" &&
-            cookEntry("log_serving") === "1" &&
-            cookEntry("meal_type") === "dinner" &&
+            cookEntry("log_meals") === "1" &&
+            cookPosts[0]?.entries
+                .filter(([k]) => k === "person")
+                .map(([, v]) => v)
+                .join() === "u-ethan,u-mia" &&
+            cookEntry("meal_type") === null &&
             planOpen &&
             planButtons.ok &&
+            logSheet.open &&
+            logSheet.title === "Log Chicken alfredo" &&
+            logSheet.fields.join() === "date,through,meal_type,submit_key" &&
+            logSheet.people === 2 &&
+            logSheet.ticked === 2 &&
+            logSheet.rows.join("|") ===
+                "Day Today|Through Just that day|Meal Dinner" &&
+            logSheet.button === "Log for 2" &&
+            logUntick === "Log for 1" &&
+            logControls.ok &&
+            logButtons.ok &&
+            logButtons.n === 1 &&
+            logPosts.length === 1 &&
+            logEntries("person").join() === "u-ethan,u-mia" &&
+            logEntries("meal_type").join() === "dinner" &&
             shareOff.labels.join() === "Add to favourites" &&
             !shareOff.sheet &&
             shareOff.emptyMenus === 0 &&
@@ -1907,7 +1993,7 @@ try {
             refused.fits &&
             saved.at === "/recipes/r-draft?saved=1" &&
             !saved.draftBar &&
-            saved.bar.join() === "Plan,Cook" &&
+            saved.bar.join() === "Plan,Log,Cook" &&
             saved.marker === "stay" &&
             savePosts.length === 2;
         recipePageRes[String(width)] = {
@@ -1928,6 +2014,10 @@ try {
             cookPosts,
             planOpen,
             planButtons,
+            logSheet,
+            logControls,
+            logButtons,
+            logPosts,
             shareOff,
             draft,
             refused,
@@ -1937,7 +2027,7 @@ try {
         recipePageOk = recipePageOk && ok;
     }
     record(
-        "v2 recipe page at 390 and 1440: Plan and Cook in the bar, the Detail bar's ⋯ (Share, the star) opening the share sheet whose Make link posts the expiry and answers a Link ready sheet (Copy, Done back to the recipe), Cook's sheet listing what it takes with the short ingredient greyed and posting servings, who it is logged for and the slot, Plan's sheet, Share gone and no ⋯ empty with mcp-share-links off, and a draft's bar: Save refused in place with what is left, then saved over Turbo; every sheet button measured and the page never wider than the screen",
+        "v2 recipe page at 390 and 1440: Plan and Cook in the bar, the Detail bar's ⋯ (Share, the star) opening the share sheet whose Make link posts the expiry and answers a Link ready sheet (Copy, Done back to the recipe), Cook's sheet listing what it takes with the short ingredient greyed, its chips choosing who Ate it logs for, and posting servings and them, Plan's sheet, Share gone and no ⋯ empty with mcp-share-links off, and a draft's bar: Save refused in place with what is left, then saved over Turbo; every sheet button measured and the page never wider than the screen",
         recipePageOk,
         { ...recipePageRes, ex: drain() },
     );

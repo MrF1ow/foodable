@@ -15,6 +15,7 @@ import {
 } from "../../components/v2/test-helpers.js";
 import type { Notice } from "../../../view/lib/notices.js";
 import {
+    cookedItHref,
     buildPreviewTodayPageData,
     buildPreviewTodayView,
     buildPreviewTodayViewWithYesterdayHint,
@@ -506,6 +507,40 @@ describe("a meal row", () => {
         // Again carries its own submit key and the way back.
         expect(r).toMatch(/name="submit_key" value="[0-9a-f-]{36}"/);
         expect(r).toContain('name="return_to" value="/?date=2026-11-10"');
+    });
+
+    test("a meal that holds a recipe adds Cooked it, to the recipe's cook sheet for that day and meal with logging off", () => {
+        const withRecipe = buildPreviewTodayPageData(chrome, today);
+        const meal = withRecipe.view.editMeals.find((m) => m.id === "m3")!;
+        meal.items![0]!.recipe_id = "r-bowl";
+        const r = String(renderTodayBody(withRecipe)).match(
+            /<li data-fd-meal-id="m3"[^>]*>[\s\S]*?<\/li>/,
+        )![0];
+        const items = [
+            ...r.matchAll(
+                /role="menuitem"[^>]*>[\s\S]*?fd-menu__label">([^<]+)</g,
+            ),
+        ].map((m) => m[1]);
+        expect(items.slice(0, 4)).toEqual([
+            "Again",
+            "Cooked it",
+            "Edit",
+            "Delete",
+        ]);
+        expect(r).toContain(
+            `href="/recipes/r-bowl?cook=1&amp;meal_date=${withRecipe.view.date}&amp;meal_type=lunch&amp;log=0"`,
+        );
+        expect(cookedItHref("r-bowl", "2026-11-10", "lunch")).toBe(
+            "/recipes/r-bowl?cook=1&meal_date=2026-11-10&meal_type=lunch&log=0",
+        );
+    });
+
+    test("a meal with no recipe, or on a peer's page, has no Cooked it", () => {
+        expect(row("m3")).not.toContain("Cooked it");
+        const peer = buildPreviewTodayPageData(peerChrome, today);
+        peer.view.editMeals.find((m) => m.id === "m3")!.items![0]!.recipe_id =
+            "r-bowl";
+        expect(String(renderTodayBody(peer))).not.toContain("Cooked it");
     });
 
     test("a meal with later days in its range adds Delete this and later, posting scope=following", () => {

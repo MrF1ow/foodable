@@ -58,6 +58,7 @@ import {
 import { isPlanDate, type PlanSlot } from "../view/lib/plan.js";
 import { dateInTz, guessMealType, validateTz } from "../view/lib/tz.js";
 import type { ApiSchemas } from "@foodable/contract";
+import { ApiCallError, unwrap, webApi } from "./api.js";
 import { kitchenBase, rowId } from "./kitchen-api.js";
 import type { HouseholdMember, MemberRole } from "../view/lib/household.js";
 import { notFoundHtml } from "./gates.js";
@@ -77,12 +78,16 @@ import {
     groupRecipeIngredientsByPlace,
     ingredientVersionNote,
     renderRecipeDetailV2Page,
+    type RecipeLoggedView,
     type RecipeVersionPicker,
 } from "./pages/v2/recipes-page.js";
 import { renderRecipeCompareV2Page } from "./pages/v2/recipes-page-compare.js";
 import {
     COOK_SHEET_ID,
+    type CookPerson,
     type CookSheetView,
+    type CookSlot,
+    type RecipeLogSheetView,
 } from "./pages/v2/recipes-page-cook.js";
 import {
     INGREDIENT_ADD_SHEET_ID,
@@ -516,6 +521,66 @@ function versionPicker(input: {
     };
 }
 
+/** Two decimals, as the stepper's servings read. */
+function tidyPortions(n: number): number {
+    return Math.round(n * 100) / 100;
+}
+
+/**
+ * The people rows of the cook sheet and the Log sheet: every household member
+ * with their saved portions (1 when none). `typed` is a refused form's own
+ * ticks and portions; `mealPortions` the people who have the recipe in the meal
+ * Today's Cooked it started from (ticked, at what that meal holds); otherwise
+ * everyone starts ticked, except a person the api says already has the recipe
+ * in a meal today (`eatenToday`), who starts unticked.
+ */
+export function cookPeopleOf(opts: {
+    members: readonly { userId: string; displayName: string }[];
+    saved: ReadonlyMap<string, number>;
+    typed?: readonly { memberId: string; portions: number }[];
+    mealPortions?: ReadonlyMap<string, number>;
+    eatenToday?: ReadonlySet<string>;
+}): CookPerson[] {
+    const typed = opts.typed
+        ? new Map(opts.typed.map((p) => [p.memberId.toLowerCase(), p.portions]))
+        : null;
+    return opts.members.map((member) => {
+        const id = member.userId.toLowerCase();
+        const saved = opts.saved.get(id) ?? 1;
+        const base = { memberId: member.userId, name: member.displayName };
+        if (typed) {
+            return {
+                ...base,
+                checked: typed.has(id),
+                portions: typed.get(id) ?? saved,
+            };
+        }
+        if (opts.mealPortions) {
+            const held = opts.mealPortions.get(id);
+            return {
+                ...base,
+                checked: held != null,
+                portions: held ?? saved,
+            };
+        }
+        return {
+            ...base,
+            checked: opts.eatenToday?.has(id) !== true,
+            portions: saved,
+        };
+    });
+}
+
+/** The portions the ticked people hold: where the cook sheet's servings start. */
+function checkedPortions(people: readonly CookPerson[]): number {
+    return tidyPortions(
+        people.reduce((sum, p) => (p.checked ? sum + p.portions : sum), 0),
+    );
+}
+
+const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+const SLOTS: readonly string[] = ["breakfast", "lunch", "dinner", "snack"];
+
 export type RecipeDetailOpts = {
     member?: string;
     error?: string;
@@ -524,6 +589,29 @@ export type RecipeDetailOpts = {
     openCook?: boolean;
     /** v2: the stepper value a failed confirm re-renders with. */
     cookServings?: number;
+    /**
+     * The address names the meal Today's Cooked it started from: its day and meal
+     * (the people who have the recipe there start ticked) and, with `logOnly`
+     * (`log=0`), the sheet offers only Cooked it, as the meal is already logged.
+     */
+    cookMeal?: { date: string; mealType?: string; logOnly: boolean };
+    /** What a refused cook confirm had: who was ticked at what portions, and the meal. */
+    cookForm?: {
+        people: { memberId: string; portions: number }[];
+        mealType?: string;
+        logOnly: boolean;
+        mealDate?: string;
+    };
+    /** The Log sheet: open on load (a refused log), and what the refused log had. */
+    log?: {
+        open?: boolean;
+        date?: string;
+        through?: string;
+        slot?: string;
+        people?: { memberId: string; portions: number }[];
+    };
+    /** The days a Log just wrote (`?logged=`): the page offers what they lack. */
+    logged?: { from: string; to: string };
     /** v2: the Add to plan sheet: open on load (`?plan=1`, or after a failed add), and the values a failed add re-renders with. */
     plan?: {
         open?: boolean;
@@ -691,17 +779,94 @@ export async function renderRecipeDetailRoute(
             : listedFoodIds.has(id);
         return covered ? [id] : [];
     });
+    const defaultSlot = guessMealType(
+        profile?.timezone && validateTz(profile.timezone)
+            ? profile.timezone
+            : "UTC",
+    );
     let cook: CookSheetView | undefined;
+    let logSheet: RecipeLogSheetView | undefined;
+    let logged: RecipeLoggedView | undefined;
     // The cook follows the version shown: that person's amounts come off the
     // kitchen, and the portion logged is worked out from them too.
     const cookVersion = viewing === "base" ? undefined : viewing;
     if (view.verification !== "unverified") {
+        // Each member's saved portions of this recipe, and who the api says has
+        // it in a meal today (and on the day Today's Cooked it came from).
+        const saved = new Map(
+            page.recipes.portions
+                .filter((row) => row.recipe_id === recipeId)
+                .map((row) => [row.user_id.toLowerCase(), row.portion_count]),
+        );
+        let eaten = page.eaten.meals;
+        let mealPortions: Map<string, number> | undefined;
+        // A refused confirm of a sheet opened from a logged meal carries that
+        // meal back in its form, so the chips still say who it was logged for.
+        const cookMeal =
+            opts.cookMeal ??
+            (opts.cookForm?.logOnly && opts.cookForm.mealDate
+                ? {
+                      date: opts.cookForm.mealDate,
+                      mealType: opts.cookForm.mealType,
+                      logOnly: true,
+                  }
+                : undefined);
+        if (cookMeal && DAY_SHAPE.test(cookMeal.date)) {
+            try {
+                eaten = (
+                    await unwrap(
+                        webApi(c).GET(
+                            "/api/v1/recipes/recipes/{recipe_id}/eaten",
+                            {
+                                params: {
+                                    path: { recipe_id: rowId(recipeId) },
+                                    query: { date: cookMeal.date },
+                                },
+                            },
+                        ),
+                    )
+                ).meals;
+                const slot =
+                    cookMeal.mealType && SLOTS.includes(cookMeal.mealType)
+                        ? cookMeal.mealType
+                        : undefined;
+                mealPortions = new Map();
+                for (const row of eaten) {
+                    if (row.day !== cookMeal.date) continue;
+                    if (slot && row.meal_type !== slot) continue;
+                    const id = row.user_id.toLowerCase();
+                    mealPortions.set(
+                        id,
+                        tidyPortions(
+                            (mealPortions.get(id) ?? 0) + row.portions,
+                        ),
+                    );
+                }
+            } catch (err) {
+                // A day the api will not read: the sheet opens as from Recipes.
+                if (!(err instanceof ApiCallError)) throw err;
+            }
+        }
+        const eatenToday = new Set(
+            page.eaten.meals.map((row) => row.user_id.toLowerCase()),
+        );
+        const people = cookPeopleOf({
+            members,
+            saved,
+            // A sheet that logs nothing posts no people: it was not their ticks.
+            typed: opts.cookForm?.logOnly ? undefined : opts.cookForm?.people,
+            mealPortions,
+            eatenToday,
+        });
+        const ticked = checkedPortions(people);
         const servings =
             opts.cookServings != null &&
             Number.isFinite(opts.cookServings) &&
             opts.cookServings > 0
                 ? opts.cookServings
-                : view.yieldPortions;
+                : ticked > 0
+                  ? ticked
+                  : view.yieldPortions;
         const {
             preview,
             error: previewError,
@@ -716,20 +881,64 @@ export async function renderRecipeDetailRoute(
             yieldPortions: view.yieldPortions,
             preview,
             previewError,
-            slot: guessMealType(
-                profile?.timezone && validateTz(profile.timezone)
-                    ? profile.timezone
-                    : "UTC",
-            ) as CookSheetView["slot"],
-            viewerName:
-                members.find((member) => member.userId === viewerUserId)
-                    ?.displayName ?? "You",
+            people,
+            ateIt: !(opts.cookForm?.logOnly ?? opts.cookMeal?.logOnly ?? false),
+            mealDate: opts.cookForm?.mealDate ?? opts.cookMeal?.date,
+            loggedSlot:
+                cookMeal?.mealType && SLOTS.includes(cookMeal.mealType)
+                    ? (cookMeal.mealType as CookSlot)
+                    : undefined,
+            today: page.upcoming.today,
             version: cookVersion,
             places,
             submitKey: newId(),
             open,
             error: open ? opts.error : undefined,
         };
+        const logOpen = opts.log?.open === true;
+        logSheet = {
+            recipeId,
+            recipeName: view.name,
+            today: page.upcoming.today,
+            date: opts.log?.date ?? page.upcoming.today,
+            through: opts.log?.through ?? "",
+            slot: (opts.log?.slot && SLOTS.includes(opts.log.slot)
+                ? opts.log.slot
+                : defaultSlot) as RecipeLogSheetView["slot"],
+            // Everyone starts ticked, at their saved portions.
+            people: cookPeopleOf({ members, saved, typed: opts.log?.people }),
+            submitKey: newId(),
+            open: logOpen,
+            error: logOpen ? opts.error : undefined,
+        };
+        const days = opts.logged;
+        if (days && DAY_SHAPE.test(days.from) && DAY_SHAPE.test(days.to)) {
+            try {
+                const lacking = await unwrap(
+                    webApi(c).GET("/api/v1/recipes/missing-foods", {
+                        params: { query: { from: days.from, to: days.to } },
+                    }),
+                );
+                // The foods this recipe's meals in those days still lack.
+                const foodIds = new Set<string>();
+                for (const line of lacking.missing) {
+                    if (
+                        line.food_id != null &&
+                        line.needed_by.some((n) => n.recipe_id === recipeId)
+                    ) {
+                        foodIds.add(line.food_id);
+                    }
+                }
+                logged = {
+                    from: days.from,
+                    to: days.to,
+                    missing: [...foodIds].map((foodId) => ({ foodId })),
+                };
+            } catch (err) {
+                // A range the api will not read: the page shows no line.
+                if (!(err instanceof ApiCallError)) throw err;
+            }
+        }
     }
     const timezone = page.upcoming.timezone;
     const planned: { date: string; slot: PlanSlot }[] = page.upcoming.plans
@@ -768,6 +977,8 @@ export async function renderRecipeDetailRoute(
             favourite: set.favouriteIds.includes(recipeId),
             mentions: await recipeMentionsForPage(rows, view),
             cook,
+            log: logSheet,
+            logged,
             draft: isRecipeDraft(view)
                 ? {
                       // Save needs recipe.edit; Discard is the importer's or

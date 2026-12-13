@@ -28,7 +28,12 @@ from foodable_api.domains.profile import routes as profile
 from foodable_api.domains.profile import service as profile_service
 from foodable_api.domains.recipes import routes as recipes
 from foodable_api.domains.recipes import service as recipes_service
-from foodable_api.domains.recipes.schemas import PlanRows, RecipeRows, ShareLinkList
+from foodable_api.domains.recipes.schemas import (
+    PlanRows,
+    RecipeEatenRows,
+    RecipeRows,
+    ShareLinkList,
+)
 from foodable_api.domains.rules import routes as rules
 from foodable_api.domains.views import service
 from foodable_api.domains.views.schemas import (
@@ -549,7 +554,8 @@ async def get_recipe_page(
 ) -> RecipePageView:
     """``recipes`` is empty when the recipe is not the household's (the page is the
     list with a 404). ``upcoming`` holds every plan of the next 57 days, the
-    household's today on."""
+    household's today on. ``eaten`` says who has the recipe in a meal today, for the
+    cook sheet's people (a day it started from is ``/recipes/{id}/eaten?date=``)."""
     if found.household_id is None:
         return RecipePageView(viewer=await me(found), page=None)
     (who, mine, recipe_rows, members, fridge, grocery), upcoming = await asyncio.gather(
@@ -562,6 +568,11 @@ async def get_recipe_page(
             kitchen.list_grocery_rows(found),
         ),
         recipes.list_plan_rows(57, versions=False, found=found),
+    )
+    eaten = (
+        await recipes.list_recipe_eaten(recipe_id, None, found=found)
+        if recipe_rows.recipes
+        else RecipeEatenRows(today=upcoming.today, meals=[])
     )
     catalog = await foods.list_food_rows(
         _named_foods(recipe_rows, None, *(i.food_id for i in fridge.items)), found
@@ -576,6 +587,7 @@ async def get_recipe_page(
             fridge=fridge,
             grocery=grocery,
             upcoming=upcoming,
+            eaten=eaten,
         ),
     )
 

@@ -12,7 +12,7 @@ import httpx
 import psycopg
 import pytest
 
-from foodable_api.core import food_source
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core.actor import UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.db import run
@@ -2201,3 +2201,77 @@ async def test_the_viewer_s_preset_is_their_own_else_the_household_s_else_balanc
         seeded, MEMBER_ID, "PATCH", _MINE, {"choice": {"preset": "custom", "weights": custom}}
     )  # fmt: skip
     assert (await _mine(seeded))["preset"] == "custom"
+
+
+def _told(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """The foods each write named to the recipes, one entry per call, in id order."""
+    told: list[list[str]] = []
+
+    async def noted(_actor: object, _household: str, ids: Any) -> None:
+        told.append(sorted(i for i in ids if i))
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    return told
+
+
+async def test_every_food_write_tells_the_recipes_which_foods_changed(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told = _told(monkeypatch)
+    base = "/api/v1/foods"
+
+    async def write(
+        method: str, path: str, body: Any = None, status: int = 200
+    ) -> list[list[str]]:
+        res = await call(seeded, MEMBER_ID, method, f"{base}{path}", body)
+        assert res.status_code == status, res.text
+        sent, told[:] = list(told), []
+        return sent
+
+    # A rename and a refused edit change nothing a recipe makes.
+    assert await write("PATCH", f"/foods/{EGGS}", {"name": "Hen eggs"}) == []
+    refused = await call(
+        seeded, MEMBER_ID, "PATCH", f"{base}/foods/{EGGS}", {"calories": -1}
+    )
+    assert refused.status_code == 422, refused.text
+    assert told == []
+    assert await write("PATCH", f"/foods/{EGGS}", {"calories": 150}) == [[EGGS]]
+    # Taking a product off its plain food names both: recipes read the plain one.
+    unlinked = await write("PATCH", f"/foods/{KIRKLAND}", {"generic_food_id": None})
+    assert unlinked == [sorted([EGGS, KIRKLAND])]
+    usual = await write("PUT", f"/foods/{EGGS}/usual-product", {"product_id": KIRKLAND})
+    assert usual == [sorted([EGGS, KIRKLAND])]
+    off = await write("DELETE", f"/foods/{EGGS}/products/{KIRKLAND}", status=204)
+    assert off == [sorted([EGGS, KIRKLAND])]
+    added = await write(
+        "POST",
+        "/usuals",
+        {"from_product": {"product_id": KIRKLAND, "food_id": EGGS}},
+        status=201,
+    )
+    assert added == [[EGGS]]
+    assert await write("DELETE", f"/usuals/{EGGS}", status=204) == [[EGGS]]
+    typed = await call(
+        seeded,
+        MEMBER_ID,
+        "POST",
+        f"{base}/foods/{EGGS}/products",
+        {"new_product": {"name": "Farm eggs", "calories": 140}},
+    )
+    assert typed.status_code == 201, typed.text
+    assert told == [sorted([EGGS, typed.json()["product_id"]])]
+    told.clear()
+    merged = await write("POST", "/merges", {"keep_id": MILK, "drop_id": LARGE_EGGS})
+    assert merged == [sorted([MILK, LARGE_EGGS])]
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, nutrition_source) values "
+        "(%s, %s, 'food', 'Whole Milk', 'whole milk', 61, 3.2, 'manual')",
+        (WHOLE_MILK, HOUSEHOLD_ID),
+    )
+    pair = await write(
+        "POST",
+        "/pair-merges",
+        {"keep_id": MILK, "drop_id": WHOLE_MILK, "picks": {"calories": WHOLE_MILK}},
+    )
+    assert pair == [sorted([MILK, WHOLE_MILK])]

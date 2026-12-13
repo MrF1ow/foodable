@@ -467,7 +467,7 @@
     "delete_account",
     "get_household_digest"
   ],
-  "tools_list_chars": 233484,
-  "tools_list_sha256": "69d60e746970f202b48a3bd0bd75775d38b1967ee5abc5bd9817b9db2daeb135",
+  "tools_list_chars": 233454,
+  "tools_list_sha256": "ddbe867d4e691bdfe06e52bd69d41a4656f29d817bd2a9dc9cdd90633fb4a4ed",
   "viewer": "flags-off"
 }

@@ -207,6 +207,48 @@ async def hold_recipe(tx: Tx, household_id: str, recipe_id: str) -> bool:
     return bool(got)
 
 
+async def recipes_using_foods(
+    tx: Tx, household_id: str, food_ids: Sequence[str]
+) -> list[str]:
+    """The saved recipes with a line or a version row on one of these foods or on
+    the plain food one of them is a product of, in id order."""
+    ids = [f for f in food_ids if is_uuid(f)]
+    if not ids:
+        return []
+    with failing_as("list recipes using foods"):
+        got = await tx.rows(
+            "with family as (select id from public.foods where household_id = %s "
+            "and id = any(%s::uuid[]) union select generic_food_id from public.foods "
+            "where household_id = %s and id = any(%s::uuid[]) "
+            "and generic_food_id is not null) "
+            "select r.id::text as id from public.recipes r "
+            "where r.household_id = %s and r.verification <> 'unverified' "
+            "and (exists (select 1 from public.recipe_ingredients i "
+            "where i.recipe_id = r.id and i.food_id in (select id from family)) "
+            "or exists (select 1 from public.recipe_variant_overrides o "
+            "where o.recipe_id = r.id and o.food_id in (select id from family))) "
+            "order by r.id",
+            (household_id, ids, household_id, ids, household_id),
+        )
+    return [str(r["id"]) for r in got]
+
+
+async def share_recipe(tx: Tx, household_id: str, recipe_id: str) -> bool:
+    """A ``for share`` lock on the recipe row, held to the end of the transaction:
+    every writer of a recipe item takes it before it reads the recipe's numbers, so
+    a recipe edit (``for no key update``) runs wholly before or after it and its
+    re-snapshot sees the meal the writer committed. False for no such recipe."""
+    if not is_uuid(recipe_id):
+        return False
+    with failing_as("lock recipe"):
+        got = await tx.rows(
+            "select id from public.recipes where id = %s::uuid "
+            "and household_id = %s for share",
+            (recipe_id, household_id),
+        )
+    return bool(got)
+
+
 async def hold_ingredient(
     tx: Tx, household_id: str, recipe_id: str, ingredient_id: str
 ) -> bool:

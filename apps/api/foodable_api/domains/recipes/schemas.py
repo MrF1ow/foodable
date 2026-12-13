@@ -8,7 +8,7 @@ import math
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, GetCoreSchemaHandler
+from pydantic import BaseModel, ConfigDict, Field, GetCoreSchemaHandler
 from pydantic_core import core_schema
 
 from foodable_api.core.js_text import js_trim
@@ -253,6 +253,16 @@ class LogRecipePortionArgs(NutritionWriteArgs):
     meal_type: MealType | None = None
     logged_at: Str | None = None
     through: Str | None = None
+
+
+class LogRecipeForPeopleArgs(ToolArgs):
+    recipe_id: Str
+    date: Str
+    through: Str | None = None
+    meal_type: MealType
+    member_ids: list[Str] | None = None
+    portions: Annotated[float, CoerceNumber(gt=0)] | None = None
+    idempotency_key: Str | None = None
 
 
 # ---- tool arguments: the week plan
@@ -897,7 +907,7 @@ CLEAR_RECIPE_VARIANT_SPEC = tool_spec(
 COOK_RECIPE_SPEC = tool_spec(
     "cook_recipe",
     title="Cook Recipe",
-    description="Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+    description="Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -4418,6 +4428,113 @@ PLAN_RECIPE_SPEC = tool_spec(
 )
 
 
+LOG_RECIPE_FOR_PEOPLE_SPEC = tool_spec(
+    "log_recipe_for_people",
+    title="Log Recipe For People",
+    description="Log a saved recipe as meals in the household members' own logs: one meal per person per day, each built from that person's portions of the recipe and the version of it they eat, on `date` (or every day through `through`, at most 62) as `meal_type`. Use it to pre-log what the household will eat, or to log a meal cooked for several people at once; the meals count in each person's day like any other, and a day ahead shows with the meals on Today. Members of the household only; without `member_ids` it logs everyone, at their saved portions. A draft recipe is refused. Pass `idempotency_key` so a repeat writes nothing more. Two or more days share one batch that `delete_meal` with scope following removes together.",
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": False,
+    },
+    household={
+        "inputSchema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+                "recipe_id": {"type": "string", "description": "Saved recipe to log."},
+                "date": {
+                    "type": "string",
+                    "description": "The day, YYYY-MM-DD, in each person's own timezone (their meal is logged at local noon). Any past day, or a day up to a year ahead to pre-log it.",
+                },
+                "through": {
+                    "type": "string",
+                    "description": 'Log every day from date through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per person per day, all sharing one batch that "Delete this and later" removes together. Omit it for a single day.',
+                },
+                "meal_type": {
+                    "type": "string",
+                    "enum": ["breakfast", "lunch", "dinner", "snack"],
+                    "description": "The meal this is logged under.",
+                },
+                "member_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Household members to log it for (each once, at least one). Omit it for every member.",
+                },
+                "portions": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Portions for each person named (at most 999). Omit it to use each person's saved portion of this recipe (one when they have none).",
+                },
+                "idempotency_key": {
+                    "type": "string",
+                    "description": "A key for this log, at most 200 characters: repeating the call with it writes nothing more and answers the first call's meals.",
+                },
+            },
+            "required": ["recipe_id", "date", "meal_type"],
+        },
+        "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+                "meal_ids": {"type": "array", "items": {"type": "string"}},
+                "log_batch_id": {"type": ["string", "null"]},
+            },
+            "required": ["meal_ids", "log_batch_id"],
+            "additionalProperties": False,
+        },
+    },
+    user={
+        "inputSchema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+                "recipe_id": {"type": "string", "description": "Saved recipe to log."},
+                "date": {
+                    "type": "string",
+                    "description": "The day, YYYY-MM-DD, in each person's own timezone (their meal is logged at local noon). Any past day, or a day up to a year ahead to pre-log it.",
+                },
+                "through": {
+                    "type": "string",
+                    "description": 'Log every day from date through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per person per day, all sharing one batch that "Delete this and later" removes together. Omit it for a single day.',
+                },
+                "meal_type": {
+                    "type": "string",
+                    "enum": ["breakfast", "lunch", "dinner", "snack"],
+                    "description": "The meal this is logged under.",
+                },
+                "member_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Household members to log it for (each once, at least one). Omit it for every member.",
+                },
+                "portions": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Portions for each person named (at most 999). Omit it to use each person's saved portion of this recipe (one when they have none).",
+                },
+                "idempotency_key": {
+                    "type": "string",
+                    "description": "A key for this log, at most 200 characters: repeating the call with it writes nothing more and answers the first call's meals.",
+                },
+            },
+            "required": ["recipe_id", "date", "meal_type"],
+        },
+        "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+                "meal_ids": {"type": "array", "items": {"type": "string"}},
+                "log_batch_id": {"type": ["string", "null"]},
+            },
+            "required": ["meal_ids", "log_batch_id"],
+            "additionalProperties": False,
+        },
+    },
+)
+
+
 REMOVE_RECIPE_INGREDIENT_SPEC = tool_spec(
     "remove_recipe_ingredient",
     title="Remove Recipe Ingredient",
@@ -5435,19 +5552,35 @@ class VariantCleared(BaseModel):
     cleared: int
 
 
+class CookPerson(BaseModel):
+    """A household member the cook is for, with the portions they ate (or will):
+    their own version of the recipe is cooked for those portions, and Ate it logs
+    them a meal."""
+
+    member_id: UUID
+    portions: float
+
+
 class CookCreate(BaseModel):
-    """The web's cook sheet: ``total_portions`` (up to 999), whose version
-    (``version``: a member of the household, else the base) and ``submit_key``,
-    one submit of the sheet, so a repeat takes nothing. With ``log_serving`` one
-    portion is logged to the viewer under ``meal_type`` (else the slot of the
-    viewer's clock), in the same transaction as the cook."""
+    """The web's cook sheet: ``total_portions`` (up to 999), whose version comes off
+    the kitchen (``version``: a member of the household, else the base) and
+    ``submit_key``, one submit of the sheet, so a repeat takes nothing. With
+    ``log_meals`` (Ate it) each person in ``people`` is logged a meal now, at their
+    portions of their own version, under ``meal_type`` (else the slot of the
+    viewer's clock), in the same transaction as the cook; without it (Cooked it) the
+    stock moves and nothing is logged."""
 
     total_portions: float
     deduct_stock: bool = True
     version: UUID | None = None
+    people: list[CookPerson] = Field(default_factory=lambda: [])
+    log_meals: bool = False
     submit_key: str | None = None
-    log_serving: bool = False
     meal_type: str | None = None
+    # Legacy, remove after the next release: a cook sheet loaded before the people rows
+    # still posts it. Sent with neither ``people`` nor ``log_meals``, it is Ate it
+    # for the person cooking at one portion, as it was.
+    log_serving: bool | None = None
 
 
 class CookShortfallOut(BaseModel):
@@ -5469,6 +5602,81 @@ class CookOut(BaseModel):
     unmeasured: list[CookUnmeasuredOut]
     # The submit key named a cook that already ran: nothing was taken.
     already_cooked: bool
+    # The meals Ate it logged (none for Cooked it or a repeat).
+    meal_ids: list[UUID] = Field(default_factory=lambda: [])
+
+
+class RecipeLogCreate(BaseModel):
+    """A recipe logged for people: ``date`` (and ``through``, both ``YYYY-MM-DD``)
+    in each person's own zone, the ``meal_type`` and who ate it, at what portions.
+    ``submit_key`` is one submit of the sheet, so a repeat writes nothing."""
+
+    date: str
+    through: str | None = None
+    meal_type: str
+    people: list[CookPerson]
+    submit_key: str | None = None
+
+
+class RecipeLoggedOut(BaseModel):
+    """The meals the log wrote (day by day); ``log_batch_id`` is null for one day."""
+
+    meal_ids: list[UUID]
+    log_batch_id: UUID | None
+
+
+class RecipeEatenRow(BaseModel):
+    """One member's meal that holds the recipe."""
+
+    meal_id: str
+    user_id: str
+    day: str
+    meal_type: str | None
+    portions: float
+
+
+class RecipeEatenRows(BaseModel):
+    """Who has the recipe in a meal today and on one other day (the cook sheet's
+    people). ``today`` is the household's."""
+
+    today: str
+    meals: list[RecipeEatenRow]
+
+
+class MissingNeededByOut(BaseModel):
+    """A recipe meal a missing food is needed for."""
+
+    meal_id: str
+    recipe_id: str
+    recipe_name: str
+    date: str
+    slot: str
+
+
+class MissingLineOut(BaseModel):
+    food_id: str | None
+    display_name: str
+    amount: float | None
+    unit: str | None
+    unknown: bool
+    unmeasured: bool
+    needed_by: list[MissingNeededByOut]
+
+
+class MissingOut(BaseModel):
+    """What the recipe meals in a range still need beyond the fridge."""
+
+    missing: list[MissingLineOut]
+
+
+class MissingGroceryCreate(BaseModel):
+    """Which missing foods go on the list; left out, every one of the range's."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from")
+    to: str
+    food_ids: list[UUID] | None = None
 
 
 class PlanCreate(BaseModel):

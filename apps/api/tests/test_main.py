@@ -466,6 +466,15 @@ P17_OPERATIONS = [
     "/api/v1/views/settings/shared-links",
 ]
 
+# A recipe logged for people, who has it today, and the foods logged days lack: one
+# method each.
+RECIPE_LOG_OPERATIONS = [
+    "/api/v1/recipes/missing-foods",
+    "/api/v1/recipes/missing-foods/grocery",
+    "/api/v1/recipes/recipes/{recipe_id}/eaten",
+    "/api/v1/recipes/recipes/{recipe_id}/log",
+]
+
 # The export download a signed link names: at the root, out of the contract.
 P13_ROOT_ROUTES = [("GET", "/exports/{token}")]
 
@@ -504,13 +513,14 @@ def test_the_kitchen_serves_22_paths_and_30_operations() -> None:
 P17_RECIPE_METHODS = 9
 
 
-def test_the_recipes_domain_serves_33_paths_and_40_operations() -> None:
+def test_the_recipes_domain_serves_37_paths_and_44_operations() -> None:
     paths = create_app(make_settings(APP_ENV="production")).openapi()["paths"]
     recipes = {p: ops for p, ops in paths.items() if p.startswith("/api/v1/recipes/")}
     p17 = [p for p in P17_OPERATIONS if p.startswith("/api/v1/recipes/")]
-    assert len(recipes) == len(P12_OPERATIONS) + len(p17) == 33
+    assert len(recipes) == len(P12_OPERATIONS) + len(p17) + len(RECIPE_LOG_OPERATIONS)
+    assert len(recipes) == 37
     assert sum(len(ops) for ops in recipes.values()) == (
-        P12_METHODS + P17_RECIPE_METHODS
+        P12_METHODS + P17_RECIPE_METHODS + len(RECIPE_LOG_OPERATIONS)
     )
 
 
@@ -547,6 +557,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P16_OPERATIONS
         + P17_OPERATIONS
         + P18_OPERATIONS
+        + RECIPE_LOG_OPERATIONS
     )
 
 

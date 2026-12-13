@@ -21,6 +21,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+# Tools the api added after the TS recording: they have no golden, and the recorded
+# tool-list checks (the five viewers' lists, the legacy ``tools/list``, the web's
+# snapshot pins) leave them out. Each is pinned in its domain's ``test_tools.py``.
+API_ONLY_TOOLS: frozenset[str] = frozenset({"log_recipe_for_people"})
+
 PORTED: frozenset[str] = frozenset(
     {
         # Profile

@@ -1553,8 +1553,8 @@ ok("get_week_plan", {}, { as: "admin" });
 ok("get_week_plan", { from: date(1) }, { as: "admin" });
 ok("add_plan_missing_to_groceries", {});
 ok("add_plan_missing_to_groceries", {});
-// Logging a meal for another person is that person's own agent's to do.
-no("cook_recipe", {
+// A cook logs a meal for each household member it names, whoever the agent acts for.
+ok("cook_recipe", {
     recipe_id: id("recipe", 1),
     portions_by_member: [
         { user_id: ALICE, portions: 1.5 },

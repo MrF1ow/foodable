@@ -50,7 +50,10 @@ import {
     groupRecipeIngredientsByPlace,
     renderRecipeDetailV2Page,
 } from "../src/web/pages/v2/recipes-page.js";
-import type { CookSheetView } from "../src/web/pages/v2/recipes-page-cook.js";
+import type {
+    CookPerson,
+    CookSheetView,
+} from "../src/web/pages/v2/recipes-page-cook.js";
 import { renderRecipeCompareV2Page } from "../src/web/pages/v2/recipes-page-compare.js";
 import { gapFromNotice } from "../src/view/lib/recipes.js";
 import type { VersionsCompare } from "../src/view/lib/recipe-variants.js";
@@ -276,6 +279,13 @@ function previewStoreView(chrome: unknown, over: Record<string, unknown> = {}) {
         ...over,
     };
 }
+
+/** The cook and Log sheets' people: Sam already has the recipe logged today, so starts off. */
+const PREVIEW_PEOPLE: CookPerson[] = [
+    { memberId: "u-ethan", name: "Ethan", portions: 1, checked: true },
+    { memberId: "u-mia", name: "Mia", portions: 1.5, checked: true },
+    { memberId: "u-sam", name: "Sam", portions: 1, checked: false },
+];
 
 const PREVIEW_STORES = [
     { id: "s-costco", householdId: H, name: "Costco", sortOrder: 0 },
@@ -1764,8 +1774,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             ],
             unmeasured: [{ foodId: null, displayName: "Salt" }],
         },
-        slot: "dinner",
-        viewerName: "Ethan",
+        people: PREVIEW_PEOPLE,
         places: new Map([
             ["ri-eggs", "Fridge"],
             ["ri-flour", "Pantry"],
@@ -1822,6 +1831,11 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         shareOpen = false,
         // `mcp-share-links` off leaves the Share item and its sheet out.
         shareOn = true,
+        // The Log sheet open, and the line a Log leaves on the page.
+        logOpen = false,
+        logged: Parameters<
+            typeof renderRecipeDetailV2Page
+        >[0]["logged"] = undefined,
     ) =>
         renderRecipeDetailV2Page({
             chrome,
@@ -1900,6 +1914,22 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
                 servings: recipeView.recipe.yieldPortions,
                 open: planOpen,
             },
+            log: {
+                recipeId: recipeView.recipe.id,
+                recipeName: recipeView.recipe.name,
+                today: "2026-11-10",
+                date: "2026-11-11",
+                through: "",
+                slot: "dinner",
+                people: PREVIEW_PEOPLE.map((p) => ({
+                    ...p,
+                    checked: true,
+                    note: undefined,
+                })),
+                submitKey: "preview",
+                open: logOpen,
+            },
+            ...(logged ? { logged } : {}),
             ...(shareOn ? { share: { open: shareOpen } } : {}),
         });
     // An imported Pad See Ew whose ingredient list never lists the egg its
@@ -2767,6 +2797,29 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         // `mcp-share-links` off: no Share item in the Detail bar's ⋯.
         "recipe-no-share": recipeV2(cookSheet, false, false, false),
         "recipe-cook": recipeV2({ ...cookSheet, open: true }),
+        // Opened from Today's ⋯ Cooked it on a meal that is already logged: only
+        // Cooked it, the people who have that meal ticked.
+        "recipe-cook-logged": recipeV2({
+            ...cookSheet,
+            open: true,
+            ateIt: false,
+            mealDate: "2026-11-10",
+            today: "2026-11-10",
+            loggedSlot: "dinner",
+            // The dinner that was logged was Ethan's and Sam's.
+            people: PREVIEW_PEOPLE.map((p) => ({
+                ...p,
+                checked: p.memberId !== "u-mia",
+            })),
+        }),
+        // Log beside Plan: Day, Through, Meal and the people, then Log.
+        "recipe-log": recipeV2(cookSheet, false, false, true, true),
+        // What a Log leaves on the page: the days and what they still lack.
+        "recipe-logged": recipeV2(cookSheet, false, false, true, false, {
+            from: "2026-11-11",
+            to: "2026-11-13",
+            missing: [{ foodId: "f-buttermilk" }, { foodId: "f-salt" }],
+        }),
         "recipe-plan": recipeV2(cookSheet, true),
         // The Plan sheet's Starts open on its month picker, Meal and Repeat
         // open as pull-downs, and Repeat on Pick days with three weekdays on.

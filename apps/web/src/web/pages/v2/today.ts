@@ -296,6 +296,25 @@ const openLog = (mealType: MealTypeSlot) =>
         "fd-log-meal": mealType,
     }) as const;
 
+/** The recipe a meal holds (its first recipe item), or null for any other meal. */
+function recipeOfMeal(data: TodayPageData, mealId: string): string | null {
+    const meal = data.view.editMeals.find((m) => m.id === mealId);
+    const item = meal?.items?.find((i) => i.recipe_id != null);
+    return item?.recipe_id ?? null;
+}
+
+/**
+ * Cooked it on a recipe meal: the recipe's cook sheet for that day and meal with
+ * logging off, the people who have the recipe there ticked.
+ */
+export function cookedItHref(
+    recipeId: string,
+    day: string,
+    mealType: MealTypeSlot,
+): string {
+    return `/recipes/${encodeURIComponent(recipeId)}?cook=1&meal_date=${encodeURIComponent(day)}&meal_type=${encodeURIComponent(mealType)}&log=0`;
+}
+
 function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
     const base = {
         title: row.title,
@@ -319,6 +338,7 @@ function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
         action: `/meals/${row.mealId}/delete`,
         fields: { return_to: returnTo, date: data.view.date },
     };
+    const recipeId = recipeOfMeal(data, row.mealId);
     const rowHtml = String(
         itemRow({
             ...base,
@@ -333,6 +353,21 @@ function mealRowMarkup(row: MealRow, data: TodayPageData): Html {
                             label: "Again",
                             ...again(newId()),
                         },
+                        // A meal that holds a recipe: cook it without logging it
+                        // again (the meal is already here, on any day).
+                        ...(recipeId
+                            ? [
+                                  {
+                                      kind: "link" as const,
+                                      label: "Cooked it",
+                                      href: cookedItHref(
+                                          recipeId,
+                                          data.view.date,
+                                          row.mealType,
+                                      ),
+                                  },
+                              ]
+                            : []),
                         { kind: "opens", label: "Edit", sheetId },
                         { kind: "destructive", label: "Delete", ...del },
                         ...(row.laterInBatch > 0

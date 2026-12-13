@@ -449,7 +449,138 @@ function bindMissing(form) {
     sync();
 }
 
+// The Log sheet: "Log for N" counts the ticked people (and is off at none), and
+// a day picked in the Day or Through row is what that row reads. The rows are
+// plain date inputs under the words, so the form posts with no script.
+const boundLogs = new WeakSet();
+
+// A person's portions as the Log sheet's frame reads them: halves, thirds and
+// quarters as fractions ("1½"), any other amount as its number. The same table
+// as formatFractionAmount (src/web/pages/v2/amount-text.ts), which draws the
+// figure on the server.
+const PORTION_FRACTIONS = [
+    [1 / 4, "¼"],
+    [1 / 3, "⅓"],
+    [1 / 2, "½"],
+    [2 / 3, "⅔"],
+    [3 / 4, "¾"],
+];
+
+function fractionText(text) {
+    const amount = Number(text);
+    if (text === "" || !Number.isFinite(amount) || amount <= 0) return text;
+    const whole = Math.floor(amount);
+    const part = amount - whole;
+    if (part < 0.005) return String(whole);
+    const hit = PORTION_FRACTIONS.find((f) => Math.abs(part - f[0]) < 0.01);
+    if (!hit) return String(amount);
+    return whole > 0 ? whole + hit[1] : hit[1];
+}
+
+function bindLog(form) {
+    if (boundLogs.has(form)) return;
+    boundLogs.add(form);
+    // The stylesheet shows the portions as fractions only while this runs: with
+    // no script the number input shows, so what a person typed is what they see.
+    form.setAttribute("data-fd-log-ready", "");
+    const submit = document.querySelector(
+        '[data-fd-log-submit][form="' + form.id + '"]',
+    );
+    const today = form.getAttribute("data-today") || "";
+    function count() {
+        if (!submit) return;
+        let n = 0;
+        for (const box of form.querySelectorAll('input[name="person"]')) {
+            if (box.checked) n += 1;
+        }
+        const text = submit.querySelector(".fd-btn__label") || submit;
+        text.textContent = "Log for " + n;
+        submit.disabled = n === 0;
+    }
+    form.addEventListener("input", (event) => {
+        // The stepper's buttons and typing both fire `input` on the number.
+        const target = event.target;
+        const name =
+            target && target.getAttribute ? target.getAttribute("name") : null;
+        if (!name || name.indexOf("portions_") !== 0) return;
+        const shown = target
+            .closest(".fd-item-row")
+            ?.querySelector("[data-fd-portions-shown]");
+        if (shown) shown.textContent = fractionText(target.value);
+    });
+    form.addEventListener("change", (event) => {
+        const target = event.target;
+        if (!target || !target.getAttribute) return;
+        if (target.getAttribute("name") === "person") {
+            count();
+            return;
+        }
+        const through = target.hasAttribute("data-fd-log-through");
+        if (!through && !target.hasAttribute("data-fd-log-day")) return;
+        const words = target
+            .closest(".fd-item-row")
+            ?.querySelector(".fd-item-row__value");
+        if (!words) return;
+        words.textContent =
+            target.value === ""
+                ? through
+                    ? "Just that day"
+                    : "Pick a day"
+                : dayLabel(target.value, today);
+    });
+    form.addEventListener("click", (event) => {
+        // The input lies over its row, so a press on the row asks for the picker.
+        const target = event.target;
+        // A tap on the fractions ("1½") is a tap on the number behind them.
+        const figure = target?.closest?.("[data-fd-portions-shown]");
+        if (figure) {
+            figure.parentElement
+                ?.querySelector('input[name^="portions_"]')
+                ?.focus();
+            return;
+        }
+        if (
+            target?.hasAttribute?.("data-fd-log-day") ||
+            target?.hasAttribute?.("data-fd-log-through")
+        ) {
+            try {
+                target.showPicker?.();
+            } catch (_) {
+                // Not allowed here: the input's own press still works.
+            }
+        }
+    });
+    count();
+}
+
+// The cook sheet's chips under "Ate it logs a portion for": each person rides in
+// the form as a hidden `person` field that posts only while their chip is on.
+// The chip group fires `change` (it bubbles) with the values that are on
+// (src/web/client/v2/chips.js). The fields start right, so the form posts with no script.
+const boundCooks = new WeakSet();
+
+function bindCook(form) {
+    if (boundCooks.has(form)) return;
+    boundCooks.add(form);
+    form.addEventListener("change", (event) => {
+        const group = event.target;
+        if (!group?.hasAttribute?.("data-fd-cook-people")) return;
+        const on = new Set(event.detail?.values || []);
+        for (const field of form.querySelectorAll(
+            "input[data-fd-cook-person]",
+        )) {
+            field.disabled = !on.has(field.value);
+        }
+    });
+}
+
 FoodableApp.onLoad((root) => {
+    for (const form of root.querySelectorAll("[data-fd-cook-form]")) {
+        bindCook(form);
+    }
+    for (const form of root.querySelectorAll("[data-fd-log-form]")) {
+        bindLog(form);
+    }
     for (const form of root.querySelectorAll("[data-fd-recipes-search]")) {
         bindSearch(form);
     }

@@ -169,7 +169,7 @@
         "result": {
           "content": [
             {
-              "text": "Milk 1500 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 10.9 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]",
+              "text": "Milk 1500 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 9 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]",
               "type": "text"
             }
           ],
@@ -187,7 +187,7 @@
                 "unit": "ml"
               },
               {
-                "amount": 10.9,
+                "amount": 9,
                 "days_left": 2,
                 "display_name": "Eggs",
                 "expires_on": "{{date:+2}}",
@@ -239,7 +239,7 @@
         "result": {
           "content": [
             {
-              "text": "Milk 1440 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 10.4 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]",
+              "text": "Milk 1440 ml expires {{date:+1}} [id: 00000000-0000-4000-8000-070000000002]\nEggs 8.5 each expires {{date:+2}} [id: 00000000-0000-4000-8000-070000000001]",
               "type": "text"
             }
           ],
@@ -257,7 +257,7 @@
                 "unit": "ml"
               },
               {
-                "amount": 10.4,
+                "amount": 8.5,
                 "days_left": 2,
                 "display_name": "Eggs",
                 "expires_on": "{{date:+2}}",

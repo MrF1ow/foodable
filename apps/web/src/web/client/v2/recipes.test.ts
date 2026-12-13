@@ -626,3 +626,239 @@ test("the Missing sheet's button counts distinct foods: two boxes of one food ar
     expect(t.label.textContent).toBe("Add 1 to groceries");
     expect(t.add.disabled).toBe(false);
 });
+
+/** The Log sheet: a form of person rings, its Day and Through rows, and the Log for N button. */
+function setupLog(ticks: boolean[], today = "2026-11-10") {
+    const label = new El("Log for 2");
+    const submit = new El();
+    submit.children[".fd-btn__label"] = label;
+    const boxes = ticks.map((checked, i) => {
+        const box = new El();
+        box.attrs.set("name", "person");
+        (box as any).checked = checked;
+        (box as any).value = "u-" + i;
+        return box;
+    });
+    const day = (hook: string, name: string, shown: string) => {
+        const words = new El(shown);
+        const row = new El();
+        row.children[".fd-item-row__value"] = words;
+        const input = new FakeElement();
+        input.attrs.set(hook, "");
+        input.attrs.set("name", name);
+        input.closers[".fd-item-row"] = row;
+        return { input, words };
+    };
+    // One person's portions stepper: the number input, and the label that shows it.
+    const shown = new FakeElement("1");
+    shown.closers["[data-fd-portions-shown]"] = shown;
+    const personRow = new El();
+    personRow.children["[data-fd-portions-shown]"] = shown;
+    const portions = new FakeElement();
+    portions.attrs.set("name", "portions_u-0");
+    portions.value = "1";
+    portions.closers[".fd-item-row"] = personRow;
+    const focus = { count: 0 };
+    (portions as any).focus = () => {
+        focus.count += 1;
+    };
+    const stepperValue = new El();
+    stepperValue.children['input[name^="portions_"]'] = portions;
+    (shown as any).parentElement = stepperValue;
+    const date = day("data-fd-log-day", "date", "Today");
+    const through = day("data-fd-log-through", "through", "Just that day");
+    const form = new El();
+    form.attrs.set("id", "fd-recipe-log-form");
+    form.attrs.set("data-today", today);
+    (form as any).id = "fd-recipe-log-form";
+    form.children['input[name="person"]'] = boxes;
+    const document = {
+        querySelector: (sel: string) =>
+            sel === '[data-fd-log-submit][form="fd-recipe-log-form"]'
+                ? submit
+                : null,
+        querySelectorAll: () => [],
+        getElementById: () => null,
+        addEventListener: () => {},
+    };
+    const load: ((root: any) => void)[] = [];
+    const root = {
+        querySelectorAll: (sel: string) =>
+            sel === "[data-fd-log-form]" ? [form] : [],
+    };
+    const src = readFileSync(`${import.meta.dir}/recipes.js`, "utf8");
+    new Function(
+        "document",
+        "HTMLInputElement",
+        "Element",
+        "FoodableApp",
+        "WeakSet",
+        "location",
+        "Turbo",
+        src,
+    )(
+        document,
+        FakeInput,
+        FakeElement,
+        { onLoad: (fn: (root: any) => void) => load.push(fn) },
+        WeakSet,
+        { pathname: `/recipes/${RECIPE}`, href: "http://x/" },
+        undefined,
+    );
+    for (const fn of load) fn(root);
+    return {
+        form,
+        submit,
+        label,
+        date,
+        through,
+        shown,
+        focus,
+        tapFigure: () => form.listeners.click?.({ target: shown }),
+        stepTo: (value: string) => {
+            portions.value = value;
+            form.listeners.input?.({ target: portions });
+        },
+        tick: (i: number, checked: boolean) => {
+            (boxes[i] as any).checked = checked;
+            form.listeners.change?.({ target: boxes[i] });
+        },
+        pick: (which: typeof date, value: string) => {
+            (which.input as any).value = value;
+            form.listeners.change?.({ target: which.input });
+        },
+    };
+}
+
+test("the Log sheet's button counts the ticked people and is off at none", () => {
+    const t = setupLog([true, true, false]);
+    expect(t.label.textContent).toBe("Log for 2");
+    expect(t.submit.disabled).toBe(false);
+    t.tick(0, false);
+    expect(t.label.textContent).toBe("Log for 1");
+    expect(t.submit.disabled).toBe(false);
+    t.tick(1, false);
+    expect(t.label.textContent).toBe("Log for 0");
+    expect(t.submit.disabled).toBe(true);
+    t.tick(2, true);
+    expect(t.label.textContent).toBe("Log for 1");
+    expect(t.submit.disabled).toBe(false);
+});
+
+test("a tap on the fractions ('1½') puts the cursor in the number behind them, and opens no picker", () => {
+    const t = setupLog([true]);
+    expect(t.focus.count).toBe(0);
+    t.tapFigure();
+    expect(t.focus.count).toBe(1);
+});
+
+test("the Log sheet opens with nobody ticked already off", () => {
+    const t = setupLog([false, false]);
+    expect(t.label.textContent).toBe("Log for 0");
+    expect(t.submit.disabled).toBe(true);
+});
+
+test("a day picked in Day or Through is what its row reads, and a cleared Through is Just that day", () => {
+    const t = setupLog([true], "2026-11-10");
+    t.pick(t.date, "2026-11-11");
+    expect(t.date.words.textContent).toBe("Tomorrow");
+    t.pick(t.date, "2026-11-10");
+    expect(t.date.words.textContent).toBe("Today");
+    t.pick(t.date, "2026-11-14");
+    expect(t.date.words.textContent).toBe("Sat 14 Nov");
+    t.pick(t.through, "2026-11-13");
+    expect(t.through.words.textContent).toBe("Fri 13 Nov");
+    t.pick(t.through, "");
+    expect(t.through.words.textContent).toBe("Just that day");
+});
+
+test("a portions figure reads with fractions as the stepper moves it, and the form says the script is on", () => {
+    const t = setupLog([true]);
+    expect(t.form.hasAttribute("data-fd-log-ready")).toBe(true);
+    const read = (value: string) => {
+        t.stepTo(value);
+        return t.shown.textContent;
+    };
+    expect(
+        ["1.5", "2", "0.5", "2.25", "0.75", "1.1", ""].map((v) => [v, read(v)]),
+    ).toEqual([
+        ["1.5", "1½"],
+        ["2", "2"],
+        ["0.5", "½"],
+        ["2.25", "2¼"],
+        ["0.75", "¾"],
+        ["1.1", "1.1"],
+        ["", ""],
+    ]);
+});
+
+/** The cook sheet: a form with one hidden `person` field per member, and the chip group over them. */
+function setupCook(on: boolean[]) {
+    const fields = on.map((checked, i) => {
+        const field = new El();
+        (field as any).value = "u-" + i;
+        field.disabled = !checked;
+        return field;
+    });
+    const form = new El();
+    form.children["input[data-fd-cook-person]"] = fields;
+    const group = new El();
+    group.attrs.set("data-fd-cook-people", "");
+    const document = {
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getElementById: () => null,
+        addEventListener: () => {},
+    };
+    const load: ((root: any) => void)[] = [];
+    const root = {
+        querySelectorAll: (sel: string) =>
+            sel === "[data-fd-cook-form]" ? [form] : [],
+    };
+    const src = readFileSync(`${import.meta.dir}/recipes.js`, "utf8");
+    new Function(
+        "document",
+        "HTMLInputElement",
+        "Element",
+        "FoodableApp",
+        "WeakSet",
+        "location",
+        "Turbo",
+        src,
+    )(
+        document,
+        FakeInput,
+        FakeElement,
+        { onLoad: (fn: (root: any) => void) => load.push(fn) },
+        WeakSet,
+        { pathname: `/recipes/${RECIPE}`, href: "http://x/" },
+        undefined,
+    );
+    for (const fn of load) fn(root);
+    return {
+        fields,
+        chips: (values: string[]) =>
+            form.listeners.change?.({ target: group, detail: { values } }),
+        servings: () => {
+            const input = new El();
+            input.attrs.set("name", "servings");
+            form.listeners.change?.({ target: input });
+        },
+    };
+}
+
+test("a person's chip turns their hidden field on and off, so the cook form posts who is on", () => {
+    const t = setupCook([true, true, false]);
+    t.chips(["u-0", "u-2"]);
+    expect(t.fields.map((f) => [(f as any).value, f.disabled])).toEqual([
+        ["u-0", false],
+        ["u-1", true],
+        ["u-2", false],
+    ]);
+    t.chips([]);
+    expect(t.fields.every((f) => f.disabled)).toBe(true);
+    // Another change in the form (the servings) leaves who is on as it was.
+    t.chips(["u-1"]);
+    t.servings();
+    expect(t.fields.map((f) => f.disabled)).toEqual([true, false, true]);
+});

@@ -35,6 +35,7 @@ from tests.support.parity_normalize import (
     sort_keys,
 )
 from tests.support.parity_ported import (
+    API_ONLY_TOOLS,
     EXPECTED_FAIL,
     PARTLY_UNREPLAYED,
     PORTED,
@@ -113,7 +114,9 @@ def ported() -> frozenset[str]:
 async def test_the_ported_tools_are_exactly_the_registered_ones() -> None:
     registered = await _registered()
     assert sorted(PORTED - registered) == [], "declared ported but not registered"
-    assert sorted(registered - PORTED) == [], "registered but not declared in PORTED"
+    assert sorted(registered - PORTED - API_ONLY_TOOLS) == [], (
+        "registered but not declared in PORTED or API_ONLY_TOOLS"
+    )
 
 
 def test_every_ported_tool_has_goldens() -> None:
@@ -431,7 +434,7 @@ async def test_a_viewer_s_lists_are_the_recorded_ones(
     viewer did not see it); and the whole ``resources/list``, in its order."""
     recorded = LISTS[viewer]
     replay = await replays.of(era, "list")
-    tools = await replay.listed(viewer)
+    tools = [t for t in await replay.listed(viewer) if t["name"] not in API_ONLY_TOOLS]
     assert [t["name"] for t in tools] == recorded["tool_names"]
     assert _js_length(json_stringify(tools)) <= recorded["tools_list_chars"]
     listed = {t["name"]: t for t in tools}

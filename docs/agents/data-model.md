@@ -29,7 +29,7 @@ Quantities keep their own unit. `to_grams` (`core/quantity.py`) is the one conve
 
 ## Food-backed meals
 
-`meal_items` rows are write-time snapshots (`meal_write_from_items` in `domains/nutrition/service.py`). When a meal has items, the write path sets the `meals` totals to the null-aware sum of the snapshots, so every reader of `meals` is unchanged. Editing a food later never rewrites a logged meal, and Again, copy yesterday and an amount edit rescale a stored item when the food cannot scale its unit. Free-text meals with no items still work exactly as before.
+`meal_items` rows are write-time snapshots (`meal_write_from_items` in `domains/nutrition/service.py`). When a meal has items, the write path sets the `meals` totals to the null-aware sum of the snapshots, so every reader of `meals` is unchanged. Editing a food later never rewrites a past meal (see "Linked recipe meals" for the one exception: recipe items dated today or later), and Again, copy yesterday and an amount edit rescale a stored item when the food cannot scale its unit. Free-text meals with no items still work exactly as before.
 
 `meals.servings` is nullable and null reads as 1: it is the multiplier a quick or free-text meal was logged at, so the Today edit sheet reopens at it. The totals hold the scaled values; a save rescales from one serving (`totals / servings`), then by the new count. Any write that sets the totals or the items directly (`update_meal` with calories, say) clears it; time, description, notes and meal type edits keep it. Again (the row's and the slot's copy) keeps the source's servings when the source is one quick or free-text meal: `insert_meal` writes it only for a meal with no items, so an item-backed copy and a slot copy that merges several meals keep none. It is not a column of `meals.csv`: an export does not carry it, a re-imported meal reads as 1 serving, and its totals are unchanged.
 
@@ -42,6 +42,19 @@ Keys keep a retry from writing twice. A one-day write keeps its idempotency key 
 Reads of a day or a range carry `log_batch_id` and `later_in_batch` (how many of the person's other meals in the batch fall on or after the meal's local day, same-day ones included: what `following` deletes with it). `DELETE /meals/{id}?scope=following` (and `delete_meal` with `scope`) deletes the meal and every later one of its batch, edited ones included: the rows are locked first, the MCP delete records them for undo, and the web delete (no undo) removes exactly the ids it locked. History readers (trends, patterns, the digest's `week_of`, the nutrition summary) clamp a future end to today, so pre-logged meals never count in a past average.
 
 `meal_items.recipe_version` is `base` for an item written from a recipe's base version and null for the person's own, so a later re-snapshot can use the version the item was logged with (rows from before read as the person's own).
+
+### Recipes logged for people, and linked recipe meals
+
+A recipe can be logged into any household member's log through two doors only: the Recipes Log (`POST /api/v1/recipes/recipes/{id}/log`, MCP `log_recipe_for_people`, held to `recipe.edit`) and Ate it on the cook sheet (`cook_recipe` with `log_meals` and `people`, written in the cook's own transaction). Each person gets their own meal on their own day (noon in their zone for a date-only Log), at their own portions and recipe version. `log_meal`, `log_recipe_portion` and the plain log sheet stay own-log. Keys: `log:<uuid>` for one keyless day, `batch:<id>:<member>:<day>` for a keyless range, `<submit_key>:<member>:<day>` when a key is sent.
+
+A recipe item on a current member's meal dated today or later (in that member's zone) follows the recipe: a recipe, version or food change recomputes it from the recipe, the person's current version (or `base`) and the item's stored portions, and writes only where the numbers differ. The meal's totals move by the item's change only, so other items and hand edits stay; integer calories move by the rounded new item minus the rounded old one, and a figure that becomes unknown re-sums the items (null when every item's is null). Earlier meals stay as logged.
+
+- Recipe edits re-snapshot in their own transaction, under the recipe lock (`with_recipe_lock`).
+- Food writes, web version writes, archive paths, the Saved bulk delete, OFF barcode fills and the guard's Undo commit first, then call `core/recipe_follow.py` (`after_food_write`, `after_recipe_write`), which the recipes domain installs; it re-snapshots one transaction per affected recipe under `with_recipe_lock`. A failure is logged and the write stands; the next write touching that recipe re-runs it. The `merge-duplicate-foods` CLI and recipe import by barcode do not call it.
+- Member days are cut in Python from each member's zone (`member_zones`, per-member UTC windows); Postgres never parses a profile zone, because it reads an offset zone with the opposite sign and does not know every alias `validate_tz` accepts.
+- Lock order for meal writers: recipe (`FOR SHARE`, several recipes lowest id first), then foods, then fridge items, then meals in id order. Named foods in a meal write are resolved and committed before any recipe share is taken.
+
+`GET /api/v1/recipes/missing-foods` (62 days at most) sums what the recipe meals on a range of days still lack against the fridge, and `POST /api/v1/recipes/missing-foods/grocery` puts them on the list; the Recipes page's "Logged · N missing · Add to groceries" line uses both.
 
 ## Stock ledger
 

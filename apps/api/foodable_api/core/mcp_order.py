@@ -76,6 +76,7 @@ TOOL_ORDER: tuple[str, ...] = (
     "discard_recipe_draft",
     "add_recipe_to_grocery",
     "cook_recipe",
+    "log_recipe_for_people",
     "update_recipe",
     "update_recipe_ingredient",
     "remove_recipe_ingredient",
