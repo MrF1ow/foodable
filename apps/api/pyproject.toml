@@ -9,15 +9,15 @@ dependencies = [
     "fastapi>=0.165.0,<0.166",
     "uvicorn>=0.55.0,<0.56",
     # FastMCP 4.x changes fast (docs/agents/mcp-server.md): an exact pin.
-    "fastmcp==4.2.6",
+    "fastmcp==4.2.7",
     "psycopg[binary,pool]>=3.3.9,<3.4",
     "pydantic>=2.14.4,<3",
     "argon2-cffi>=25.1.0,<26",
     "bcrypt>=5.0.0,<6",
     "httpx>=0.29.0,<0.30",
-    "tzdata==2026.1",
+    "tzdata==2026.6",
     # whatwg_url reads hosts through its UTS 46 tables: an exact pin, as tzdata.
-    "idna==3.20",
+    "idna==3.21",
 ]
 
 [dependency-groups]
