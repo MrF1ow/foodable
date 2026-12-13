@@ -487,20 +487,6 @@ describeDb(realApiAvailable, "the week plan", (getCtx) => {
             ]);
         });
 
-        test("the same refusal from Today re-renders Today with the sheet open", async () => {
-            const { id } = await oneOff(today());
-            const res = await move(id, {
-                date: shiftDate(today(), -3),
-                slot: "lunch",
-                servings: "2",
-                back: "today",
-            });
-            expect(res.status).toBe(400);
-            expect(res.html).toMatch(EDIT_OPEN(id));
-            expect(res.html).toContain("Pick today or a later day.");
-            expect(res.html).toContain("fd-today-page");
-        });
-
         test("a plan that is gone, not a uuid, or not the household's is a quiet redirect", async () => {
             await oneOff(today());
             const { householdId: otherHh, userId: other } =

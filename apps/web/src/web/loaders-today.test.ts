@@ -1,31 +1,21 @@
-// Today's pure parts: the Use soon highlight and the macros left. Today's
+// Today's loader: what it asks the api for, and the Use soon highlight. Today's
 // view as a whole (the api's rows made into what the page shows) is tested
 // against the real api in tests/db/today-view.db.test.ts.
-import { describe, expect, test } from "bun:test";
-import type { NutritionGoals } from "../view/lib/nutrition.js";
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+    fakeApi,
+    installFakeApi,
+    signedInContext,
+} from "../test-support/fake-api.js";
 import { newFood, type EffectiveFood } from "../view/lib/foods.js";
 import type { FridgeItem } from "../view/lib/fridge.js";
 import type { Recipe, RecipeIngredient } from "../view/lib/recipes.js";
 import type { RecipesListPrefetch } from "../view/lib/notices-for.js";
 import { listExpiring } from "../view/lib/stock.js";
-import { macrosLeftFor, useSoonFor } from "./loaders-today.js";
+import { useSoonFor } from "../view/lib/use-soon.js";
+import { loadTodayView } from "./loaders.js";
 
 const viewer = { userId: "11111111-1111-4111-8111-111111111111" };
-
-const goals: NutritionGoals = {
-    user_id: viewer.userId,
-    daily_calories: 2000,
-    daily_protein_g: null,
-    daily_carbs_g: null,
-    daily_fat_g: null,
-    daily_fiber_g: null,
-    daily_sugar_g: null,
-    daily_alcohol_g: null,
-    daily_caffeine_mg: null,
-    daily_water_ml: null,
-    target_weight_g: null,
-    updated_at: "2026-01-01T00:00:00Z",
-};
 
 const HH = "hh-1";
 
@@ -136,35 +126,70 @@ describe("Use soon", () => {
     });
 });
 
-describe("macrosLeftFor", () => {
-    const totals = {
-        calories: 600,
-        protein_g: 50,
-        carbs_g: null,
-        fat_g: 90,
+describe("loading Today", () => {
+    const profile = {
+        alcohol_tracking_enabled: false,
+        hidden_nutrients: [],
+        preferred_drink_unit: null,
+        preferred_weight_unit: null,
+        theme: null,
+        timezone: "UTC",
+        user_id: viewer.userId,
+        widgets_enabled: true,
     };
-    test("subtracts what was eaten from each target", () => {
-        expect(
-            macrosLeftFor(
-                {
-                    ...goals,
-                    daily_protein_g: 150,
-                    daily_carbs_g: 200,
-                    daily_fat_g: 80,
-                },
-                totals,
-            ),
-        ).toEqual({
-            calories: 1400,
-            protein_g: 100,
-            carbs_g: 200,
-            fat_g: -10,
+    const day = "2026-11-10";
+
+    afterEach(() => fakeApi.reset());
+
+    function answerToday() {
+        // The preload installs the fake already; this keeps the test whole when run alone.
+        installFakeApi();
+        fakeApi.person(viewer.userId, {
+            household: { id: HH, name: "Test household" },
+            role: "owner",
         });
-    });
-    test("is null without a calorie goal", () => {
-        expect(macrosLeftFor(null, totals)).toBeNull();
+        fakeApi.on("GET", "/api/v1/views/log-pages/today", async (req) => ({
+            json: {
+                viewer: await fakeApi.me(req.userId!),
+                page: {
+                    date: day,
+                    today: day,
+                    household_today: day,
+                    goal_days: [],
+                    goals: null,
+                    latest_weight: null,
+                    logged_dates: [],
+                    meals: [],
+                    subject_id: viewer.userId,
+                    subject_name: null,
+                    subject_profile: profile,
+                    viewer_profile: profile,
+                    week_meals: [],
+                    week_water: [],
+                    yesterday_meals: [],
+                },
+            },
+        }));
+        fakeApi.on("GET", "/api/v1/views/app-pages/shell", async (req) => ({
+            json: { viewer: await fakeApi.me(req.userId!), page: null },
+        }));
+    }
+
+    test("makes no week plan call, so Today has no plan and no suggestions to build", async () => {
+        answerToday();
+        const loaded = await loadTodayView(
+            signedInContext(viewer.userId),
+            undefined,
+        );
+        expect(typeof loaded).toBe("object");
+        expect("todayView" in (loaded as object)).toBe(true);
         expect(
-            macrosLeftFor({ ...goals, daily_calories: null }, totals),
-        ).toBeNull();
+            fakeApi.calls.filter((call) => call.path.includes("recipe-pages")),
+        ).toEqual([]);
+        expect(
+            fakeApi.calls.filter((call) =>
+                call.path.endsWith("/views/log-pages/today"),
+            ),
+        ).toHaveLength(1);
     });
 });

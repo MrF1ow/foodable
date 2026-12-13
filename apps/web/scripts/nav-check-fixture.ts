@@ -1534,10 +1534,9 @@ async function pages(
 ): Promise<Record<string, string>> {
     const chrome = fixtureChrome(theme, unread);
     return {
-        nutrition: renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            plan: fixtureWeekPlan(),
-        }),
+        nutrition: renderTodayV2Page(
+            buildPreviewTodayPageData(chrome as never, "2026-11-10"),
+        ),
         // `barcode-camera` off: the log sheet draws no Scan barcode tile, no
         // barcode button and no scan link.
         "nutrition-camera-off": renderTodayV2Page({
@@ -1548,11 +1547,6 @@ async function pages(
                 } as never,
                 "2026-11-10",
             ),
-            plan: fixtureWeekPlan(),
-        }),
-        "nutrition-plan-moved": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            plan: fixtureWeekPlan(true),
         }),
         // /foods/f-chicken: a product with a serving from its piece weight,
         // stock in the fridge and no score, built here so the page exists
@@ -2549,11 +2543,6 @@ const server = Bun.serve({
             let file = routeHtmlFile(
                 ROUTE_BASE[destKey] ? destKey : destKey.split("?")[0]!,
             );
-            if (path === "/recipes/plan/pl1/move") {
-                // Like the route: the one-off is moved a day on, and Today
-                // lists it after the repeat's day.
-                file = file.replace(/^nutrition-/, "nutrition-plan-moved-");
-            }
             let html = applyAccountTheme(
                 await fileHtml(file, destKey + "#post"),
             );
