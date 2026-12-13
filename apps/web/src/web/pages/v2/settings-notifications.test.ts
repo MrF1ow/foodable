@@ -54,8 +54,6 @@ describe("Settings › Notifications", () => {
             "Recipe changes by others",
             "New usual products",
         ]);
-        expect(html).not.toContain("Week plan changes");
-        expect(html).not.toContain("notification-kind-week_plan_changes");
     });
 
     test("Allergens has no row, no switch and no section: it cannot be turned off", () => {

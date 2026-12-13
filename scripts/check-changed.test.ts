@@ -1065,7 +1065,7 @@ describe("changedChecks: the api and its contract", () => {
     });
 
     test("an api source file runs the web's db tests, which render from it", () => {
-        // The web's Today, Log, Trends, notices and plan pages are the api's
+        // The web's Today, Log, Trends and notices pages are the api's
         // views and services now: a change there must be judged by the tests
         // that drive the real api.
         for (const path of [

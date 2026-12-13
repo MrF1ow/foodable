@@ -212,9 +212,9 @@
               "prefersBorder": true
             }
           },
-          "chars": 35030,
+          "chars": 34686,
           "mimeType": "text/html;profile=mcp-app",
-          "sha256": "68b17ab8b7d614ecc73dd207668fd730cc5e1d88cb2076b02e3fd6c87cec4071",
+          "sha256": "c87ffc689eab67fa045764c3156d39e48804980b4860b0bdb55c8293dec8910c",
           "uri": "ui://widget/v2/attention.html"
         }
       ],
@@ -439,7 +439,7 @@
     "delete_account",
     "get_household_digest"
   ],
-  "tools_list_chars": 222840,
-  "tools_list_sha256": "5c1efb9d633554417458ced46b2619d27578bc985dca01492716327617a05570",
+  "tools_list_chars": 222760,
+  "tools_list_sha256": "c6b0caa942444a444a00d6863bfc3a2dc70c10418c58c81bf568c053cfc697db",
   "viewer": "flags-off"
 }

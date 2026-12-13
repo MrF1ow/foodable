@@ -1177,8 +1177,6 @@ async def test_the_recipe_views_hold_each_pages_rows(kitchen: RealDb) -> None:
     page = listed["page"]
     assert [r["name"] for r in page["recipes"]["recipes"]] == ["Omelette"]
     assert EGGS in {f["id"] for f in page["foods"]["foods"]}
-    # Kept empty for one release, for the web one release back.
-    assert page["week"]["plans"] == []
     one = (
         await call(
             kitchen, MEMBER_ID, "GET", f"/api/v1/views/recipe-pages/recipes/{rid}"
@@ -1192,13 +1190,6 @@ async def test_the_recipe_views_hold_each_pages_rows(kitchen: RealDb) -> None:
         )
     ).json()["page"]
     assert gone["recipes"]["recipes"] == []
-    # Kept for one release too: the week is empty, the rows are the household's.
-    week = (
-        await call(kitchen, MEMBER_ID, "GET", "/api/v1/views/recipe-pages/week")
-    ).json()["page"]
-    assert week["week"]["plans"] == []
-    assert [r["name"] for r in week["recipes"]["recipes"]] == ["Omelette"]
-    assert EGGS in {f["id"] for f in week["foods"]["foods"]}
     alone = (
         await call(kitchen, LONER_ID, "GET", "/api/v1/views/recipe-pages/list")
     ).json()

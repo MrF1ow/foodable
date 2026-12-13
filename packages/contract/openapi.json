@@ -5768,7 +5768,6 @@
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals"
                 ],
                 "type": "string"
@@ -10821,7 +10820,7 @@
                 "type": "object"
             },
             "RecipeListPage": {
-                "description": "Recipes: every recipe and ingredient, the catalog and the fridge. ``week`` is\ndeprecated (always empty, removed next release).",
+                "description": "Recipes: every recipe and ingredient, the catalog and the fridge.",
                 "properties": {
                     "foods": {
                         "$ref": "#/components/schemas/FoodCatalog"
@@ -10838,10 +10837,6 @@
                     "timezone": {
                         "title": "Timezone",
                         "type": "string"
-                    },
-                    "week": {
-                        "$ref": "#/components/schemas/WeekKeptEmpty",
-                        "deprecated": true
                     }
                 },
                 "required": [
@@ -10849,8 +10844,7 @@
                     "timezone",
                     "recipes",
                     "foods",
-                    "fridge",
-                    "week"
+                    "fridge"
                 ],
                 "title": "RecipeListPage",
                 "type": "object"
@@ -11062,7 +11056,7 @@
                 "type": "object"
             },
             "RecipePagePage": {
-                "description": "One recipe's page (and its compare page and cook sheet): the recipe's rows\n(none when it is not the household's), the members, the catalog, the fridge, the\nlist, and who has the recipe in a meal today. ``upcoming`` is deprecated (always\nempty, removed next release).",
+                "description": "One recipe's page (and its compare page and cook sheet): the recipe's rows\n(none when it is not the household's), the members, the catalog, the fridge, the\nlist, and who has the recipe in a meal today.",
                 "properties": {
                     "eaten": {
                         "$ref": "#/components/schemas/RecipeEatenRows"
@@ -11088,10 +11082,6 @@
                     "timezone": {
                         "title": "Timezone",
                         "type": "string"
-                    },
-                    "upcoming": {
-                        "$ref": "#/components/schemas/WeekKeptEmpty",
-                        "deprecated": true
                     }
                 },
                 "required": [
@@ -11102,7 +11092,6 @@
                     "foods",
                     "fridge",
                     "grocery",
-                    "upcoming",
                     "eaten"
                 ],
                 "title": "RecipePagePage",
@@ -11487,49 +11476,6 @@
                     }
                 },
                 "title": "RecipeUpdate",
-                "type": "object"
-            },
-            "RecipeWeekPage": {
-                "description": "Deprecated: kept for one release so a web one release back, which reads it\nfor every member's Today, keeps working. ``week`` is always empty; the rest are\nthe household's rows as the recipe list sends them.",
-                "properties": {
-                    "foods": {
-                        "$ref": "#/components/schemas/FoodCatalog"
-                    },
-                    "fridge": {
-                        "$ref": "#/components/schemas/FridgeRows"
-                    },
-                    "profile": {
-                        "$ref": "#/components/schemas/ProfileOut"
-                    },
-                    "recipes": {
-                        "$ref": "#/components/schemas/RecipeRows"
-                    },
-                    "week": {
-                        "$ref": "#/components/schemas/WeekKeptEmpty"
-                    }
-                },
-                "required": ["profile", "week", "recipes", "fridge", "foods"],
-                "title": "RecipeWeekPage",
-                "type": "object"
-            },
-            "RecipeWeekView": {
-                "properties": {
-                    "page": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/RecipeWeekPage"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "viewer": {
-                        "$ref": "#/components/schemas/Me"
-                    }
-                },
-                "required": ["viewer", "page"],
-                "title": "RecipeWeekView",
                 "type": "object"
             },
             "RemainderLineOut": {
@@ -14900,54 +14846,6 @@
                     "idempotency_key"
                 ],
                 "title": "WaterEntry",
-                "type": "object"
-            },
-            "WeekKeptEmpty": {
-                "description": "Deprecated: always empty, kept for one release so a web one release back,\nwhich still reads it, keeps working. The next release removes it. ``today`` and\n``timezone`` are the household's.",
-                "properties": {
-                    "overrides": {
-                        "default": [],
-                        "items": {
-                            "type": "string"
-                        },
-                        "title": "Overrides",
-                        "type": "array"
-                    },
-                    "plans": {
-                        "default": [],
-                        "items": {
-                            "type": "string"
-                        },
-                        "title": "Plans",
-                        "type": "array"
-                    },
-                    "portions": {
-                        "default": [],
-                        "items": {
-                            "type": "string"
-                        },
-                        "title": "Portions",
-                        "type": "array"
-                    },
-                    "rules": {
-                        "default": [],
-                        "items": {
-                            "type": "string"
-                        },
-                        "title": "Rules",
-                        "type": "array"
-                    },
-                    "timezone": {
-                        "title": "Timezone",
-                        "type": "string"
-                    },
-                    "today": {
-                        "title": "Today",
-                        "type": "string"
-                    }
-                },
-                "required": ["today", "timezone"],
-                "title": "WeekKeptEmpty",
                 "type": "object"
             },
             "WeightCreate": {
@@ -25784,7 +25682,6 @@
                                 "running_low",
                                 "weigh_in_due",
                                 "recipe_changes",
-                                "week_plan_changes",
                                 "new_usuals"
                             ],
                             "title": "Kind",
@@ -26365,37 +26262,6 @@
                     }
                 },
                 "summary": "A recipe's page: the viewer, its rows, members, catalog, fridge, list and eaten",
-                "tags": ["views"]
-            }
-        },
-        "/api/v1/views/recipe-pages/week": {
-            "get": {
-                "deprecated": true,
-                "description": "The web one release back reads this for every member's Today (and only a 403\nstops it), so the route stays for one release in the shape it read, with no\nplans. The next release removes it.",
-                "operationId": "views_get_recipe_week",
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RecipeWeekView"
-                                }
-                            }
-                        },
-                        "description": "Successful Response"
-                    },
-                    "401": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "Sign in required"
-                    }
-                },
-                "summary": "Deprecated: an always-empty week, kept empty for one release so an older web keeps working",
                 "tags": ["views"]
             }
         },

@@ -542,7 +542,7 @@ function hostPage(widget: string, params: URLSearchParams): string {
         // list_notices: the person's inbox. Unread and read, personal and
         // household, an allergen (no Dismiss) and what others changed.
         attention: {
-            count: 4,
+            count: 3,
             notifications: [
                 {
                     id: "n-allergen",
@@ -579,19 +579,6 @@ function hostPage(widget: string, params: URLSearchParams): string {
                     can_dismiss_for_everyone: false,
                     subject: { kind: "member", id: "u-alex" },
                     open: "/",
-                },
-                {
-                    id: "n-plan",
-                    kind: "week_plan_changes",
-                    bucket: "household",
-                    message:
-                        "Sarah moved Lasagna from lunch on Mon, Nov 30 to dinner on Tue, Dec 1.",
-                    created_at: "2026-11-30T18:20:00.000Z",
-                    read: false,
-                    snoozed_until: null,
-                    can_dismiss_for_everyone: true,
-                    subject: { kind: "recipe", id: "rec-lasagna" },
-                    open: "/recipes/rec-lasagna",
                 },
                 {
                     id: "n-usual",

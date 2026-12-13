@@ -503,7 +503,7 @@ describe("renderRecipeLogSheet", () => {
         expect(html).not.toContain("Blank is just that day.");
     });
 
-    test("a Through day is named as the plan sheet names a day", () => {
+    test("a Through day is named like any other day", () => {
         const html = renderRecipeLogSheet(
             logView({ date: "2026-12-12", through: "2026-12-15" }),
         );

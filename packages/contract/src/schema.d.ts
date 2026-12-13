@@ -2534,29 +2534,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/views/recipe-pages/week": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Deprecated: an always-empty week, kept empty for one release so an older web keeps working
-         * @deprecated
-         * @description The web one release back reads this for every member's Today (and only a 403
-         *     stops it), so the route stays for one release in the shape it read, with no
-         *     plans. The next release removes it.
-         */
-        get: operations["views_get_recipe_week"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/views/settings": {
         parameters: {
             query?: never;
@@ -4788,7 +4765,6 @@ export interface components {
             | "running_low"
             | "weigh_in_due"
             | "recipe_changes"
-            | "week_plan_changes"
             | "new_usuals";
         /** KitchenFridgePage */
         KitchenFridgePage: {
@@ -6408,8 +6384,7 @@ export interface components {
         };
         /**
          * RecipeListPage
-         * @description Recipes: every recipe and ingredient, the catalog and the fridge. ``week`` is
-         *     deprecated (always empty, removed next release).
+         * @description Recipes: every recipe and ingredient, the catalog and the fridge.
          */
         RecipeListPage: {
             foods: components["schemas"]["FoodCatalog"];
@@ -6418,8 +6393,6 @@ export interface components {
             recipes: components["schemas"]["RecipeRows"];
             /** Timezone */
             timezone: string;
-            /** @deprecated */
-            week: components["schemas"]["WeekKeptEmpty"];
         };
         /** RecipeListView */
         RecipeListView: {
@@ -6488,8 +6461,7 @@ export interface components {
          * RecipePagePage
          * @description One recipe's page (and its compare page and cook sheet): the recipe's rows
          *     (none when it is not the household's), the members, the catalog, the fridge, the
-         *     list, and who has the recipe in a meal today. ``upcoming`` is deprecated (always
-         *     empty, removed next release).
+         *     list, and who has the recipe in a meal today.
          */
         RecipePagePage: {
             eaten: components["schemas"]["RecipeEatenRows"];
@@ -6501,8 +6473,6 @@ export interface components {
             recipes: components["schemas"]["RecipeRows"];
             /** Timezone */
             timezone: string;
-            /** @deprecated */
-            upcoming: components["schemas"]["WeekKeptEmpty"];
         };
         /** RecipePageView */
         RecipePageView: {
@@ -6612,24 +6582,6 @@ export interface components {
             tags?: string[] | null;
             /** Yield Portions */
             yield_portions?: number | null;
-        };
-        /**
-         * RecipeWeekPage
-         * @description Deprecated: kept for one release so a web one release back, which reads it
-         *     for every member's Today, keeps working. ``week`` is always empty; the rest are
-         *     the household's rows as the recipe list sends them.
-         */
-        RecipeWeekPage: {
-            foods: components["schemas"]["FoodCatalog"];
-            fridge: components["schemas"]["FridgeRows"];
-            profile: components["schemas"]["ProfileOut"];
-            recipes: components["schemas"]["RecipeRows"];
-            week: components["schemas"]["WeekKeptEmpty"];
-        };
-        /** RecipeWeekView */
-        RecipeWeekView: {
-            page: components["schemas"]["RecipeWeekPage"] | null;
-            viewer: components["schemas"]["Me"];
         };
         /** RemainderLineOut */
         RemainderLineOut: {
@@ -7814,38 +7766,6 @@ export interface components {
             notes: string | null;
             /** User Id */
             user_id: string;
-        };
-        /**
-         * WeekKeptEmpty
-         * @description Deprecated: always empty, kept for one release so a web one release back,
-         *     which still reads it, keeps working. The next release removes it. ``today`` and
-         *     ``timezone`` are the household's.
-         */
-        WeekKeptEmpty: {
-            /**
-             * Overrides
-             * @default []
-             */
-            overrides: string[];
-            /**
-             * Plans
-             * @default []
-             */
-            plans: string[];
-            /**
-             * Portions
-             * @default []
-             */
-            portions: string[];
-            /**
-             * Rules
-             * @default []
-             */
-            rules: string[];
-            /** Timezone */
-            timezone: string;
-            /** Today */
-            today: string;
         };
         /** WeightCreate */
         WeightCreate: {
@@ -16405,7 +16325,6 @@ export interface operations {
                     | "running_low"
                     | "weigh_in_due"
                     | "recipe_changes"
-                    | "week_plan_changes"
                     | "new_usuals";
             };
             cookie?: never;
@@ -16859,35 +16778,6 @@ export interface operations {
             };
             /** @description The request is not valid */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    views_get_recipe_week: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipeWeekView"];
-                };
-            };
-            /** @description Sign in required */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -11,32 +11,12 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
     running_low: "Running low",
     weigh_in_due: "Weigh-in due",
     recipe_changes: "Recipe changes by others",
-    week_plan_changes: "Week plan changes",
     new_usuals: "New usual products",
 };
 
 const text = (value: unknown): string | null =>
     typeof value === "string" && value.trim() !== "" ? value : null;
 
-/** "Tue, Dec 1" for a `YYYY-MM-DD` date, or the text as it came when it is not one. */
-function dayText(date: string): string {
-    const at = new Date(`${date}T12:00:00Z`);
-    if (Number.isNaN(at.getTime())) return date;
-    return at.toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        timeZone: "UTC",
-    });
-}
-
-/** "dinner on Tue, Dec 1": a plan slot on a day. */
-function placeText(slot: unknown, date: unknown): string | null {
-    const day = text(date);
-    const where = text(slot);
-    if (!day) return where;
-    return where ? `${where} on ${dayText(day)}` : dayText(day);
-}
 /** The notice a condition row was built from: its stored code, parameters and
  * related rows, and the subject the row names. */
 function conditionNotice(row: NotificationRow): Notice {
@@ -80,7 +60,6 @@ export const NOTIFICATION_KIND_AREAS: Record<NotificationKind, string> = {
     running_low: "Groceries",
     weigh_in_due: "Weigh-in",
     recipe_changes: "Recipes",
-    week_plan_changes: "Week plan",
     new_usuals: "Usuals",
 };
 
@@ -127,18 +106,12 @@ export const NOTIFICATION_TITLES = {
     weighInDue: "Weigh-in due",
 } as const;
 
-/** The event rows, worded as the design words them: who, what they did, then
- * (for the week plan) which day. `who` is a member's name, or "Someone". */
+/** The event rows, worded as the design words them: who, then what they did.
+ * `who` is a member's name, or "Someone". */
 export const NOTIFICATION_EVENT_TITLES = {
     someone: "Someone",
     recipeRemoved: (who: string, recipe: string): string =>
         `${who} removed ${recipe}`,
-    planned: (who: string, recipe: string, day: string): string =>
-        `${who} planned ${recipe} for ${day}`,
-    unplanned: (who: string, recipe: string): string =>
-        `${who} took ${recipe} off the plan`,
-    moved: (who: string, recipe: string, day: string): string =>
-        `${who} moved ${recipe} to ${day}`,
     newUsual: (who: string, food: string): string =>
         `${who} added ${food} to the usuals`,
 } as const;

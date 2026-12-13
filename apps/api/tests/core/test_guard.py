@@ -1326,7 +1326,7 @@ async def test_a_row_that_is_not_there_records_nothing(kitchen: RealDb) -> None:
 async def test_every_table_exists_with_its_key_columns_in_parent_first_order(
     kitchen: RealDb,
 ) -> None:
-    assert len(AGENT_TABLES) == 29
+    assert len(AGENT_TABLES) == 27
     for table, spec in AGENT_TABLES.items():
         keys = kitchen.rows(
             "select a.attname::text from pg_index i join pg_attribute a on "
@@ -1481,6 +1481,100 @@ async def test_an_undo_that_touches_a_recipe_needs_the_recipe_check(
     assert checks == [recipe]
 
 
+async def _recorded_recipe_delete(kitchen: RealDb, recipe: str) -> str:
+    kitchen.execute(
+        "insert into public.recipes (id, household_id, name, creator_id, yield_portions) "
+        "values (%s, %s, 'Soup', %s, 2)",
+        (recipe, HOUSEHOLD_ID, OWNER_ID),
+    )
+
+    async def write(rec: SnapshotRecorder) -> None:
+        await rec.capture_by_ids("recipes", [recipe], "deleted")
+        await rec.tx.execute("delete from public.recipes where id = %s", (recipe,))
+
+    _, entry = await with_agent_action(OWNER, "delete_recipe", "Deleted Soup", write)
+    return entry.id
+
+
+def _add_stored_change(kitchen: RealDb, action_id: str, table: str) -> None:
+    change = json.dumps(
+        {"table": table, "op": "deleted", "row": {"id": str(uuid.uuid4())}}
+    )
+    kitchen.execute(
+        "update public.agent_actions set snapshot = jsonb_set(snapshot, '{changes}', "
+        "(snapshot -> 'changes') || %s::jsonb) where id = %s",
+        (f"[{change}]", action_id),
+    )
+
+
+async def _undo_with_a_recipe_check(action_id: str) -> guard.UndoResult:
+    async def check(
+        tx: Any, household_id: str, recipe_id: str
+    ) -> guard.RecipeState | None:
+        return None
+
+    installed = vars(guard)["_recipe_check"]
+    guard.install_recipe_check(check)
+    try:
+        return await undo_now(action_id)
+    finally:
+        guard.install_recipe_check(installed)
+
+
+async def test_an_undo_of_a_recipe_delete_that_also_names_a_dropped_plan_table_goes_through(
+    kitchen: RealDb,
+) -> None:
+    recipe = str(uuid.uuid4())
+    action = await _recorded_recipe_delete(kitchen, recipe)
+    # A delete an agent made before the plan tables were dropped recorded their rows.
+    _add_stored_change(kitchen, action, "recipe_plans")
+    _add_stored_change(kitchen, action, "plan_rules")
+
+    assert (await _undo_with_a_recipe_check(action)).status == "undone"
+
+    assert (
+        kitchen.scalar("select count(*) from public.recipes where id = %s", (recipe,))
+        == 1
+    )
+
+
+async def test_an_undo_that_names_some_other_unknown_table_is_still_refused(
+    kitchen: RealDb,
+) -> None:
+    recipe = str(uuid.uuid4())
+    action = await _recorded_recipe_delete(kitchen, recipe)
+    _add_stored_change(kitchen, action, "recipe_notes")
+
+    assert await _undo_with_a_recipe_check(action) == guard.UndoResult(
+        "not_undoable", "That change can't be undone."
+    )
+
+    assert kitchen.scalar("select count(*) from public.recipes") == 0
+
+
+async def test_an_undo_that_names_only_dropped_plan_tables_is_not_undoable(
+    kitchen: RealDb,
+) -> None:
+    recipe = str(uuid.uuid4())
+    action = await _recorded_recipe_delete(kitchen, recipe)
+    # An unplan_recipe from before the drop recorded only its plan row.
+    plan = json.dumps(
+        [{"table": "recipe_plans", "op": "deleted", "row": {"id": str(uuid.uuid4())}}]
+    )
+    kitchen.execute(
+        "update public.agent_actions set tool = 'unplan_recipe', "
+        "snapshot = jsonb_set(snapshot, '{changes}', %s::jsonb) where id = %s",
+        (plan, action),
+    )
+
+    actor = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    listed = [a for a in await list_agent_actions(actor, limit=10) if a.id == action]
+    assert [a.can_undo for a in listed] == [False]
+    assert await _undo_with_a_recipe_check(action) == guard.UndoResult(
+        "not_undoable", "That change can't be undone."
+    )
+
+
 # ---------------------------------------------------------------------------
 # The activity list and the purge
 
@@ -1617,6 +1711,50 @@ def test_a_snapshot_read_from_storage_drops_anything_off_the_list() -> None:
     ]
     for bad in bad_inputs:
         assert parse_snapshot(bad) is None, bad
+
+
+def test_a_snapshot_stored_before_the_plan_tables_went_still_reads_without_their_rows() -> (
+    None
+):
+    recipe = {"id": "00000000-0000-4000-8000-0000000000c1", "household_id": "h"}
+    plan = {"id": "00000000-0000-4000-8000-0000000000f1"}
+    parsed = parse_snapshot(
+        {
+            "v": 1,
+            "changes": [
+                {"table": "recipes", "op": "deleted", "row": recipe},
+                {"table": "recipe_plans", "op": "deleted", "row": plan},
+                {"table": "plan_rules", "op": "deleted", "row": plan},
+            ],
+        }
+    )
+    assert parsed is not None
+    assert [(c.table, c.op, c.row) for c in parsed.changes] == [
+        ("recipes", "deleted", recipe)
+    ]
+    # A snapshot of nothing but plan rows has nothing to put back.
+    assert (
+        parse_snapshot(
+            {
+                "v": 1,
+                "changes": [{"table": "recipe_plans", "op": "deleted", "row": plan}],
+            }
+        )
+        is None
+    )
+    # Only the two dropped tables are skipped: any other table still refuses.
+    assert (
+        parse_snapshot(
+            {
+                "v": 1,
+                "changes": [
+                    {"table": "recipes", "op": "deleted", "row": recipe},
+                    {"table": "recipe_notes", "op": "deleted", "row": plan},
+                ],
+            }
+        )
+        is None
+    )
 
 
 def test_conflicts_are_described_in_plain_words() -> None:

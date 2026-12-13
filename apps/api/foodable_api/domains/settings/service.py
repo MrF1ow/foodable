@@ -28,16 +28,11 @@ LABELS: Mapping[str, str] = MappingProxyType(
         "running_low": "Running low",
         "weigh_in_due": "Weigh-in due",
         "recipe_changes": "Recipe changes by others",
-        "week_plan_changes": "Week plan changes",
         "new_usuals": "New usual products",
     }
 )
 
 ALLERGENS_LOCKED = "Allergen notifications can't be turned off."
-
-# Kinds nothing sends any more: a person is not offered them, and a choice for one
-# (an agent echoing back what it read before) is ignored until the registry drops it.
-RETIRED_KINDS: frozenset[str] = frozenset({"week_plan_changes"})
 
 
 def _setting(kind: Kind, prefs: list[Pref]) -> NotificationSetting:
@@ -46,7 +41,7 @@ def _setting(kind: Kind, prefs: list[Pref]) -> NotificationSetting:
         {
             "kind": kind,
             "label": LABELS[kind],
-            "enabled": False if kind in RETIRED_KINDS else kind_enabled(prefs, kind),
+            "enabled": kind_enabled(prefs, kind),
             "can_turn_off": spec.can_disable,
         }
     )
@@ -61,15 +56,11 @@ async def prefs_of(tx: Tx, household_id: str, user_id: str) -> list[Pref]:
 async def settings_for(
     actor: Actor, household_id: str, user_id: str
 ) -> list[NotificationSetting]:
-    """Every kind still sent, in the registry's order, as this person gets it."""
+    """Every kind, in the registry's order, as this person gets it."""
     async with run(actor) as tx:
         rows = await repository.list_prefs(tx, household_id, user_id)
     prefs = [Pref(str(r["user_id"]), str(r["kind"]), bool(r["enabled"])) for r in rows]
-    return [
-        _setting(cast(Kind, kind), prefs)
-        for kind in NOTIFICATION_KINDS
-        if kind not in RETIRED_KINDS
-    ]
+    return [_setting(cast(Kind, kind), prefs) for kind in NOTIFICATION_KINDS]
 
 
 async def set_setting(
@@ -81,8 +72,6 @@ async def set_setting(
 ) -> NotificationSetting:
     """Turn ``kind`` on or off for ``person`` (their id and role), who sets it."""
     user_id, role = person
-    if kind in RETIRED_KINDS:
-        return _setting(kind, [])
     spec = NOTIFICATION_KINDS[kind]
     if not spec.can_disable and not enabled:
         raise ApiError(Code.invalid_input, ALLERGENS_LOCKED)

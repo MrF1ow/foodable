@@ -19,7 +19,6 @@ type Kind = Literal[
     "running_low",
     "weigh_in_due",
     "recipe_changes",
-    "week_plan_changes",
     "new_usuals",
 ]
 type SubjectKind = Literal[
@@ -196,7 +195,6 @@ _LIST_NOTICES_SCHEMAS: dict[str, Any] = {
                                 "running_low",
                                 "weigh_in_due",
                                 "recipe_changes",
-                                "week_plan_changes",
                                 "new_usuals",
                             ],
                         },

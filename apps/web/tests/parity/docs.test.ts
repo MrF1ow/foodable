@@ -116,7 +116,7 @@ describe("the delete switches and the role rules, in the README", () => {
         expect(section).toContain('switches: { household: "off" }');
         expect(section).toContain('switches: { person: "on" }');
         expect(section).toContain("AGENT_ACTIONS_OFF_TEXT");
-        expect(section).toContain("29 guarded tools");
+        expect(section).toContain("27 guarded tools");
         expect(section).toContain("household-off");
         expect(section).toContain("jsonb_set");
     });

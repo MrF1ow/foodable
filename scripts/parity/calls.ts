@@ -994,7 +994,7 @@ no(
 );
 no(
     "snooze_notice",
-    { notification_id: id("notification", 2), until: iso(86400) },
+    { notification_id: id("notification", 1), until: iso(86400) },
     HOUSEHOLD_OFF,
 );
 no("update_grocery_line", { id: ref("offLine"), amount: 5 }, HOUSEHOLD_OFF);
@@ -1096,7 +1096,7 @@ ok(
 // is the managers'
 no(
     "dismiss_notice",
-    { notification_id: id("notification", 2) },
+    { notification_id: id("notification", 1) },
     { as: "member" },
 );
 no(
@@ -1106,7 +1106,7 @@ no(
 );
 no(
     "mark_notices_read",
-    { notification_ids: [id("notification", 2), id("notification", 5)] },
+    { notification_ids: [id("notification", 1), id("notification", 5)] },
     { as: "member" },
 );
 no("dismiss_notice", { notification_id: id("notification", 6) });

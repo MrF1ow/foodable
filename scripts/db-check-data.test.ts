@@ -144,6 +144,23 @@ describe.skipIf(!pgAvailable)("checkData on a migrated database", () => {
         }
     });
 
+    test("a table dropped between two reports leaves only its own entry different", async () => {
+        await sql`create table public.zz_dropped (id int primary key)`;
+        await sql`insert into public.zz_dropped values (1)`;
+        const before = await checkData(sql);
+        await sql`drop table public.zz_dropped`;
+        const after = await checkData(sql);
+        expect(before.zz_dropped).toMatchObject({ rows: 1 });
+        expect(Object.keys(before).filter((t) => !(t in after))).toEqual([
+            "zz_dropped",
+        ]);
+        expect(Object.keys(after).filter((t) => !(t in before))).toEqual([]);
+        // Every table both sides still have reads the same.
+        for (const table of Object.keys(after)) {
+            expect(after[table]).toEqual(before[table]!);
+        }
+    });
+
     test("an operational table moving leaves the report as it was", async () => {
         const before = await checkData(sql);
         await sql`

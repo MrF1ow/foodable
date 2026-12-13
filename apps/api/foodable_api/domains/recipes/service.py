@@ -22,7 +22,7 @@ A recipe's edit takes the recipe's align lock shared, then its row
 (``hold_recipe_foods``); an align takes the align lock exclusive, then the row,
 then those foods; a delete takes the align lock shared, the row ``for update``,
 then those foods, before its cascade. A write filing a row under a recipe it does
-not edit (a version row, a plan's repeat day) key-share locks the recipe first. A
+not edit (a version row, a meal item) key-share locks the recipe first. A
 line or version row is written column by column, never back whole from a read. A
 cook locks the kitchen rows it changes in the kitchen's one global order (fridge
 items, then places and stores, then grocery lines, each by id), all items up front.
@@ -1362,7 +1362,7 @@ class Db:
 
     async def hold_recipe(self, household_id: str, recipe_id: str) -> bool:
         """A key-share lock on the recipe row: a write that files a row under the
-        recipe (a version row, a meal item, a plan) takes it before any food or
+        recipe (a version row, a meal item) takes it before any food or
         child row, as the lock order puts recipes first. False when it is gone."""
         async with self.tx() as tx:
             return await repo.hold_recipe(tx, household_id, recipe_id)
@@ -6605,7 +6605,7 @@ class StockRow:
 
 @dataclass(frozen=True, slots=True)
 class NeedEntry:
-    """What one planned or logged recipe needs: its lines, and the factor they
+    """What one logged recipe meal needs: its lines, and the factor they
     scale by (1 when the lines are already for the portions)."""
 
     info: MealNeed
@@ -6619,7 +6619,7 @@ def missing_from_needs(
     catalog: Mapping[str, EffectiveFood | Food],
 ) -> list[MissingLine]:
     """The shortfall of ``entries`` beyond the stock, per food family and kind of
-    unit (the half of ``missingForPlan`` after each plan's lines are worked out)."""
+    unit (the half of ``missingForPlan`` after each meal's lines are worked out)."""
     groups: dict[str, _Group] = {}
     for entry in entries:
         info, lines, scale = entry.info, entry.lines, entry.scale
@@ -11905,10 +11905,10 @@ async def missing_for_meals(
     household: nutrition.HouseholdDays | None = None,
 ) -> list[MissingLine]:
     """What the recipe meals from ``start`` to ``end`` still need beyond the fridge:
-    the plan's missing-ingredient math over the meals, their portions summed per
-    recipe, day and version (``base``, or each owner's own). A meal already cooked
-    that day (``cooked_meal_ids``) needs nothing. ``household`` is as in
-    ``upcoming_recipe_needs``."""
+    the missing-ingredient math the week plan used, over the meals, their portions
+    summed per recipe, day and version (``base``, or each owner's own). A meal
+    already cooked that day (``cooked_meal_ids``) needs nothing. ``household`` is as
+    in ``upcoming_recipe_needs``."""
     async with run(actor) as tx:
         found = await upcoming_recipe_needs(tx, household_id, start, end, household)
         cooked = await cooked_meal_ids(tx, household_id, found)

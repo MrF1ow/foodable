@@ -91,8 +91,8 @@ class TableSpec:
 # The tables an undo may touch, the columns that identify one of their rows, and whose
 # rows they are. The order is the undo order: a table comes after every table it has a
 # foreign key to (a test checks it against the catalog), so rows are put back parents
-# first and removed children first. The same 29 tables as ``AGENT_TABLES`` in
-# ``domain/agent-actions.ts``.
+# first and removed children first. ``AGENT_TABLES`` in ``domain/agent-actions.ts`` also
+# listed the two plan tables, which are gone.
 AGENT_TABLES: Mapping[str, TableSpec] = MappingProxyType(
     {
         "households": TableSpec(("id",), "household"),
@@ -105,8 +105,6 @@ AGENT_TABLES: Mapping[str, TableSpec] = MappingProxyType(
         "stock_movements": TableSpec(("id",), "household"),
         "recipes": TableSpec(("id",), "household"),
         "recipe_ingredients": TableSpec(("id",), "household"),
-        "recipe_plans": TableSpec(("id",), "household"),
-        "plan_rules": TableSpec(("id",), "household"),
         "recipe_imports": TableSpec(("recipe_id",), "household"),
         "recipe_portions": TableSpec(("recipe_id", "user_id"), "member"),
         "recipe_variant_overrides": TableSpec(("id",), "member"),
@@ -128,6 +126,12 @@ AGENT_TABLES: Mapping[str, TableSpec] = MappingProxyType(
 )
 
 AGENT_SNAPSHOT_TABLES: tuple[str, ...] = tuple(AGENT_TABLES)
+
+# Tables that were once undoable and are dropped. A snapshot stored before the drop can
+# still name them (a recipe delete that cascaded into its plans); reading one skips
+# those changes, so the recipe and its ingredients still come back, without the plans.
+# Any other table off ``AGENT_TABLES`` still makes the snapshot unreadable.
+RETIRED_TABLES: frozenset[str] = frozenset({"recipe_plans", "plan_rules"})
 
 # A column that moves on every edit and says nothing about the data: never compared,
 # never restored, so an unrelated edit since cannot block an undo.
@@ -390,7 +394,10 @@ def _is_number(value: object) -> bool:
 
 def parse_snapshot(raw: object) -> Snapshot | None:
     """A snapshot from storage, or None when it is missing or not one of ours: a row
-    off the table list, an unknown op or a row without its key columns."""
+    off the table list, an unknown op or a row without its key columns. A change on a
+    retired table (``RETIRED_TABLES``) is left out, not refused; a snapshot left with
+    no change at all (an ``unplan_recipe`` from before the drop) has nothing to put
+    back, so it is None too (no snapshot is stored with zero changes)."""
     if not isinstance(raw, dict):
         return None
     value = cast(dict[str, Any], raw)
@@ -398,6 +405,7 @@ def parse_snapshot(raw: object) -> Snapshot | None:
     if value.get("v") != 1 or not isinstance(changes_raw, list):
         return None
     changes: list[Change] = []
+    retired = 0
     for item in cast(list[Any], changes_raw):
         if not isinstance(item, dict):
             return None
@@ -405,6 +413,9 @@ def parse_snapshot(raw: object) -> Snapshot | None:
         table = entry.get("table")
         op = entry.get("op")
         row = entry.get("row")
+        if isinstance(table, str) and table in RETIRED_TABLES:
+            retired += 1
+            continue
         if not is_agent_table(table) or not isinstance(op, str) or op not in _OPS:
             return None
         table = cast(str, table)
@@ -417,6 +428,8 @@ def parse_snapshot(raw: object) -> Snapshot | None:
                 return None
             change.after = cast(Row, after)
         changes.append(change)
+    if retired and not changes:
+        return None
     snapshot = Snapshot(changes)
     if "ledger" in value:
         ledger = _parse_ledger(value["ledger"])
@@ -661,9 +674,7 @@ TABLE_LABELS: Mapping[str, str] = MappingProxyType(
         "fridge_items": "fridge item",
         "recipes": "recipe",
         "recipe_ingredients": "recipe ingredient",
-        "recipe_plans": "planned recipe",
         "recipe_variant_overrides": "recipe version change",
-        "plan_rules": "repeating meal",
         "meals": "meal",
         "meal_items": "meal item",
         "water_log": "water entry",

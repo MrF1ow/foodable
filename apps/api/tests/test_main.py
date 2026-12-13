@@ -458,7 +458,6 @@ P17_OPERATIONS = [
     "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines/resolve",
     "/api/v1/views/recipe-pages/list",
     "/api/v1/views/recipe-pages/recipes/{recipe_id}",
-    "/api/v1/views/recipe-pages/week",
     "/api/v1/views/settings/shared-links",
 ]
 

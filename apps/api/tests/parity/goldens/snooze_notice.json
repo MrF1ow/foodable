@@ -202,7 +202,7 @@
     },
     {
       "args": {
-        "notification_id": "00000000-0000-4000-8000-0e0000000002",
+        "notification_id": "00000000-0000-4000-8000-0e0000000001",
         "until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}"
       },
       "as": "owner",
@@ -247,7 +247,7 @@
         "notification_id": {
           "$id": [
             "notification",
-            2
+            1
           ]
         },
         "until": {

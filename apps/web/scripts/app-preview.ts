@@ -1342,44 +1342,6 @@ function previewEventRows(): NotificationRow[] {
     return [
         previewNotificationRow({
             ...base,
-            id: "n-planned",
-            kind: "week_plan_changes",
-            createdAt: "2026-11-10T11:40:00.000Z",
-            payload: {
-                recipeName: "Beef chili",
-                date: "2026-11-11",
-                slot: "dinner",
-                change: "planned",
-            },
-        }),
-        previewNotificationRow({
-            ...base,
-            id: "n-moved",
-            kind: "week_plan_changes",
-            createdAt: "2026-11-10T10:00:00.000Z",
-            payload: {
-                recipeName: "Beef chili",
-                date: "2026-11-13",
-                slot: "dinner",
-                change: "moved",
-                fromDate: "2026-11-11",
-                fromSlot: "dinner",
-            },
-        }),
-        previewNotificationRow({
-            ...base,
-            id: "n-unplanned",
-            kind: "week_plan_changes",
-            createdAt: "2026-11-09T18:00:00.000Z",
-            payload: {
-                recipeName: "Beef chili",
-                date: "2026-11-12",
-                slot: "dinner",
-                change: "unplanned",
-            },
-        }),
-        previewNotificationRow({
-            ...base,
             id: "n-usual",
             kind: "new_usuals",
             subjectKind: "food",
@@ -1780,7 +1742,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
     // An imported Pad See Ew whose ingredient list never lists the egg its
     // fourth step scrambles: the warning card with Add and Dismiss.
     const padSeeEw = (
-        // An import nobody has saved: the draft bar in place of Cook and Plan.
+        // An import nobody has saved: the draft bar in place of Log and Cook.
         draft?: Parameters<typeof renderRecipeDetailV2Page>[0]["draft"],
         error?: string,
     ) => {
@@ -2546,7 +2508,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             `document.querySelectorAll(".fd-recipe-compare .fd-page-layout__column:last-child .fd-item-row [data-fd-menu-trigger]")[1].click()`,
         ),
         "recipe-mentions": padSeeEw(),
-        // The draft bar: Save and what is left, in place of Cook and Plan.
+        // The draft bar: Save and what is left, in place of Log and Cook.
         "recipe-draft": padSeeEw({
             problems: [
                 ...UNREADABLE_LINES,
@@ -3187,7 +3149,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             prefs: [
                 { kind: "running_low", enabled: false },
                 { kind: "recipe_changes", enabled: true },
-                { kind: "week_plan_changes", enabled: true },
                 { kind: "new_usuals", enabled: true },
             ],
         }),
