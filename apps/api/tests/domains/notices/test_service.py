@@ -21,6 +21,7 @@ from foodable_api.core.db import run
 from foodable_api.core.dismissals import Dismissal, key_string
 from foodable_api.core.errors import ApiError
 from foodable_api.core.notify import Member, NotificationEvent, Pref, fan_out_event
+from foodable_api.domains.kitchen import service as kitchen_service
 from foodable_api.domains.kitchen.service import Item, Movement
 from foodable_api.domains.notices import jobs, service
 from foodable_api.domains.notices import repository as repo
@@ -30,6 +31,8 @@ from foodable_api.domains.notices.service import (
     NotificationRow,
     Person,
 )
+from foodable_api.domains.nutrition import service as nutrition
+from foodable_api.domains.recipes import service as recipes
 from foodable_api.domains.settings import service as settings
 from tests.core.conftest import (
     ADMIN_ID,
@@ -41,10 +44,9 @@ from tests.core.conftest import (
     OWNER_ID,
     RealDb,
     auth_app,
-    seed_household,
     served,
 )
-from tests.domains.kitchen.conftest import FRIDGE, MILK, ts
+from tests.domains.kitchen.conftest import EGGS, FLOUR, FRIDGE, MILK, ts
 
 NOW = "2026-11-30T12:00:00.000Z"
 INBOX = "/api/v1/notices/notifications"
@@ -2166,47 +2168,417 @@ def test_each_notification_opens_its_page_in_the_household_app(
     assert service.open_path(row(kind, {}, **fields)) == path
 
 
-# ---- d3bb0311's ``domain/notices-for.test.ts``: a draft raises no notice, for
-# itself or for a plan of it; saved, it does
+# ---- the notices a pre-logged recipe meal raises (planning ahead is logging ahead)
+
+THURSDAY = "2026-11-12T12:00:00.000Z"
+TODAY = "2026-11-12"
+THIS_MONDAY = "2026-11-09"
+NEXT_MONDAY = "2026-11-16"
+ACTOR = UserActor(OWNER_ID, HOUSEHOLD_ID)
 
 
-async def test_a_draft_raises_no_recipe_or_plan_notice_and_saved_it_does(
-    real_db: RealDb,
+@pytest.fixture
+def thursday(kitchen: RealDb, monkeypatch: pytest.MonkeyPatch) -> RealDb:
+    """The kitchen on a Thursday, its week starting Monday the 9th."""
+    monkeypatch.setenv(PARITY_NOW_ENV, THURSDAY)
+    return kitchen
+
+
+async def _recipe(name: str, *lines: tuple[str, float, str]) -> str:
+    db = recipes.Db(ACTOR)
+    made = await recipes.create_recipe(
+        db, household_id=HOUSEHOLD_ID, creator_id=OWNER_ID, name=name, yield_portions=2
+    )
+    for food, amount, unit in lines:
+        await recipes.add_ingredient_by_id(
+            db, HOUSEHOLD_ID, made.id, food, amount=amount, unit=unit
+        )
+    return made.id
+
+
+async def _pre_log(
+    recipe_id: str,
+    day: str,
+    *people: tuple[str, float],
+    meal_type: str = "dinner",
+) -> list[str]:
+    """Pre-log the recipe for the people (user id, portions) on ``day``, at dinner
+    unless ``meal_type`` says another."""
+    logged = await recipes.log_recipe_for_people(
+        ACTOR,
+        HOUSEHOLD_ID,
+        recipe_id,
+        [recipes.MemberPortion(user, portions) for user, portions in people],
+        day=day,
+        meal_type=meal_type,
+    )
+    return logged.meal_ids
+
+
+async def _notices(
+    code: str, today: str = TODAY, zone: str = "UTC"
+) -> list[dict[str, Any]]:
+    page = await service.page_notices(
+        ACTOR, HOUSEHOLD_ID, service.HouseholdClock(today, zone)
+    )
+    return [n for n in page.notices if n["code"] == code]
+
+
+async def test_pre_logged_recipe_meals_raise_one_missing_notice_per_food(
+    thursday: RealDb,
 ) -> None:
-    from foodable_api.domains.recipes import service as recipes
+    """Meals today and the day after next need the flour and the eggs (a recipe of
+    200 g and 4 eggs for two): the owner's portion, then two more portions; a meal
+    of another recipe on the fourth day is outside the next three days."""
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    pasta = await _recipe("Pasta", (MILK, 500, "ml"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    await _pre_log(pancakes, "2026-11-14", (MEMBER_ID, 1), (ADMIN_ID, 1))
+    await _pre_log(pasta, "2026-11-15", (OWNER_ID, 2))
+    found = await _notices("plan.missing_ingredient")
+    assert {n["subject"]["id"]: n["params"] for n in found} == {
+        EGGS: {
+            "name": "Eggs",
+            "foodId": EGGS,
+            "unknown": "no",
+            "recipeName": "Pancakes",
+            "recipeCount": 1,
+            "plannedOn": TODAY,
+            "daysLeft": 0,
+            "dismissScope": f"week:{THIS_MONDAY}",
+            "amounts": "6 each",
+        },
+        FLOUR: {
+            "name": "Flour",
+            "foodId": FLOUR,
+            "unknown": "no",
+            "recipeName": "Pancakes",
+            "recipeCount": 1,
+            "plannedOn": TODAY,
+            "daysLeft": 0,
+            "dismissScope": f"week:{THIS_MONDAY}",
+            "amounts": "300 g",
+        },
+    }
 
-    seed_household(real_db)
+
+async def test_a_meal_that_is_not_a_recipe_raises_no_missing_notice(
+    thursday: RealDb,
+) -> None:
+    thursday.execute(
+        "insert into public.meals (user_id, description, logged_at, calories) "
+        "values (%s, 'Eggs and flour pie', %s, 500)",
+        (MEMBER_ID, f"{TODAY}T18:00:00Z"),
+    )
+    assert await _notices("plan.missing_ingredient") == []
+
+
+async def test_deleting_the_meals_clears_the_missing_notice(thursday: RealDb) -> None:
+    """The notice is read from the meals as they are now: nothing is stored."""
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"))
+    meals = await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    assert [n["subject"]["id"] for n in await _notices("plan.missing_ingredient")] == [
+        FLOUR
+    ]
+    thursday.execute("delete from public.meals where id = any(%s::uuid[])", (meals,))
+    assert await _notices("plan.missing_ingredient") == []
+
+
+async def test_a_dismissed_missing_notice_stays_dismissed_for_the_week_per_food(
+    thursday: RealDb,
+) -> None:
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    await _pre_log(pancakes, NEXT_MONDAY, (OWNER_ID, 1))
+    await service.dismiss_mark(
+        ACTOR,
+        HOUSEHOLD_ID,
+        OWNER_ID,
+        code="plan.missing_ingredient",
+        subject_kind="food",
+        subject_id=FLOUR,
+        related_id=f"week:{THIS_MONDAY}",
+    )
+    assert [n["subject"]["id"] for n in await _notices("plan.missing_ingredient")] == [
+        EGGS
+    ]
+    # Saturday is the same week: still dismissed (the Saturday's meals are the ones
+    # of Sunday, Monday and Tuesday).
+    assert [
+        n["subject"]["id"]
+        for n in await _notices("plan.missing_ingredient", "2026-11-14")
+    ] == [EGGS]
+    # Monday starts the next week: the notice is back under that week.
+    monday = await _notices("plan.missing_ingredient", NEXT_MONDAY)
+    assert sorted(n["subject"]["id"] for n in monday) == sorted([EGGS, FLOUR])
+    assert {n["params"]["dismissScope"] for n in monday} == {f"week:{NEXT_MONDAY}"}
+
+
+async def test_an_old_plan_id_key_is_refused_and_the_old_row_is_left_alone(
+    thursday: RealDb,
+) -> None:
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    old_key = f"11111111-1111-4111-8111-111111111111:{THIS_MONDAY}"
+    thursday.execute(
+        "insert into public.notice_dismissals (household_id, code, subject_kind, "
+        "subject_id, related_key, dismissed_by) values (%s, %s, 'food', %s, %s, %s)",
+        (HOUSEHOLD_ID, "plan.missing_ingredient", FLOUR, old_key, OWNER_ID),
+    )
+    with pytest.raises(service.NoticeDismissError):
+        await service.dismiss_mark(
+            ACTOR,
+            HOUSEHOLD_ID,
+            OWNER_ID,
+            code="plan.missing_ingredient",
+            subject_kind="food",
+            subject_id=FLOUR,
+            related_id=old_key,
+        )
+    # The old row hides nothing and nothing removed it.
+    assert [n["subject"]["id"] for n in await _notices("plan.missing_ingredient")] == [
+        FLOUR
+    ]
+    assert thursday.rows(
+        "select related_key from public.notice_dismissals order by related_key"
+    ) == [(old_key,)]
+
+
+async def test_stock_that_cannot_be_counted_makes_the_missing_notice_unknown(
+    thursday: RealDb,
+) -> None:
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    [counted] = await _notices("plan.missing_ingredient")
+    assert counted["params"]["unknown"] == "no"
+    # 200 ml of eggs: eggs have no density, so the ml cannot be held against each.
+    await kitchen_service.apply_movement(
+        ACTOR,
+        kitchen_service.MovementInput(
+            household_id=HOUSEHOLD_ID,
+            food_id=EGGS,
+            delta=200,
+            unit="ml",
+            reason="adjust",
+            location_id=FRIDGE,
+        ),
+    )
+    [unknown] = await _notices("plan.missing_ingredient")
+    assert unknown["params"]["unknown"] == "yes"
+    [open_one] = await recipes.open_plan_notices(ACTOR, HOUSEHOLD_ID, TODAY, "UTC")
+    assert recipes.plan_missing_sentence(open_one).startswith(
+        "Eggs: can't tell how much you have"
+    )
+
+
+ADA, MAX, OLLIE = ADMIN_ID, MEMBER_ID, OWNER_ID  # the admin, the member, the owner
+
+
+def _allergies(real: RealDb) -> None:
+    """Ada can't have eggs, Max can't have milk; the foods carry their allergens."""
+    for user, allergen in ((ADA, "egg"), (MAX, "milk")):
+        real.execute(
+            "insert into public.member_allergens (household_id, user_id, allergen) "
+            "values (%s, %s, %s)",
+            (HOUSEHOLD_ID, user, allergen),
+        )
+    real.execute(
+        "update public.foods set allergens = %s where id = %s", (["egg"], EGGS)
+    )
+    real.execute(
+        "update public.foods set allergens = %s where id = %s", (["milk"], MILK)
+    )
+
+
+async def _allergen_notices(today: str = TODAY, zone: str = "UTC") -> list[Condition]:
+    found = await service.household_conditions(
+        ACTOR, HOUSEHOLD_ID, service.HouseholdClock(today, zone)
+    )
+    return [c for c in found if c.code == "recipe.allergen"]
+
+
+def _who(c: Condition) -> list[str]:
+    return [str(r["name"]) for r in c.related]
+
+
+async def test_a_pre_logged_recipe_meal_for_an_allergic_member_raises_the_allergen_notice(
+    thursday: RealDb,
+) -> None:
+    _allergies(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    # Nobody eats it yet; then only Olive, who has no allergy.
+    assert await _allergen_notices() == []
+    await _pre_log(pancakes, "2026-11-13", (OLLIE, 1))
+    assert await _allergen_notices() == []
+    await _pre_log(pancakes, "2026-11-14", (ADA, 1))
+    [notice] = await _allergen_notices()
+    assert (notice.subject_kind, notice.subject_id) == ("recipe", pancakes)
+    assert notice.params == {
+        "allergens": ["egg"],
+        "name": "Pancakes",
+        "recipeName": "Pancakes",
+        "plannedOn": "2026-11-14",
+    }
+    assert _who(notice) == ["Ada"]
+
+
+async def test_an_allergen_notice_looks_a_week_ahead_and_no_further(
+    thursday: RealDb,
+) -> None:
+    _allergies(thursday)
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, "2026-11-19", (ADA, 1))  # the eighth day
+    assert await _allergen_notices() == []
+    await _pre_log(pancakes, "2026-11-18", (ADA, 1))  # the seventh
+    assert [c.params["plannedOn"] for c in await _allergen_notices()] == ["2026-11-18"]
+
+
+def _ada_in_honolulu(real: RealDb) -> None:
+    """Ada lives ten hours behind UTC: at the Thursday noon instant it is 02:00 on
+    the 12th for her, while a household in Auckland is already on the 13th."""
+    real.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, 'Pacific/Honolulu') "
+        "on conflict (user_id) do update set timezone = excluded.timezone",
+        (ADA,),
+    )
+
+
+async def test_an_allergen_notice_counts_a_members_own_today_when_their_zone_is_behind_the_household(
+    thursday: RealDb,
+) -> None:
+    """The household (Auckland) is on the 13th, Ada (Honolulu) on her 12th: her week
+    runs from her own 12th to her own 18th, so the 19th is outside it and her dinner
+    tonight, on the 12th, still earns the notice."""
+    _allergies(thursday)
+    _ada_in_honolulu(thursday)
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, "2026-11-19", (ADA, 1))
+    assert await _allergen_notices("2026-11-13", "Pacific/Auckland") == []
+    await _pre_log(pancakes, "2026-11-18", (ADA, 1))
+    found = await _allergen_notices("2026-11-13", "Pacific/Auckland")
+    assert [c.params["plannedOn"] for c in found] == ["2026-11-18"]
+    await _pre_log(pancakes, "2026-11-12", (ADA, 1))
+    [notice] = await _allergen_notices("2026-11-13", "Pacific/Auckland")
+    assert (_who(notice), notice.params["plannedOn"]) == (["Ada"], "2026-11-12")
+
+
+async def test_a_missing_notice_counts_a_members_own_today_and_reads_as_today(
+    thursday: RealDb,
+) -> None:
+    """The household is on the 13th, Ada on her 12th: her three days end on her
+    14th, so a dinner on the 15th needs nothing yet, and one on her own 12th is
+    still ahead of her and reads as today (never as already past)."""
+    _ada_in_honolulu(thursday)
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, "2026-11-15", (ADA, 1))
+    assert (
+        await _notices("plan.missing_ingredient", "2026-11-13", "Pacific/Auckland")
+        == []
+    )
+    await _pre_log(pancakes, "2026-11-12", (ADA, 1))
+    [notice] = await _notices(
+        "plan.missing_ingredient", "2026-11-13", "Pacific/Auckland"
+    )
+    assert {k: notice["params"][k] for k in ("plannedOn", "daysLeft", "amounts")} == {
+        "plannedOn": "2026-11-12",
+        "daysLeft": 0,
+        "amounts": "2 each",
+    }
+
+
+async def test_the_one_tap_add_counts_a_members_own_today_like_the_notice_does(
+    thursday: RealDb,
+) -> None:
+    """The household is on the 13th, Ada on her 12th: her dinner on her own 12th
+    earns the notice, and the Add on that notice acts on it (it is not gone, as it
+    would be if the action read the meals from the household's 13th)."""
+    _ada_in_honolulu(thursday)
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, "2026-11-12", (ADA, 1))
+    at = service.HouseholdClock("2026-11-13", "Pacific/Auckland")
+    [notice] = await _notices("plan.missing_ingredient", at.today, at.timezone)
+    assert notice["subject"]["id"] == EGGS
+    acted = await service.act_on_notice(
+        ACTOR, HOUSEHOLD_ID, "plan.missing_ingredient", EGGS, at
+    )
+    assert acted == service.NoticeActed("added", "Eggs", 1)
+    assert thursday.rows(
+        "select display_name, amount::float8, unit, source from public.grocery_lines"
+    ) == [("Eggs", 2.0, "each", "plan")]
+
+
+async def test_a_meal_that_is_not_a_recipe_raises_no_allergen_notice(
+    thursday: RealDb,
+) -> None:
+    _allergies(thursday)
+    thursday.execute(
+        "insert into public.meals (user_id, description, logged_at, calories) "
+        "values (%s, 'Omelette', %s, 300)",
+        (ADA, "2026-11-13T18:00:00Z"),
+    )
+    assert await _allergen_notices() == []
+
+
+async def test_two_members_on_different_versions_each_get_the_notice_their_version_earns(
+    thursday: RealDb,
+) -> None:
+    """Pancakes with eggs and milk. Ada (no eggs) takes the eggs out of her version:
+    nothing of hers is left to warn about, while Max (no milk) on the base is told
+    about the milk. Then they swap places."""
+    _allergies(thursday)
+    pancakes = await _recipe(
+        "Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"), (MILK, 100, "ml")
+    )
+    db = recipes.Db(ACTOR)
+    lines = {i.food_id: i for i in await db.list_ingredients(HOUSEHOLD_ID, pancakes)}
+    await recipes.set_recipe_variant(
+        db,
+        household_id=HOUSEHOLD_ID,
+        recipe_id=pancakes,
+        user_id=ADA,
+        action="remove",
+        ingredient_id=lines[EGGS].id,
+    )
+    await _pre_log(pancakes, "2026-11-13", (ADA, 1), (MAX, 1))
+    [notice] = await _allergen_notices()
+    assert (_who(notice), notice.params["allergens"]) == (["Max"], ["milk"])
+
+    await recipes.clear_recipe_variant(
+        db, household_id=HOUSEHOLD_ID, recipe_id=pancakes, user_id=ADA
+    )
+    await recipes.set_recipe_variant(
+        db,
+        household_id=HOUSEHOLD_ID,
+        recipe_id=pancakes,
+        user_id=MAX,
+        action="remove",
+        ingredient_id=lines[MILK].id,
+    )
+    [notice] = await _allergen_notices()
+    assert (_who(notice), notice.params["allergens"]) == (["Ada"], ["egg"])
+
+
+async def test_a_draft_raises_no_recipe_or_missing_notice_and_saved_it_does(
+    thursday: RealDb,
+) -> None:
     quail = "00000000-0000-4000-8000-0500000000a1"
-    real_db.execute(
+    thursday.execute(
         "insert into public.foods (id, household_id, kind, name, normalized_name, "
         "default_unit) values (%s, %s, 'food', 'Quail eggs', 'quail eggs', 'each')",
         (quail, HOUSEHOLD_ID),
     )
-    owner = UserActor(OWNER_ID, HOUSEHOLD_ID)
-    db = recipes.Db(owner)
-    draft = await recipes.create_recipe(
-        db,
-        household_id=HOUSEHOLD_ID,
-        creator_id=OWNER_ID,
-        name="Imported omelette",
-        yield_portions=2,
-        verification="unverified",
-        draft_expires_at="2026-11-19T00:00:00.000Z",
-    )
-    # A line with no nutrition (a recipe notice) and none in the fridge (a plan
-    # notice), on a plan made before drafts existed.
-    await recipes.add_ingredient_by_id(
-        db, HOUSEHOLD_ID, draft.id, quail, amount=4, unit="each"
-    )
-    real_db.execute(
-        "insert into public.recipe_plans (household_id, recipe_id, date, slot, "
-        "servings) values (%s, %s, '2026-11-13', 'dinner', 2)",
-        (HOUSEHOLD_ID, draft.id),
+    omelette = await _recipe("Imported omelette", (quail, 4, "each"))
+    await _pre_log(omelette, TODAY, (OWNER_ID, 1))
+    # The recipe went back to a draft after its meal was logged.
+    thursday.execute(
+        "update public.recipes set verification = 'unverified', "
+        "draft_expires_at = %s where id = %s",
+        ("2026-11-19T00:00:00Z", omelette),
     )
 
     async def about() -> list[str]:
         page = await service.page_notices(
-            owner, HOUSEHOLD_ID, service.HouseholdClock("2026-11-12", "UTC")
+            ACTOR, HOUSEHOLD_ID, service.HouseholdClock(TODAY, "UTC")
         )
         return [
             str(n["code"])
@@ -2215,7 +2587,526 @@ async def test_a_draft_raises_no_recipe_or_plan_notice_and_saved_it_does(
         ]
 
     assert await about() == []
-    await db.promote_draft(HOUSEHOLD_ID, draft.id)
+    await recipes.Db(ACTOR).promote_draft(HOUSEHOLD_ID, omelette)
     codes = await about()
     assert "plan.missing_ingredient" in codes
     assert any(c.startswith("recipe.") for c in codes)
+
+
+# ---- a recipe meal that has been cooked is no longer missing anything
+
+TOMORROW = "2026-11-13"
+PANCAKE_STOCK = (
+    "insert into public.fridge_items (id, household_id, location_id, kind, "
+    "display_name, amount, unit, food_id) values "
+    "('00000000-0000-4000-8000-0c0000000011', %s, %s, 'food', 'Flour', 100, 'g', %s),"
+    "('00000000-0000-4000-8000-0c0000000012', %s, %s, 'food', 'Eggs', 2, 'each', %s)"
+)
+
+
+def _stock_one_portion_of_pancakes(real: RealDb) -> None:
+    """100 g of flour and 2 eggs: one portion of the pancakes (a recipe of 200 g and
+    4 eggs for two), so a meal of one portion misses nothing until the cook."""
+    real.execute(
+        PANCAKE_STOCK, (HOUSEHOLD_ID, FRIDGE, FLOUR, HOUSEHOLD_ID, FRIDGE, EGGS)
+    )
+
+
+async def _readers_of_missing(
+    today: str = TODAY, zone: str = "UTC"
+) -> dict[str, list[str]]:
+    """The foods every reader of the recipe meals' shortfall names: the notice, the
+    add-missing tool's default window, the notice's one-tap Add and the Log line."""
+    _, tool = await recipes.add_missing_read(
+        ACTOR, HOUSEHOLD_ID, None, None, None, True
+    )
+    one_tap = [
+        line.display_name
+        for food in (EGGS, FLOUR)
+        for line in await recipes.plan_missing_lines_of_food(
+            ACTOR, HOUSEHOLD_ID, today, zone, food
+        )
+    ]
+    log_line = await recipes.missing_for_meals(
+        ACTOR, HOUSEHOLD_ID, today, recipes.shift_day(today, 2)
+    )
+    return {
+        "notice": sorted(
+            n["params"]["name"] for n in await _notices("plan.missing_ingredient")
+        ),
+        "add_missing": sorted(m["display_name"] for m in tool["missing"]),
+        "one_tap": sorted(one_tap),
+        "log_line": sorted(m.display_name for m in log_line),
+    }
+
+
+NOTHING_MISSING: dict[str, list[str]] = {
+    "notice": [],
+    "add_missing": [],
+    "one_tap": [],
+    "log_line": [],
+}
+EGGS_AND_FLOUR: dict[str, list[str]] = {
+    "notice": ["Eggs", "Flour"],
+    "add_missing": ["Eggs", "Flour"],
+    "one_tap": ["Eggs", "Flour"],
+    "log_line": ["Eggs", "Flour"],
+}
+
+
+async def _cook_pancakes(*, eat: bool = False, meal_id: str | None = None) -> None:
+    """A cook of one portion: from Recipes (no ``meal_id``), or Today's ⋯ Cooked it
+    on the meal ``meal_id``."""
+    people = [recipes.MemberPortion(OWNER_ID, 1)]
+    await recipes.cook_recipe(
+        ACTOR,
+        HOUSEHOLD_ID,
+        await _pancakes_id(),
+        1,
+        members=people,
+        actor_user_id=OWNER_ID,
+        log=recipes.CookLog(people, "dinner") if eat else None,
+        meal_id=meal_id,
+    )
+
+
+async def _pancakes_id() -> str:
+    found = await recipes.Db(ACTOR).list_recipes(HOUSEHOLD_ID, "verified")
+    return next(r.id for r in found if r.name == "Pancakes")
+
+
+async def test_a_recipe_meal_cooked_with_cooked_it_is_no_longer_missing_anything(
+    thursday: RealDb,
+) -> None:
+    """The stock covers the pre-logged meal, the cook uses it up, and the meal (still
+    logged today) must not read as missing what the cook just took."""
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    assert await _readers_of_missing() == NOTHING_MISSING
+    await _cook_pancakes()
+    assert await _readers_of_missing() == NOTHING_MISSING
+
+
+async def test_a_recipe_meal_cooked_with_ate_it_is_no_longer_missing_anything(
+    thursday: RealDb,
+) -> None:
+    """Ate it logs the meal itself in the cook's transaction: the stock it took is
+    gone and the meal it logged must not read as missing it."""
+    _stock_one_portion_of_pancakes(thursday)
+    await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _cook_pancakes(eat=True)
+    assert await _readers_of_missing() == NOTHING_MISSING
+
+
+async def test_a_cook_of_another_recipe_that_day_does_not_hide_the_meal(
+    thursday: RealDb,
+) -> None:
+    """Pancakes and an omelette are both pre-logged today; only the omelette is
+    cooked, with the household's two eggs. The pancakes still miss their foods."""
+    thursday.execute(
+        "insert into public.fridge_items (id, household_id, location_id, kind, "
+        "display_name, amount, unit, food_id) values "
+        "('00000000-0000-4000-8000-0c0000000012', %s, %s, 'food', 'Eggs', 2, 'each', %s)",
+        (HOUSEHOLD_ID, FRIDGE, EGGS),
+    )
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    omelette = await _recipe("Omelette", (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    await _pre_log(omelette, TODAY, (OWNER_ID, 1))
+    await recipes.cook_recipe(
+        ACTOR,
+        HOUSEHOLD_ID,
+        omelette,
+        1,
+        members=[recipes.MemberPortion(OWNER_ID, 1)],
+        actor_user_id=OWNER_ID,
+    )
+    assert {
+        n["params"]["name"]: (
+            n["params"]["recipeName"],
+            n["params"]["recipeCount"],
+            n["params"]["amounts"],
+        )
+        for n in await _notices("plan.missing_ingredient")
+    } == {"Eggs": ("Pancakes", 1, "2 each"), "Flour": ("Pancakes", 1, "100 g")}
+
+
+async def test_a_stock_change_tagged_with_the_recipe_that_is_not_a_cook_does_not_hide_the_meal(
+    thursday: RealDb,
+) -> None:
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    thursday.execute(
+        "insert into public.stock_movements (household_id, food_id, delta, unit, "
+        "reason, recipe_id, created_at) values (%s, %s, -2, 'each', 'adjust', %s, %s)",
+        (HOUSEHOLD_ID, EGGS, pancakes, THURSDAY),
+    )
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+
+
+async def test_a_cook_of_the_same_recipe_on_another_day_does_not_hide_the_meal(
+    thursday: RealDb,
+) -> None:
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    await _cook_pancakes()
+    thursday.execute(
+        "update public.stock_movements set created_at = created_at - interval '1 day' "
+        "where reason = 'cook'"
+    )
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+
+
+async def test_a_meal_tomorrow_is_still_missing_what_today_s_cook_used_up(
+    thursday: RealDb,
+) -> None:
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TOMORROW, (OWNER_ID, 1))
+    await _cook_pancakes()
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+    [notice] = [
+        n
+        for n in await _notices("plan.missing_ingredient")
+        if n["params"]["name"] == "Eggs"
+    ]
+    assert (notice["params"]["plannedOn"], notice["params"]["daysLeft"]) == (
+        TOMORROW,
+        1,
+    )
+
+
+async def test_cooked_it_on_tomorrows_meal_clears_that_meal_in_every_reader(
+    thursday: RealDb,
+) -> None:
+    """Meal prep: Today's ⋯ Cooked it on tomorrow's pre-logged pancakes takes the
+    stock and ticks that meal, so the notice, the add-missing tool, the one-tap Add
+    and the Log line do not say it misses what the cook took."""
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    [meal] = await _pre_log(pancakes, TOMORROW, (OWNER_ID, 1))
+    assert await _readers_of_missing() == NOTHING_MISSING
+    await _cook_pancakes(meal_id=meal)
+    assert await _readers_of_missing() == NOTHING_MISSING
+
+
+async def test_cooked_it_on_tomorrows_meal_does_not_hide_a_meal_of_the_recipe_today(
+    thursday: RealDb,
+) -> None:
+    """One portion in the fridge, pancakes pre-logged today and tomorrow, and the
+    cook is for tomorrow's: today's meal, which nothing cooked, is the one that
+    still misses the stock (the cook did not happen on its day)."""
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    [tomorrow] = await _pre_log(pancakes, TOMORROW, (OWNER_ID, 1))
+    await _cook_pancakes(meal_id=tomorrow)
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+    assert {
+        n["params"]["name"]: (
+            n["params"]["plannedOn"],
+            n["params"]["daysLeft"],
+            n["params"]["amounts"],
+        )
+        for n in await _notices("plan.missing_ingredient")
+    } == {"Eggs": (TODAY, 0, "2 each"), "Flour": (TODAY, 0, "100 g")}
+
+
+async def _ate_it_for_owner_and_ada() -> tuple[str, ...]:
+    people = [recipes.MemberPortion(OWNER_ID, 1), recipes.MemberPortion(ADA, 1)]
+    done = await recipes.cook_recipe(
+        ACTOR,
+        HOUSEHOLD_ID,
+        await _pancakes_id(),
+        2,
+        members=people,
+        actor_user_id=OWNER_ID,
+        log=recipes.CookLog(people, "dinner"),
+    )
+    return done.meal_ids
+
+
+async def test_ate_it_for_two_people_clears_both_meals_and_names_no_meal_on_the_ledger(
+    thursday: RealDb,
+) -> None:
+    """Ate it logs a dinner for each person now; its cook rows name no meal, so the
+    press-day rule ticks both meals."""
+    _stock_one_portion_of_pancakes(thursday)
+    thursday.execute("update public.fridge_items set amount = amount * 2")
+    await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    [first, second] = await _ate_it_for_owner_and_ada()
+    assert first != second
+    assert thursday.rows(
+        "select distinct meal_id::text from public.stock_movements "
+        "where reason = 'cook'"
+    ) == [(None,)]
+    assert await _readers_of_missing() == NOTHING_MISSING
+
+
+async def test_ate_it_for_people_in_different_zones_clears_each_persons_meal(
+    thursday: RealDb,
+) -> None:
+    """At the Thursday noon instant Ada (Auckland) is already on the 13th while the
+    owner is on the 12th: Ate it logs each on their own today, and both read as
+    cooked."""
+    thursday.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, 'Pacific/Auckland') "
+        "on conflict (user_id) do update set timezone = excluded.timezone",
+        (ADA,),
+    )
+    _stock_one_portion_of_pancakes(thursday)
+    thursday.execute("update public.fridge_items set amount = amount * 2")
+    await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _ate_it_for_owner_and_ada()
+    assert await _readers_of_missing() == NOTHING_MISSING
+
+
+async def test_cooked_it_on_dinner_leaves_a_lunch_of_the_recipe_that_day_missing(
+    thursday: RealDb,
+) -> None:
+    """Lunch and dinner both hold pancakes today and the fridge has one portion:
+    Cooked it on the dinner ticks the dinner only, and the lunch still misses it."""
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (OWNER_ID, 1), meal_type="lunch")
+    [dinner] = await _pre_log(pancakes, TODAY, (OWNER_ID, 1))
+    await _cook_pancakes(meal_id=dinner)
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+    assert {
+        n["params"]["name"]: (n["params"]["recipeCount"], n["params"]["amounts"])
+        for n in await _notices("plan.missing_ingredient")
+    } == {"Eggs": (1, "2 each"), "Flour": (1, "100 g")}
+
+
+async def test_cooked_it_on_one_recipe_leaves_another_recipe_that_day_and_slot_missing(
+    thursday: RealDb,
+) -> None:
+    """Pancakes and an omelette are both tomorrow's dinner; Cooked it on the omelette
+    takes the household's two eggs and ticks the omelette alone."""
+    thursday.execute(
+        "insert into public.fridge_items (id, household_id, location_id, kind, "
+        "display_name, amount, unit, food_id) values "
+        "('00000000-0000-4000-8000-0c0000000012', %s, %s, 'food', 'Eggs', 2, 'each', %s)",
+        (HOUSEHOLD_ID, FRIDGE, EGGS),
+    )
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    omelette = await _recipe("Omelette", (EGGS, 4, "each"))
+    await _pre_log(pancakes, TOMORROW, (OWNER_ID, 1))
+    [meal] = await _pre_log(omelette, TOMORROW, (OWNER_ID, 1))
+    await recipes.cook_recipe(
+        ACTOR,
+        HOUSEHOLD_ID,
+        omelette,
+        1,
+        members=[recipes.MemberPortion(OWNER_ID, 1)],
+        actor_user_id=OWNER_ID,
+        meal_id=meal,
+    )
+    assert {
+        n["params"]["name"]: (
+            n["params"]["recipeName"],
+            n["params"]["recipeCount"],
+            n["params"]["amounts"],
+        )
+        for n in await _notices("plan.missing_ingredient")
+    } == {"Eggs": ("Pancakes", 1, "2 each"), "Flour": ("Pancakes", 1, "100 g")}
+
+
+def _meal_of_another_household(real: RealDb, recipe_id: str) -> str:
+    """A meal of Otto in the other household whose item names this recipe."""
+    meal = "00000000-0000-4000-8000-0e00000000a1"
+    real.execute(
+        "insert into public.meals (id, user_id, description, meal_type, logged_at, "
+        "calories) values (%s, %s, 'Pancakes', 'dinner', %s, 300)",
+        (meal, OTHER_OWNER_ID, THURSDAY),
+    )
+    real.execute(
+        "insert into public.meal_items (meal_id, user_id, household_id, recipe_id, "
+        "label, portions, sort_order) values (%s, %s, %s, %s, 'Pancakes', 1, 0)",
+        (meal, OTHER_OWNER_ID, OTHER_HOUSEHOLD_ID, recipe_id),
+    )
+    return meal
+
+
+@pytest.mark.parametrize("whose", ["another recipe", "another household", "no meal"])
+async def test_a_cook_refuses_a_meal_that_is_not_a_meal_of_this_household_and_recipe(
+    thursday: RealDb, whose: str
+) -> None:
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    omelette = await _recipe("Omelette", (EGGS, 4, "each"))
+    meals = {
+        "another recipe": (await _pre_log(omelette, TOMORROW, (OWNER_ID, 1)))[0],
+        "another household": _meal_of_another_household(thursday, pancakes),
+        "no meal": "00000000-0000-4000-8000-0e00000000a2",
+    }
+    with pytest.raises(ApiError) as refused:
+        await _cook_pancakes(meal_id=meals[whose])
+    assert refused.value.code == "invalid_input"
+    assert thursday.rows("select 1 from public.stock_movements") == []
+    assert _fridge_amounts(thursday) == [(EGGS, 2.0), (FLOUR, 100.0)]
+
+
+async def test_a_meal_holds_a_recipe_only_for_the_household_it_was_written_in(
+    thursday: RealDb,
+) -> None:
+    """Row level security already hides another household's meals from a person;
+    the check names the household itself, as the owner pool (no policy) reads it."""
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    meal = _meal_of_another_household(thursday, pancakes)
+    async with run(SystemActor()) as tx:
+        assert await nutrition.meal_holds_recipe(tx, OTHER_HOUSEHOLD_ID, meal, pancakes)
+        assert not await nutrition.meal_holds_recipe(tx, HOUSEHOLD_ID, meal, pancakes)
+
+
+async def test_a_cook_no_longer_ticks_a_meal_once_the_meal_it_named_lost_the_recipe(
+    thursday: RealDb,
+) -> None:
+    """Pancakes are both people's dinner today and Cooked it on the first takes the
+    one portion in stock. When that dinner is edited to something that is no longer
+    pancakes, the cook was not for pancakes that day, and the second dinner misses
+    its stock again."""
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    [first, _second] = await _pre_log(pancakes, TODAY, (OWNER_ID, 1), (ADA, 1))
+    await _cook_pancakes(meal_id=first)
+    assert await _readers_of_missing() == NOTHING_MISSING
+    thursday.execute(
+        "update public.meal_items set recipe_id = null, label = 'Toast' "
+        "where meal_id = %s",
+        (first,),
+    )
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+
+
+async def test_a_cook_that_named_a_meal_of_a_removed_member_is_read_without_their_day(
+    thursday: RealDb,
+) -> None:
+    """Cooked it on Ada's dinner, which the owner shares. Ada has since left the
+    household, so her days are no longer cut (no zone), and the owner's dinner reads
+    as the readers do without that cook."""
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    [adas, _owners] = await _pre_log(pancakes, TODAY, (ADA, 1), (OWNER_ID, 1))
+    await _cook_pancakes(meal_id=adas)
+    assert await _readers_of_missing() == NOTHING_MISSING
+    thursday.execute(
+        "delete from public.household_members where household_id = %s and user_id = %s",
+        (HOUSEHOLD_ID, ADA),
+    )
+    assert await _readers_of_missing() == EGGS_AND_FLOUR
+    # The owner pool (the notices job) has no row level security to hide Ada's meal.
+    swept = await recipes.missing_for_meals(
+        SystemActor(), HOUSEHOLD_ID, TODAY, recipes.shift_day(TODAY, 2)
+    )
+    assert sorted(m.display_name for m in swept) == ["Eggs", "Flour"]
+
+
+def _fridge_amounts(real: RealDb) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select food_id::text, amount::float8 from public.fridge_items order by 1"
+    )
+
+
+async def test_a_cook_counts_on_the_meal_owner_s_own_day_not_the_utc_day(
+    thursday: RealDb,
+) -> None:
+    """Ada in Auckland cooks at 12:00Z on the 12th: for her it is 01:00 on the 13th,
+    the day of her dinner, though the UTC day (and the household's Honolulu day) is
+    the 12th."""
+    thursday.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, 'Pacific/Auckland') "
+        "on conflict (user_id) do update set timezone = excluded.timezone",
+        (ADA,),
+    )
+    _stock_one_portion_of_pancakes(thursday)
+    pancakes = await _recipe("Pancakes", (FLOUR, 200, "g"), (EGGS, 4, "each"))
+    await _pre_log(pancakes, TOMORROW, (ADA, 1))
+    await recipes.cook_recipe(
+        ACTOR,
+        HOUSEHOLD_ID,
+        pancakes,
+        1,
+        members=[recipes.MemberPortion(ADA, 1)],
+        actor_user_id=ADA,
+    )
+    assert await _notices("plan.missing_ingredient", TODAY, "Pacific/Honolulu") == []
+
+
+async def test_the_add_missing_default_window_opens_on_a_member_s_own_today(
+    thursday: RealDb,
+) -> None:
+    """The household is on the 13th, Ada on her 12th with a dinner tonight: the
+    notice names the eggs, and the tool with no from or to lists them and adds them
+    (it is not left with a window that starts on the household's 13th)."""
+    _ada_in_honolulu(thursday)
+    thursday.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, 'Pacific/Auckland') "
+        "on conflict (user_id) do update set timezone = excluded.timezone",
+        (OWNER_ID,),
+    )
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, TODAY, (ADA, 1))
+    [notice] = await _notices(
+        "plan.missing_ingredient", "2026-11-13", "Pacific/Auckland"
+    )
+    assert notice["subject"]["id"] == EGGS
+    text, preview = await recipes.add_missing_read(
+        ACTOR, HOUSEHOLD_ID, None, None, None, True
+    )
+    assert [m["display_name"] for m in preview["missing"]] == ["Eggs"]
+    assert text.startswith("Missing for the recipe meals on 2026-11-13")
+    _, added = await recipes.add_missing_read(
+        ACTOR, HOUSEHOLD_ID, None, None, None, False
+    )
+    assert [a["display_name"] for a in added["added"]] == ["Eggs"]
+
+
+async def test_a_member_ahead_of_the_household_reads_their_dinner_tonight_as_today(
+    thursday: RealDb,
+) -> None:
+    """The household is in Honolulu on the 12th, Ada in Auckland on her 13th: her
+    dinner on her own 13th is tonight for her, so the notice says today."""
+    thursday.execute(
+        "insert into public.profiles (user_id, timezone) values (%s, 'Pacific/Auckland') "
+        "on conflict (user_id) do update set timezone = excluded.timezone",
+        (ADA,),
+    )
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, TOMORROW, (ADA, 1))
+    [notice] = await recipes.open_plan_notices(
+        ACTOR, HOUSEHOLD_ID, TODAY, "Pacific/Honolulu"
+    )
+    assert (notice.params["plannedOn"], notice.params["daysLeft"]) == (TOMORROW, 0)
+    assert recipes.plan_missing_sentence(notice) == (
+        "Eggs, 2 each, missing for Pancakes, today"
+    )
+
+
+@pytest.mark.parametrize("base", [False, True], ids=["own version", "base recipe"])
+async def test_a_meal_two_members_share_reads_as_today_when_it_is_tonight_for_either(
+    thursday: RealDb, base: bool
+) -> None:
+    """The household is in Honolulu on the 12th. Ada (Auckland, on her 13th) and Max
+    (Honolulu, on his 12th) both have pancakes on the 13th, each on their own version
+    or both on the base recipe: tonight for Ada and tomorrow for Max, so it reads as
+    today whichever meal comes first."""
+    for who, zone in ((ADA, "Pacific/Auckland"), (MAX, "Pacific/Honolulu")):
+        thursday.execute(
+            "insert into public.profiles (user_id, timezone) values (%s, %s) "
+            "on conflict (user_id) do update set timezone = excluded.timezone",
+            (who, zone),
+        )
+    pancakes = await _recipe("Pancakes", (EGGS, 4, "each"))
+    await _pre_log(pancakes, TOMORROW, (ADA, 1), (MAX, 1))
+    if base:
+        thursday.execute(
+            "update public.meal_items set recipe_version = 'base' where recipe_id = %s",
+            (pancakes,),
+        )
+    [notice] = await recipes.open_plan_notices(
+        ACTOR, HOUSEHOLD_ID, TODAY, "Pacific/Honolulu"
+    )
+    assert (notice.params["amounts"], notice.params["daysLeft"]) == ("4 each", 0)

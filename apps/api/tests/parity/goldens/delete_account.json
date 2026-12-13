@@ -116,7 +116,7 @@
                   null
                 ]
               },
-              "key": "{{id:update_plan#4/0}}"
+              "key": "{{id:remove_recipe_ingredient#1/0}}"
             }
           ]
         },
@@ -1048,6 +1048,16 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
+              "id": "{{id:remove_recipe_ingredient#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "remove_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
               "id": "{{id:set_household_rules#6/db1}}",
               "mcp_session_id": null,
               "success": true,
@@ -1082,16 +1092,6 @@
               "mcp_session_id": null,
               "success": true,
               "tool_name": "start_meal_import",
-              "user_id": "00000000-0000-4000-8000-010000000003"
-            },
-            {
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "date_range_days": null,
-              "error_category": null,
-              "id": "{{id:update_plan#4/db1}}",
-              "mcp_session_id": null,
-              "success": true,
-              "tool_name": "update_plan",
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
           ],

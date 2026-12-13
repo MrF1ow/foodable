@@ -95,12 +95,6 @@
     cursor: pointer;
 }
 
-/* "5 ingredients missing" under This week: the small Link button with a cart. */
-.fd-plan-week > .fd-btn {
-    align-self: flex-start;
-    margin-top: var(--space-md);
-}
-
 @media (min-width: 1024px) {
     /* The design sets the title 32 px under the top bar. */
     .fd-today-page {

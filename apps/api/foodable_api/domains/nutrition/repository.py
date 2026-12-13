@@ -527,6 +527,20 @@ async def recipe_meals_between(
         )
 
 
+async def meal_holds_recipe(
+    tx: Tx, household_id: str, meal_id: str, recipe_id: str
+) -> bool:
+    """Whether the meal has a recipe item of this recipe, written in this household."""
+    with failing_as("check a meal holds a recipe"):
+        found = await tx.rows(
+            "select 1 as found from public.meal_items "
+            "where household_id = %s::uuid and meal_id = %s::uuid "
+            "and recipe_id = %s::uuid limit 1",
+            (household_id, meal_id, recipe_id),
+        )
+    return bool(found)
+
+
 async def lock_future_recipe_meals(
     tx: Tx, recipe_ids: Sequence[str], since: Sequence[tuple[str, str]]
 ) -> list[str]:

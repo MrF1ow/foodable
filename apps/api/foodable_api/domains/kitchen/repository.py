@@ -146,11 +146,9 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 # holds the store and the section each line is filed into (key share, step 2),
 # and a food archived meanwhile is followed through the recipe line a merge
 # repointed. A meal's items key-share lock the recipes and then the
-# foods they name, each by id, before any item is written. A week-plan write holds
-# one of the household's plan advisory locks (``plan-recipe`` for a plan or a
-# repeat, ``plan-missing`` for the week's missing foods), then the recipe a
-# repeat's day or an update files under (key share), before any plan or repeat
-# row; the missing-foods add then takes steps 0, 2 and 3 as a grocery add does.
+# foods they name, each by id, before any item is written. The missing-foods add
+# holds the household's ``plan-missing`` advisory lock, then takes steps 0, 2 and 3
+# as a grocery add does.
 #
 # A food comes first because a merge moves every row of the dropped food: it holds
 # both foods (``for update``, which a key-share lock waits for), then locks the

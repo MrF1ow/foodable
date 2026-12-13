@@ -324,6 +324,24 @@ describe("renderCookSheet", () => {
         }
     });
 
+    test("a sheet opened from Today's Cooked it posts the meal's id; one opened from Recipes, or Ate it, posts none", () => {
+        const MEAL = "8f14e45f-ceea-467a-9575-1f5d1a1c8c10";
+        const fromToday = renderCookSheet(
+            view({
+                ateIt: false,
+                mealDate: "2026-12-12",
+                today: "2026-12-12",
+                loggedSlot: "dinner",
+                mealId: MEAL,
+            }),
+        );
+        expect(fromToday).toContain(`name="meal_id" value="${MEAL}"`);
+        expect(renderCookSheet(view())).not.toContain('name="meal_id"');
+        expect(renderCookSheet(view({ mealId: MEAL }))).not.toContain(
+            'name="meal_id"',
+        );
+    });
+
     test("a sheet opened for a meal already logged shows who it was logged for after Takes and has only Cooked it", () => {
         const html = renderCookSheet(
             view({

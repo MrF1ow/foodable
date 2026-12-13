@@ -16,7 +16,7 @@ import {
     seedMember,
     seedUser,
 } from "../support/fixtures.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 import { inboxOf } from "../../src/web/routes/notifications.js";
 import { NOTIFICATIONS_VIEW } from "../../src/web/views-api.js";
@@ -678,11 +678,7 @@ describeDb(realApiAvailable, "the notifications inbox", (getCtx) => {
             ]) {
                 expect(switchOf(html, kind)).toContain('aria-checked="true"');
             }
-            for (const kind of [
-                "recipe_changes",
-                "week_plan_changes",
-                "new_usuals",
-            ]) {
+            for (const kind of ["recipe_changes", "new_usuals"]) {
                 expect(switchOf(html, kind)).toContain('aria-checked="false"');
             }
             expect(html).not.toContain('id="notification-kind-allergens"');

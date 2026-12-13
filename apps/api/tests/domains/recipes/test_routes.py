@@ -170,71 +170,6 @@ async def test_a_person_keeps_their_own_version_and_portions(kitchen: RealDb) ->
     assert cleared.json() == {"cleared": 1}
 
 
-async def test_a_plan_is_made_and_removed(kitchen: RealDb) -> None:
-    recipe = await omelette(kitchen)
-    made = await call(
-        kitchen,
-        MEMBER_ID,
-        "POST",
-        "/plans",
-        {"recipe_id": recipe["id"], "date": plan_day(), "slot": "dinner"},
-    )
-    assert made.status_code == 201, made.text
-    plan = made.json()
-    assert plan["already_planned"] is False
-    assert (plan["plan"]["recipe_name"], plan["plan"]["servings"]) == ("Omelette", 2)
-    gone = await call(kitchen, MEMBER_ID, "DELETE", f"/plans/{plan['plan']['plan_id']}")
-    assert gone.status_code == 204
-    again = await call(
-        kitchen, MEMBER_ID, "DELETE", f"/plans/{plan['plan']['plan_id']}"
-    )
-    assert again.status_code == 404
-    assert kitchen.scalar("select count(*) from public.recipe_plans") == 0
-
-
-@pytest.mark.parametrize(
-    "person",
-    [OTHER_OWNER_ID, LONER_ID, "00000000-0000-4000-8000-0000000000ff"],
-    ids=["another household's owner", "no household", "nobody"],
-)
-async def test_a_plan_for_someone_outside_the_household_is_refused(
-    kitchen: RealDb, person: str
-) -> None:
-    """As TS's web Add to plan: every named person is a member of the household,
-    else 422 with its words and no plan."""
-    recipe = await omelette(kitchen)
-    made = await call(
-        kitchen,
-        OWNER_ID,
-        "POST",
-        "/plans",
-        {
-            "recipe_id": recipe["id"],
-            "date": plan_day(),
-            "slot": "dinner",
-            "member_ids": [MEMBER_ID, person],
-        },
-    )
-    assert made.status_code == 422, made.text
-    assert made.json()["detail"] == "Pick people who are in the household."
-    assert kitchen.scalar("select count(*) from public.recipe_plans") == 0
-    assert kitchen.scalar("select count(*) from public.plan_rules") == 0
-    named = await call(
-        kitchen,
-        OWNER_ID,
-        "POST",
-        "/plans",
-        {
-            "recipe_id": recipe["id"],
-            "date": plan_day(),
-            "slot": "dinner",
-            "member_ids": [MEMBER_ID.upper(), ADMIN_ID],
-        },
-    )
-    assert named.status_code == 201, named.text
-    assert named.json()["plan"]["member_ids"] == [MEMBER_ID, ADMIN_ID]
-
-
 async def test_share_links_follow_the_flag(kitchen: RealDb) -> None:
     recipe = await omelette(kitchen)
     off = await call(
@@ -815,50 +750,6 @@ async def test_a_recipe_s_foods_go_on_the_grocery_list(kitchen: RealDb) -> None:
     assert stranger.status_code == 422
 
 
-async def test_a_plan_entry_moves_and_the_weeks_missing_foods_go_on_the_list(
-    kitchen: RealDb,
-) -> None:
-    rid = (await omelette(kitchen))["id"]
-    made = await call(
-        kitchen,
-        OWNER_ID,
-        "POST",
-        "/plans",
-        {"recipe_id": rid, "date": plan_day(), "slot": "lunch"},
-    )
-    assert made.status_code == 201, made.text
-    plan_id = made.json()["plan"]["plan_id"]
-    moved = await call(
-        kitchen,
-        MEMBER_ID,
-        "PATCH",
-        f"/plans/{plan_id}",
-        {"date": plan_day(3), "slot": "dinner", "servings": 3},
-    )
-    assert moved.status_code == 200, moved.text
-    got = moved.json()
-    assert (got["plan"]["date"], got["plan"]["slot"], got["plan"]["servings"]) == (
-        plan_day(3),
-        "dinner",
-        3,
-    )
-    assert got["changed"] is True
-    missing = "00000000-0000-4220-8000-0c0000000009"
-    assert (
-        await call(kitchen, OWNER_ID, "PATCH", f"/plans/{missing}", {"slot": "lunch"})
-    ).status_code == 404
-    assert (
-        await call(
-            kitchen, OTHER_OWNER_ID, "PATCH", f"/plans/{plan_id}", {"slot": "lunch"}
-        )
-    ).status_code == 404
-    added = await call(kitchen, MEMBER_ID, "POST", "/plans/missing/grocery", {})
-    assert added.status_code == 200, added.text
-    assert sorted(a["display_name"] for a in added.json()["added"]) == ["Eggs", "Milk"]
-    again = await call(kitchen, MEMBER_ID, "POST", "/plans/missing/grocery", {})
-    assert again.json()["added"] == []
-
-
 # ---- the public share view
 
 _TS_SHARE_VIEW = """
@@ -1113,33 +1004,6 @@ async def test_recipe_rows_are_the_households_recipes_or_one(kitchen: RealDb) ->
     assert (await call(kitchen, LONER_ID, "GET", "/recipe-rows")).status_code == 403
 
 
-async def test_plan_rows_hold_the_days_asked_for(kitchen: RealDb) -> None:
-    rid = (await omelette(kitchen))["id"]
-    day = plan_day(2)
-    made = await call(
-        kitchen,
-        OWNER_ID,
-        "POST",
-        "/plans",
-        {"recipe_id": rid, "date": day, "slot": "dinner", "servings": 3},
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["planned_servings"] == 3
-    assert made.json()["asked_servings"] == 3
-    rows = (await call(kitchen, MEMBER_ID, "GET", "/plan-rows")).json()
-    assert [(p["date"], p["slot"], p["servings"]) for p in rows["plans"]] == [
-        (day, "dinner", 3)
-    ]
-    assert isinstance(rows["timezone"], str)
-    assert rows["timezone"] != ""
-    short = (await call(kitchen, MEMBER_ID, "GET", "/plan-rows?days=1")).json()
-    assert short["plans"] == []
-    for days in (0, 58):
-        refused = await call(kitchen, MEMBER_ID, "GET", f"/plan-rows?days={days}")
-        assert refused.status_code == 422
-        assert refused.json()["detail"] == "Ask for 1 to 57 days."
-
-
 async def test_the_star_is_set_either_way_and_never_on_a_draft(kitchen: RealDb) -> None:
     rid = (await omelette(kitchen))["id"]
     star = f"/recipes/{rid}/favourites/me"
@@ -1313,6 +1177,7 @@ async def test_the_recipe_views_hold_each_pages_rows(kitchen: RealDb) -> None:
     page = listed["page"]
     assert [r["name"] for r in page["recipes"]["recipes"]] == ["Omelette"]
     assert EGGS in {f["id"] for f in page["foods"]["foods"]}
+    # Kept empty for one release, for the web one release back.
     assert page["week"]["plans"] == []
     one = (
         await call(
@@ -1327,10 +1192,13 @@ async def test_the_recipe_views_hold_each_pages_rows(kitchen: RealDb) -> None:
         )
     ).json()["page"]
     assert gone["recipes"]["recipes"] == []
+    # Kept for one release too: the week is empty, the rows are the household's.
     week = (
         await call(kitchen, MEMBER_ID, "GET", "/api/v1/views/recipe-pages/week")
-    ).json()
-    assert week["page"]["week"]["plans"] == []
+    ).json()["page"]
+    assert week["week"]["plans"] == []
+    assert [r["name"] for r in week["recipes"]["recipes"]] == ["Omelette"]
+    assert EGGS in {f["id"] for f in week["foods"]["foods"]}
     alone = (
         await call(kitchen, LONER_ID, "GET", "/api/v1/views/recipe-pages/list")
     ).json()
@@ -1341,6 +1209,29 @@ async def test_the_recipe_views_hold_each_pages_rows(kitchen: RealDb) -> None:
     share_links_on(kitchen)
     on = (await call(kitchen, MEMBER_ID, "GET", links)).json()["page"]
     assert on["links"] == {"links": []}
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/plans"),
+        ("PATCH", f"/plans/{NO_ROW}"),
+        ("DELETE", f"/plans/{NO_ROW}"),
+        ("POST", "/plans/missing/grocery"),
+        ("GET", "/plan-rows"),
+    ],
+)
+async def test_the_week_plan_routes_are_gone(
+    kitchen: RealDb, method: str, path: str
+) -> None:
+    """Planning is pre-logging: no route reads or writes a plan any more."""
+    gone = await call(kitchen, OWNER_ID, method, path, {})
+    assert gone.status_code == 404, gone.text
+    # The meals' own missing-foods read beside them is there.
+    there = await call(
+        kitchen, OWNER_ID, "GET", "/missing-foods?from=2026-01-01&to=2026-01-02"
+    )
+    assert there.status_code == 200, there.text
 
 
 async def test_a_shared_import_refusal_says_why_in_the_web_s_words(
@@ -3921,6 +3812,77 @@ async def test_cooked_it_takes_the_stock_and_logs_nothing(kitchen: RealDb) -> No
     assert _fridge(kitchen) == [(EGGS, 6.0), (MILK, 900.0)]
 
 
+def _cook_rows_meal_ids(real: RealDb) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select distinct meal_id::text from public.stock_movements "
+        "where reason = 'cook'"
+    )
+
+
+async def test_cooked_it_on_a_logged_meal_stamps_that_meal_on_every_cook_row(
+    kitchen: RealDb,
+) -> None:
+    rid = await _stocked(kitchen)
+    [meal] = (await _log(kitchen, rid)).json()["meal_ids"]
+    res = await _cook(kitchen, rid, log_meals=False, meal_id=meal)
+    assert res.status_code == 200, res.text
+    assert _fridge(kitchen) == [(EGGS, 6.0), (MILK, 900.0)]
+    assert _cook_rows_meal_ids(kitchen) == [(meal,)]
+
+
+async def test_ate_it_names_no_meal_on_its_cook_rows(
+    kitchen: RealDb,
+) -> None:
+    rid = await _stocked(kitchen)
+    res = await _cook(
+        kitchen,
+        rid,
+        log_meals=True,
+        people=[
+            {"member_id": OWNER_ID, "portions": 1},
+            {"member_id": MEMBER_ID, "portions": 1},
+        ],
+    )
+    assert res.status_code == 200, res.text
+    assert len(res.json()["meal_ids"]) == 2
+    assert _cook_rows_meal_ids(kitchen) == [(None,)]
+
+
+async def test_a_cook_refuses_a_meal_that_is_not_this_recipes_and_takes_nothing(
+    kitchen: RealDb,
+) -> None:
+    rid = await _stocked(kitchen)
+    toast = await call(
+        kitchen, OWNER_ID, "POST", "/recipes", {"name": "Toast", "yield_portions": 1}
+    )
+    assert toast.status_code == 201, toast.text
+    added = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        f"/recipes/{toast.json()['id']}/ingredients",
+        {"food_id": MILK, "amount": 100, "unit": "ml"},
+    )
+    assert added.status_code == 201, added.text
+    [toast_meal] = (await _log(kitchen, toast.json()["id"])).json()["meal_ids"]
+    [omelette_meal] = (await _log(kitchen, rid)).json()["meal_ids"]
+    refused = await _cook(kitchen, rid, log_meals=False, meal_id=toast_meal)
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_input")
+    # Ate it logs its own meals: naming one as well is refused too.
+    both = await _cook(
+        kitchen,
+        rid,
+        log_meals=True,
+        people=[{"member_id": OWNER_ID, "portions": 1}],
+        meal_id=omelette_meal,
+    )
+    assert (both.status_code, both.json()["code"]) == (422, "invalid_input")
+    malformed = await _cook(kitchen, rid, log_meals=False, meal_id="tomorrow")
+    assert malformed.status_code == 422, malformed.text
+    assert _fridge(kitchen) == [(EGGS, 10.0), (MILK, 1000.0)]
+    assert _cook_rows_meal_ids(kitchen) == []
+
+
 async def test_cooked_it_does_not_check_the_people_it_does_not_log(
     kitchen: RealDb,
 ) -> None:
@@ -4298,12 +4260,49 @@ async def test_the_upcoming_read_returns_only_recipe_fields_of_current_members(
 
 
 @pytest.mark.parametrize(
+    "meal",
+    [
+        {"description": "Secret midnight cake", "calories": 900},
+        {"items": [{"food_id": FLOUR, "amount": 80, "unit": "g"}]},
+        {"items": [{"food_id": MILK, "amount": 200, "unit": "ml"}]},
+        {
+            "description": "Soup",
+            "items": [{"food_id": FLOUR, "amount": 30, "unit": "g"}],
+        },
+    ],
+    ids=["free text", "one food", "another food", "text with a food"],
+)
+async def test_a_meal_that_holds_no_recipe_never_reaches_the_missing_readers(
+    kitchen: RealDb, meal: dict[str, Any]
+) -> None:
+    """Every form of a meal without a recipe item, eaten by another member on a
+    day ahead, stays out of the recipe-meal read and the missing foods."""
+    made = await call(
+        kitchen,
+        MEMBER_ID,
+        "POST",
+        "/api/v1/nutrition/meals",
+        {"meal_type": "dinner", "logged_at": plan_day(1), **meal},
+    )
+    assert made.status_code == 201, made.text
+    async with run(OWNER) as tx:
+        assert (
+            await service.upcoming_recipe_needs(
+                tx, HOUSEHOLD_ID, plan_day(1), plan_day(1)
+            )
+            == []
+        )
+    assert await _missing(kitchen, plan_day(1), plan_day(1)) == {}
+
+
+@pytest.mark.parametrize(
     ("query", "detail"),
     [
         ("from={a}&to={b}", "from must not be after to."),
         ("from=soon&to={a}", "from must be a date"),
         ("from={a}&to=2026-02-30", "to must be a date"),
         ("from=2026-01-01&to=2026-12-31", "within 62 days"),
+        ("from=9999-12-31&to=9999-12-31", "to must be before 9999-12-31."),
     ],
 )
 async def test_a_missing_range_is_refused_when_it_does_not_make_sense(

@@ -52,9 +52,10 @@ describe("Settings › Notifications", () => {
             "Running low",
             "Weigh-in due",
             "Recipe changes by others",
-            "Week plan changes",
             "New usual products",
         ]);
+        expect(html).not.toContain("Week plan changes");
+        expect(html).not.toContain("notification-kind-week_plan_changes");
     });
 
     test("Allergens has no row, no switch and no section: it cannot be turned off", () => {
@@ -71,11 +72,7 @@ describe("Settings › Notifications", () => {
         for (const kind of ["food_expiring", "running_low", "weigh_in_due"]) {
             expect(rowOf(html, kind)).toContain('aria-checked="true"');
         }
-        for (const kind of [
-            "recipe_changes",
-            "week_plan_changes",
-            "new_usuals",
-        ]) {
+        for (const kind of ["recipe_changes", "new_usuals"]) {
             expect(rowOf(html, kind)).toContain('aria-checked="false"');
         }
     });
@@ -104,7 +101,6 @@ describe("Settings › Notifications", () => {
         expect(sub("running_low")).toBe("Household");
         expect(sub("weigh_in_due")).toBe("Just you");
         expect(sub("recipe_changes")).toBe("Household");
-        expect(sub("week_plan_changes")).toBe("Household");
         expect(sub("new_usuals")).toBe("Household");
     });
 
@@ -113,7 +109,7 @@ describe("Settings › Notifications", () => {
             view({ prefs: [{ kind: "running_low", enabled: false }] }),
         );
         const forms = html.match(/<form [^>]*>/g) ?? [];
-        expect(forms).toHaveLength(6);
+        expect(forms).toHaveLength(5);
         for (const form of forms) {
             expect(form).toContain('data-fd-autosave="form"');
             expect(form).toContain('method="post"');

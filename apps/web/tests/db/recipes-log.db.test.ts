@@ -361,6 +361,32 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
             expect(await mealsOf(ALICE)).toEqual([]);
         });
 
+        test("the old week-plan routes answer 404 and write nothing, and ?plan_date= is ignored", async () => {
+            const planId = crypto.randomUUID();
+            const day = dayFromToday(1);
+            for (const path of [
+                `/recipes/${recipeId}/plan`,
+                `/recipes/plan/${planId}/move`,
+                `/recipes/plan/${planId}/remove`,
+                `/recipes/plan/${planId}/add-missing`,
+            ]) {
+                const res = await post(path, [["date", day]]);
+                expect([path, res.status]).toEqual([path, 404]);
+            }
+            expect((await get(`/recipes/${recipeId}/plan`)).status).toBe(404);
+            expect(await mealsOf(ALICE)).toEqual([]);
+            const page = await get(`/recipes/${recipeId}?plan_date=${day}`);
+            expect(page.status).toBe(200);
+            expect(page.html).not.toContain("fd-plan");
+            // The Log door beside them still works: the 404s are the plan's absence.
+            const logged = await post(
+                `/recipes/${recipeId}/log`,
+                logForm(day, people()),
+            );
+            expect(logged.status).toBe(303);
+            expect(await mealsOf(ALICE)).toHaveLength(1);
+        });
+
         test("a member logs for the household too: the recipe log is its own door", async () => {
             const res = await post(
                 `/recipes/${recipeId}/log`,
@@ -460,7 +486,7 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
                 ["food_ids[]", rice],
             ]);
             expect(res.status).toBe(303);
-            expect(res.toast?.key).toBe("plan.notice");
+            expect(res.toast?.key).toBe("missing.notice");
             expect(await groceryFoods()).toEqual([]);
         });
     });
@@ -559,6 +585,83 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
             );
             // The servings start at what that meal holds.
             expect(html).toMatch(/name="servings"[^>]*value="1.5"/);
+        });
+
+        /** The meal each ledger row of a cook names (`null`: none), distinct. */
+        const cookedFor = async (): Promise<(string | null)[]> =>
+            (
+                await sql()`
+                    select distinct meal_id::text as meal_id
+                    from public.stock_movements where reason = 'cook'
+                `
+            ).map((r: { meal_id: string | null }) => r.meal_id);
+
+        test("Today's Cooked it carries its meal's id through the sheet, and the cook is made for that meal", async () => {
+            const tomorrow = dayFromToday(1);
+            expect(
+                (
+                    await post(
+                        `/recipes/${recipeId}/log`,
+                        logForm(tomorrow, [[BOB, "1"]]),
+                    )
+                ).status,
+            ).toBe(303);
+            const mealId = (
+                await sql()`select id::text as id from public.meals where user_id = ${BOB}`
+            )[0]!.id as string;
+            const page = await cookSheet(
+                `&meal_date=${tomorrow}&meal_type=dinner&log=0&meal_id=${mealId}`,
+            );
+            const posted = sheet(page, "0");
+            expect(posted).toContainEqual(["meal_id", mealId]);
+            const cooked = await post(
+                `/recipes/${recipeId}/cook/confirm`,
+                posted,
+            );
+            expect(cooked.status).toBe(303);
+            expect(await cookedFor()).toEqual([mealId]);
+        });
+
+        test("a refused Cooked it from Today opens the sheet again still holding that meal", async () => {
+            const tomorrow = dayFromToday(1);
+            await post(
+                `/recipes/${recipeId}/log`,
+                logForm(tomorrow, [[BOB, "1"]]),
+            );
+            const mealId = (
+                await sql()`select id::text as id from public.meals where user_id = ${BOB}`
+            )[0]!.id as string;
+            const page = await cookSheet(
+                `&meal_date=${tomorrow}&meal_type=dinner&log=0&meal_id=${mealId}`,
+            );
+            const refused = await post(
+                `/recipes/${recipeId}/cook/confirm`,
+                sheet(page, "0").map(([k, v]) =>
+                    k === "servings" ? [k, "0"] : [k, v],
+                ),
+            );
+            expect(refused.status).toBe(400);
+            expect(refused.html).toContain(`name="meal_id" value="${mealId}"`);
+            expect(await cookedFor()).toEqual([]);
+        });
+
+        test("a meal id that is not an id, or that rides with Ate it, is not sent to the api", async () => {
+            const posted = sheet(await cookSheet(), "0");
+            const garbled = await post(`/recipes/${recipeId}/cook/confirm`, [
+                ...posted,
+                ["meal_id", "not-a-meal"],
+            ]);
+            expect(garbled.status).toBe(303);
+            expect(await cookedFor()).toEqual([null]);
+            const ate = await post(`/recipes/${recipeId}/cook/confirm`, [
+                ...sheet(await cookSheet(), "1"),
+                ["meal_id", "8f14e45f-ceea-467a-9575-1f5d1a1c8c10"],
+            ]);
+            expect(ate.status).toBe(303);
+            const [logged] = await mealsOf(ALICE);
+            expect(logged).toMatchObject({ recipe_id: recipeId });
+            // Ate it's cook rows name no meal, the stray id included.
+            expect((await cookedFor()).filter((id) => id !== null)).toEqual([]);
         });
 
         test("Ate it logs the ticked people at their own portions; Cooked it logs none", async () => {

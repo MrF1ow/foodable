@@ -1164,7 +1164,8 @@ async def meals_with_keys(tx: Tx, user_id: str, keys: Sequence[str]) -> list[Row
 @dataclass(frozen=True, slots=True)
 class RecipeMeal:
     """One recipe item of a current member's meal: what ``upcoming_recipe_needs``
-    reads, and nothing else of the meal."""
+    reads, and nothing else of the meal. ``owner_today`` is the owner's own today
+    (their zone, at the instant the household's today was read)."""
 
     meal_id: str
     owner_id: str
@@ -1173,6 +1174,7 @@ class RecipeMeal:
     day: str
     meal_type: str | None
     portions: float
+    owner_today: str
 
 
 async def member_zones(tx: Tx, household_id: str) -> dict[str, str]:
@@ -1186,15 +1188,54 @@ async def member_zones(tx: Tx, household_id: str) -> dict[str, str]:
     }
 
 
+@dataclass(frozen=True, slots=True)
+class HouseholdDays:
+    """Days counted from the household's own calendar: ``zone`` is the household's,
+    ``now`` the instant its today was read at."""
+
+    zone: str
+    now: datetime
+
+
+def _member_window(
+    start: str, end: str, tz: str, household: HouseholdDays | None
+) -> tuple[str, str]:
+    """A member's UTC window for ``start`` to ``end``. Plain days are the member's
+    own local days. Household days (``start`` is the household's today) are moved by
+    how far the member's calendar is from the household's right now, so the window
+    opens on the member's own today and spans as many days."""
+    if household is not None:
+        behind = (
+            datetime.fromisoformat(profile.date_in_tz(household.now, tz)).toordinal()
+            - datetime.fromisoformat(
+                profile.date_in_tz(household.now, household.zone)
+            ).toordinal()
+        )
+        start, end = profile.shift_date(start, behind), profile.shift_date(end, behind)
+    return _window(start, end, tz)
+
+
 async def recipe_meals_between(
-    tx: Tx, household_id: str, start: str, end: str
+    tx: Tx,
+    household_id: str,
+    start: str,
+    end: str,
+    household: HouseholdDays | None = None,
 ) -> list[RecipeMeal]:
     """Every recipe item of a current member's meal on a local day (in that
     member's own zone) from ``start`` to ``end``, in day order (a gone or draft
-    recipe is left out)."""
+    recipe is left out). With ``household``, ``start`` to ``end`` are the
+    household's days and each member's span begins on their own today
+    (``_member_window``)."""
     zones = await member_zones(tx, household_id)
+    now = clock.now() if household is None else household.now
     found = await repository.recipe_meals_between(
-        tx, household_id, [(uid, *_window(start, end, tz)) for uid, tz in zones.items()]
+        tx,
+        household_id,
+        [
+            (uid, *_member_window(start, end, tz, household))
+            for uid, tz in zones.items()
+        ],
     )
     meals = [
         RecipeMeal(
@@ -1205,11 +1246,19 @@ async def recipe_meals_between(
             ins.date_in_tz(r["logged_at"], zones[str(r["owner_id"])]),
             None if r["meal_type"] is None else str(r["meal_type"]),
             float(r["portions"]),
+            ins.date_in_tz(now, zones[str(r["owner_id"])]),
         )
         for r in found
     ]
     meals.sort(key=lambda meal: meal.day)  # stable: meal id, then line order
     return meals
+
+
+async def meal_holds_recipe(
+    tx: Tx, household_id: str, meal_id: str, recipe_id: str
+) -> bool:
+    """Whether ``meal_id`` is a meal of this household that holds ``recipe_id``."""
+    return await repository.meal_holds_recipe(tx, household_id, meal_id, recipe_id)
 
 
 @dataclass(frozen=True, slots=True)

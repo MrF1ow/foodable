@@ -13,7 +13,7 @@ import {
     seedHousehold,
     seedMember,
 } from "../support/fixtures.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 
 process.env.OAUTH_CLIENT_ID ||= "test-client-id";

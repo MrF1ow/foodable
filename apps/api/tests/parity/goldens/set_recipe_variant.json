@@ -1159,7 +1159,7 @@
     "admin": {
       "name": "set_recipe_variant",
       "title": "Set Recipe Version",
-      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
+      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the missing foods of the recipe meals and logged meals use each member's version.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1211,7 +1211,7 @@
     "flags-off": {
       "name": "set_recipe_variant",
       "title": "Set Recipe Version",
-      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
+      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the missing foods of the recipe meals and logged meals use each member's version.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1263,7 +1263,7 @@
     "household": {
       "name": "set_recipe_variant",
       "title": "Set Recipe Version",
-      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
+      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the missing foods of the recipe meals and logged meals use each member's version.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1315,7 +1315,7 @@
     "member": {
       "name": "set_recipe_variant",
       "title": "Set Recipe Version",
-      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
+      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the missing foods of the recipe meals and logged meals use each member's version.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1367,7 +1367,7 @@
     "owner": {
       "name": "set_recipe_variant",
       "title": "Set Recipe Version",
-      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
+      "description": "Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the missing foods of the recipe meals and logged meals use each member's version.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

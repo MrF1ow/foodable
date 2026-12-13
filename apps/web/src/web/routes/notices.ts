@@ -108,7 +108,7 @@ noticeActionRoutes.post("/notices/:code/act", requireMember, async (c) => {
 
 /**
  * Dismisses an open notice in place, with the key the notice itself carries
- * (code, subject, and the plan or day the dismissal is held for), and returns
+ * (code, subject, and the week or day the dismissal is held for), and returns
  * to the page it was on. Nothing else about the notice changes.
  *
  * The dismissal is for the whole household, so it takes the same permission

@@ -14,7 +14,7 @@ import {
     upsertNutritionGoals,
     upsertProfile,
 } from "../support/fixtures.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 import { setApiFetchForTests } from "../../src/web/api.js";
 import { loadTodayView, type LoadedToday } from "../../src/web/loaders.js";

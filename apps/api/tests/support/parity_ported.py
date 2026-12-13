@@ -24,7 +24,9 @@ from typing import Any
 # Tools the api added after the TS recording: they have no golden, and the recorded
 # tool-list checks (the five viewers' lists, the legacy ``tools/list``, the web's
 # snapshot pins) leave them out. Each is pinned in its domain's ``test_tools.py``.
-API_ONLY_TOOLS: frozenset[str] = frozenset({"log_recipe_for_people"})
+API_ONLY_TOOLS: frozenset[str] = frozenset(
+    {"log_recipe_for_people", "add_missing_to_groceries"}
+)
 
 PORTED: frozenset[str] = frozenset(
     {
@@ -113,13 +115,8 @@ PORTED: frozenset[str] = frozenset(
         "reorder_stores",
         "set_store_sections",
         # Recipes (recipes, ingredients, versions, imports and drafts, the
-        # week plan, cooking, sharing)
+        # cooking, sharing)
         "add_recipe_to_grocery",
-        "get_week_plan",
-        "plan_recipe",
-        "unplan_recipe",
-        "update_plan",
-        "add_plan_missing_to_groceries",
         "create_share_link",
         "list_share_links",
         "revoke_share_link",

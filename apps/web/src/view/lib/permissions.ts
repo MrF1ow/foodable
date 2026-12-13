@@ -215,8 +215,6 @@ export const TOOL_ACTIONS = {
     set_nutrition_goals: "nutrition.edit",
     set_store_sections: "stores.manage",
     snooze_notice: "notification.snooze_everyone",
-    unplan_recipe: "recipe.edit",
     update_grocery_line: "grocery.edit",
-    update_plan: "recipe.edit",
     update_store: "stores.manage",
 } as const satisfies Record<string, Action>;

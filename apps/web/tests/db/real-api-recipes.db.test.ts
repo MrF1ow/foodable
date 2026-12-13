@@ -1,4 +1,4 @@
-// The recipe, week-plan and share-link forms against the real api: each
+// The recipe and share-link forms against the real api: each
 // rewired POST, one success and one refusal, through the web's whole route
 // table with the api it runs beside in production (`startRealApi`, on this
 // test's database). Each asserts the status, the redirect, the words the
@@ -12,6 +12,7 @@ import {
     expect,
     test,
 } from "bun:test";
+import { join } from "node:path";
 import { SQL } from "bun";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import { ledgerMismatches } from "../support/ledger.js";
@@ -623,35 +624,23 @@ describeDb(
             });
         });
 
-        describe("the week plan", () => {
-            test("what the week needs goes on the list; nothing missing says so", async () => {
+        describe("the missing foods of logged recipes", () => {
+            test("signed out, the add-missing form answers 401 and writes nothing", async () => {
                 const id = await saved();
-                await marketWithOther();
-                const none = await post(owner, "/recipes/plan/add-missing", {
-                    back: "plan",
-                });
-                expect(none.status).toBe(303);
-                expect(toastOf(none)).toContain("plan.missing.none");
-                const day = await today();
-                await post(owner, `/recipes/${id}/plan`, {
-                    date: day,
-                    slot: "dinner",
-                    servings: "2",
-                });
-                const res = await post(owner, "/recipes/plan/add-missing", {
-                    back: "plan",
-                });
-                expect(res.status).toBe(303);
-                expect(
-                    await rows("select display_name from public.grocery_lines"),
-                ).toEqual([{ display_name: "Leek" }]);
-            });
-
-            test("signed out, a plan form answers 401 and writes nothing", async () => {
-                const res = await post(null, "/recipes/plan/add-missing", {
-                    back: "plan",
-                });
-                expect(res.status).toBe(401);
+                // The sign-in page reads ./public: run from the web folder,
+                // whichever folder the runner started in.
+                const started = process.cwd();
+                process.chdir(join(import.meta.dir, "..", ".."));
+                try {
+                    const res = await post(
+                        null,
+                        `/recipes/${id}/log/add-missing`,
+                        { from: await today(), to: await today() },
+                    );
+                    expect(res.status).toBe(401);
+                } finally {
+                    process.chdir(started);
+                }
                 expect(
                     await rows("select 1 from public.grocery_lines"),
                 ).toEqual([]);
@@ -1068,136 +1057,6 @@ describeDb(
                 expect(await rows("select 1 from public.meals")).toEqual([]);
                 expect(await leekLeft()).toEqual([500]);
                 await ledgerWhole();
-            });
-        });
-
-        describe("the week plan, in depth", () => {
-            async function planRows() {
-                return rows<{
-                    servings: number;
-                    member_ids: string[];
-                    date: string;
-                    slot: string;
-                }>(
-                    "select servings::float8 as servings, member_ids::text[] as member_ids, to_char(date, 'YYYY-MM-DD') as date, slot from public.recipe_plans order by date",
-                );
-            }
-
-            test("a repeat is planned and its series removed, and an unknown repeat says which there are", async () => {
-                const id = await saved();
-                const day = await today();
-                const junk = await post(owner, `/recipes/${id}/plan`, {
-                    date: day,
-                    slot: "dinner",
-                    servings: "2",
-                    repeat: "Weekly",
-                });
-                expect(junk.status).toBe(400);
-                expect(junk.html).toContain(
-                    "A repeat must be one of once, weekly, daily, weekdays, days.",
-                );
-                expect(junk.html).not.toContain("body.repeat");
-                expect(junk.html).toContain("data-sheet-open-on-load");
-                expect(await rows("select 1 from public.plan_rules")).toEqual(
-                    [],
-                );
-                const weekly = await post(owner, `/recipes/${id}/plan`, {
-                    date: day,
-                    slot: "dinner",
-                    servings: "2",
-                    repeat: "weekly",
-                });
-                expect(weekly.status).toBe(303);
-                const [rule] = await rows<{ id: string; rule: string }>(
-                    "select id::text, rule from public.plan_rules",
-                );
-                expect(rule!.rule).toBe("weekly");
-                const series = await post(
-                    owner,
-                    `/recipes/plan/rule:${rule!.id}:${day}/remove`,
-                    { scope: "series", back: "plan" },
-                );
-                expect(series.status).toBe(303);
-                expect(series.location).toBe("/recipes");
-                // Removed from its first day, the repeat ends the day before
-                // it starts, so it plans no day at all.
-                expect(
-                    await rows(
-                        "select (ends_on < starts_on) as gone from public.plan_rules",
-                    ),
-                ).toEqual([{ gone: true }]);
-            });
-
-            test("a move with no, blank or 0 servings keeps or refuses them as the sheet did", async () => {
-                const id = await saved();
-                const day = await today();
-                await post(owner, `/recipes/${id}/plan`, {
-                    date: day,
-                    slot: "dinner",
-                    servings: "3",
-                });
-                const [plan] = await rows<{ id: string }>(
-                    "select id::text from public.recipe_plans",
-                );
-                const path = `/recipes/plan/${plan!.id}/move`;
-                const none = await post(owner, path, {
-                    date: addDays(day, 1),
-                    slot: "dinner",
-                    back: "plan",
-                });
-                expect(none.status).toBe(303);
-                const blank = await post(owner, path, {
-                    date: addDays(day, 2),
-                    slot: "dinner",
-                    servings: "",
-                    back: "plan",
-                });
-                expect(blank.status).toBe(303);
-                expect(await planRows()).toEqual([
-                    {
-                        servings: 3,
-                        member_ids: [],
-                        date: addDays(day, 2),
-                        slot: "dinner",
-                    },
-                ]);
-                const zero = await post(owner, path, {
-                    date: addDays(day, 2),
-                    slot: "dinner",
-                    servings: "0",
-                    back: "plan",
-                });
-                expect(zero.status).toBe(400);
-                expect(zero.html).toContain("data-sheet-open-on-load");
-                expect((await planRows())[0]!.servings).toBe(3);
-            });
-
-            test("add-missing puts only the ticked foods on the list", async () => {
-                const id = await saved();
-                await marketWithOther();
-                const onion = await seedFood(getCtx().sql, householdId, {
-                    name: "Onion",
-                });
-                await post(owner, `/recipes/${id}/ingredients`, {
-                    food_id: onion,
-                    amount: "1",
-                    unit: "each",
-                });
-                await post(owner, `/recipes/${id}/plan`, {
-                    date: await today(),
-                    slot: "dinner",
-                    servings: "2",
-                });
-                const res = await post(owner, "/recipes/plan/add-missing", [
-                    ["back", "plan"],
-                    ["food_ids_sent", "1"],
-                    ["food_ids[]", onion],
-                ]);
-                expect(res.status).toBe(303);
-                expect(res.location).toBe("/recipes");
-                expect(
-                    await rows("select display_name from public.grocery_lines"),
-                ).toEqual([{ display_name: "Onion" }]);
             });
         });
 

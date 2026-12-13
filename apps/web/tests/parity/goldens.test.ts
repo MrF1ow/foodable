@@ -111,10 +111,14 @@ const refused = (o: Outcome) =>
     o.error !== undefined || o.result?.isError === true;
 
 describe("one golden per tool", () => {
-    test("107 tool files, the snapshot's tools, and nothing else at the top", () => {
-        expect(goldenFiles).toHaveLength(107);
+    test("102 tool files, the snapshot's tools, and nothing else at the top", () => {
+        expect(goldenFiles).toHaveLength(102);
         expect(goldenFiles.map((f) => f.replace(/\.json$/, "")).sort()).toEqual(
             [...SNAPSHOT].sort(),
+        );
+        // Each is a tool the domain map names.
+        expect(goldenFiles.map((f) => f.replace(/\.json$/, "")).sort()).toEqual(
+            Object.keys(TOOL_DOMAINS).sort(),
         );
         const entries = readdirSync(GOLDENS);
         expect(entries.filter((e) => !e.endsWith(".json")).sort()).toEqual([
@@ -203,7 +207,7 @@ describe("one golden per tool", () => {
             "log_water",
             "log_weight",
             "create_store",
-            "plan_recipe",
+            "add_recipe_to_grocery",
         ]) {
             const golden = json<Golden>(join(GOLDENS, `${tool}.json`));
             const first = golden.calls.find((c) => c.expect === "ok")!;
@@ -237,38 +241,16 @@ describe("tools/list for the five viewers", () => {
         expect(readdirSync(join(GOLDENS, "lists")).sort()).toEqual(
             VIEWERS.map((v) => `${v}.json`).sort(),
         );
-    });
-
-    test("flags on: the snapshot's 107, in its order; flags off: without the four sharing tools", () => {
-        for (const v of ["household", "owner", "admin", "member"]) {
-            expect(list(v).tool_names).toEqual(SNAPSHOT);
-            expect(list(v).tool_count).toBe(107);
-        }
-        expect(list("flags-off").tool_count).toBe(103);
-        expect(list("flags-off").tool_names).toEqual(
-            SNAPSHOT.filter((t) => !SHARING.includes(t)),
-        );
-    });
-
-    test("the size of each list is recorded, per viewer", () => {
-        for (const v of VIEWERS) {
-            expect(list(v).tools_list_chars).toBeGreaterThan(200_000);
-            expect(list(v).tools_list_chars).toBeLessThan(260_000);
-        }
-        // The household token's list is the one the 238,992 budget guards today.
-        expect(list("household").tools_list_chars).toBeLessThanOrEqual(238_992);
-    });
-
-    test("sixteen resources, each read, for every viewer", () => {
+        // Fifteen resources, each read, for every viewer.
         for (const v of VIEWERS) {
             const l = list(v);
-            expect(l.resources).toHaveLength(16);
+            expect(l.resources).toHaveLength(15);
             expect(l.reads.map((r) => r.uri)).toEqual(
                 l.resources.map((r) => r.uri),
             );
             expect(
                 l.resources.filter((r) => r.uri.startsWith("ui://widget/v2/")),
-            ).toHaveLength(14);
+            ).toHaveLength(13);
             expect(l.resources.map((r) => r.uri)).toContain(
                 "nutrition://weekly-summary",
             );
@@ -285,6 +267,25 @@ describe("tools/list for the five viewers", () => {
             r.uri.includes("weekly"),
         );
         expect(household.some((r) => r.error)).toBe(true);
+    });
+
+    test("the size of each list is recorded, per viewer", () => {
+        // Flags on: the snapshot's 102 tools, in its order; flags off: without the
+        // four sharing tools.
+        for (const v of ["household", "owner", "admin", "member"]) {
+            expect(list(v).tool_names).toEqual(SNAPSHOT);
+            expect(list(v).tool_count).toBe(102);
+        }
+        expect(list("flags-off").tool_count).toBe(98);
+        expect(list("flags-off").tool_names).toEqual(
+            SNAPSHOT.filter((t) => !SHARING.includes(t)),
+        );
+        for (const v of VIEWERS) {
+            expect(list(v).tools_list_chars).toBeGreaterThan(200_000);
+            expect(list(v).tools_list_chars).toBeLessThan(260_000);
+        }
+        // The household token's list is the one the 238,992 budget guards today.
+        expect(list("household").tools_list_chars).toBeLessThanOrEqual(238_992);
     });
 
     test("each tool's golden carries its entry for every viewer that sees it", () => {
@@ -574,18 +575,6 @@ describe("every write is seen to write", () => {
     // never writes pass. The ones listed here write nothing by contract.
     const BY_DESIGN = new Map([
         ["bulk_import_meals#1", "a dry run: it says it writes nothing"],
-        [
-            "add_plan_missing_to_groceries#4",
-            "a repeat: every missing food is already on the list",
-        ],
-        [
-            "plan_recipe#7",
-            "a repeat of an earlier plan: it says it is already planned",
-        ],
-        [
-            "update_plan#9",
-            "a move onto the day and slot the plan already has: it says nothing changed",
-        ],
         [
             "update_recipe#4",
             "blank notes on a recipe whose notes are already empty",

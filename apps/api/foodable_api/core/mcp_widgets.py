@@ -92,12 +92,6 @@ WIDGET_RESOURCES: tuple[WidgetResource, ...] = (
         description="A recipe with what the fridge covers and Cook behind a confirm step, for get_recipe.",
     ),
     WidgetResource(
-        file="week-plan.html",
-        name="week-plan",
-        title="Week plan",
-        description="The week's planned recipes by day, with Remove and add-missing-to-groceries, for get_week_plan.",
-    ),
-    WidgetResource(
         file="attention.html",
         name="attention",
         title="Notifications",

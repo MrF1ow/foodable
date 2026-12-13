@@ -297,11 +297,11 @@ describe("/app-v2.js", () => {
         // +~1.4 KB Usuals: a pull-down that sets a field of its form (unit, store), the unit naming the stepper, the product picker's search, and the Add a usual views.
         // +~3.1 KB Usuals: Add a usual offers the amount the food already has (a scan's choices, a typed name), and its food search asks the server when no listed food matches.
         // +~1.4 KB Usuals: Weeks between shows for Every N weeks only, and Type it hides the tiles; Calories by day opens on the newest day.
-        // +~8.8 KB Plan sheet: the Starts row's month picker (a month at a time, the pick written into the row and its field), the Repeat pull-down showing the weekday chips for Pick days, and a draft's page asking "Discard this recipe?" before a link leaves it.
+        // +~1.8 KB The leave guard: a draft's page asks "Discard this recipe?" before a link leaves it.
         // +~2.7 KB The leave guard also holds a Turbo visit and a form that would leave the importer's landing, and a discard clears Turbo's cache.
         // +~2.5 KB Menu: a panel inside a sheet is placed in the part of the screen above the keyboard (visual viewport, else the window), again whenever that changes, and the `<details>` menu is placed the same way inside a sheet.
         // +~2.9 KB Recipe sheets: the Log sheet's Log for N follows who is ticked and its Day and Through rows read the day picked; the cook sheet's chips turn each person's hidden field on and off.
-        expect(js.length).toBeLessThan(245_000);
+        expect(js.length).toBeLessThan(238_000);
         expect(js).not.toContain("readBarcodes");
         expect(js).not.toContain("prepareZXingModule");
     });
@@ -1120,19 +1120,6 @@ describe("autosave.js whole forms", () => {
             detail: { newElement: {} },
         });
         expect(ok).toBe(true);
-    });
-});
-
-describe("the plan sheets' rows", () => {
-    test("the open calendar adds no padding of its own, so Starts, the calendar and Meal sit evenly 12px apart", async () => {
-        const css = (await getAppV2Css()).replace(/\/\*[\s\S]*?\*\//g, "");
-        expect(css).toMatch(
-            /\.fd-plan-form \.fd-month-picker\s*\{\s*padding-block:\s*0;\s*\}/,
-        );
-        // The section's own gap is the shared 12px between its blocks.
-        expect(css).toMatch(
-            /\.fd-sheet__content\s*\{[^}]*gap:\s*var\(--space-md\)/,
-        );
     });
 });
 

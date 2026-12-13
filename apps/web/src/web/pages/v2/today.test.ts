@@ -527,11 +527,12 @@ describe("a meal row", () => {
             "Edit",
             "Delete",
         ]);
+        // The meal's own id rides in the address, so the cook counts that meal.
         expect(r).toContain(
-            `href="/recipes/r-bowl?cook=1&amp;meal_date=${withRecipe.view.date}&amp;meal_type=lunch&amp;log=0"`,
+            `href="/recipes/r-bowl?cook=1&amp;meal_date=${withRecipe.view.date}&amp;meal_type=lunch&amp;log=0&amp;meal_id=m3"`,
         );
-        expect(cookedItHref("r-bowl", "2026-11-10", "lunch")).toBe(
-            "/recipes/r-bowl?cook=1&meal_date=2026-11-10&meal_type=lunch&log=0",
+        expect(cookedItHref("r-bowl", "2026-11-10", "lunch", "m3")).toBe(
+            "/recipes/r-bowl?cook=1&meal_date=2026-11-10&meal_type=lunch&log=0&meal_id=m3",
         );
     });
 
@@ -793,7 +794,6 @@ describe("Today without a plan", () => {
         for (const gone of [
             "This week",
             "fd-plan-",
-            "fd-plan-missing",
             "fits",
             "today-suggest",
             "/recipes?plan_date",

@@ -1,5 +1,5 @@
-/* Recipes list (FigCraft Screens › Recipes): a Page header, the Search field,
- * the planned week as Mini cards, and the recipes as Item rows. The page,
+/* Recipes list (FigCraft Screens › Recipes): a Page header, the Search field
+ * and the recipes as Item rows. The page,
  * header and columns follow the same 12 px rhythm as Today on the phone; from
  * 1024 px the Page layout's own gaps take over. */
 
@@ -60,38 +60,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.fd-recipes-row .fd-menu {
-    flex: none;
-}
-
-.fd-plan-planned {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-md);
-}
-.fd-plan-planned__scroll {
-    display: flex;
-    flex-direction: row;
-    gap: var(--space-md);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    margin: 0 calc(-1 * var(--space-gutter));
-    padding: 0 var(--space-gutter);
-    scroll-padding-inline: var(--space-gutter);
-    scrollbar-width: none;
-}
-/* One card per planned day: 150 wide on the phone, at least 92 tall. */
-.fd-plan-planned .fd-plan-card {
-    --fd-mini-card-w: 150px;
-    min-height: 92px;
-    gap: var(--space-sm);
-}
-.fd-plan-planned__scroll::-webkit-scrollbar {
-    display: none;
-}
-.fd-plan-planned > .fd-btn {
-    align-self: flex-start;
-}
 
 .fd-recipes-import-error__headline,
 .fd-recipes-import-error__reason {
@@ -139,11 +107,6 @@
 }
 
 @media (min-width: 1024px) {
-    /* The plan entry's side sheet keeps Remove and Save at the bottom of the
-       full-height panel, as the design draws it and the fridge item sheet does. */
-    .fd-plan-edit-sheet.fd-sheet--side .fd-sheet-body {
-        flex: 1 1 auto;
-    }
     .fd-recipes-head {
         padding-right: 0;
     }
@@ -167,44 +130,11 @@
     .fd-recipes-search {
         max-width: 360px;
     }
-    /* A week list: one row per planned day, the weekday at the left and
-       that day's entries side by side, so a busy week reads top to bottom. */
-    .fd-plan-planned__scroll {
-        flex-direction: column;
-        gap: var(--space-sm);
-        margin: 0;
-        padding: 0;
-        overflow: visible;
-    }
-    .fd-plan-planned .fd-plan-card {
-        flex-direction: row;
-        align-items: flex-start;
-        gap: var(--space-md);
-        width: auto;
-        min-height: 0;
-    }
-    .fd-plan-planned .fd-plan-card > .fd-mini-card__label {
-        flex: none;
-        width: 48px;
-        padding-top: var(--space-2xs);
-    }
-    .fd-plan-planned .fd-mini-card__entry,
-    .fd-plan-planned .fd-mini-card__label + .fd-mini-card__entry {
-        flex: 1 1 0;
-        min-width: 0;
-        padding: 0 0 0 var(--space-md);
-        border-top: 0;
-        border-left: 1px solid var(--line);
-    }
-    .fd-plan-planned .fd-mini-card__label + .fd-mini-card__entry {
-        padding-left: 0;
-        border-left: 0;
-    }
 }
 
 /* Recipe page (FigCraft 402901, 405904, 403448 and the desktop twins): a
  * Detail bar, the title, then the Per serving tiles, the Ingredients as Item
- * rows and the Steps. On the phone Plan and Cook (or the draft bar's Save)
+ * rows and the Steps. On the phone Log and Cook (or the draft bar's Save)
  * float above the nav pill; from 1024 px the Page layout's two columns put
  * the ingredients left and the steps right, and the bar sits under the Detail
  * bar at the right. The page draws its own Detail bar over the corner the bell
@@ -414,7 +344,7 @@
     color: var(--text-primary);
 }
 
-/* Plan and Cook, or the draft bar: fixed above the nav pill on the phone
+/* Log and Cook, or the draft bar: fixed above the nav pill on the phone
    (24 px + the 58 px pill + 12 px), a row under the Detail bar on desktop. */
 .fd-recipe-bar {
     position: fixed;
@@ -654,41 +584,6 @@
     }
 }
 
-.fd-plan-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
-}
-
-/* The weekday chips under a Repeat that picks days: the row of seven, centred. */
-.fd-plan-days {
-    display: flex;
-    justify-content: center;
-    padding-block: var(--space-md) var(--space-xs);
-}
-.fd-plan-days__chips {
-    flex-wrap: nowrap;
-    justify-content: center;
-    gap: var(--space-sm);
-}
-
-.fd-plan-stepper {
-    margin-top: 0;
-}
-
-/* The rows section stacks Starts (Day), the calendar and Meal 12px apart
- * (.fd-sheet__content); the open calendar adds no padding of its own, so the
- * three sit evenly and a closed calendar leaves the same 12px. */
-.fd-plan-form .fd-month-picker {
-    padding-block: 0;
-}
-
-.fd-plan-error {
-    margin: 0;
-    font: 400 14px/20px var(--font-body);
-    color: var(--status-over);
-}
-
 @media (min-width: 1024px) {
     .fd-recipe-layout .fd-page-layout__box {
         gap: var(--space-2xl);
@@ -714,7 +609,7 @@
         flex: none;
         min-width: 120px;
     }
-    /* In the header the frames draw Plan and Cook at the Small size, each as
+    /* In the header the frames draw Log and Cook at the Small size, each as
        wide as its word (609258, 610055); the phone's bar keeps Large. */
     .fd-recipe-bar:not(.fd-recipe-bar--draft) > [data-fd-btn] {
         --fd-btn-icon: var(--control-md-icon);
@@ -730,14 +625,5 @@
     }
     .fd-recipe-detail:has(.fd-recipe-bar) {
         padding-bottom: var(--space-4xl);
-    }
-}
-
-/* On the phone the Plan sheet stops 74px under the top of the screen (the
- * design's frame with the month picker open), so the picker, Servings and the
- * Plan bar all fit at 390 x 844 without scrolling. */
-@media (max-width: 1023px) {
-    .fd-plan-sheet {
-        max-height: calc(100dvh - 74px);
     }
 }

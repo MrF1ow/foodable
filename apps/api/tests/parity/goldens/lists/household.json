@@ -209,22 +209,6 @@
               "prefersBorder": true
             }
           },
-          "chars": 39785,
-          "mimeType": "text/html;profile=mcp-app",
-          "sha256": "ef0f8c1f5d0ad970b52032ec3e6c3acef3754d33727fdd735ea422b009ba6223",
-          "uri": "ui://widget/v2/week-plan.html"
-        }
-      ],
-      "uri": "ui://widget/v2/week-plan.html"
-    },
-    {
-      "contents": [
-        {
-          "_meta": {
-            "ui": {
-              "prefersBorder": true
-            }
-          },
           "chars": 35030,
           "mimeType": "text/html;profile=mcp-app",
           "sha256": "68b17ab8b7d614ecc73dd207668fd730cc5e1d88cb2076b02e3fd6c87cec4071",
@@ -337,13 +321,6 @@
       "mimeType": "text/html;profile=mcp-app"
     },
     {
-      "uri": "ui://widget/v2/week-plan.html",
-      "name": "week-plan",
-      "title": "Week plan",
-      "description": "The week's planned recipes by day, with Remove and add-missing-to-groceries, for get_week_plan.",
-      "mimeType": "text/html;profile=mcp-app"
-    },
-    {
       "uri": "ui://widget/v2/attention.html",
       "name": "attention",
       "title": "Notifications",
@@ -358,7 +335,7 @@
       "mimeType": "text/plain"
     }
   ],
-  "tool_count": 107,
+  "tool_count": 102,
   "tool_names": [
     "log_meal",
     "log_recipe_portion",
@@ -438,11 +415,6 @@
     "verify_recipe",
     "save_recipe",
     "import_recipe_from_url",
-    "get_week_plan",
-    "plan_recipe",
-    "unplan_recipe",
-    "update_plan",
-    "add_plan_missing_to_groceries",
     "get_household_rules",
     "set_household_rules",
     "search_food",
@@ -468,7 +440,7 @@
     "revoke_share_link",
     "import_shared_recipe"
   ],
-  "tools_list_chars": 238962,
-  "tools_list_sha256": "849efb0ecbdde343162c6c881a451025293c2e37d20fa9402119530f1383254f",
+  "tools_list_chars": 228348,
+  "tools_list_sha256": "a6f3d59cdfa915d07568d80dfed98a872a34734a15e352d8cdb670361f6f17f9",
   "viewer": "household"
 }

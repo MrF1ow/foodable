@@ -21,7 +21,7 @@
         "result": {
           "content": [
             {
-              "text": "Share link for the recipe: http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4\nIt is shown only now. It expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}. Revoke it with revoke_share_link. [id: {{id:create_share_link#1/0}}]",
+              "text": "Share link for the recipe: http://parity.local/s/FC0Wp--lhhEdMJ7wvfDbCQnvFUuiD8UW8WVV_xkKsmk\nIt is shown only now. It expires {{ts:+7d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}. Revoke it with revoke_share_link. [id: {{id:create_share_link#1/0}}]",
               "type": "text"
             }
           ],
@@ -31,7 +31,7 @@
             "id": "{{id:create_share_link#1/0}}",
             "kind": "recipe",
             "target_id": "00000000-0000-4000-8000-090000000001",
-            "url": "http://parity.local/s/PgcK4DvdDLxTFvGm25-fCxp9mICmOBm_cifqqSpCuI4"
+            "url": "http://parity.local/s/FC0Wp--lhhEdMJ7wvfDbCQnvFUuiD8UW8WVV_xkKsmk"
           }
         }
       },
@@ -47,7 +47,7 @@
               "kind": "recipe",
               "revoked_at": null,
               "target_id": "00000000-0000-4000-8000-090000000001",
-              "token_hash": "8cef437ce83b833d70750920de5bde0087b7e3655471e292a98eb48527ca4861"
+              "token_hash": "46c2db6a13a88c5df6cd614d0e0d99c927dc9e49635ed2c69bf4802f2236b6e4"
             }
           ]
         },

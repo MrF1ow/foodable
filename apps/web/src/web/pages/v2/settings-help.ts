@@ -87,7 +87,7 @@ const GLOSSARY_COPY: GlossaryCopy[] = [
     {
         id: "needs-attention",
         title: "Notifications",
-        body: "The bell at the top of the page shows a green dot when there is something new, and opens your Notifications. They are what needs a look: allergen warnings, food about to expire, a usual running low, a weigh-in that is due, and what others in the household changed with recipes, the week plan or usuals. A planned recipe's missing ingredients show on the Recipes page and the This week card instead. Open goes to the thing, Snooze brings it back tomorrow or in a week, and Dismiss clears it; an admin can also dismiss one for everyone. Allergen warnings can only be opened. A dismissal cannot be undone, and the notification stays gone while the problem lasts; it comes back only if the problem clears and then happens again. Choose which kinds you get under Settings › Notifications.",
+        body: "The bell at the top of the page shows a green dot when there is something new, and opens your Notifications. They are what needs a look: allergen warnings, food about to expire, a usual running low, a weigh-in that is due, and what others in the household changed with recipes or usuals. The missing ingredients of the recipes you have logged ahead show on the Recipes page instead. Open goes to the thing, Snooze brings it back tomorrow or in a week, and Dismiss clears it; an admin can also dismiss one for everyone. Allergen warnings can only be opened. A dismissal cannot be undone, and the notification stays gone while the problem lasts; it comes back only if the problem clears and then happens again. Choose which kinds you get under Settings › Notifications.",
     },
     {
         id: "restock",
@@ -97,7 +97,7 @@ const GLOSSARY_COPY: GlossaryCopy[] = [
     {
         id: "recipe-drafts",
         title: "How do I finish an imported recipe?",
-        body: "An imported recipe is a draft until you save it. A draft stays out of your recipe list, the week plan, cooking, the grocery list and search, and it is deleted 7 days after import unless you save it. Your drafts are listed under Drafts on the Recipes page. Save checks the recipe first and tells you what is left to fix. Once saved, an edit that would break the check is refused. To have your agent fix drafts, give it this prompt in a chat; it saves a draft only when you tell it to.",
+        body: "An imported recipe is a draft until you save it. A draft stays out of your recipe list, cooking, the grocery list and search, and it is deleted 7 days after import unless you save it. Your drafts are listed under Drafts on the Recipes page. Save checks the recipe first and tells you what is left to fix. Once saved, an edit that would break the check is refused. To have your agent fix drafts, give it this prompt in a chat; it saves a draft only when you tell it to.",
     },
     {
         id: "share-to-foodable",

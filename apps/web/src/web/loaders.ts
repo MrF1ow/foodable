@@ -138,7 +138,6 @@ import {
     recipesPrefetchOf,
     recipesReader,
 } from "../view/recipes.js";
-import type { PlanEditDraft } from "./pages/v2/recipes-plan.js";
 import { isDismissedIn } from "../view/lib/notice-dismissals.js";
 import { groceryRestockNotices } from "../view/lib/restock.js";
 import { renderSettingsSavedV2Page } from "./pages/v2/settings-saved.js";
@@ -185,8 +184,6 @@ import { currentSiteViewer, viewerMay } from "./middleware.js";
 export type V2TodayRenderOpts = {
     openEditMealId?: string;
     editError?: string;
-    /** A plan move that failed its checks; Today shows no plan, so it is ignored (the plan routes leave in a later phase). */
-    planEdit?: PlanEditDraft;
 };
 
 /** What Today shows for a day: the api's rows, the view built from them, and the shell. */

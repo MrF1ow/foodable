@@ -74,7 +74,12 @@ function openRow(
 
 describe("kinds registry", () => {
     test("every kind has a spec, Allergens cannot be turned off, and only it", () => {
-        expect(NOTIFICATION_KIND_IDS).toHaveLength(7);
+        // The retired week_plan_changes kind still reads in the inbox but has no Settings row.
+        expect(NOTIFICATION_KIND_IDS).toHaveLength(6);
+        expect(NOTIFICATION_KIND_IDS).not.toContain("week_plan_changes");
+        expect(NOTIFICATION_KINDS.week_plan_changes.id).toBe(
+            "week_plan_changes",
+        );
         for (const id of NOTIFICATION_KIND_IDS) {
             expect(NOTIFICATION_KINDS[id].id).toBe(id);
         }
@@ -96,7 +101,6 @@ describe("kinds registry", () => {
             ["running_low", "condition", "household", true],
             ["weigh_in_due", "condition", "personal", true],
             ["recipe_changes", "event", "household", false],
-            ["week_plan_changes", "event", "household", false],
             ["new_usuals", "event", "household", false],
         ]);
     });
