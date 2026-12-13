@@ -585,17 +585,28 @@
                 "type": "string"
             },
             "CookCreate": {
-                "description": "The web's cook sheet: ``total_portions`` (up to 999), whose version\n(``version``: a member of the household, else the base) and ``submit_key``,\none submit of the sheet, so a repeat takes nothing. With ``log_serving`` one\nportion is logged to the viewer under ``meal_type`` (else the slot of the\nviewer's clock), in the same transaction as the cook.",
+                "description": "The web's cook sheet: ``total_portions`` (up to 999), whose version comes off\nthe kitchen (``version``: a member of the household, else the base) and\n``submit_key``, one submit of the sheet, so a repeat takes nothing. With\n``log_meals`` (Ate it) each person in ``people`` is logged a meal now, at their\nportions of their own version, under ``meal_type`` (else the slot of the\nviewer's clock), in the same transaction as the cook; without it (Cooked it) the\nstock moves and nothing is logged.",
                 "properties": {
                     "deduct_stock": {
                         "default": true,
                         "title": "Deduct Stock",
                         "type": "boolean"
                     },
-                    "log_serving": {
+                    "log_meals": {
                         "default": false,
-                        "title": "Log Serving",
+                        "title": "Log Meals",
                         "type": "boolean"
+                    },
+                    "log_serving": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Log Serving"
                     },
                     "meal_type": {
                         "anyOf": [
@@ -607,6 +618,13 @@
                             }
                         ],
                         "title": "Meal Type"
+                    },
+                    "people": {
+                        "items": {
+                            "$ref": "#/components/schemas/CookPerson"
+                        },
+                        "title": "People",
+                        "type": "array"
                     },
                     "submit_key": {
                         "anyOf": [
@@ -646,6 +664,14 @@
                         "title": "Already Cooked",
                         "type": "boolean"
                     },
+                    "meal_ids": {
+                        "items": {
+                            "format": "uuid",
+                            "type": "string"
+                        },
+                        "title": "Meal Ids",
+                        "type": "array"
+                    },
                     "shortfalls": {
                         "items": {
                             "$ref": "#/components/schemas/CookShortfallOut"
@@ -672,6 +698,23 @@
                     "already_cooked"
                 ],
                 "title": "CookOut",
+                "type": "object"
+            },
+            "CookPerson": {
+                "description": "A household member the cook is for, with the portions they ate (or will):\ntheir own version of the recipe is cooked for those portions, and Ate it logs\nthem a meal.",
+                "properties": {
+                    "member_id": {
+                        "format": "uuid",
+                        "title": "Member Id",
+                        "type": "string"
+                    },
+                    "portions": {
+                        "title": "Portions",
+                        "type": "number"
+                    }
+                },
+                "required": ["member_id", "portions"],
+                "title": "CookPerson",
                 "type": "object"
             },
             "CookShortfallOut": {
@@ -7834,6 +7877,153 @@
                 "title": "MentionKey",
                 "type": "object"
             },
+            "MissingGroceryCreate": {
+                "description": "Which missing foods go on the list; left out, every one of the range's.",
+                "properties": {
+                    "food_ids": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Ids"
+                    },
+                    "from": {
+                        "title": "From",
+                        "type": "string"
+                    },
+                    "to": {
+                        "title": "To",
+                        "type": "string"
+                    }
+                },
+                "required": ["from", "to"],
+                "title": "MissingGroceryCreate",
+                "type": "object"
+            },
+            "MissingLineOut": {
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "needed_by": {
+                        "items": {
+                            "$ref": "#/components/schemas/MissingNeededByOut"
+                        },
+                        "title": "Needed By",
+                        "type": "array"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    },
+                    "unknown": {
+                        "title": "Unknown",
+                        "type": "boolean"
+                    },
+                    "unmeasured": {
+                        "title": "Unmeasured",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "food_id",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "unknown",
+                    "unmeasured",
+                    "needed_by"
+                ],
+                "title": "MissingLineOut",
+                "type": "object"
+            },
+            "MissingNeededByOut": {
+                "description": "A recipe meal a missing food is needed for.",
+                "properties": {
+                    "date": {
+                        "title": "Date",
+                        "type": "string"
+                    },
+                    "meal_id": {
+                        "title": "Meal Id",
+                        "type": "string"
+                    },
+                    "recipe_id": {
+                        "title": "Recipe Id",
+                        "type": "string"
+                    },
+                    "recipe_name": {
+                        "title": "Recipe Name",
+                        "type": "string"
+                    },
+                    "slot": {
+                        "title": "Slot",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "meal_id",
+                    "recipe_id",
+                    "recipe_name",
+                    "date",
+                    "slot"
+                ],
+                "title": "MissingNeededByOut",
+                "type": "object"
+            },
+            "MissingOut": {
+                "description": "What the recipe meals in a range still need beyond the fridge.",
+                "properties": {
+                    "missing": {
+                        "items": {
+                            "$ref": "#/components/schemas/MissingLineOut"
+                        },
+                        "title": "Missing",
+                        "type": "array"
+                    }
+                },
+                "required": ["missing"],
+                "title": "MissingOut",
+                "type": "object"
+            },
             "NewLoginSession": {
                 "properties": {
                     "next": {
@@ -10881,6 +11071,66 @@
                 "title": "RecipeDetail",
                 "type": "object"
             },
+            "RecipeEatenRow": {
+                "description": "One member's meal that holds the recipe.",
+                "properties": {
+                    "day": {
+                        "title": "Day",
+                        "type": "string"
+                    },
+                    "meal_id": {
+                        "title": "Meal Id",
+                        "type": "string"
+                    },
+                    "meal_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Meal Type"
+                    },
+                    "portions": {
+                        "title": "Portions",
+                        "type": "number"
+                    },
+                    "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "meal_id",
+                    "user_id",
+                    "day",
+                    "meal_type",
+                    "portions"
+                ],
+                "title": "RecipeEatenRow",
+                "type": "object"
+            },
+            "RecipeEatenRows": {
+                "description": "Who has the recipe in a meal today and on one other day (the cook sheet's\npeople). ``today`` is the household's.",
+                "properties": {
+                    "meals": {
+                        "items": {
+                            "$ref": "#/components/schemas/RecipeEatenRow"
+                        },
+                        "title": "Meals",
+                        "type": "array"
+                    },
+                    "today": {
+                        "title": "Today",
+                        "type": "string"
+                    }
+                },
+                "required": ["today", "meals"],
+                "title": "RecipeEatenRows",
+                "type": "object"
+            },
             "RecipeGroceryAdded": {
                 "properties": {
                     "added": {
@@ -11094,6 +11344,79 @@
                 "title": "RecipeListView",
                 "type": "object"
             },
+            "RecipeLogCreate": {
+                "description": "A recipe logged for people: ``date`` (and ``through``, both ``YYYY-MM-DD``)\nin each person's own zone, the ``meal_type`` and who ate it, at what portions.\n``submit_key`` is one submit of the sheet, so a repeat writes nothing.",
+                "properties": {
+                    "date": {
+                        "title": "Date",
+                        "type": "string"
+                    },
+                    "meal_type": {
+                        "title": "Meal Type",
+                        "type": "string"
+                    },
+                    "people": {
+                        "items": {
+                            "$ref": "#/components/schemas/CookPerson"
+                        },
+                        "title": "People",
+                        "type": "array"
+                    },
+                    "submit_key": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Submit Key"
+                    },
+                    "through": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Through"
+                    }
+                },
+                "required": ["date", "meal_type", "people"],
+                "title": "RecipeLogCreate",
+                "type": "object"
+            },
+            "RecipeLoggedOut": {
+                "description": "The meals the log wrote (day by day); ``log_batch_id`` is null for one day.",
+                "properties": {
+                    "log_batch_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Log Batch Id"
+                    },
+                    "meal_ids": {
+                        "items": {
+                            "format": "uuid",
+                            "type": "string"
+                        },
+                        "title": "Meal Ids",
+                        "type": "array"
+                    }
+                },
+                "required": ["meal_ids", "log_batch_id"],
+                "title": "RecipeLoggedOut",
+                "type": "object"
+            },
             "RecipeOut": {
                 "description": "A recipe as stored; ``verification`` ``unverified`` is a draft, deleted at\n``draft_expires_at`` unless saved.",
                 "properties": {
@@ -11210,6 +11533,9 @@
             "RecipePagePage": {
                 "description": "One recipe's page (and its compare page and cook sheet): the recipe's rows\n(none when it is not the household's), the members, the catalog, the fridge, the\nlist and the recipe's plans of the weeks ahead.",
                 "properties": {
+                    "eaten": {
+                        "$ref": "#/components/schemas/RecipeEatenRows"
+                    },
                     "foods": {
                         "$ref": "#/components/schemas/FoodCatalog"
                     },
@@ -11239,7 +11565,8 @@
                     "foods",
                     "fridge",
                     "grocery",
-                    "upcoming"
+                    "upcoming",
+                    "eaten"
                 ],
                 "title": "RecipePagePage",
                 "type": "object"
@@ -22736,6 +23063,134 @@
                 "tags": ["recipes"]
             }
         },
+        "/api/v1/recipes/missing-foods": {
+            "get": {
+                "operationId": "recipes_missing_for_meals",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "required": true,
+                        "schema": {
+                            "title": "From",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "required": true,
+                        "schema": {
+                            "title": "To",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MissingOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "What the recipe meals from one day to another still need beyond the fridge",
+                "tags": ["recipes"]
+            }
+        },
+        "/api/v1/recipes/missing-foods/grocery": {
+            "post": {
+                "operationId": "recipes_add_meal_missing_to_grocery",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MissingGroceryCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlanMissingAdded"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "What the recipe meals from one day to another are missing, on the grocery list",
+                "tags": ["recipes"]
+            }
+        },
         "/api/v1/recipes/plan-rows": {
             "get": {
                 "description": "``days`` days from the household's today (1 to 57), the repeats they are\ndays of, and with ``versions`` what plans naming people are totalled from.",
@@ -23669,6 +24124,93 @@
                 "tags": ["recipes"]
             }
         },
+        "/api/v1/recipes/recipes/{recipe_id}/eaten": {
+            "get": {
+                "operationId": "recipes_list_recipe_eaten",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "recipe_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Recipe Id",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "date",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecipeEatenRows"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Who has this recipe in a meal today, and on one other day",
+                "tags": ["recipes"]
+            }
+        },
         "/api/v1/recipes/recipes/{recipe_id}/favourites/me": {
             "put": {
                 "operationId": "recipes_set_favourite",
@@ -24166,6 +24708,87 @@
                     }
                 },
                 "summary": "Change an ingredient's amount, unit, note or food",
+                "tags": ["recipes"]
+            }
+        },
+        "/api/v1/recipes/recipes/{recipe_id}/log": {
+            "post": {
+                "operationId": "recipes_log_recipe_for_people",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "recipe_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Recipe Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecipeLogCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecipeLoggedOut"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Log a saved recipe as meals for people, on a day or through a range",
                 "tags": ["recipes"]
             }
         },
@@ -26470,7 +27093,7 @@
         },
         "/api/v1/views/recipe-pages/recipes/{recipe_id}": {
             "get": {
-                "description": "``recipes`` is empty when the recipe is not the household's (the page is the\nlist with a 404). ``upcoming`` holds every plan of the next 57 days, the\nhousehold's today on.",
+                "description": "``recipes`` is empty when the recipe is not the household's (the page is the\nlist with a 404). ``upcoming`` holds every plan of the next 57 days, the\nhousehold's today on. ``eaten`` says who has the recipe in a meal today, for the\ncook sheet's people (a day it started from is ``/recipes/{id}/eaten?date=``).",
                 "operationId": "views_get_recipe_page",
                 "parameters": [
                     {

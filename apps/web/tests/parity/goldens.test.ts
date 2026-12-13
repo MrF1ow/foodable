@@ -15,9 +15,10 @@ const AGENT_ACTIONS_OFF_TEXT_AT_D3BB0311 =
     "Nothing was changed.";
 import { requirements } from "./role-rules.js";
 import { seedId } from "./spec.js";
-import { GOLDENS, json, walk } from "./golden-files.js";
+import { API_ONLY_TOOLS, GOLDENS, json, walk } from "./golden-files.js";
 
-const SNAPSHOT: string[] = json(
+// The recorded tools: the api's snapshot less the tools only the api has.
+const SNAPSHOT: string[] = json<string[]>(
     join(
         import.meta.dir,
         "..",
@@ -28,7 +29,7 @@ const SNAPSHOT: string[] = json(
         "snapshots",
         "tools-list.snapshot.json",
     ),
-);
+).filter((tool) => !API_ONLY_TOOLS.includes(tool));
 const SHARING = [
     "create_share_link",
     "list_share_links",

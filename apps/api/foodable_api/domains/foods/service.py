@@ -33,7 +33,7 @@ from typing import Any, Literal, NoReturn, cast
 
 from psycopg import errors as pg_errors
 
-from foodable_api.core import clock, food_source
+from foodable_api.core import clock, food_source, recipe_follow
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import Actor
 from foodable_api.core.collation import locale_compare, sort_key
@@ -1392,6 +1392,21 @@ _PATCH_NUTRIENTS = (
     "alcohol_g",
     "caffeine_mg",
 )
+
+_RECIPE_FIGURE_FIELDS = (
+    *_PATCH_NUTRIENTS,
+    "default_unit",
+    "grams_per_each",
+    "grams_per_ml",
+    "archived",
+)
+
+
+def patch_moves_recipes(patch: FoodPatch) -> bool:
+    """Whether an edit can change what a recipe using the food makes (its
+    nutrition, the weights its units convert by, archiving it), and so the future
+    meals of those recipes; a rename or an alias cannot."""
+    return any(patch.given(key) for key in _RECIPE_FIGURE_FIELDS)
 
 
 def _allergen_codes(codes: Sequence[str]) -> list[str]:
@@ -2769,8 +2784,15 @@ async def set_food_quality(
 
 
 async def apply_hit_quality(
-    store: FoodsStore, food: Food, hit: Mapping[str, Any]
+    store: FoodsStore,
+    food: Food,
+    hit: Mapping[str, Any],
+    filled: list[str] | None = None,
 ) -> Food:
+    """Fill what Open Food Facts adds to a food and stamp its quality. ``filled``,
+    when given, collects the id of a food whose nutrition this wrote: the caller
+    tells the recipes (``recipe_follow.after_food_write``) once its write has
+    committed."""
     current = food
     patch = off_nutrition_patch_from_hit(current, hit)
     if patch:
@@ -2779,6 +2801,8 @@ async def apply_hit_quality(
         )
         if row is not None:
             current = food_from_row(row)
+            if filled is not None:
+                filled.append(current.id)
     if not _hit_quality_newer(current, hit):
         return current
     quality = food_quality_from_hit(hit)
@@ -2950,20 +2974,22 @@ async def find_or_create_food_by_barcode_from_hit(
     hit: Mapping[str, Any],
     *,
     name_match: bool = True,
+    filled: list[str] | None = None,
 ) -> tuple[Food, bool]:
     """``findOrCreateFoodByBarcodeFromHit``: the household's food for this barcode,
     its OFF id, or its name (and brand, for a branded product of its own), else a
-    new food from the hit. Returns the food and whether it was created."""
+    new food from the hit. Returns the food and whether it was created. ``filled``
+    collects the id of a food it filled from the hit (``apply_hit_quality``)."""
     existing_id = await store.get_barcode_food_id(household_id, normalized)
     if existing_id:
         existing = await get_food(store, household_id, existing_id)
         if existing is not None and not existing.archived_at:
-            return await apply_hit_quality(store, existing, hit), False
+            return await apply_hit_quality(store, existing, hit, filled), False
     by_off_row = await store.get_by_off_source_id(household_id, normalized)
     if by_off_row is not None:
         by_off = food_from_row(by_off_row)
         await file_barcode(store, household_id, normalized, by_off.id)
-        return await apply_hit_quality(store, by_off, hit), False
+        return await apply_hit_quality(store, by_off, hit, filled), False
     name = str(hit.get("name") or "")
     brand = hit.get("brand")
     branded_own_row = name_match is False and normalize_brand(brand) is not None
@@ -2976,7 +3002,7 @@ async def find_or_create_food_by_barcode_from_hit(
     )
     if by_name is not None:
         await file_barcode(store, household_id, normalized, by_name.id)
-        return await apply_hit_quality(store, by_name, hit), False
+        return await apply_hit_quality(store, by_name, hit, filled), False
     allergens = hit.get("allergens")
     created = await insert_food(
         store,
@@ -3009,9 +3035,13 @@ async def find_or_create_food_by_barcode(
     household_id: str,
     barcode: str,
     lookup: BarcodeLookup | None = None,
+    *,
+    filled: list[str] | None = None,
 ) -> Food:
     """``findOrCreateFoodByBarcode``: a known barcode's food (filling its OFF
-    quality once when it has none), else the food the OFF hit makes."""
+    quality once when it has none), else the food the OFF hit makes. ``filled``
+    collects the id of a food whose nutrition Open Food Facts filled: the recipes
+    that read it follow once the caller's write has committed."""
 
     async def default_lookup(code: str) -> Mapping[str, Any] | None:
         return await food_source.lookup_barcode(code, household_id)
@@ -3024,7 +3054,9 @@ async def find_or_create_food_by_barcode(
     if existing_id:
         existing = await get_food(store, household_id, existing_id)
         if existing is not None and not existing.archived_at:
-            return await _refresh_known_barcode(store, existing, normalized, look)
+            return await _refresh_known_barcode(
+                store, existing, normalized, look, filled
+            )
     try:
         hit = await look(normalized)
     except Exception as err:
@@ -3035,13 +3067,17 @@ async def find_or_create_food_by_barcode(
     if hit is None:
         raise FoodsInputError("Unknown barcode.")
     food, _created = await find_or_create_food_by_barcode_from_hit(
-        store, household_id, normalized, hit
+        store, household_id, normalized, hit, filled=filled
     )
     return food
 
 
 async def _refresh_known_barcode(
-    store: FoodsStore, existing: Food, normalized: str, look: BarcodeLookup
+    store: FoodsStore,
+    existing: Food,
+    normalized: str,
+    look: BarcodeLookup,
+    filled: list[str] | None = None,
 ) -> Food:
     """A food made before the serving and basis columns asks OFF once."""
     needs_fill = (
@@ -3057,7 +3093,7 @@ async def _refresh_known_barcode(
     try:
         hit = await look(normalized)
         if hit is not None:
-            return await apply_hit_quality(store, existing, hit)
+            return await apply_hit_quality(store, existing, hit, filled)
         if existing.off_quality is None:
             stamped = await set_food_quality(
                 store,
@@ -5391,11 +5427,14 @@ async def open_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeOpen
         )
     if hit is None:
         return BarcodeOpened("unknown", normalized)
+    filled: list[str] = []
     async with run(actor) as tx:
         await advisory_xact_lock(tx, barcode_lock_key(household_id, normalized))
         food = await find_or_create_food_by_barcode(
-            FoodsStore(tx), household_id, normalized
+            FoodsStore(tx), household_id, normalized, filled=filled
         )
+    # A food Open Food Facts filled (its nutrition) moves the recipes that read it.
+    await recipe_follow.after_food_write(actor, household_id, filled)
     return BarcodeOpened("food", normalized, food_id=food.id)
 
 
@@ -5590,12 +5629,26 @@ def parse_bulk_ids(raw: Sequence[str]) -> list[str]:
     return ids
 
 
+def archived_family(rows: Iterable[Food]) -> list[str]:
+    """Each food a batch archives and the plain food it is filed under, read before
+    the archive unfiles it: the recipes that read a plain food through its usual
+    product are found by the plain food once the product has left it."""
+    out: list[str] = []
+    for row in rows:
+        out.append(row.id)
+        if row.generic_food_id:
+            out.append(row.generic_food_id)
+    return list(dict.fromkeys(out))
+
+
 async def archive_saved_foods(
     store: FoodsStore, household_id: str, raw_ids: Sequence[str]
-) -> tuple[Literal["applied", "already"], int]:
+) -> tuple[Literal["applied", "already"], int, list[str]]:
     """The foods half of ``deleteSavedItems``: each food archived as its row's Delete
     does. A food already archived counts as done, so a repeat answers ``already``;
-    a batch that mixes work with foods that are gone is refused whole."""
+    a batch that mixes work with foods that are gone is refused whole. The third
+    answer names the foods the archive touched and the plain foods they were filed
+    under (``archived_family``), for the caller to tell the recipes once it commits."""
     food_ids = parse_bulk_ids(raw_ids)
     await advisory_xact_lock(store.tx, bulk_lock_key(household_id, "saved-delete"))
     # The batch and the foods linked to it, all at step 0 before the read the plan
@@ -5613,12 +5666,13 @@ async def archive_saved_foods(
         elif food.archived_at is None:
             todo.append(food_id)
     if not todo:
-        return "already", 0
+        return "already", 0, []
     if unknown:
         raise FoodsInputError(BULK_STALE)
+    touched = archived_family(rows[food_id] for food_id in todo)
     for food_id in todo:
         await update_food(store, household_id, food_id, FoodPatch(archived=True))
-    return "applied", len(todo)
+    return "applied", len(todo), touched
 
 
 __all__ = [

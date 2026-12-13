@@ -19,6 +19,7 @@ from foodable_api.core.actor import HouseholdActor
 from foodable_api.core.mcp import McpViewer
 from foodable_api.main import create_app
 from tests.support.app import make_settings, serving
+from tests.support.parity_ported import API_ONLY_TOOLS
 from tests.support.ts_mcp import Answer, RawRequest, ts_answers
 
 _BOTH: tuple[str, str] = ("accept", "application/json, text/event-stream")
@@ -448,6 +449,33 @@ def _messages(text: str) -> list[Any]:
     ]
 
 
+def _without_api_only(messages: list[Any]) -> list[Any]:
+    """The answer's ``tools/list`` less the tools the api added after the
+    recording (``API_ONLY_TOOLS``), which TS never listed."""
+    kept: list[Any] = []
+    for message in messages:
+        if isinstance(message, dict):
+            body = cast("dict[str, Any]", message)
+            result = body.get("result")
+            if isinstance(result, dict):
+                listing = cast("dict[str, Any]", result)
+                tools = listing.get("tools")
+                if isinstance(tools, list):
+                    message = {
+                        **body,
+                        "result": {
+                            **listing,
+                            "tools": [
+                                t
+                                for t in cast("list[dict[str, Any]]", tools)
+                                if t.get("name") not in API_ONLY_TOOLS
+                            ],
+                        },
+                    }
+        kept.append(message)
+    return kept
+
+
 @pytest.mark.parametrize("name", list(CASES))
 async def test_mcp_answers_a_request_as_typescript_does(
     name: str, ts: dict[str, Answer]
@@ -469,7 +497,9 @@ async def test_mcp_answers_a_request_as_typescript_does(
     if want.status == 200:
         # A served answer: the same messages (the two servers order a result's keys
         # differently).
-        assert _messages(got.text) == _running_version(_messages(want.body))
+        assert _without_api_only(_messages(got.text)) == _running_version(
+            _messages(want.body)
+        )
     else:
         assert got.text == want.body
     assert got.headers.get("allow") == want.headers.get("allow")

@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 import pytest
 
-from foodable_api.core import food_source
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.guard import undo_agent_action
 from tests.core.conftest import (
@@ -306,3 +306,69 @@ async def test_an_answer_with_an_infinite_number_fails_the_output_check_in_sdk_w
             "convert_quantity: amount: Invalid input: expected number, received "
             "Infinity"
         )
+
+
+async def test_the_foods_tools_tell_the_recipes_which_foods_changed(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[list[str]] = []
+
+    async def noted(_actor: object, _household: str, ids: Any) -> None:
+        told.append(sorted(i for i in ids if i))
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    seeded.execute("update public.household_members set agents_can_delete = true")
+
+    async def tool(actor: Any, name: str, args: dict[str, Any]) -> list[list[str]]:
+        result = await call_tool(actor, name, args)
+        assert result.get("isError") is not True, text(result)
+        sent, told[:] = list(told), []
+        return sent
+
+    # A rename changes nothing a recipe makes; nutrition does.
+    assert await tool(OWNER, "upsert_food", {"food_id": EGGS, "name": "Hen eggs"}) == []
+    nutrition = await tool(OWNER, "upsert_food", {"food_id": EGGS, "calories": 150})
+    assert nutrition == [[EGGS]]
+    made = await call_tool(
+        OWNER,
+        "upsert_food",
+        {"name": "Farm eggs", "generic_food_id": EGGS, "calories": 140},
+    )
+    assert made.get("isError") is not True, text(made)
+    assert [len(ids) for ids in told] == [1]
+    assert told[0][0] not in (EGGS, KIRKLAND, LARGE_EGGS, MILK)
+    told.clear()
+    unlinked = await tool(
+        OWNER, "link_product", {"product_food_id": KIRKLAND, "food_id": None}
+    )
+    assert unlinked == [sorted([EGGS, KIRKLAND])]
+    usual = await tool(
+        OWNER, "set_usual_product", {"food_id": EGGS, "product_food_id": KIRKLAND}
+    )
+    assert usual == [sorted([EGGS, KIRKLAND])]
+    assert await tool(OWNER, "remove_usual", {"food_id": EGGS}) == [[EGGS]]
+    merged = await tool(OWNER, "merge_foods", {"keep_id": EGGS, "drop_id": LARGE_EGGS})
+    assert merged == [sorted([EGGS, LARGE_EGGS])]
+
+
+async def test_a_refused_guarded_tool_tells_the_recipes_nothing(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[Any] = []
+
+    async def noted(_actor: object, _household: str, ids: Any) -> None:
+        told.append(ids)
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    seeded.execute(
+        "update public.household_members set agents_can_delete = false "
+        "where user_id = %s",
+        (MEMBER_ID,),
+    )
+    result = await call_tool(
+        MEMBER, "merge_foods", {"keep_id": EGGS, "drop_id": LARGE_EGGS}
+    )
+    assert "Your agents can delete is Off" in text(result)
+    refused = await call_tool(MEMBER, "remove_usual", {"food_id": EGGS})
+    assert "Your agents can delete is Off" in text(refused)
+    assert told == []

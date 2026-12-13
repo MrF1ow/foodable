@@ -2,12 +2,16 @@ import { describe, expect, test } from "bun:test";
 import type { CookPreview } from "../../../view/lib/stock.js";
 import {
     COOK_SHEET_ID,
+    RECIPE_LOG_SHEET_ID,
     cookPreviewChanges,
     parseExpectedCook,
     renderCookPreviewRegion,
     renderCookSheet,
+    renderRecipeLogSheet,
     serializeExpectedCook,
+    type CookPerson,
     type CookSheetView,
+    type RecipeLogSheetView,
 } from "./recipes-page-cook.js";
 
 function preview(over: Partial<CookPreview> = {}): CookPreview {
@@ -46,6 +50,12 @@ function preview(over: Partial<CookPreview> = {}): CookPreview {
     };
 }
 
+const PEOPLE: CookPerson[] = [
+    { memberId: "u-ethan", name: "Ethan", portions: 1, checked: true },
+    { memberId: "u-mia", name: "Mia", portions: 1.5, checked: true },
+    { memberId: "u-sam", name: "Sam", portions: 1, checked: false },
+];
+
 function view(over: Partial<CookSheetView> = {}): CookSheetView {
     return {
         recipeId: "r1",
@@ -53,8 +63,7 @@ function view(over: Partial<CookSheetView> = {}): CookSheetView {
         servings: 2,
         yieldPortions: 2,
         preview: preview(),
-        slot: "dinner",
-        viewerName: "Ethan",
+        people: PEOPLE,
         places: new Map([
             ["i-salmon", "Fridge"],
             ["i-rice", "Pantry"],
@@ -216,40 +225,181 @@ describe("renderCookPreviewRegion", () => {
 });
 
 describe("renderCookSheet", () => {
-    test("is a dialog with servings, what it takes, who the portion is for and a Cook button", () => {
+    test("is a dialog with servings, what it takes and the Cooked it and Ate it buttons", () => {
         const html = renderCookSheet(view());
         expect(html).toContain(`id="${COOK_SHEET_ID}"`);
         expect(html).toContain('action="/recipes/r1/cook/confirm"');
         expect(html).toContain("Cook Salmon, rice &amp; spinach");
         expect(html).toContain('name="servings"');
         expect(html).toContain('value="2"');
-        expect(html).toContain("Servings");
-        expect(html).toContain("Takes");
-        expect(html).toContain("Log a portion for");
-        expect(html).toContain('name="meal_type" value="dinner"');
         expect(html).toContain('name="submit_key" value="key-1"');
         expect(html).toContain('form="fd-recipe-cook-form"');
-        expect(html).toContain(">Cook</span>");
         expect(html).toContain("data-fd-cook-form");
+        // The old one-person log chips and the single Cook button are gone.
+        expect(html).not.toContain("log_serving");
+        expect(html).not.toContain("Log a portion for");
+        expect(html).not.toContain(">Cook</span>");
     });
 
-    test("the portion is logged for the viewer by default, or for no one", () => {
+    test("follows Recipe · cook: Servings, Takes, who Ate it logs for, then the buttons, and no Meal row", () => {
         const html = renderCookSheet(view());
-        const chips = html.slice(html.indexOf('name="log_serving"') - 40);
-        expect(chips).toMatch(
-            /name="log_serving" value="1" checked[\s\S]*>Ethan<[\s\S]*name="log_serving" value="0"[\s\S]*>No one</,
+        const label = (text: string) =>
+            html.indexOf(`<h3 class="fd-sheet__label">${text}</h3>`);
+        const labels = [
+            label("Servings"),
+            label("Takes"),
+            label("Ate it logs a portion for"),
+        ];
+        expect(labels.every((at) => at >= 0)).toBe(true);
+        expect(labels).toEqual([...labels].sort((a, b) => a - b));
+        expect(html.indexOf(">Cooked it</span>")).toBeGreaterThan(labels[2]!);
+        expect(html.indexOf(">Ate it</span>")).toBeGreaterThan(
+            html.indexOf(">Cooked it</span>"),
         );
-        expect(html).not.toMatch(/value="0" checked/);
+        // The meal is the api's to choose (the time of day), so the sheet has no row for it.
+        expect(html).not.toContain('<h3 class="fd-sheet__label">Meal</h3>');
+        expect(html).not.toContain("meal_type");
+        // No per-person rows with a box and a stepper any more.
+        expect(html).not.toContain('<h3 class="fd-sheet__label">People</h3>');
+        expect(html).not.toContain(
+            'type="checkbox" class="fd-item-row__check-input"',
+        );
+        expect(html).not.toContain("Portions for");
     });
 
-    test("the Log a portion for row names the meal the portion goes to", () => {
+    test("Cooked it takes the stock and logs nothing; Ate it also logs the ticked people", () => {
         const html = renderCookSheet(view());
-        const row = html.slice(html.indexOf("Log a portion for"));
-        expect(row).toContain(">to dinner<");
+        const cooked =
+            /name="log_meals" value="0"[^>]*>|<[^>]*name="log_meals" value="0"/.exec(
+                html,
+            );
+        expect(cooked).not.toBeNull();
+        expect(html).toContain('name="log_meals"');
+        expect(html).toMatch(/name="log_meals" value="1"/);
+        expect(html).toContain(">Cooked it</span>");
+        expect(html).toContain(">Ate it</span>");
+        // Cooked it is first in the form's order, so Enter in a field logs nothing.
+        expect(html.indexOf('value="0"')).toBeLessThan(
+            html.indexOf('name="log_meals" value="1"'),
+        );
+    });
+
+    test("a chip per household member, on for who is ticked", () => {
+        const html = renderCookSheet(view());
+        const chips = [
+            ...html.matchAll(
+                /<button type="button" class="fd-pill-chip( fd-pill-chip--on)?" aria-pressed="(true|false)" data-value="([^"]+)"><span class="fd-pill-chip__label">([^<]*)<\/span>/g,
+            ),
+        ].map((m) => [m[3], m[4], m[2], m[1] !== undefined]);
+        expect(chips).toEqual([
+            ["u-ethan", "Ethan", "true", true],
+            ["u-mia", "Mia", "true", true],
+            ["u-sam", "Sam", "false", false],
+        ]);
+        expect(html).toContain(
+            'role="group" aria-label="Ate it logs a portion for" data-fd-chips="multiple"',
+        );
+    });
+
+    test("each person's saved portion rides in a hidden field, and the form posts only who is on", () => {
+        const html = renderCookSheet(view());
+        expect(html).toContain(
+            '<input type="hidden" name="person" value="u-ethan" data-fd-cook-person>',
+        );
+        expect(html).toContain(
+            '<input type="hidden" name="person" value="u-mia" data-fd-cook-person>',
+        );
+        // Off: the field is there for the chip to turn on, and posts nothing while disabled.
+        expect(html).toContain(
+            '<input type="hidden" name="person" value="u-sam" data-fd-cook-person disabled>',
+        );
+        for (const [id, portions] of [
+            ["u-ethan", "1"],
+            ["u-mia", "1.5"],
+            ["u-sam", "1"],
+        ]) {
+            expect(html).toContain(
+                `<input type="hidden" name="portions_${id}" value="${portions}">`,
+            );
+        }
+    });
+
+    test("a sheet opened for a meal already logged shows who it was logged for after Takes and has only Cooked it", () => {
+        const html = renderCookSheet(
+            view({
+                ateIt: false,
+                mealDate: "2026-12-12",
+                today: "2026-12-12",
+                loggedSlot: "dinner",
+                people: PEOPLE.map((p) => ({
+                    ...p,
+                    checked: p.memberId !== "u-sam",
+                })),
+            }),
+        );
+        expect(html).toContain(">Cooked it</span>");
+        expect(html).not.toContain(">Ate it</span>");
+        expect(html).toContain('name="log_only" value="1"');
+        expect(html).toContain('name="meal_date" value="2026-12-12"');
         expect(html).toContain('name="meal_type" value="dinner"');
-        expect(renderCookSheet(view({ slot: "breakfast" }))).toContain(
-            ">to breakfast<",
+        // Nothing is logged, so no person is posted and there is no chip to press.
+        expect(html).not.toContain('name="person"');
+        expect(html).not.toContain("data-fd-chips");
+        expect(html).not.toContain("Ate it logs a portion for");
+        const takes = html.indexOf('<h3 class="fd-sheet__label">Takes</h3>');
+        const logged = html.indexOf(
+            '<h3 class="fd-sheet__label">Already logged at Dinner for</h3>',
         );
+        expect(takes).toBeGreaterThan(0);
+        expect(logged).toBeGreaterThan(takes);
+        const chips = [
+            ...html.matchAll(
+                /<li><span class="fd-pill-chip( fd-pill-chip--on)?" data-value="([^"]+)"><span class="fd-pill-chip__label">([^<]*)<\/span>/g,
+            ),
+        ].map((m) => [m[2], m[3], m[1] !== undefined]);
+        expect(chips).toEqual([
+            ["u-ethan", "Ethan", true],
+            ["u-mia", "Mia", true],
+            ["u-sam", "Sam", false],
+        ]);
+    });
+
+    test("the logged-meal sheet's subtitle names the meal, its day, who and that it only takes stock", () => {
+        const logged = (over: Partial<CookSheetView>) =>
+            renderCookSheet(
+                view({
+                    ateIt: false,
+                    today: "2026-12-12",
+                    loggedSlot: "dinner",
+                    mealDate: "2026-12-12",
+                    people: PEOPLE.map((p) => ({
+                        ...p,
+                        checked: p.memberId !== "u-sam",
+                    })),
+                    ...over,
+                }),
+            );
+        const subtitle = (html: string) =>
+            /<p class="fd-sheet__subtitle"[^>]*>([^<]*)<\/p>/.exec(html)?.[1];
+        expect(subtitle(logged({}))).toBe(
+            "Dinner today · Ethan, Mia · only takes stock",
+        );
+        expect(subtitle(logged({ mealDate: "2026-12-11" }))).toBe(
+            "Dinner yesterday · Ethan, Mia · only takes stock",
+        );
+        expect(subtitle(logged({ mealDate: "2026-12-10" }))).toBe(
+            "Dinner Thu 10 Dec · Ethan, Mia · only takes stock",
+        );
+        // Nobody read as logged: the rest of the line stands.
+        expect(
+            subtitle(
+                logged({
+                    people: PEOPLE.map((p) => ({ ...p, checked: false })),
+                }),
+            ),
+        ).toBe("Dinner today · only takes stock");
+        // A sheet that logs has no subtitle.
+        expect(subtitle(renderCookSheet(view()))).toBeUndefined();
     });
 
     test("focus parks on the panel, not on the stepper's number", () => {
@@ -272,7 +422,216 @@ describe("renderCookSheet", () => {
             view({ preview: null, previewError: "Unknown food." }),
         );
         expect(html).toContain("Unknown food.");
-        expect(html).toContain(">Cook</span>");
+        expect(html).toContain(">Cooked it</span>");
+    });
+});
+
+function logView(over: Partial<RecipeLogSheetView> = {}): RecipeLogSheetView {
+    return {
+        recipeId: "r1",
+        recipeName: "Salmon, rice & spinach",
+        today: "2026-12-12",
+        date: "2026-12-12",
+        through: "",
+        slot: "dinner",
+        people: PEOPLE.map((p) => ({ ...p, checked: true })),
+        submitKey: "key-9",
+        ...over,
+    };
+}
+
+/** The row of the Log sheet whose title is `title`, as its markup. */
+function logRow(html: string, title: string): string {
+    const at = html.indexOf(
+        `<span class="fd-item-row__title" title="${title}">`,
+    );
+    const from = html.lastIndexOf("<li", at);
+    return html.slice(from, html.indexOf("</li>", at));
+}
+
+describe("renderRecipeLogSheet", () => {
+    test("is a dialog posting to the recipe's log with Day, Through, Meal and People", () => {
+        const html = renderRecipeLogSheet(logView());
+        expect(html).toContain(`id="${RECIPE_LOG_SHEET_ID}"`);
+        expect(html).toContain('action="/recipes/r1/log"');
+        expect(html).toContain("Log Salmon, rice &amp; spinach");
+        expect(html).toContain('name="meal_type" value="dinner"');
+        expect(html).toContain('<h3 class="fd-sheet__label">People</h3>');
+        expect(html).toContain('name="submit_key" value="key-9"');
+    });
+
+    test("Day, Through and Meal are rows that read the frame's words", () => {
+        const html = renderRecipeLogSheet(
+            logView({ today: "2026-12-12", date: "2026-12-13" }),
+        );
+        const day = logRow(html, "Day");
+        expect(day).toContain(
+            '<span class="fd-item-row__value">Tomorrow</span>',
+        );
+        expect(day).toMatch(
+            /<input class="fd-recipe-log__date" type="date" name="date" value="2026-12-13" aria-label="Day"[^>]*data-fd-log-day>/,
+        );
+        const through = logRow(html, "Through");
+        expect(through).toContain(
+            '<span class="fd-item-row__value">Just that day</span>',
+        );
+        expect(through).toMatch(
+            /<input class="fd-recipe-log__date" type="date" name="through" value="" aria-label="Through"[^>]*data-fd-log-through>/,
+        );
+        expect(logRow(html, "Meal")).toContain(
+            '<span class="fd-item-row__value">Dinner</span>',
+        );
+        // The hint the old Through field carried is the row's own words now.
+        expect(html).not.toContain("Blank is just that day.");
+    });
+
+    test("a Through day is named as the plan sheet names a day", () => {
+        const html = renderRecipeLogSheet(
+            logView({ date: "2026-12-12", through: "2026-12-15" }),
+        );
+        expect(logRow(html, "Day")).toContain(">Today</span>");
+        expect(logRow(html, "Through")).toContain(">Tue 15 Dec</span>");
+        expect(logRow(html, "Through")).toContain(
+            'name="through" value="2026-12-15"',
+        );
+    });
+
+    test("the form carries the household's today for the script's labels", () => {
+        expect(renderRecipeLogSheet(logView())).toContain(
+            'data-fd-log-form data-today="2026-12-12"',
+        );
+    });
+
+    test("a ticked person has a ring and a portions stepper; an unticked one says Not having it", () => {
+        const html = renderRecipeLogSheet(
+            logView({
+                people: PEOPLE.map((p) => ({
+                    ...p,
+                    checked: p.memberId !== "u-sam",
+                })),
+            }),
+        );
+        const mia = logRow(html, "Mia");
+        expect(mia).toMatch(/name="person" value="u-mia" checked/);
+        expect(mia).toContain('name="portions_u-mia"');
+        expect(mia).toContain('value="1.5"');
+        const sam = logRow(html, "Sam");
+        expect(sam).not.toMatch(/name="person" value="u-sam"[^>]*checked/);
+        expect(sam).toContain(
+            '<span class="fd-item-row__value">Not having it</span>',
+        );
+        // The portions still post, so ticking the row with no script logs what was saved.
+        expect(sam).toContain('name="portions_u-sam"');
+    });
+
+    test("the Meal row ends in the frame's chevron (Dinner ›), inside its pull-down trigger", () => {
+        const meal = logRow(renderRecipeLogSheet(logView()), "Meal");
+        expect(meal).toMatch(
+            /<button[^>]*data-fd-menu-trigger[^>]*>[\s\S]*?<span class="fd-item-row__value">Dinner<\/span><span class="fd-item-row__trail fd-item-row__chevron" aria-hidden="true">[\s\S]*?<\/span><\/button>/,
+        );
+        // Day and Through keep theirs; the menu's own panel gets none.
+        expect(meal.match(/fd-item-row__chevron/g)).toHaveLength(1);
+    });
+
+    test("a person's portions read as the frame has them: whole, halves and quarters as fractions (1½ portions)", () => {
+        const shown = (portions: number) => {
+            const html = renderRecipeLogSheet(
+                logView({
+                    people: [
+                        {
+                            memberId: "u-mia",
+                            name: "Mia",
+                            portions,
+                            checked: true,
+                        },
+                    ],
+                }),
+            );
+            const label =
+                /<span class="fd-recipe-person__shown" aria-hidden="true" data-fd-portions-shown>([^<]*)<\/span>/.exec(
+                    logRow(html, "Mia"),
+                );
+            return label?.[1];
+        };
+        expect(
+            [0.5, 1, 1.5, 2, 2.25, 2.75, 3, 1.1].map((n) => [n, shown(n)]),
+        ).toEqual([
+            [0.5, "½"],
+            [1, "1"],
+            [1.5, "1½"],
+            [2, "2"],
+            [2.25, "2¼"],
+            [2.75, "2¾"],
+            [3, "3"],
+            [1.1, "1.1"],
+        ]);
+        // The number input stays the field (it posts, and takes a typed value).
+        const html = renderRecipeLogSheet(
+            logView({
+                people: [
+                    {
+                        memberId: "u-mia",
+                        name: "Mia",
+                        portions: 1.5,
+                        checked: true,
+                    },
+                ],
+            }),
+        );
+        const mia = logRow(html, "Mia");
+        expect(mia).toContain('name="portions_u-mia"');
+        expect(mia).toContain('id="fd-recipe-log-portions-u-mia"');
+        expect(mia).toContain(">portions</span>");
+    });
+
+    test("a person's row is the one the stylesheet's green dot names, and the form starts with the script off", () => {
+        const html = renderRecipeLogSheet(logView());
+        expect(logRow(html, "Ethan")).toContain(
+            'class="fd-item-row fd-recipe-person',
+        );
+        // Only `client/v2/recipes.js` sets this, once it runs: no script, no fractions.
+        expect(html).not.toContain("data-fd-log-ready");
+    });
+
+    test("the button counts who is ticked", () => {
+        const button = (html: string) =>
+            /<button[^>]*data-fd-log-submit[^>]*>[\s\S]*?<\/button>/.exec(
+                html,
+            )![0];
+        const all = button(renderRecipeLogSheet(logView()));
+        expect(all).toContain('form="fd-recipe-log-form"');
+        expect(all).toContain(">Log for 3</span>");
+        const two = renderRecipeLogSheet(
+            logView({
+                people: PEOPLE.map((p) => ({
+                    ...p,
+                    checked: p.memberId !== "u-sam",
+                })),
+            }),
+        );
+        expect(button(two)).toContain(">Log for 2</span>");
+        // Nobody ticked: the script turns the button off (the api refuses it in words otherwise).
+        const none = renderRecipeLogSheet(
+            logView({ people: PEOPLE.map((p) => ({ ...p, checked: false })) }),
+        );
+        expect(button(none)).toContain(">Log for 0</span>");
+    });
+
+    test("opens on load with its error after a refused log", () => {
+        const html = renderRecipeLogSheet(
+            logView({ open: true, error: "Pick a day." }),
+        );
+        expect(html).toContain("data-sheet-open-on-load");
+        expect(html).toContain("Pick a day.");
+        expect(html).toContain('role="alert"');
+    });
+
+    test("escapes the recipe's name", () => {
+        const html = renderRecipeLogSheet(
+            logView({ recipeName: "<b>Bad</b>" }),
+        );
+        expect(html).not.toContain("<b>Bad</b>");
+        expect(html).toContain("&lt;b&gt;Bad&lt;/b&gt;");
     });
 });
 

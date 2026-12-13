@@ -285,12 +285,6 @@
 .fd-recipe-portions {
     margin-top: var(--space-sm);
 }
-.fd-recipe-cook-logrow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-sm);
-}
 /* An ingredient's warning: the design's Icon button, small and in the warning
    tone, beside its row (or beside the ⋯ of a row that does not open a sheet). */
 .fd-recipe-warn {
@@ -515,6 +509,99 @@
 }
 .fd-recipe-cook-region {
     display: contents;
+}
+/* The people rows of the Log sheet: each row's own stepper, small
+   beside the name (the 44px figure is the sheet's servings). */
+.fd-recipe-person-stepper {
+    padding: 0;
+    gap: var(--space-xs);
+}
+.fd-recipe-person-stepper .fd-stepper__btn {
+    width: 32px;
+    height: 32px;
+}
+.fd-recipe-person-stepper .fd-stepper__input {
+    font: 600 17px/24px var(--font-body);
+}
+.fd-recipe-person-stepper .fd-stepper__unit {
+    font-size: 13px;
+    line-height: 18px;
+}
+/* A person of the Log sheet: the stepper while the ring is ticked, "Not having
+   it" in its place while it is not. The portions post either way. */
+.fd-recipe-person:has(.fd-item-row__check-input:checked) .fd-item-row__value {
+    display: none;
+}
+.fd-recipe-person:not(:has(.fd-item-row__check-input:checked))
+    .fd-recipe-person-stepper {
+    display: none;
+}
+/* A ticked person is the frame's plain green dot (963774): the ring fills and
+   its tick stays hidden. */
+.fd-recipe-person
+    .fd-item-row__check-input:checked
+    + .fd-item-row__check-box
+    .fd-icon {
+    opacity: 0;
+}
+/* The portions read with fractions ("1½ portions", 963774). The number input is
+   still the field; once the script has run (`data-fd-log-ready`) it collapses
+   (out of the row's flow) while it rests and the span in front of the unit shows
+   the figure, a tap on the span focusing the input (`client/v2/recipes.js`).
+   With no script the input shows as it always did. */
+.fd-recipe-person__shown {
+    display: none;
+}
+[data-fd-log-ready] .fd-recipe-person__shown {
+    display: inline;
+    font: 600 17px/24px var(--font-body);
+    color: var(--text-primary);
+    cursor: text;
+}
+[data-fd-log-ready] .fd-recipe-person-stepper .fd-stepper__value {
+    position: relative;
+}
+[data-fd-log-ready] .fd-recipe-person-stepper .fd-stepper__input:not(:focus) {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 0;
+    min-width: 0;
+    font-size: 0;
+}
+[data-fd-log-ready]
+    .fd-recipe-person-stepper:focus-within
+    .fd-recipe-person__shown {
+    display: none;
+}
+/* The Log sheet's Day and Through: a date input laid over the row, so a tap
+   opens the browser's picker (as Trends' Go to a day). */
+.fd-recipe-log__day {
+    position: relative;
+}
+.fd-recipe-log__date {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* What a Log just wrote: the days, and the foods they lack with the button. */
+.fd-recipe-logged {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-md);
+}
+.fd-recipe-logged p {
+    margin: 0;
+}
+.fd-recipe-logged__add {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin: 0;
 }
 
 /* The page draws its own Detail bar over the corner the bell takes elsewhere. */

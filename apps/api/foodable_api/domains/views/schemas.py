@@ -27,7 +27,12 @@ from foodable_api.domains.kitchen.schemas import FridgeRows, GroceryRows
 from foodable_api.domains.notices.schemas import DismissalKeys
 from foodable_api.domains.nutrition.schemas import MealItemOut
 from foodable_api.domains.profile.schemas import ProfileOut
-from foodable_api.domains.recipes.schemas import PlanRows, RecipeRows, ShareLinkList
+from foodable_api.domains.recipes.schemas import (
+    PlanRows,
+    RecipeEatenRows,
+    RecipeRows,
+    ShareLinkList,
+)
 from foodable_api.domains.rules.schemas import AllergenOut, HouseholdRules
 from foodable_api.domains.water.schemas import WaterEntry
 from foodable_api.domains.weight.schemas import WeightEntry
@@ -241,6 +246,7 @@ class RecipePagePage(BaseModel):
     fridge: FridgeRows
     grocery: GroceryRows
     upcoming: PlanRows
+    eaten: RecipeEatenRows
 
 
 class RecipePageView(BaseModel):

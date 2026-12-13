@@ -1665,6 +1665,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/missing-foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the recipe meals from one day to another still need beyond the fridge */
+        get: operations["recipes_missing_for_meals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipes/missing-foods/grocery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What the recipe meals from one day to another are missing, on the grocery list */
+        post: operations["recipes_add_meal_missing_to_grocery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes/plan-rows": {
         parameters: {
             query?: never;
@@ -1833,6 +1867,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/recipes/{recipe_id}/eaten": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who has this recipe in a meal today, and on one other day */
+        get: operations["recipes_list_recipe_eaten"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes/recipes/{recipe_id}/favourites/me": {
         parameters: {
             query?: never;
@@ -1917,6 +1968,23 @@ export interface paths {
         head?: never;
         /** Change an ingredient's amount, unit, note or food */
         patch: operations["recipes_update_ingredient"];
+        trace?: never;
+    };
+    "/api/v1/recipes/recipes/{recipe_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log a saved recipe as meals for people, on a day or through a range */
+        post: operations["recipes_log_recipe_for_people"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/recipes/recipes/{recipe_id}/mention-dismissals": {
@@ -2528,7 +2596,8 @@ export interface paths {
          * A recipe's page: the viewer, its rows, members, catalog, fridge, list, plans
          * @description ``recipes`` is empty when the recipe is not the household's (the page is the
          *     list with a 404). ``upcoming`` holds every plan of the next 57 days, the
-         *     household's today on.
+         *     household's today on. ``eaten`` says who has the recipe in a meal today, for the
+         *     cook sheet's people (a day it started from is ``/recipes/{id}/eaten?date=``).
          */
         get: operations["views_get_recipe_page"];
         put?: never;
@@ -3231,11 +3300,13 @@ export interface components {
             | "lookup_failed";
         /**
          * CookCreate
-         * @description The web's cook sheet: ``total_portions`` (up to 999), whose version
-         *     (``version``: a member of the household, else the base) and ``submit_key``,
-         *     one submit of the sheet, so a repeat takes nothing. With ``log_serving`` one
-         *     portion is logged to the viewer under ``meal_type`` (else the slot of the
-         *     viewer's clock), in the same transaction as the cook.
+         * @description The web's cook sheet: ``total_portions`` (up to 999), whose version comes off
+         *     the kitchen (``version``: a member of the household, else the base) and
+         *     ``submit_key``, one submit of the sheet, so a repeat takes nothing. With
+         *     ``log_meals`` (Ate it) each person in ``people`` is logged a meal now, at their
+         *     portions of their own version, under ``meal_type`` (else the slot of the
+         *     viewer's clock), in the same transaction as the cook; without it (Cooked it) the
+         *     stock moves and nothing is logged.
          */
         CookCreate: {
             /**
@@ -3244,12 +3315,16 @@ export interface components {
              */
             deduct_stock: boolean;
             /**
-             * Log Serving
+             * Log Meals
              * @default false
              */
-            log_serving: boolean;
+            log_meals: boolean;
+            /** Log Serving */
+            log_serving?: boolean | null;
             /** Meal Type */
             meal_type?: string | null;
+            /** People */
+            people?: components["schemas"]["CookPerson"][];
             /** Submit Key */
             submit_key?: string | null;
             /** Total Portions */
@@ -3261,12 +3336,29 @@ export interface components {
         CookOut: {
             /** Already Cooked */
             already_cooked: boolean;
+            /** Meal Ids */
+            meal_ids?: string[];
             /** Shortfalls */
             shortfalls: components["schemas"]["CookShortfallOut"][];
             /** Total Portions */
             total_portions: number;
             /** Unmeasured */
             unmeasured: components["schemas"]["CookUnmeasuredOut"][];
+        };
+        /**
+         * CookPerson
+         * @description A household member the cook is for, with the portions they ate (or will):
+         *     their own version of the recipe is cooked for those portions, and Ate it logs
+         *     them a meal.
+         */
+        CookPerson: {
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+            /** Portions */
+            portions: number;
         };
         /** CookShortfallOut */
         CookShortfallOut: {
@@ -5379,6 +5471,59 @@ export interface components {
             /** Key */
             key: string;
         };
+        /**
+         * MissingGroceryCreate
+         * @description Which missing foods go on the list; left out, every one of the range's.
+         */
+        MissingGroceryCreate: {
+            /** Food Ids */
+            food_ids?: string[] | null;
+            /** From */
+            from: string;
+            /** To */
+            to: string;
+        };
+        /** MissingLineOut */
+        MissingLineOut: {
+            /** Amount */
+            amount: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Food Id */
+            food_id: string | null;
+            /** Needed By */
+            needed_by: components["schemas"]["MissingNeededByOut"][];
+            /** Unit */
+            unit: string | null;
+            /** Unknown */
+            unknown: boolean;
+            /** Unmeasured */
+            unmeasured: boolean;
+        };
+        /**
+         * MissingNeededByOut
+         * @description A recipe meal a missing food is needed for.
+         */
+        MissingNeededByOut: {
+            /** Date */
+            date: string;
+            /** Meal Id */
+            meal_id: string;
+            /** Recipe Id */
+            recipe_id: string;
+            /** Recipe Name */
+            recipe_name: string;
+            /** Slot */
+            slot: string;
+        };
+        /**
+         * MissingOut
+         * @description What the recipe meals in a range still need beyond the fridge.
+         */
+        MissingOut: {
+            /** Missing */
+            missing: components["schemas"]["MissingLineOut"][];
+        };
         /** NewLoginSession */
         NewLoginSession: {
             /** Next */
@@ -6409,6 +6554,33 @@ export interface components {
             portion_count: number;
             recipe: components["schemas"]["RecipeOut"];
         };
+        /**
+         * RecipeEatenRow
+         * @description One member's meal that holds the recipe.
+         */
+        RecipeEatenRow: {
+            /** Day */
+            day: string;
+            /** Meal Id */
+            meal_id: string;
+            /** Meal Type */
+            meal_type: string | null;
+            /** Portions */
+            portions: number;
+            /** User Id */
+            user_id: string;
+        };
+        /**
+         * RecipeEatenRows
+         * @description Who has the recipe in a meal today and on one other day (the cook sheet's
+         *     people). ``today`` is the household's.
+         */
+        RecipeEatenRows: {
+            /** Meals */
+            meals: components["schemas"]["RecipeEatenRow"][];
+            /** Today */
+            today: string;
+        };
         /** RecipeGroceryAdded */
         RecipeGroceryAdded: {
             /** Added */
@@ -6481,6 +6653,34 @@ export interface components {
             viewer: components["schemas"]["Me"];
         };
         /**
+         * RecipeLogCreate
+         * @description A recipe logged for people: ``date`` (and ``through``, both ``YYYY-MM-DD``)
+         *     in each person's own zone, the ``meal_type`` and who ate it, at what portions.
+         *     ``submit_key`` is one submit of the sheet, so a repeat writes nothing.
+         */
+        RecipeLogCreate: {
+            /** Date */
+            date: string;
+            /** Meal Type */
+            meal_type: string;
+            /** People */
+            people: components["schemas"]["CookPerson"][];
+            /** Submit Key */
+            submit_key?: string | null;
+            /** Through */
+            through?: string | null;
+        };
+        /**
+         * RecipeLoggedOut
+         * @description The meals the log wrote (day by day); ``log_batch_id`` is null for one day.
+         */
+        RecipeLoggedOut: {
+            /** Log Batch Id */
+            log_batch_id: string | null;
+            /** Meal Ids */
+            meal_ids: string[];
+        };
+        /**
          * RecipeOut
          * @description A recipe as stored; ``verification`` ``unverified`` is a draft, deleted at
          *     ``draft_expires_at`` unless saved.
@@ -6517,6 +6717,7 @@ export interface components {
          *     list and the recipe's plans of the weeks ahead.
          */
         RecipePagePage: {
+            eaten: components["schemas"]["RecipeEatenRows"];
             foods: components["schemas"]["FoodCatalog"];
             fridge: components["schemas"]["FridgeRows"];
             grocery: components["schemas"]["GroceryRows"];
@@ -13948,6 +14149,107 @@ export interface operations {
             };
         };
     };
+    recipes_missing_for_meals: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recipes_add_meal_missing_to_grocery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissingGroceryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanMissingAdded"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     recipes_list_plan_rows: {
         parameters: {
             query?: {
@@ -14683,6 +14985,66 @@ export interface operations {
             };
         };
     };
+    recipes_list_recipe_eaten: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeEatenRows"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     recipes_set_favourite: {
         parameters: {
             query?: never;
@@ -15024,6 +15386,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngredientOut"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recipes_log_recipe_for_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeLogCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeLoggedOut"];
                 };
             };
             /** @description Sign in required */

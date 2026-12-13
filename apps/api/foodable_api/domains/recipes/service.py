@@ -53,7 +53,7 @@ from typing import Any, Literal, cast
 
 from psycopg import errors as pg_errors
 
-from foodable_api.core import clock, food_source, safe_fetch, whatwg_url
+from foodable_api.core import clock, food_source, recipe_follow, safe_fetch, whatwg_url
 from foodable_api.core import flags as feature_flags
 from foodable_api.core import guard as guard_mod
 from foodable_api.core import parse_ingredient as parse_ingredient_mod
@@ -1627,16 +1627,27 @@ async def hold_import_names(tx: Tx, household_id: str, names: Iterable[str]) -> 
 
 
 async def with_recipe_lock[T](
-    db: Db, household_id: str, recipe_id: str, fn: Callable[[], Awaitable[T]]
+    db: Db,
+    household_id: str,
+    recipe_id: str,
+    fn: Callable[[], Awaitable[T]],
+    *,
+    resnapshot: bool = True,
 ) -> T:
     """The recipe's edit lock (``withRecipeLock``): its align lock shared, its row,
     then the foods its lines and versions name (``hold_recipe_foods``), in the
-    api's lock order, before ``fn`` reads or writes anything."""
+    api's lock order, before ``fn`` reads or writes anything. After ``fn`` the
+    recipe's meals dated today or later are re-snapshotted in the same transaction
+    (``resnapshot_recipe_meals``), so an edit that fails there is refused whole; a
+    write that cannot change a macro passes ``resnapshot=False``."""
     async with db.tx() as tx:
         await repo.lock_recipe_for_edit(tx, household_id, recipe_id)
         if repo.is_uuid(recipe_id):
             await hold_recipe_foods(tx, household_id, [recipe_id])
-        return await fn()
+        result = await fn()
+        if resnapshot and repo.is_uuid(recipe_id):
+            await resnapshot_recipe_meals(tx, household_id, [recipe_id])
+        return result
 
 
 async def _lock_for_delete(tx: Tx, household_id: str, recipe_id: str) -> None:
@@ -1727,7 +1738,7 @@ async def recheck_recipe(
             await db.record_problems(household_id, recipe_id, problems)
         return problems, recipe.verification
 
-    return await with_recipe_lock(db, household_id, recipe_id, body)
+    return await with_recipe_lock(db, household_id, recipe_id, body, resnapshot=False)
 
 
 async def edit_under_lock[T](
@@ -2017,13 +2028,17 @@ async def add_ingredient_by_barcode(
     amount: float | None = None,
     unit: str | None = None,
     lookup: foods.BarcodeLookup | None = None,
+    filled: list[str] | None = None,
 ) -> Ingredient:
+    """The line by barcode. ``filled`` collects a food Open Food Facts filled: the
+    line's own recipe follows its edit, but the other recipes that read the food
+    are told by the caller once the add has committed."""
     await require_recipe(db, household_id, recipe_id)
     try:
         food = await with_foods(
             db,
             lambda store: foods.find_or_create_food_by_barcode(
-                store, household_id, barcode, lookup
+                store, household_id, barcode, lookup, filled=filled
             ),
         )
         quantity = _quantity_for_new(amount, unit, food)
@@ -3318,7 +3333,7 @@ async def delete_recipe_as_agent(
             return recipe, uncaptured, deleted
 
         recipe, uncaptured, deleted = await with_recipe_lock(
-            db, me.household_id, recipe_id, body
+            db, me.household_id, recipe_id, body, resnapshot=False
         )
         return DestructiveWrite(
             value=deleted,
@@ -3369,7 +3384,7 @@ async def discard_draft_as_agent(
             return tuple(report.uncaptured), deleted
 
         uncaptured, deleted = await with_recipe_lock(
-            db, me.household_id, found.id, body
+            db, me.household_id, found.id, body, resnapshot=False
         )
         return DestructiveWrite(
             value=deleted,
@@ -3631,6 +3646,17 @@ class CookResult:
     unmeasured: list[Unmeasured]
     # ``submit_key`` named a cook that already ran: nothing was taken.
     already_cooked: bool = False
+    # The meals the cook logged (Ate it), in the order of ``CookLog.people``.
+    meal_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CookLog:
+    """Ate it: the meals a cook logs for these people now, in the cook's own
+    transaction, each at their portions of their own version, under ``meal_type``."""
+
+    people: Sequence[MemberPortion]
+    meal_type: str
 
 
 async def cook_recipe(
@@ -3643,8 +3669,14 @@ async def cook_recipe(
     deduct_stock: bool = True,
     actor_user_id: str | None = None,
     submit_key: str | None = None,
+    log: CookLog | None = None,
 ) -> CookResult:
     """``cookRecipe``: take each ingredient from the fridge through the ledger.
+
+    ``log`` (Ate it) logs one meal per person in the same transaction, after the
+    stock moves, under ``<submit key>:<member>:<today>`` (else a fresh key): a
+    cook that is refused logs nothing, and a repeat of its submit logs nothing
+    more. Its people are checked before any stock moves.
 
     ``submit_key`` is one submit of the cook sheet: it names the ledger rows the
     cook writes (``kitchen.cook_movement_id``), so a second cook under it finds
@@ -3660,6 +3692,12 @@ async def cook_recipe(
     repointed is cooked from the kept food's stock, as a cook after the merge is;
     each draw then takes the oldest expiry first as TS's does. A cook and any other
     api write on the same foods and items queue in one order and never deadlock."""
+    logged_for: list[MemberPortion] = []
+    log_slot = ""
+    if log is not None:
+        logged_for = check_log_people(log.people)
+        log_slot = check_log_slot(log.meal_type)
+        await require_household_people(actor, household_id, logged_for)
     async with run(actor) as tx:
         db = Db(actor, tx)
         store = FoodsStore(tx)
@@ -3701,6 +3739,12 @@ async def cook_recipe(
                 frozenset(i.id for i in pool),
             )
 
+        if log is not None:
+            # The meals Ate it writes hold the recipe ``for share``. A recipe comes
+            # before its foods (``kitchen/repository.py``), so the cook takes it
+            # first: after the foods it would wait for a Saved bulk delete that holds
+            # the recipe and wants those foods, a deadlock.
+            await repo.share_recipe(tx, household_id, recipe_id)
         await kitchen.lock_foods_then_items(tx, household_id, plan)
         recipe, steps, unmeasured = loaded[-1]
         try:
@@ -3747,7 +3791,28 @@ async def cook_recipe(
                 shortfalls.append(
                     CookShortfall(s.food_id, s.display_name, s.amount, s.unit)
                 )
-    return CookResult(total_portions, shortfalls, unmeasured)
+        meal_ids: list[str] = []
+        if log is not None:
+            now = clock.now()
+            days: dict[str, list[profile.RangeDay]] = {}
+            for person in logged_for:
+                tz = await nutrition.viewer_timezone(actor, person.user_id)
+                days[person.user_id] = [
+                    profile.RangeDay(profile.date_in_tz(now, tz), profile.js_iso(now))
+                ]
+            written = await write_recipe_meals(
+                actor,
+                tx,
+                household_id,
+                recipe.id,
+                people=logged_for,
+                days=days,
+                meal_type=log_slot,
+                log_batch_id=None,
+                key_prefix=key,
+            )
+            meal_ids = [str(w.meal["id"]) for w in written]
+    return CookResult(total_portions, shortfalls, unmeasured, meal_ids=tuple(meal_ids))
 
 
 @dataclass(frozen=True, slots=True)
@@ -5463,6 +5528,9 @@ async def recipe_portion_source(
     """What ``portions`` of a recipe come to for the person whose meal it is (their
     version, else the base): ``resolveAndBuildMeal``'s recipe half."""
     db = Db(None, tx)
+    # FOR SHARE first: a recipe edit and this snapshot run one after the other,
+    # so the meal this snapshot feeds is in the edit's re-snapshot.
+    await repo.share_recipe(tx, household_id, recipe_id)
     recipe = await db.get_recipe(household_id, recipe_id)
     if recipe is None:
         return None
@@ -5514,6 +5582,8 @@ def install_seams() -> None:
     nutrition.install_recipe_portion(recipe_portion_source)
     guard_mod.install_recipe_check(recipe_check_state)
     kitchen.install_use_soon(use_soon_for_kitchen)
+    recipe_follow.register(resnapshot_for_foods)
+    recipe_follow.register_recipes(resnapshot_after_write)
 
 
 # ======== what the fridge covers (``domain/linking.ts``) and the recipe list
@@ -8251,7 +8321,7 @@ def missing_for_plan(
     catalog: Mapping[str, EffectiveFood | Food] = foods_by_id or {}
     last = add_plan_days(date_from, days - 1)
     recipe_by_id = {r.id: r for r in recipes}
-    groups: dict[str, _Group] = {}
+    entries: list[_NeedEntry] = []
     in_window = sort_plans(p for p in plans if date_from <= p.date <= last)
     for plan in in_window:
         recipe = recipe_by_id.get(plan.recipe_id)
@@ -8281,6 +8351,30 @@ def missing_for_plan(
         info = PlanNeed(
             plan.id, recipe.id, recipe.name, plan.date, plan.slot, counted, None
         )
+        entries.append(_NeedEntry(info, lines, scale))
+    return missing_from_needs(entries, stock, catalog)
+
+
+@dataclass(frozen=True, slots=True)
+class _NeedEntry:
+    """What one planned or logged recipe needs: its lines, and the factor they
+    scale by (1 when the lines are already for the portions)."""
+
+    info: PlanNeed
+    lines: Sequence[NeedLine]
+    scale: float
+
+
+def missing_from_needs(
+    entries: Sequence[_NeedEntry],
+    stock: Sequence[StockRow],
+    catalog: Mapping[str, EffectiveFood | Food],
+) -> list[PlanMissingLine]:
+    """The shortfall of ``entries`` beyond the stock, per food family and kind of
+    unit (the half of ``missingForPlan`` after each plan's lines are worked out)."""
+    groups: dict[str, _Group] = {}
+    for entry in entries:
+        info, lines, scale = entry.info, entry.lines, entry.scale
         for ingredient in lines:
             key = (
                 family_id_of(ingredient.food_id, catalog)
@@ -9389,6 +9483,48 @@ async def update_plan_as_agent(
     )
 
 
+def _structure_added(
+    result: MissingAdded, structured: dict[str, list[dict[str, Any]]]
+) -> None:
+    """What an add-to-groceries answered, as its structured lines."""
+    for line in result.added:
+        structured["added"].append(
+            {
+                "line_id": line.id,
+                "food_id": line.food_id,
+                "display_name": line.display_name,
+                "amount": line.amount,
+                "unit": line.unit,
+                "store_id": line.store_id,
+                "note": line.note,
+            }
+        )
+    for missing_line, existing in result.on_list:
+        structured["on_list"].append(
+            {
+                "food_id": missing_line.food_id,
+                "display_name": missing_line.display_name,
+                "existing_line_id": existing.id,
+            }
+        )
+    for missing_line, notice in result.unknown:
+        structured["unknown"].append(
+            {
+                "food_id": missing_line.food_id,
+                "display_name": missing_line.display_name,
+                "notice": notice,
+            }
+        )
+    for missing_line, reason in result.skipped:
+        structured["skipped"].append(
+            {
+                "food_id": missing_line.food_id,
+                "display_name": missing_line.display_name,
+                "reason": reason,
+            }
+        )
+
+
 async def add_plan_missing_counted(
     actor: Actor,
     household_id: str,
@@ -9427,42 +9563,7 @@ async def add_plan_missing_counted(
         result = await add_missing_to_groceries(actor, household_id, lines)
     except kitchen.KitchenInputError as err:
         raise ValueError(err.detail or str(err)) from err
-    for line in result.added:
-        structured["added"].append(
-            {
-                "line_id": line.id,
-                "food_id": line.food_id,
-                "display_name": line.display_name,
-                "amount": line.amount,
-                "unit": line.unit,
-                "store_id": line.store_id,
-                "note": line.note,
-            }
-        )
-    for missing_line, existing in result.on_list:
-        structured["on_list"].append(
-            {
-                "food_id": missing_line.food_id,
-                "display_name": missing_line.display_name,
-                "existing_line_id": existing.id,
-            }
-        )
-    for missing_line, notice in result.unknown:
-        structured["unknown"].append(
-            {
-                "food_id": missing_line.food_id,
-                "display_name": missing_line.display_name,
-                "notice": notice,
-            }
-        )
-    for missing_line, reason in result.skipped:
-        structured["skipped"].append(
-            {
-                "food_id": missing_line.food_id,
-                "display_name": missing_line.display_name,
-                "reason": reason,
-            }
-        )
+    _structure_added(result, structured)
 
     def food_tag(row: Mapping[str, Any]) -> str:
         return id_tag(row["food_id"], "food_id") if row["food_id"] else ""
@@ -13375,14 +13476,16 @@ async def delete_saved_items(
     user_id: str,
     is_owner: bool,
     notify: Notify,
-) -> tuple[Literal["applied", "already"], int]:
+) -> tuple[Literal["applied", "already"], int, list[str]]:
     """``bulkDeleteSavedItems`` with recipes: one transaction behind the batch lock,
     the foods archived and the recipes deleted as each row's Delete does. A food
     already archived counts as done, so a repeat of a mixed selection is
     ``already``; a batch mixing work with rows that are gone is refused whole, and
     so is one naming a recipe the member may not delete (a 422 with the single
     Delete's words: the list shows it in place, as TS did). Each recipe deleted
-    tells the household once the batch has committed."""
+    tells the household once the batch has committed. The third answer names the
+    foods archived and the plain foods they were filed under (read before the
+    archive unfiles them), for the caller to tell the recipes once it commits."""
     food_ids = foods.parse_bulk_ids(raw_food_ids) if raw_food_ids else []
     recipe_ids = foods.parse_bulk_ids(raw_recipe_ids)
     queue = NotifyQueue(notify)
@@ -13429,9 +13532,12 @@ async def delete_saved_items(
             else:
                 unknown += 1
         if not todo:
-            return "already", 0
+            return "already", 0, []
         if unknown:
             raise foods.FoodsInputError(foods.BULK_STALE)
+        touched = foods.archived_family(
+            food_rows[row_id] for kind, row_id in todo if kind == "food"
+        )
         for kind, row_id in todo:
             if kind == "recipe":
                 try:
@@ -13448,7 +13554,7 @@ async def delete_saved_items(
                     db, household_id, row_id, user_id, is_owner, queue.notify
                 )
     await queue.flush()
-    return "applied", len(todo)
+    return "applied", len(todo), touched
 
 
 async def household_timezone(actor: Actor, household_id: str) -> str:
@@ -13544,7 +13650,7 @@ async def dismiss_flagged_mention(
                 db, household_id, recipe_id, warning.key, stored=True
             )
 
-        await with_recipe_lock(db, household_id, recipe_id, body)
+        await with_recipe_lock(db, household_id, recipe_id, body, resnapshot=False)
 
 
 def _mention_fallback(food: Food) -> Quantity:
@@ -13684,75 +13790,547 @@ async def asked_plan_servings(
     return servings if servings is not None else recipe.yield_portions
 
 
+# ======== logging a recipe for people (``log_recipe_for_people``)
+
+MAX_LOG_PORTIONS = 999
+_LOG_DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+_LOG_SLOTS = ("breakfast", "lunch", "dinner", "snack")
+
+
 @dataclass(frozen=True, slots=True)
-class SheetCook:
-    """The cook sheet's answer: ``repeat`` when this submit already ran (its meal
-    was logged, or its cook was), else what the cook took."""
+class RecipeLogged:
+    """The meals one recipe log wrote, day by day (each day's people in the order
+    given); ``log_batch_id`` is None for one day. ``deduplicated`` when the submit
+    key had already written them."""
 
-    repeat: bool
-    cooked: CookResult | None
+    meal_ids: list[str]
+    log_batch_id: str | None
+    deduplicated: bool = False
 
 
-async def cook_from_sheet(
+class _RecipeLogRacedError(Exception):
+    """A concurrent log under the same submit key won the unique index: this one
+    rolls back and answers the winner's meals."""
+
+
+def clean_submit_key(raw: str | None) -> str | None:
+    """A form's submit key as the cook sheet reads it (letters, digits, ``_``, ``-``;
+    64 at most), None when nothing is left."""
+    return re.sub(r"[^A-Za-z0-9_-]", "", raw or "")[:64] or None
+
+
+def check_submit_key(raw: str | None) -> str | None:
+    """A caller's key for one log, as stored in each meal's idempotency key
+    (``<key>:<member>:<day>``): trimmed, None when empty, at most 200 characters."""
+    key = js_trim(raw or "")
+    if not key:
+        return None
+    if len(key) > 200:
+        raise ApiError(Code.invalid_input, "The key must be 200 characters or fewer.")
+    return key
+
+
+async def saved_portions(
+    actor: Actor, household_id: str, recipe_id: str, user_ids: Sequence[str]
+) -> dict[str, float]:
+    """Each person's saved portion of the recipe (one when they have none)."""
+    saved = await _portions_of(Db(actor), household_id, recipe_id, user_ids)
+    return {u: saved.get(u, 1.0) for u in user_ids}
+
+
+def check_log_people(people: Sequence[MemberPortion]) -> list[MemberPortion]:
+    """Who a recipe is logged for, each once, with portions above 0 and at most
+    ``MAX_LOG_PORTIONS`` (the cook sheet's limit)."""
+    if not people:
+        raise ApiError(Code.invalid_input, "Pick at least one person to log it for.")
+    seen: set[str] = set()
+    out: list[MemberPortion] = []
+    for person in people:
+        user_id = person.user_id.lower()
+        if user_id in seen:
+            raise ApiError(Code.invalid_input, "List each person once.")
+        seen.add(user_id)
+        if not _finite(person.portions) or person.portions <= 0:
+            raise ApiError(Code.invalid_input, "Enter portions greater than zero.")
+        if person.portions > MAX_LOG_PORTIONS:
+            raise ApiError(
+                Code.invalid_input,
+                f"Keep it to {MAX_LOG_PORTIONS} portions or fewer.",
+            )
+        out.append(MemberPortion(user_id, person.portions))
+    return out
+
+
+async def require_household_people(
+    actor: Actor, household_id: str, people: Sequence[MemberPortion]
+) -> None:
+    """Only members of the household may be logged for (a recipe log is the one
+    write that reaches another member's log)."""
+    members = {
+        str(m["user_id"]).lower()
+        for m in await household.list_members(actor, household_id)
+    }
+    if any(p.user_id.lower() not in members for p in people):
+        raise ApiError(Code.forbidden, "Pick people who are in the household.")
+
+
+def check_log_slot(meal_type: str | None) -> str:
+    slot = js_trim(meal_type or "").lower()
+    if slot not in _LOG_SLOTS:
+        raise ApiError(
+            Code.invalid_input,
+            "meal_type must be one of breakfast, lunch, dinner or snack.",
+        )
+    return slot
+
+
+async def _log_days(
+    actor: Actor, user_id: str, day: str, through: str | None
+) -> list[profile.RangeDay]:
+    """The days one person's copy of a recipe log lands on: noon of ``day`` in
+    their zone, then each day through ``through`` at that clock time. Refused,
+    naming ``date`` or ``through``, for a day that is not a date, more than a year
+    ahead or a range over 62 days."""
+    text = js_trim(day)
+    if _LOG_DAY.fullmatch(text) is None:
+        raise ApiError(Code.invalid_input, "date must be a date (YYYY-MM-DD).")
+    tz = await nutrition.viewer_timezone(actor, user_id)
+    now_ms = clock.now_ms()
+    try:
+        parsed = profile.resolve_write_logged_at(text, tz, now_ms, allow_future=True)
+    except profile.LoggedAtError as err:
+        raise ApiError(
+            Code.invalid_input, str(err.detail).replace("logged_at", "date")
+        ) from err
+    first_ms = profile.to_ms(parsed.instant)
+    if through is None:
+        return [profile.RangeDay(text, profile.js_iso(first_ms))]
+    return profile.range_days(first_ms, through, tz, profile.date_in_tz(now_ms, tz))
+
+
+async def write_recipe_meals(
+    actor: Actor,
+    tx: Tx,
+    household_id: str,
+    recipe_id: str,
+    *,
+    people: Sequence[MemberPortion],
+    days: Mapping[str, Sequence[profile.RangeDay]],
+    meal_type: str,
+    log_batch_id: str | None,
+    key_prefix: str | None,
+) -> list[nutrition.Inserted]:
+    """The writer behind a recipe log and the cook sheet's Ate it, in the caller's
+    transaction: one meal per person per day, each snapshotted once from that
+    person's own version at their portions, then written day by day under an
+    explicit key (so two identical logs are two meals): ``<key_prefix>:<member>:<day>``
+    from a submit key, else ``batch:<batch>:<member>:<day>`` for a range, else
+    ``log:<id>``. ``days`` is each person's days (their own zone)."""
+    built: dict[str, nutrition.MealWrite] = {}
+    for person in people:
+        computed = await nutrition.meal_write_from_items(
+            actor,
+            household_id,
+            [nutrition.MealItemSpec(recipe_id=recipe_id, portions=person.portions)],
+            None,
+            person.user_id,
+        )
+        built[person.user_id] = nutrition.MealWrite(
+            description=computed.description,
+            meal_type=meal_type,
+            notes=None,
+            idempotency_key=None,
+            logged_at=None,
+            **computed.totals,
+            items=computed.items,
+            item_digest=computed.item_digest,
+        )
+    written: list[nutrition.Inserted] = []
+    for index in range(max(len(d) for d in days.values())):
+        for person in people:
+            day = days[person.user_id][index]
+            if key_prefix is not None:
+                key = f"{key_prefix}:{person.user_id}:{day.day}"
+            elif log_batch_id is not None:
+                key = f"batch:{log_batch_id}:{person.user_id}:{day.day}"
+            else:
+                key = f"log:{new_id()}"
+            written.append(
+                await nutrition.insert_keyed_in(
+                    tx,
+                    person.user_id,
+                    replace(built[person.user_id], logged_at=day.logged_at),
+                    key,
+                    log_batch_id,
+                )
+            )
+    return written
+
+
+async def _stored_log(
+    tx: Tx,
+    key: str,
+    people: Sequence[MemberPortion],
+    days: Mapping[str, Sequence[profile.RangeDay]],
+) -> RecipeLogged:
+    """The meals a submit key already wrote, day by day."""
+    found: list[tuple[str, int, dict[str, Any]]] = []
+    for person in people:
+        keys = [f"{key}:{person.user_id}:{d.day}" for d in days[person.user_id]]
+        for meal in await nutrition.meals_with_keys(tx, person.user_id, keys):
+            found.append((str(meal["logged_at"]), len(found), meal))
+    found.sort(key=lambda x: (x[0], x[1]))
+    batch = next(
+        (m.get("log_batch_id") for _, _, m in found if m.get("log_batch_id")), None
+    )
+    return RecipeLogged(
+        [str(m["id"]) for _, _, m in found],
+        None if batch is None else str(batch),
+        deduplicated=True,
+    )
+
+
+async def log_recipe_for_people(
     actor: Actor,
     household_id: str,
     recipe_id: str,
-    total_portions: float,
+    people: Sequence[MemberPortion],
     *,
-    version: str | None,
-    viewer_id: str,
-    submit_key: str | None,
-    log_serving: bool,
+    day: str,
+    through: str | None = None,
     meal_type: str,
-) -> SheetCook:
-    """The web's cook sheet (``/recipes/:id/cook/confirm``), as it ran in TS. With
-    ``log_serving`` one portion is logged to the viewer first, its idempotency key
-    ``cook:<recipe>:<submit key>`` claiming the submit (a repeat cooks nothing),
-    then the cook; a cook that fails takes that meal back out. Without it the key
-    claims the cook itself (``cook_recipe``'s ``submit_key``)."""
-    members = [MemberPortion(version, total_portions)] if version else []
-    inserted_id: str | None = None
-    if log_serving:
-        built = await nutrition.meal_write_from_items(
-            actor,
-            household_id,
-            [nutrition.MealItemSpec(recipe_id=recipe_id, portions=1)],
-            None,
-            viewer_id,
-        )
-        meal = nutrition.MealWrite(
-            description=built.description,
-            meal_type=meal_type,
-            **cast("dict[str, Any]", built.totals),
-            items=built.items,
-            item_digest=built.item_digest,
-            idempotency_key=f"cook:{recipe_id}:{submit_key}" if submit_key else None,
-        )
-        done = await nutrition.insert_meal(actor, viewer_id, meal)
-        if done.deduplicated:
-            return SheetCook(True, None)
-        inserted_id = done.meal["id"]
+    submit_key: str | None = None,
+) -> RecipeLogged:
+    """One meal per person per day for a saved recipe, in every person's log
+    (members of the household only), each built from that person's portions
+    and their version of the recipe. Two days or more share a new ``log_batch_id``.
+    One transaction holding the recipe ``for share``, so a recipe edit lands wholly
+    before or after it; every day or none. A submit key makes it a retry:
+    when the first day's key already wrote a meal, nothing is written and the
+    stored meals are answered."""
+    checked = check_log_people(people)
+    slot = check_log_slot(meal_type)
+    key = check_submit_key(submit_key)
+    await require_household_people(actor, household_id, checked)
+    days = {p.user_id: await _log_days(actor, p.user_id, day, through) for p in checked}
+    count = len(days[checked[0].user_id])
+    batch_id = new_id() if count > 1 else None
     try:
-        cooked = await cook_recipe(
-            actor,
-            household_id,
-            recipe_id,
-            total_portions,
-            members=members,
-            deduct_stock=True,
-            actor_user_id=viewer_id,
-            submit_key=None if log_serving else submit_key,
+        async with run(actor) as tx:
+            db = Db(actor, tx)
+            found = (
+                await db.get_recipe(household_id, recipe_id)
+                if repo.is_uuid(recipe_id)
+                else None
+            )
+            if found is None:
+                raise ApiError(Code.not_found, "Unknown recipe.")
+            await repo.share_recipe(tx, household_id, recipe_id)
+            if is_draft(found):
+                raise RecipeUnverifiedError(found.name)
+            if key is not None:
+                for person in checked:
+                    first = days[person.user_id][0].day
+                    if await nutrition.keys_in_use(
+                        tx, person.user_id, [f"{key}:{person.user_id}:{first}"]
+                    ):
+                        return await _stored_log(tx, key, checked, days)
+            written = await write_recipe_meals(
+                actor,
+                tx,
+                household_id,
+                recipe_id,
+                people=checked,
+                days=days,
+                meal_type=slot,
+                log_batch_id=batch_id,
+                key_prefix=key,
+            )
+            if any(w.deduplicated for w in written):
+                raise _RecipeLogRacedError
+            return RecipeLogged([str(w.meal["id"]) for w in written], batch_id)
+    except _RecipeLogRacedError:
+        if key is None:  # pragma: no cover - a keyless log never meets a stored one
+            raise
+        async with run(actor) as tx:
+            return await _stored_log(tx, key, checked, days)
+
+
+# ======== what the upcoming meals need (``upcoming_recipe_needs``)
+
+
+@dataclass(frozen=True, slots=True)
+class UpcomingRecipeMeal:
+    """One recipe item of a current member's meal in a range: the recipe, the day
+    and meal it is for, the portions and the version they were logged on (``base``,
+    else the owner's own). Nothing else of the meal."""
+
+    meal_id: str
+    owner_id: str
+    recipe_id: str
+    recipe_name: str
+    recipe_version: str | None
+    day: str
+    meal_type: str | None
+    portions: float
+
+
+def check_missing_range(start: str, end: str) -> tuple[str, str]:
+    """A ``from``/``to`` pair of local days, ``from`` not after ``to``, within the
+    62 days one log may cover."""
+    first, last = js_trim(start), js_trim(end)
+    spans: list[int] = []
+    for name, text in (("from", first), ("to", last)):
+        try:
+            parsed = datetime.strptime(text, "%Y-%m-%d")
+        except ValueError:
+            parsed = None
+        if _LOG_DAY.fullmatch(text) is None or parsed is None:
+            raise ApiError(Code.invalid_input, f"{name} must be a date (YYYY-MM-DD).")
+        spans.append(parsed.toordinal())
+    if spans[0] > spans[1]:
+        raise ApiError(Code.invalid_input, "from must not be after to.")
+    if spans[1] - spans[0] + 1 > profile.MEAL_RANGE_MAX_DAYS:
+        raise ApiError(
+            Code.invalid_input,
+            f"from and to must be within {profile.MEAL_RANGE_MAX_DAYS} days.",
         )
+    return first, last
+
+
+async def upcoming_recipe_needs(
+    tx: Tx, household_id: str, start: str, end: str
+) -> list[UpcomingRecipeMeal]:
+    """The recipe items of current members' meals on a local day from ``start`` to
+    ``end``: one row each, the recipe's name beside it. A meal whose recipe was
+    deleted or is now a draft is left out; only recipe fields are read, so
+    another member's other foods never come back."""
+    first, last = check_missing_range(start, end)
+    rows = await nutrition.recipe_meals_between(tx, household_id, first, last)
+    db = Db(None, tx)
+    names: dict[str, str] = {}
+    for recipe_id in dict.fromkeys(r.recipe_id for r in rows):
+        recipe = await db.get_recipe(household_id, recipe_id)
+        if recipe is not None:
+            names[recipe_id] = recipe.name
+    return [
+        UpcomingRecipeMeal(
+            r.meal_id,
+            r.owner_id,
+            r.recipe_id,
+            names[r.recipe_id],
+            r.recipe_version,
+            r.day,
+            r.meal_type,
+            r.portions,
+        )
+        for r in rows
+        if r.recipe_id in names
+    ]
+
+
+async def missing_for_meals(
+    actor: Actor, household_id: str, start: str, end: str
+) -> list[PlanMissingLine]:
+    """What the recipe meals from ``start`` to ``end`` still need beyond the fridge:
+    the plan's missing-ingredient math over the meals, their portions summed per
+    recipe, day and version (``base``, or each owner's own)."""
+    async with run(actor) as tx:
+        meals = await upcoming_recipe_needs(tx, household_id, start, end)
+        if not meals:
+            return []
+        db = Db(actor, tx)
+        grouped: dict[tuple[str, str, str], list[UpcomingRecipeMeal]] = {}
+        for meal in meals:
+            version = "base" if meal.recipe_version == "base" else meal.owner_id
+            grouped.setdefault((meal.recipe_id, meal.day, version), []).append(meal)
+        recipes: dict[str, Recipe] = {}
+        bases: dict[str, list[Ingredient]] = {}
+        overrides: dict[str, list[Override]] = {}
+        for recipe_id in dict.fromkeys(m.recipe_id for m in meals):
+            recipe = await db.get_recipe(household_id, recipe_id)
+            if recipe is None or not recipe.yield_portions > 0:
+                continue
+            recipes[recipe_id] = recipe
+            bases[recipe_id] = list(await db.list_ingredients(household_id, recipe_id))
+            overrides[recipe_id] = list(
+                await db.list_overrides(household_id, recipe_id)
+            )
+        items = await kitchen.list_items(tx, household_id)
+        catalog = await foods.effective_foods_by_ids(
+            FoodsStore(tx),
+            household_id,
+            [
+                *(i.food_id for r in bases.values() for i in r if i.food_id),
+                *(o.food_id for r in overrides.values() for o in r if o.food_id),
+                *(i.food_id for i in items if i.food_id),
+            ],
+        )
+        entries: list[_NeedEntry] = []
+        for (recipe_id, day, version), rows in grouped.items():
+            recipe = recipes.get(recipe_id)
+            if recipe is None:
+                continue
+            portions = js_sum(r.portions for r in rows)
+            lines = recipe_needs(
+                ingredients=bases[recipe_id],
+                yield_portions=recipe.yield_portions,
+                overrides=overrides[recipe_id] if version != "base" else [],
+                members=[] if version == "base" else [MemberPortion(version, portions)],
+                total_portions=portions,
+                recipe_id=recipe_id,
+                catalog=catalog,
+            )
+            info = PlanNeed(
+                rows[0].meal_id,
+                recipe_id,
+                recipe.name,
+                day,
+                rows[0].meal_type or "snack",
+                portions,
+                None,
+            )
+            entries.append(_NeedEntry(info, lines, 1.0))
+        stock = [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items]
+        return missing_from_needs(entries, stock, catalog)
+
+
+async def add_meal_missing_counted(
+    actor: Actor,
+    household_id: str,
+    start: str,
+    end: str,
+    food_ids: Sequence[str] | None,
+) -> tuple[dict[str, Any], int]:
+    """The missing foods of the recipe meals from ``start`` to ``end`` on the
+    grocery list (source ``plan``, never doubling the list), and how many lines were
+    missing before any was added."""
+    missing = await missing_for_meals(actor, household_id, start, end)
+    lines = pick_missing_lines(missing, food_ids)
+    structured: dict[str, list[dict[str, Any]]] = {
+        "added": [],
+        "on_list": [],
+        "unknown": [],
+        "skipped": [],
+    }
+    if not lines:
+        return structured, len(missing)
+    try:
+        result = await add_missing_to_groceries(actor, household_id, lines)
+    except kitchen.KitchenInputError as err:
+        raise ApiError(Code.invalid_input, err.detail or str(err)) from err
+    _structure_added(result, structured)
+    return structured, len(missing)
+
+
+async def recipe_eaten(
+    actor: Actor, household_id: str, recipe_id: str, extra_day: str | None
+) -> tuple[str, list[UpcomingRecipeMeal]]:
+    """Who has this recipe in a meal today and on ``extra_day`` (the cook sheet's
+    people: those who have it in the meal a Cooked it started from, and those
+    already logged today): the household's today, then one row per meal."""
+    today = await kitchen.household_today(actor, household_id)
+    days = [today]
+    if extra_day is not None:
+        text = js_trim(extra_day)
+        if _LOG_DAY.fullmatch(text) is None:
+            raise ApiError(Code.invalid_input, "date must be a date (YYYY-MM-DD).")
+        if text != today:
+            days.append(text)
+    rows: list[UpcomingRecipeMeal] = []
+    async with run(actor) as tx:
+        for day in days:
+            rows.extend(
+                m
+                for m in await upcoming_recipe_needs(tx, household_id, day, day)
+                if m.recipe_id == recipe_id.lower()
+            )
+    return today, rows
+
+
+# ======== linked edits (``resnapshot_recipe_meals``)
+
+
+async def resnapshot_recipe_meals(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> int:
+    """Give the recipe items of meals dated today or later (each in its owner's
+    zone) the figures their recipe makes now: from the item's stored portions and
+    the version it was logged with (the owner's own, or the base for a meal logged
+    on it). Only items whose figures changed are written, and a meal's totals move
+    by that change alone, so earlier meals, other items and a hand edit of a
+    meal stay. Runs under the recipe's lock (``with_recipe_lock``); the meals are
+    locked in id order. Returns how many items changed."""
+    ids = sorted({r.lower() for r in recipe_ids if repo.is_uuid(r)})
+    if not ids:
+        return 0
+    db = Db(None, tx)
+    live: list[str] = []
+    for recipe_id in ids:
+        recipe = await db.get_recipe(household_id, recipe_id)
+        if recipe is not None and not is_draft(recipe):
+            live.append(recipe_id)
+    if not live:
+        return 0
+    items = await nutrition.future_recipe_items(tx, household_id, live, clock.now())
+    sources: dict[tuple[str, str | None, float], nutrition.RecipeMealSource | None] = {}
+    changed = 0
+    for item in items:
+        owner = None if item.recipe_version == "base" else item.owner_id
+        cache_key = (item.recipe_id, owner, item.portions)
+        if cache_key not in sources:
+            sources[cache_key] = await recipe_portion_source(
+                tx, household_id, item.recipe_id, item.portions, owner
+            )
+        source = sources[cache_key]
+        if source is None:
+            continue
+        figures = {k: source.nutrients.get(k) for k in nutrition.NUTRIENTS}
+        if await nutrition.restate_recipe_item(tx, item, figures):
+            changed += 1
+    return changed
+
+
+async def recipes_using_foods(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> list[str]:
+    """The saved recipes whose lines or versions name one of these foods, or the
+    plain food one of them is a product of (a product's change reaches the recipes
+    that read the plain food through it)."""
+    async with run(actor) as tx:
+        return await repo.recipes_using_foods(tx, household_id, list(food_ids))
+
+
+async def resnapshot_after_write(
+    actor: Actor, household_id: str, recipe_ids: Sequence[str]
+) -> None:
+    """After a write that changes what recipes make (a food's nutrition, its usual
+    product, a merge): re-snapshot each recipe's future meals, one transaction per
+    recipe under its lock. The write has committed; a failure here is logged and the
+    next write touching the recipe runs it again."""
+    for recipe_id in dict.fromkeys(r for r in recipe_ids if repo.is_uuid(r)):
+        try:
+
+            async def nothing() -> None:
+                return None
+
+            await with_recipe_lock(Db(actor), household_id, recipe_id, nothing)
+        except Exception:
+            logger.exception("re-snapshot of recipe %s meals failed", recipe_id)
+
+
+async def resnapshot_for_foods(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> None:
+    """``resnapshot_after_write`` for the recipes that use these foods."""
+    if not food_ids:
+        return
+    try:
+        recipe_ids = await recipes_using_foods(actor, household_id, food_ids)
     except Exception:
-        if inserted_id is not None:
-            try:
-                await nutrition.delete_meal_scoped(actor, viewer_id, str(inserted_id))
-            except Exception:
-                logging.getLogger(__name__).exception(
-                    "cook sheet: could not remove the meal after a failed cook"
-                )
-        raise
-    return SheetCook(cooked.already_cooked, cooked)
+        logger.exception("could not find the recipes using foods %s", list(food_ids))
+        return
+    await resnapshot_after_write(actor, household_id, recipe_ids)
 
 
 # Installed once everything it hands out is defined.

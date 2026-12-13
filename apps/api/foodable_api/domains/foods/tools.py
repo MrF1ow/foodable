@@ -7,7 +7,7 @@ from fastmcp import FastMCP
 from fastmcp.tools.base import ToolResult
 from mcp_types import TextContent
 
-from foodable_api.core import food_source
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core.actor import UserActor
 from foodable_api.core.analytics import categorize_error
 from foodable_api.core.db import run
@@ -340,6 +340,10 @@ async def upsert_food(args: UpsertFoodArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
+        if args.generic_food_id or service.patch_moves_recipes(_upsert_patch(args)):
+            await recipe_follow.after_food_write(
+                ctx.actor, household_id, [payload["id"]]
+            )
         text = (
             f"Saved {payload['name']}{service.id_tag(payload['id'], 'food_id')}"
             f"{service.food_reference_tags(payload)}"
@@ -460,6 +464,11 @@ async def merge_foods(args: MergeFoodsArgs) -> object:
         if isinstance(done, Refused):
             return done.result
         payload = done.value
+        await recipe_follow.after_food_write(
+            ctx.actor,
+            await ctx.caller_household_id(),
+            [args.keep_id, args.drop_id],
+        )
         text = with_undo(
             f"Merged into {payload['name']}{service.id_tag(payload['id'], 'food_id')}",
             done.undo,
@@ -479,6 +488,9 @@ async def link_product(args: LinkProductArgs) -> object:
         try:
             async with run(ctx.actor) as tx:
                 store = FoodsStore(tx)
+                before = await service.get_food(
+                    store, household_id, args.product_food_id
+                )
                 saved = await service.link_product(
                     store,
                     household_id,
@@ -491,6 +503,15 @@ async def link_product(args: LinkProductArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
+        await recipe_follow.after_food_write(
+            ctx.actor,
+            household_id,
+            [
+                args.product_food_id,
+                args.food_id,
+                None if before is None else before.generic_food_id,
+            ],
+        )
         verb = "Linked" if args.food_id else "Unlinked"
         text = f"{verb} {payload['name']}{service.food_reference_tags(payload)}"
         return _text(text, payload)
@@ -552,6 +573,9 @@ async def set_usual_product(args: SetUsualProductArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
+        await recipe_follow.after_food_write(
+            ctx.actor, household_id, [args.food_id, args.product_food_id]
+        )
         return _text(". ".join(bits), payload)
 
     return await ctx.analytics("set_usual_product", handle)
@@ -627,8 +651,13 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
         # never creates a food or changes what a person entered.
         try:
             async with run(ctx.actor) as tx:
-                await service.refresh_food_quality_by_barcode(
+                refreshed = await service.refresh_food_quality_by_barcode(
                     FoodsStore(tx), household_id, barcode, food
+                )
+            # What Open Food Facts filled (nutrition) moves the recipes that read it.
+            if refreshed is not None:
+                await recipe_follow.after_food_write(
+                    ctx.actor, household_id, [refreshed.id]
                 )
         except Exception:  # noqa: S110 - must not change the lookup's answer
             pass
@@ -708,6 +737,9 @@ async def remove_usual(args: RemoveUsualArgs) -> object:
         if isinstance(done, Refused):
             return done.result
         value = done.value
+        await recipe_follow.after_food_write(
+            ctx.actor, await ctx.caller_household_id(), [args.food_id]
+        )
         if not value["changed"]:
             text = f"{value['name']} is not on the Usuals list; nothing changed."
         else:

@@ -824,7 +824,7 @@
         "result": {
           "content": [
             {
-              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 10.9 → 10.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 9 → 8.5 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
               "type": "text"
             }
           ],
@@ -842,8 +842,8 @@
                   "unit": "ml"
                 },
                 {
-                  "after": 10.4,
-                  "before": 10.9,
+                  "after": 8.5,
+                  "before": 9,
                   "display_name": "Eggs",
                   "food_id": "00000000-0000-4000-8000-060000000001",
                   "from_item_id": "00000000-0000-4000-8000-070000000001",
@@ -1047,7 +1047,7 @@
         "result": {
           "content": [
             {
-              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 10.9 → 10.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1500 → 1440 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 9 → 8.5 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 250 → 242.5 g [id: 00000000-0000-4000-8000-070000000006]",
               "type": "text"
             }
           ],
@@ -1065,8 +1065,8 @@
                   "unit": "ml"
                 },
                 {
-                  "after": 10.4,
-                  "before": 10.9,
+                  "after": 8.5,
+                  "before": 9,
                   "display_name": "Eggs",
                   "food_id": "00000000-0000-4000-8000-060000000001",
                   "from_item_id": "00000000-0000-4000-8000-070000000001",
@@ -1517,7 +1517,7 @@
         "result": {
           "content": [
             {
-              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1440 → 1368 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 9.9 → 9.4 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 242.5 → 235 g [id: 00000000-0000-4000-8000-070000000006]",
+              "text": "Pancakes yield 4, portion 1 [id: 00000000-0000-4000-8000-090000000003]\nPer portion: 332.5 kcal\nThis is that member's own version of the recipe (2 changes from the base).\nAllergen: Contains milk — Adam Admin.\nFlour 0.1 lb [ingredient_id: 00000000-0000-4000-8000-0a0000000009] [food_id: 00000000-0000-4000-8000-060000000009]\nMilk 0.3 cup [ingredient_id: 00000000-0000-4000-8000-0a000000000a] [food_id: 00000000-0000-4000-8000-060000000002]\nEggs 0.5 each [ingredient_id: 00000000-0000-4000-8000-0a000000000b] [food_id: 00000000-0000-4000-8000-060000000001] → Kirkland Large Eggs [food_id: 00000000-0000-4000-8000-06000000000f]\nButter 7.5 g [ingredient_id: 00000000-0000-4000-8000-0a000000000c] [food_id: 00000000-0000-4000-8000-06000000000a]\nMethod:\n1. Whisk flour, milk and eggs.\n2. Fry in butter until golden on both sides.\nVerification: verified\nCooking one portion takes from the fridge:\n- Milk 1440 → 1368 ml [id: 00000000-0000-4000-8000-070000000002]\n- Eggs 8 → 7.5 each [id: 00000000-0000-4000-8000-070000000001]\n- Butter 242.5 → 235 g [id: 00000000-0000-4000-8000-070000000006]",
               "type": "text"
             }
           ],
@@ -1535,8 +1535,8 @@
                   "unit": "ml"
                 },
                 {
-                  "after": 9.4,
-                  "before": 9.9,
+                  "after": 7.5,
+                  "before": 8,
                   "display_name": "Eggs",
                   "food_id": "00000000-0000-4000-8000-060000000001",
                   "from_item_id": "00000000-0000-4000-8000-070000000001",

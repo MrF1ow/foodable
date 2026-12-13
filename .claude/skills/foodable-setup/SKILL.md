@@ -188,7 +188,7 @@ The MCP address is `https://<domain>/mcp`. Each app signs in through the Foodabl
 - **Grok CLI and other local agents:** add an HTTP MCP server with the same URL. Loopback OAuth callbacks are already allowed.
 - **A bot or another server:** the owner rotates the household token in Settings, then Household, copies it once, and gives the bot `Authorization: Bearer nt_hh_…`. If the bot uses OAuth instead, its callback URL goes in `ALLOWED_REDIRECT_URIS`.
 
-To test it, ask the agent to "show my fridge" or "log a glass of water". If it finds 103 Foodable tools, it worked.
+To test it, ask the agent to "show my fridge" or "log a glass of water". If it finds 104 Foodable tools, it worked.
 
 ## Step 9: Add people and wrap up
 

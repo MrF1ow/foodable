@@ -578,7 +578,9 @@ describeDb(
                 await stockLeek("500");
                 const res = await post(owner, `/recipes/${id}/cook/confirm`, {
                     servings: "2",
-                    log_serving: "1",
+                    person: owner,
+                    [`portions_${owner}`]: "1",
+                    log_meals: "1",
                     meal_type: "dinner",
                     submit_key: "k1",
                 });
@@ -595,7 +597,9 @@ describeDb(
                 // The same sheet again cooks nothing.
                 const again = await post(owner, `/recipes/${id}/cook/confirm`, {
                     servings: "2",
-                    log_serving: "1",
+                    person: owner,
+                    [`portions_${owner}`]: "1",
+                    log_meals: "1",
                     meal_type: "dinner",
                     submit_key: "k1",
                 });
@@ -1043,7 +1047,9 @@ describeDb(
                         `/recipes/${id}/cook/confirm`,
                         {
                             servings: "2",
-                            log_serving: "1",
+                            person: owner,
+                            [`portions_${owner}`]: "1",
+                            log_meals: "1",
                             meal_type: "dinner",
                             submit_key: "k-fail",
                         },
@@ -1255,7 +1261,9 @@ describeDb(
                                     `/recipes/${id}/cook/confirm`,
                                     {
                                         servings: "1",
-                                        log_serving: round % 2 ? "1" : "",
+                                        person: owner,
+                                        [`portions_${owner}`]: "1",
+                                        log_meals: round % 2 ? "1" : "0",
                                         meal_type: "dinner",
                                         submit_key: `mc${round}`,
                                     },

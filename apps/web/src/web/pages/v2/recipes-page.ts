@@ -39,8 +39,11 @@ import {
 } from "./recipes-page-mentions.js";
 import {
     COOK_SHEET_ID,
+    RECIPE_LOG_SHEET_ID,
     renderCookSheet,
+    renderRecipeLogSheet,
     type CookSheetView,
+    type RecipeLogSheetView,
 } from "./recipes-page-cook.js";
 import {
     addIngredientHref,
@@ -62,6 +65,14 @@ import {
     type PlanSheetView,
 } from "./recipes-plan.js";
 import { RECIPE_SHARE_SHEET_ID, renderShareSheet } from "./share-sheet.js";
+
+export type RecipeLoggedView = {
+    /** The first day logged, and the last (the same for one day). */
+    from: string;
+    to: string;
+    /** The foods the logged days' recipe meals lack, for this recipe. */
+    missing: { foodId: string }[];
+};
 
 export const RECIPE_NOT_IN_STOCK_ID = "__not_in_stock__";
 
@@ -203,6 +214,14 @@ export type RecipeDetailV2View = {
     onList?: readonly string[];
     /** The Add to plan sheet. */
     plan?: PlanSheetView;
+    /** The Log sheet: the recipe on a day or a range of days, for people. */
+    log?: RecipeLogSheetView;
+    /**
+     * What a Log just wrote: the days, and how many foods those meals still lack
+     * (the ones this recipe needs) with the Add to groceries that puts them on the
+     * list. Absent when the page was not reached by a Log.
+     */
+    logged?: RecipeLoggedView;
     /**
      * This recipe's plans from the household's today on, in day then meal
      * order. Absent or empty shows nothing; otherwise a "Planned" line under
@@ -705,6 +724,28 @@ function plannedLine(planned: RecipeDetailV2View["planned"]): string {
     return `<p class="fd-recipe-caption fd-recipe-planned">${esc(text)}</p>`;
 }
 
+/**
+ * "Logged · Sat 12 Dec, 3 missing · Add to groceries": what a Log just wrote,
+ * and the button that puts the foods those meals lack on the grocery list. With
+ * nothing missing the line only says where the meals went.
+ */
+function loggedLine(
+    recipeId: string,
+    logged: RecipeDetailV2View["logged"],
+): string {
+    if (!logged) return "";
+    const days =
+        logged.from === logged.to
+            ? planDayLabel(logged.from)
+            : `${planDayLabel(logged.from)} to ${planDayLabel(logged.to)}`;
+    const count = logged.missing.length;
+    const add =
+        count === 0
+            ? ""
+            : `<form method="post" action="/recipes/${esc(recipeId)}/log/add-missing" class="fd-recipe-logged__add"><input type="hidden" name="from" value="${esc(logged.from)}"><input type="hidden" name="to" value="${esc(logged.to)}">${logged.missing.map((m) => `<input type="hidden" name="food_ids[]" value="${esc(m.foodId)}">`).join("")}<span class="fd-recipe-logged__count">${count} missing</span> · ${button({ variant: "link", size: "md", icon: "cart", label: "Add to groceries", type: "submit" })}</form>`;
+    return `<div class="fd-recipe-caption fd-recipe-logged" role="status"><p>Logged · ${esc(days)}</p>${add}</div>`;
+}
+
 /** Whose portions the "N portions" line counts: the viewer's, or the person whose version is shown. */
 function portionsFor(view: RecipeDetailV2View): string {
     const picker = view.versions;
@@ -779,6 +820,15 @@ function actionBar(view: RecipeDetailV2View, recipeId: string): Html {
                   attrs: { command: "show-modal", commandfor: PLAN_SHEET_ID },
               })
             : "",
+        view.log
+            ? button({
+                  label: "Log",
+                  attrs: {
+                      command: "show-modal",
+                      commandfor: RECIPE_LOG_SHEET_ID,
+                  },
+              })
+            : "",
         view.cook
             ? button({
                   label: "Cook",
@@ -787,7 +837,7 @@ function actionBar(view: RecipeDetailV2View, recipeId: string): Html {
               })
             : "",
     ];
-    if (!view.plan && !view.cook) return raw("");
+    if (!view.plan && !view.log && !view.cook) return raw("");
     return raw(
         `<div class="fd-recipe-bar" id="fd-recipe-cook-heading">${join(buttons)}</div>`,
     );
@@ -858,13 +908,18 @@ export function renderRecipeDetailBody(view: RecipeDetailV2View): string {
         // lines are not the viewer's to edit here) the page says it.
         !(view.edit && view.editable) &&
         (view.draft ||
-            (!view.cook?.open && !view.plan?.open && !view.share?.open))
+            (!view.cook?.open &&
+                !view.plan?.open &&
+                !view.log?.open &&
+                !view.share?.open))
             ? `<p class="fd-recipe-error" role="alert">${esc(view.error)}</p>`
             : "";
     const header = join([
         detail,
         actionBar(view, recipe.id),
-        raw(`<div class="fd-recipe-head">${String(title)}${planned}</div>`),
+        raw(
+            `<div class="fd-recipe-head">${String(title)}${loggedLine(recipe.id, view.logged)}${planned}</div>`,
+        ),
     ]);
     const left = raw(
         `${pageError}${view.draft ? draftCard(view.draft, ingredientEditView(view)) : ""}${renderMentionCards(recipe.id, view.mentions)}${macrosBlock(view.macrosPerPortion, view.portionCount, perServingCaption(view), portionsFor(view))}${ingredientsSection(view)}`,
@@ -881,6 +936,7 @@ export function renderRecipeDetailBody(view: RecipeDetailV2View): string {
 ${String(layout)}
 ${view.cook && !view.draft ? renderCookSheet(view.cook) : ""}
 ${view.plan && !view.draft ? renderPlanSheet(view.plan) : ""}
+${view.log && !view.draft ? renderRecipeLogSheet(view.log) : ""}
 ${view.draft?.leaveGuard && view.draft.canDiscard ? leaveSheet(recipe.id, view.draft.expiresOn) : ""}
 ${renderIngredientSheets(ingredientEditView(view), view.ingredients, new Set(view.onList ?? []), view.draft?.problems.flatMap((p) => (p.line ? [p.line] : [])) ?? [])}
 ${

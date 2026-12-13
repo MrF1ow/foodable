@@ -40,8 +40,12 @@ function toastOf(res: Response) {
     return cookie ? decodeToastFlash(readToastCookie(cookie) ?? "") : null;
 }
 
-/** The cook sheet's form as a browser would post it (entities decoded). */
-function cookSheetBody(html: string): URLSearchParams {
+/**
+ * The cook sheet's form as a browser would post it (entities decoded), after a
+ * press of Ate it (`log_meals=1`) or of Cooked it (`log_meals=0`): the buttons
+ * sit outside the form and carry the value.
+ */
+function cookSheetBody(html: string, logMeals = "1"): URLSearchParams {
     const form = html.match(
         /<form\b[^>]*\bid="fd-recipe-cook-form"[^>]*>[\s\S]*?<\/form>/,
     )?.[0];
@@ -66,6 +70,7 @@ function cookSheetBody(html: string): URLSearchParams {
             continue;
         params.append(name, decode(/value="([^"]*)"/.exec(attrs)?.[1] ?? "on"));
     }
+    params.set("log_meals", logMeals);
     return params;
 }
 
@@ -283,7 +288,9 @@ describeDb(realApiAvailable, "Recipes and a recipe's page", (getCtx) => {
             // 2 portions of a 2-portion recipe: 100 g of the 500 g, from the pantry.
             expect(page).toContain(">100 g</span>");
             expect(page).toContain(">Pantry</span>");
-            expect(page).toContain("Log a portion for");
+            expect(page).toContain(">People</h3>");
+            expect(page).toContain(">Ate it</span>");
+            expect(page).toContain(">Cooked it</span>");
             expect(page).toContain('name="servings"');
             expect(page).not.toContain("data-sheet-open-on-load");
             expect((await get(`/recipes/${recipeId}?cook=1`)).html).toContain(
@@ -362,7 +369,8 @@ describeDb(realApiAvailable, "Recipes and a recipe's page", (getCtx) => {
                 calories: 182,
             });
             expect(meal!.description).toContain("Pancakes");
-            expect(meal!.idempotency_key).toContain(recipeId);
+            // One meal per person per day, keyed by the sheet's submit and the day.
+            expect(meal!.idempotency_key).toContain(`:${ALICE}:`);
         });
 
         test("a double submit cooks and logs once, with the meal switch on or off", async () => {
@@ -370,7 +378,7 @@ describeDb(realApiAvailable, "Recipes and a recipe's page", (getCtx) => {
                 await sql()`delete from public.meal_items`;
                 await sql()`delete from public.meals`;
                 const body = await sheet();
-                body.set("log_serving", log);
+                body.set("log_meals", log);
                 const before = await flourLeft();
                 const first = await confirm(body);
                 const second = await confirm(body);
@@ -419,7 +427,8 @@ describeDb(realApiAvailable, "Recipes and a recipe's page", (getCtx) => {
             const res = await confirm({
                 servings: "0",
                 meal_type: "dinner",
-                log_serving: "1",
+                person: ALICE,
+                log_meals: "1",
                 submit_key: "k",
             });
             expect(res.status).toBe(400);
@@ -433,7 +442,9 @@ describeDb(realApiAvailable, "Recipes and a recipe's page", (getCtx) => {
             const res = await confirm({
                 servings: "2",
                 meal_type: "brunch",
-                log_serving: "1",
+                person: ALICE,
+                [`portions_${ALICE}`]: "1",
+                log_meals: "1",
                 submit_key: "k2",
             });
             expect(res.status).toBe(303);
