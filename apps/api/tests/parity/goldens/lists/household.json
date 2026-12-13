@@ -209,9 +209,9 @@
               "prefersBorder": true
             }
           },
-          "chars": 35030,
+          "chars": 34686,
           "mimeType": "text/html;profile=mcp-app",
-          "sha256": "68b17ab8b7d614ecc73dd207668fd730cc5e1d88cb2076b02e3fd6c87cec4071",
+          "sha256": "c87ffc689eab67fa045764c3156d39e48804980b4860b0bdb55c8293dec8910c",
           "uri": "ui://widget/v2/attention.html"
         }
       ],
@@ -440,7 +440,7 @@
     "revoke_share_link",
     "import_shared_recipe"
   ],
-  "tools_list_chars": 228348,
-  "tools_list_sha256": "a6f3d59cdfa915d07568d80dfed98a872a34734a15e352d8cdb670361f6f17f9",
+  "tools_list_chars": 228268,
+  "tools_list_sha256": "73382fd9768364219159ef9fbe987cd8f9c3a4bc0894df311823676827770423",
   "viewer": "household"
 }

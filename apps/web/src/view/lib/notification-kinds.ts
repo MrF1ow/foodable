@@ -8,7 +8,6 @@ export type NotificationKind =
     | "running_low"
     | "weigh_in_due"
     | "recipe_changes"
-    | "week_plan_changes"
     | "new_usuals";
 
 /** A condition is computed from the household's data and clears when the data
@@ -79,16 +78,6 @@ export const NOTIFICATION_KINDS: Record<
         canDisable: true,
         noticeCodes: [],
     },
-    // Retired with the week plan: nothing writes it any more, and Settings has no
-    // row for it, but a stored event of it still reads in the inbox.
-    week_plan_changes: {
-        id: "week_plan_changes",
-        source: "event",
-        bucket: "household",
-        defaultOn: false,
-        canDisable: true,
-        noticeCodes: [],
-    },
     new_usuals: {
         id: "new_usuals",
         source: "event",
@@ -99,7 +88,7 @@ export const NOTIFICATION_KINDS: Record<
     },
 };
 
-/** Registry order: the order Settings lists them in (the retired kind has no row). */
+/** Registry order: the order Settings lists them in. */
 export const NOTIFICATION_KIND_IDS: readonly NotificationKind[] = [
     "allergens",
     "food_expiring",

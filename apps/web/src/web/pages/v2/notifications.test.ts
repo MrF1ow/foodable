@@ -195,7 +195,6 @@ describe("the ⋯ menu", () => {
                 "running_low",
                 "weigh_in_due",
                 "recipe_changes",
-                "week_plan_changes",
                 "new_usuals",
             ] as const) {
                 const turnOff = notificationMenuItems(row({ kind }), {
@@ -529,14 +528,6 @@ describe("event rows", () => {
             payload,
             ...over,
         });
-    const plan = (change: string, extra: Record<string, unknown> = {}) =>
-        event("week_plan_changes", {
-            recipeName: "Beef chili",
-            date: "2026-11-23",
-            slot: "dinner",
-            change,
-            ...extra,
-        });
 
     test("a deleted recipe: who removed what", () => {
         expect(
@@ -545,48 +536,6 @@ describe("event rows", () => {
                 CTX,
             ),
         ).toBe("Sarah removed Beef chili");
-    });
-
-    test("planned, unplanned and moved on the week plan", () => {
-        expect(notificationTitle(plan("planned"), CTX)).toBe(
-            "Sarah planned Beef chili for tomorrow",
-        );
-        expect(notificationTitle(plan("unplanned"), CTX)).toBe(
-            "Sarah took Beef chili off the plan",
-        );
-        expect(
-            notificationTitle(
-                plan("moved", { fromDate: "2026-11-22", fromSlot: "lunch" }),
-                CTX,
-            ),
-        ).toBe("Sarah moved Beef chili to tomorrow");
-    });
-
-    test("the day reads as today, tomorrow, a weekday, then a short date", () => {
-        const on = (date: string) =>
-            notificationTitle(plan("planned", { date }), CTX);
-        expect(on("2026-11-22")).toBe("Sarah planned Beef chili for today");
-        expect(on("2026-11-23")).toBe("Sarah planned Beef chili for tomorrow");
-        expect(on("2026-11-25")).toBe("Sarah planned Beef chili for Wed");
-        expect(on("2026-11-28")).toBe("Sarah planned Beef chili for Sat");
-        expect(on("2026-11-30")).toBe(
-            "Sarah planned Beef chili for Mon 30 Nov",
-        );
-        expect(on("2026-11-20")).toBe(
-            "Sarah planned Beef chili for Fri 20 Nov",
-        );
-    });
-
-    test("the day is counted in the household's zone", () => {
-        // 23:30 UTC on the 22nd is already the 23rd in Kyiv.
-        const late = {
-            ...CTX,
-            now: new Date("2026-11-22T23:30:00.000Z"),
-            timezone: "Europe/Kyiv",
-        };
-        expect(
-            notificationTitle(plan("planned", { date: "2026-11-23" }), late),
-        ).toBe("Sarah planned Beef chili for today");
     });
 
     test("a new usual: who added which food", () => {
@@ -632,33 +581,15 @@ describe("event rows", () => {
                 CTX,
             ),
             notificationTitle(event("new_usuals", { productName: "x" }), CTX),
-            notificationTitle(plan("planned", { recipeName: null }), CTX),
-            notificationTitle(plan("planned", { date: undefined }), CTX),
-            notificationTitle(plan("planned", { date: "not a date" }), CTX),
-            notificationTitle(plan("moved", { date: null }), CTX),
-            notificationTitle(plan("sideways"), CTX),
-            notificationTitle(plan(""), CTX),
         ];
         expect(titles).toEqual([
             "Recipe changes by others",
             "Recipe changes by others",
             "New usual products",
-            "Week plan changes",
-            "Week plan changes",
-            "Week plan changes",
-            "Week plan changes",
-            "Week plan changes",
-            "Week plan changes",
         ]);
         for (const title of titles) {
             expect(title).not.toMatch(/undefined|null/);
         }
-    });
-
-    test("unplanned needs no date", () => {
-        expect(
-            notificationTitle(plan("unplanned", { date: undefined }), CTX),
-        ).toBe("Sarah took Beef chili off the plan");
     });
 
     test("names are escaped in the page, the actor's too", () => {
@@ -714,7 +645,6 @@ describe("event rows", () => {
         expect(
             notificationOpenHref(event("recipe_changes", { recipeName: "x" })),
         ).toBe("/recipes");
-        expect(notificationOpenHref(plan("planned"))).toBe("/recipes");
         expect(
             notificationOpenHref(
                 event(

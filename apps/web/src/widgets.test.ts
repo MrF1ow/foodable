@@ -2352,16 +2352,15 @@ test("attention v2 sample is a populated inbox in the notification shape", async
         "Food expiring",
         "Weigh-in due",
         "Recipe changes by others",
-        "Week plan changes",
         "New usual products",
     ]) {
         expect(body).toContain(label);
     }
     expect(body).toContain("Peanut butter contains peanut — Pat.");
     expect(body).toContain("Sarah removed Beef chili.");
-    // Four of the six rows are unread. Painted with no host, it offers no
+    // Three of the five rows are unread. Painted with no host, it offers no
     // Dismiss: nothing could be called.
-    expect(body).toContain('class="hd-meta">4</span>');
+    expect(body).toContain('class="hd-meta">3</span>');
     expect(body).not.toContain('class="act"');
 });
 

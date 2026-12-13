@@ -22,7 +22,7 @@ A recipe's edit takes the recipe's align lock shared, then its row
 (``hold_recipe_foods``); an align takes the align lock exclusive, then the row,
 then those foods; a delete takes the align lock shared, the row ``for update``,
 then those foods, before its cascade. A write filing a row under a recipe it does
-not edit (a version row, a plan's repeat day) key-share locks the recipe first. A
+not edit (a version row, a meal item) key-share locks the recipe first. A
 line or version row is written column by column, never back whole from a read. A
 cook locks the kitchen rows it changes in the kitchen's one global order (fridge
 items, then places and stores, then grocery lines, each by id), all items up front.
@@ -1362,7 +1362,7 @@ class Db:
 
     async def hold_recipe(self, household_id: str, recipe_id: str) -> bool:
         """A key-share lock on the recipe row: a write that files a row under the
-        recipe (a version row, a meal item, a plan) takes it before any food or
+        recipe (a version row, a meal item) takes it before any food or
         child row, as the lock order puts recipes first. False when it is gone."""
         async with self.tx() as tx:
             return await repo.hold_recipe(tx, household_id, recipe_id)

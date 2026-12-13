@@ -55,8 +55,6 @@ from foodable_api.domains.views.schemas import (
     RecipeListView,
     RecipePagePage,
     RecipePageView,
-    RecipeWeekPage,
-    RecipeWeekView,
     SettingsAiConnectionsPage,
     SettingsAiConnectionsView,
     SettingsDuplicatesPage,
@@ -85,7 +83,6 @@ from foodable_api.domains.views.schemas import (
     TodayView,
     TrendsPage,
     TrendsView,
-    WeekKeptEmpty,
 )
 
 router = APIRouter(prefix="/api/v1/views", tags=["views"])
@@ -538,7 +535,6 @@ async def get_recipe_list(
             recipes=recipe_rows,
             foods=catalog,
             fridge=fridge,
-            week=WeekKeptEmpty(today=profile_service.today_in_tz(zone), timezone=zone),
         ),
     )
 
@@ -590,45 +586,7 @@ async def get_recipe_page(
             foods=catalog,
             fridge=fridge,
             grocery=grocery,
-            upcoming=WeekKeptEmpty(today=eaten.today, timezone=zone),
             eaten=eaten,
-        ),
-    )
-
-
-@router.get(
-    "/recipe-pages/week",
-    operation_id="views_get_recipe_week",
-    summary="Deprecated: an always-empty week, kept empty for one release so an older web keeps working",
-    deprecated=True,
-    responses=problem_responses(*_ERRORS),
-)
-async def get_recipe_week(
-    found: Viewer = Depends(viewer),  # noqa: B008
-) -> RecipeWeekView:
-    """The web one release back reads this for every member's Today (and only a 403
-    stops it), so the route stays for one release in the shape it read, with no
-    plans. The next release removes it."""
-    if found.household_id is None:
-        return RecipeWeekView(viewer=await me(found), page=None)
-    who, mine, zone, recipe_rows, fridge = await asyncio.gather(
-        me(found),
-        profile.get_profile(found),
-        kitchen_service.household_timezone(found.actor, found.household_id),
-        recipes.list_recipe_rows(None, found=found),
-        kitchen.list_fridge_rows(found),
-    )
-    catalog = await foods.list_food_rows(
-        _named_foods(recipe_rows, *(i.food_id for i in fridge.items)), found
-    )
-    return RecipeWeekView(
-        viewer=who,
-        page=RecipeWeekPage(
-            profile=mine,
-            week=WeekKeptEmpty(today=profile_service.today_in_tz(zone), timezone=zone),
-            recipes=recipe_rows,
-            fridge=fridge,
-            foods=catalog,
         ),
     )
 

@@ -1921,73 +1921,12 @@ def row(kind: str, payload: dict[str, Any], **over: Any) -> NotificationRow:
     return NotificationRow(**fields)
 
 
-PLAN = {"recipeName": "Lasagna", "date": "2026-12-01", "slot": "dinner"}
-
-
-def plan_sentence(**payload: Any) -> str:
-    return service.event_sentence(
-        row("week_plan_changes", {**PLAN, **payload}), "Sarah"
-    )
-
-
 def test_a_removed_recipe_names_who_removed_it_and_keeps_the_frozen_name() -> None:
     assert (
         service.event_sentence(
             row("recipe_changes", {"recipeName": "Beef chili"}), "Sarah"
         )
         == "Sarah removed Beef chili."
-    )
-
-
-def test_a_planned_unplanned_and_moved_recipe_name_the_day_and_the_slot() -> None:
-    assert plan_sentence(change="planned") == (
-        "Sarah planned Lasagna for dinner on Tue, Dec 1."
-    )
-    assert plan_sentence(change="unplanned") == (
-        "Sarah took Lasagna off dinner on Tue, Dec 1."
-    )
-    assert plan_sentence(change="moved", fromDate="2026-11-30", fromSlot="lunch") == (
-        "Sarah moved Lasagna from lunch on Mon, Nov 30 to dinner on Tue, Dec 1."
-    )
-
-
-def test_a_repeat_says_how_it_repeats_and_a_series_removal_says_every_later_day_went() -> (
-    None
-):
-    on = "Sarah planned Lasagna for dinner on Tue, Dec 1"
-    assert plan_sentence(change="planned", repeat="daily") == (
-        f"{on}, repeating every day."
-    )
-    assert plan_sentence(change="planned", repeat="weekly") == (
-        f"{on}, repeating every week on Tuesday."
-    )
-    assert plan_sentence(change="planned", repeat="weekdays") == (
-        f"{on}, repeating on weekdays."
-    )
-    assert plan_sentence(change="planned", repeat="days", days=[6, 1, 3]) == (
-        f"{on}, repeating on Mon, Wed and Sat."
-    )
-    assert plan_sentence(change="planned", repeat="days", days=[2]) == (
-        f"{on}, repeating on Tue."
-    )
-    # A repeat the sentence has no word for reads as a plain plan.
-    assert plan_sentence(change="planned", repeat="monthly") == f"{on}."
-    assert plan_sentence(change="unplanned", scope="series") == (
-        "Sarah took Lasagna off dinner on Tue, Dec 1 and every one after."
-    )
-    assert plan_sentence(change="unplanned", scope="day") == (
-        "Sarah took Lasagna off dinner on Tue, Dec 1."
-    )
-
-
-def test_a_plan_event_whose_recipe_is_gone_and_a_move_without_its_old_place_still_read() -> (
-    None
-):
-    assert plan_sentence(recipeName=None, change="planned") == (
-        "Sarah planned a recipe for dinner on Tue, Dec 1."
-    )
-    assert (
-        plan_sentence(change="moved") == "Sarah moved Lasagna to dinner on Tue, Dec 1."
     )
 
 
@@ -2139,7 +2078,6 @@ def test_an_event_row_uses_the_actor_s_name() -> None:
         ({"kind": "running_low"}, "/kitchen/groceries"),
         ({"kind": "weigh_in_due"}, "/"),
         ({"kind": "recipe_changes"}, "/recipes"),
-        ({"kind": "week_plan_changes"}, "/recipes"),
         ({"kind": "new_usuals"}, "/kitchen/usuals"),
         (
             {"kind": "allergens", "subject_kind": "recipe", "subject_id": "r1"},

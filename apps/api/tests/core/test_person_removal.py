@@ -1,22 +1,20 @@
-"""A person leaving, on two copies of one seed: the TypeScript server's removal on one,
-the api's on the other, then every public table compared row for row.
+"""A person leaving: one seed with a row of theirs in every table that names a person,
+the api's removal run on it (the owner removing them through the route, or them
+deleting their own account through ``delete_account``), then every public table read
+back and what moved pinned.
 
 Remove-member is a web route, so no recorded golden checks it, and delete_account's
 golden seeds no invites, tokens or foods of the person. Here the person has a row in
 every table that references ``public.users`` (read off the catalog, so a new foreign
-key fails the seed check until the seed covers it), and the removals are TS's own
-code (``removeHouseholdMemberAccount``, the ``delete_account`` tool through
-``handleMcp``) against the api's route and tool, the person's meals and meal items
-among them (the nutrition hook deletes the meals in TS's slot; their items go by
-cascade), and their recipe portions (no foreign key; the recipes hook deletes them in
-TS's slot, after waiting for any align of a recipe the person has a version of).
+key fails the seed check until the seed covers it), and the person's meals and meal
+items, and their recipe portions (no foreign key; the recipes hook deletes them), are
+among them. These cases once ran the same seed on the TypeScript server and compared
+the two copies row for row; what that proved stays pinned here as ``OUTCOMES``.
 """
 
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Any, LiteralString, cast
 
 import psycopg
@@ -42,7 +40,6 @@ from tests.core.conftest import (
 )
 from tests.domains.household.conftest import call_tool
 from tests.support.pg import APP_ROLE, TempPostgres, copy_database
-from tests.support.ts_server import run_ts, user_actor
 
 APP_HOOKS = [
     person_removal.NamedRemoval(d.name, d.person_removal)
@@ -275,18 +272,6 @@ def _seed_person(conn: psycopg.Connection, person: str) -> None:
             {"id": _id(14, n)},
         ),
         (
-            "insert into public.plan_rules (id, household_id, recipe_id, meal, "
-            "starts_on, rule, created_by) values (%(id)s, %(h)s, %(recipe)s, "
-            "'dinner', '2026-11-02', 'once', %(p)s)",
-            {"id": _id(15, n)},
-        ),
-        (
-            "insert into public.recipe_plans (id, household_id, recipe_id, date, "
-            "slot, created_by) values (%(id)s, %(h)s, %(recipe)s, ('2026-11-0' || %(n)s)::date, "
-            "'dinner', %(p)s)",
-            {"id": _id(16, n)},
-        ),
-        (
             "insert into public.recipe_portions (recipe_id, household_id, user_id, "
             "portion_count) values (%(recipe)s, %(h)s, %(p)s, 1.5)",
             {},
@@ -403,16 +388,8 @@ def _uncovered(conn: psycopg.Connection, person: str) -> list[tuple[str, str]]:
     return missing
 
 
-@dataclass(frozen=True, slots=True)
-class Twins:
-    api: RealDb
-    ts_owner_url: str
-    ts_app_url: str
-    seed_url: str
-
-
 def _database(pg: TempPostgres, template: str) -> str:
-    return copy_database(pg, template, "twin")
+    return copy_database(pg, template, "removal")
 
 
 def _drop(pg: TempPostgres, name: str) -> None:
@@ -430,37 +407,27 @@ def leaving() -> str:
 
 
 @pytest.fixture
-async def twins(
+async def seeded(
     pg: TempPostgres, migrated_core_template: str, leaving: str
-) -> AsyncIterator[Twins]:
-    """One seed, copied twice: the api's copy (its pools installed) and TS's."""
-    seed = _database(pg, migrated_core_template)
-    names = [seed]
+) -> AsyncIterator[RealDb]:
+    """The seed on a database of its own, with the api's pools installed."""
+    name = _database(pg, migrated_core_template)
     pools: Pools | None = None
     try:
-        seed_url = pg.url_for("postgres", seed)
+        owner = pg.url_for("postgres", name)
         # seed_household writes through RealDb.execute, which needs only the URL.
-        seed_household(RealDb(seed_url, "", cast("Pools", None)))
-        with psycopg.connect(seed_url, autocommit=True) as conn:
+        seed_household(RealDb(owner, "", cast("Pools", None)))
+        with psycopg.connect(owner, autocommit=True) as conn:
             _seed(conn, leaving)
-        api_name, ts_name = _database(pg, seed), _database(pg, seed)
-        names += [api_name, ts_name]
-        api_owner = pg.url_for("postgres", api_name)
-        api_app = pg.url_for(APP_ROLE, api_name)
-        pools = await Pools.open(api_owner, api_app)
+        app = pg.url_for(APP_ROLE, name)
+        pools = await Pools.open(owner, app)
         db.install(pools)
-        yield Twins(
-            api=RealDb(owner_url=api_owner, app_url=api_app, pools=pools),
-            ts_owner_url=pg.url_for("postgres", ts_name),
-            ts_app_url=pg.url_for(APP_ROLE, ts_name),
-            seed_url=seed_url,
-        )
+        yield RealDb(owner_url=owner, app_url=app, pools=pools)
     finally:
         if pools is not None:
             db.uninstall()
             await pools.close()
-        for name in reversed(names):
-            _drop(pg, name)
+        _drop(pg, name)
 
 
 def _snapshot(
@@ -524,17 +491,20 @@ def _snapshot(
     return out
 
 
-def _differences(
-    ts: dict[str, list[str]], api: dict[str, list[str]]
-) -> dict[str, dict[str, list[str]]]:
-    return {
-        table: {
-            "ts_only": sorted(set(ts[table]) - set(api.get(table, []))),
-            "api_only": sorted(set(api.get(table, [])) - set(ts[table])),
-        }
-        for table in ts
-        if ts[table] != api.get(table)
-    }
+def _moves(
+    before: dict[str, list[str]], after: dict[str, list[str]]
+) -> dict[str, tuple[int, int, int]]:
+    """Every table the removal changed: its rows before, its rows after, and how many
+    of the rows after are not any row from before (rewritten, a column set null).
+    The delete log is read on its own."""
+    moved: dict[str, tuple[int, int, int]] = {}
+    for table, rows in before.items():
+        if table == "test_removal_log":
+            continue
+        now = after[table]
+        if rows != now:
+            moved[table] = (len(rows), len(now), len(set(now) - set(rows)))
+    return moved
 
 
 def _now(url: str) -> datetime:
@@ -552,106 +522,154 @@ def _gone(url: str, person: str) -> bool:
     return row is not None and row[0] == 0
 
 
-_TS_REMOVE = """
-const { removeHouseholdMemberAccount } = await import(src + "/db/household.ts");
-await removeHouseholdMemberAccount(input.householdId, input.leaving);
-return null;
-"""
-
-# TS's delete_account tool, as a client calls it over /mcp (withAnalytics and all).
-_TS_DELETE = """
-const { handleMcp } = await import(src + "/mcp/server.ts");
-const body = JSON.stringify({
-    jsonrpc: "2.0", id: 1, method: "tools/call",
-    params: { name: "delete_account", arguments: { confirm: true } },
-});
-const headers = {
-    accept: "application/json, text/event-stream",
-    "content-type": "application/json",
-    "mcp-protocol-version": "2025-11-25",
-};
-const values = { authContext: { kind: "user", userId: input.leaving } };
-const c = {
-    req: { method: "POST", raw: new Request("http://x/mcp", { method: "POST", headers, body }) },
-    get: (k) => values[k],
-    set: (k, v) => { values[k] = v; },
-};
-const res = await handleMcp(c);
-return { status: res.status, text: await res.text() };
-"""
+def _deleted_in_order(url: str) -> list[str]:
+    """The tables a delete trigger saw, in the order the rows went."""
+    with psycopg.connect(url, autocommit=True) as conn:
+        return [
+            str(t)
+            for (t,) in conn.execute(
+                "select tbl from public.test_removal_log order by seq"
+            ).fetchall()
+        ]
 
 
-async def _remove_on_both(twins: Twins, tmp_path: Path, leaving: str) -> str:
-    """The owner removes ``leaving`` on each copy; returns the api caller's session."""
+async def _remove(
+    real: RealDb, leaving: str, since: datetime
+) -> tuple[str, dict[str, list[str]]]:
+    """The owner removes ``leaving`` through the route; the caller's session and the
+    snapshot taken just before."""
     token = await create_session(OWNER_ID, HOUSEHOLD_ID, None)
     caller = session_id_for(token)
-    with (
-        psycopg.connect(twins.api.owner_url, autocommit=True) as api,
-        psycopg.connect(twins.ts_owner_url, autocommit=True) as ts,
-    ):
-        row = api.execute(
-            "select to_jsonb(s) from public.site_sessions s where id = %s", (caller,)
-        ).fetchone()
-        assert row is not None
-        ts.execute(
-            "insert into public.site_sessions select * from "
-            "jsonb_populate_record(null::public.site_sessions, %s)",
-            (json.dumps(row[0]),),
-        )
-    run_ts(
-        twins.ts_owner_url,
-        twins.ts_app_url,
-        tmp_path,
-        _TS_REMOVE,
-        actor=user_actor(OWNER_ID, HOUSEHOLD_ID),
-        householdId=HOUSEHOLD_ID,
-        leaving=leaving,
-    )
-    async with served(auth_app(twins.api), twins.api) as client:
+    before = _snapshot(real.owner_url, since, caller)
+    async with served(auth_app(real), real) as client:
         client.cookies.set("nm_session", token)
         res = await client.delete(
             f"/api/v1/household/members/{leaving}", params={"confirm": "true"}
         )
     assert res.status_code == 204, res.text
-    return caller
+    return caller, before
 
 
-async def _delete_on_both(twins: Twins, tmp_path: Path, leaving: str) -> None:
-    """``leaving`` deletes their own account on each copy, through the tool."""
-    answered = run_ts(
-        twins.ts_owner_url,
-        twins.ts_app_url,
-        tmp_path,
-        _TS_DELETE,
-        actor=user_actor(leaving, HOUSEHOLD_ID),
-        leaving=leaving,
-    )
-    assert answered["status"] == 200, answered
-    assert "permanently deleted" in answered["text"], answered
+async def _delete(real: RealDb, leaving: str, since: datetime) -> dict[str, list[str]]:
+    """``leaving`` deletes their own account through the tool; the snapshot taken
+    just before."""
+    before = _snapshot(real.owner_url, since, None)
     result = await call_tool(
         UserActor(leaving, HOUSEHOLD_ID), "delete_account", {"confirm": True}
     )
     assert "permanently deleted" in result["content"][0]["text"], result
+    return before
 
 
-@pytest.mark.parametrize(
-    ("path", "leaving"),
-    [
-        pytest.param("remove", MEMBER_ID, id="remove-member"),
-        pytest.param("remove", ADMIN_ID, id="remove-admin"),
-        pytest.param("delete", MEMBER_ID, id="delete-account-member"),
-        pytest.param("delete", ADMIN_ID, id="delete-account-admin"),
-        pytest.param("delete", OWNER_ID, id="delete-account-owner"),
-    ],
-)
-async def test_a_removal_leaves_the_same_rows_on_both_servers(
-    twins: Twins,
-    tmp_path: Path,
+# What a removal changes, per table: its rows before, its rows after, and how many of
+# the rows after are new text (a column of a row that stays is set null). A table
+# missing here was not touched. This is a person with the member role leaving by
+# their own account: their rows go (by name or by cascade), the rows of the other
+# two people stay, and a column that named them on a row that stays is cleared.
+LEAVES: dict[str, tuple[int, int, int]] = {
+    "agent_actions": (3, 3, 1),
+    "auth_codes": (3, 2, 0),
+    "export_archives": (3, 2, 0),
+    "flag_assignments": (3, 2, 0),
+    "flag_beta_events": (6, 5, 1),
+    "flag_beta_members": (3, 2, 0),
+    "foods": (4, 4, 1),
+    "household_invites": (7, 7, 2),
+    "household_mcp_tokens": (1, 1, 1),
+    "household_members": (4, 3, 0),
+    "meal_items": (3, 2, 0),
+    "meals": (3, 2, 0),
+    "member_allergens": (3, 2, 0),
+    "member_avatars": (3, 2, 0),
+    "member_dislikes": (3, 2, 0),
+    "member_score_settings": (3, 2, 0),
+    "notice_dismissals": (3, 3, 1),
+    "notification_prefs": (3, 2, 0),
+    "notifications": (6, 5, 1),
+    "nutrition_goal_days": (3, 2, 0),
+    "nutrition_goals": (3, 2, 0),
+    "oauth_tokens": (3, 2, 0),
+    "person_rules": (3, 2, 0),
+    "profiles": (3, 2, 0),
+    "recipe_favourites": (3, 2, 0),
+    "recipe_portions": (3, 2, 0),
+    "recipe_variant_overrides": (3, 2, 0),
+    "refresh_tokens": (3, 2, 0),
+    "share_links": (3, 3, 1),
+    "site_sessions": (3, 2, 0),
+    "stock_movements": (3, 3, 1),
+    "tool_analytics": (3, 3, 1),
+    "users": (5, 4, 0),
+    "water_log": (4, 3, 0),
+    "weight_log": (3, 2, 0),
+}
+
+# Where a case differs from ``LEAVES``. The admin created invites the member did not
+# and got notifications the member did not; the owner leaving hands the household to
+# someone else (a member row is rewritten). The owner removing someone through the
+# route holds a session of their own (the one extra row before), and the route writes
+# no tool analytics row where the ``delete_account`` tool does.
+ADMIN_LEAVES: dict[str, tuple[int, int, int]] = {
+    "flag_beta_events": (6, 4, 1),
+    "household_invites": (7, 7, 3),
+    "notifications": (6, 4, 2),
+}
+BY_THE_OWNER: dict[str, tuple[int, int, int]] = {
+    "site_sessions": (4, 3, 0),
+    "tool_analytics": (3, 2, 0),
+}
+OWNER_LEAVES: dict[str, tuple[int, int, int]] = {
+    "flag_beta_events": (6, 3, 1),
+    "household_invites": (7, 7, 4),
+    "household_members": (4, 3, 1),
+    "notifications": (6, 3, 3),
+}
+
+# The tables a delete trigger saw, in order: ``REMOVAL_ORDER``'s tables one by one, a
+# person's meal items with their meals, then the ``users`` row and what cascades from it.
+DELETED_IN_ORDER = [
+    "tool_analytics",
+    "water_log",
+    "weight_log",
+    "nutrition_goals",
+    "profiles",
+    "recipe_portions",
+    "meals",
+    "meal_items",
+    "oauth_tokens",
+    "refresh_tokens",
+    "auth_codes",
+    "users",
+    "nutrition_goal_days",
+]
+
+CASES = [
+    pytest.param("remove", MEMBER_ID, {**LEAVES, **BY_THE_OWNER}, id="remove-member"),
+    pytest.param(
+        "remove",
+        ADMIN_ID,
+        {**LEAVES, **ADMIN_LEAVES, **BY_THE_OWNER},
+        id="remove-admin",
+    ),
+    pytest.param("delete", MEMBER_ID, LEAVES, id="delete-account-member"),
+    pytest.param(
+        "delete", ADMIN_ID, {**LEAVES, **ADMIN_LEAVES}, id="delete-account-admin"
+    ),
+    pytest.param(
+        "delete", OWNER_ID, {**LEAVES, **OWNER_LEAVES}, id="delete-account-owner"
+    ),
+]
+
+
+@pytest.mark.parametrize(("path", "leaving", "moved"), CASES)
+async def test_a_removal_changes_exactly_the_pinned_rows(
+    seeded: RealDb,
     path: str,
     leaving: str,
+    moved: dict[str, tuple[int, int, int]],
 ) -> None:
     person_removal.install(APP_HOOKS)
-    with psycopg.connect(twins.seed_url, autocommit=True) as conn:
+    with psycopg.connect(seeded.owner_url, autocommit=True) as conn:
         keys = _keys_to_users(conn)
         assert sorted(k for k in ACCEPTED_GAPS if k not in keys) == [], (
             "an accepted gap's key is gone: drop it from ACCEPTED_GAPS"
@@ -659,14 +677,26 @@ async def test_a_removal_leaves_the_same_rows_on_both_servers(
         assert _uncovered(conn, leaving) == [], (
             "a column naming a person has no row of theirs in the seed: seed it"
         )
-    since = _now(twins.api.owner_url)
+    since = _now(seeded.owner_url)
     caller: str | None = None
     if path == "remove":
-        caller = await _remove_on_both(twins, tmp_path, leaving)
+        caller, before = await _remove(seeded, leaving, since)
     else:
-        await _delete_on_both(twins, tmp_path, leaving)
-    assert _gone(twins.ts_owner_url, leaving)
-    assert _gone(twins.api.owner_url, leaving)
-    ts = _snapshot(twins.ts_owner_url, since, caller)
-    api = _snapshot(twins.api.owner_url, since, caller)
-    assert _differences(ts, api) == {}
+        before = await _delete(seeded, leaving, since)
+    assert _gone(seeded.owner_url, leaving)
+    after = _snapshot(seeded.owner_url, since, caller)
+    assert _moves(before, after) == moved
+    assert _deleted_in_order(seeded.owner_url) == DELETED_IN_ORDER
+    # Nothing in the database names the person any more.
+    with psycopg.connect(seeded.owner_url, autocommit=True) as conn:
+        assert [
+            (t, c)
+            for t, c in [*_keys_to_users(conn), *UNKEYED]
+            if conn.execute(
+                sql.SQL("select count(*) from public.{} where {}::text = %s").format(
+                    sql.Identifier(t), sql.Identifier(c)
+                ),
+                (leaving,),
+            ).fetchone()
+            != (0,)
+        ] == []

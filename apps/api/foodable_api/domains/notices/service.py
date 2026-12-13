@@ -1138,21 +1138,6 @@ async def load_inbox(
 # Sentences (``copy/notifications.ts``, ``copy/notices.ts``)
 
 _MISSING = object()
-_WEEKDAY_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-_MONTH_SHORT = (
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-)
 
 
 def _string(value: Any) -> str:
@@ -1260,126 +1245,11 @@ def notice_sentence(
     raise ValueError(f"{code} has no stored sentence")
 
 
-def _day_text(day: str) -> str:
-    """ "Tue, Dec 1" for a ``YYYY-MM-DD`` date, or the text as it came."""
-    at = js_date.parse(f"{day}T12:00:00Z")
-    if math.isnan(at):
-        return day
-    y, mo, d, *_ = js_date.fields(at)
-    weekday = (math.floor(at / _DAY_MS) + 3) % 7  # 1970-01-01 was a Thursday
-    del y
-    return f"{_WEEKDAY_SHORT[weekday]}, {_MONTH_SHORT[mo - 1]} {d}"
-
-
-def _place_text(slot: Any, day: Any) -> str | None:
-    d = _text(day)
-    where = _text(slot)
-    if d is None:
-        return where
-    return f"{where} on {_day_text(d)}" if where else _day_text(d)
-
-
-# What a ``week_plan_changes`` event said about a repeat: the notices already stored
-# keep reading, whatever the week plan is now.
-_SUNDAY_FIRST = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-_WEEKDAY_LONG = (
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-)
-_CALENDAR_DAY = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
-
-
-def _is_calendar_day(value: object) -> bool:
-    """A real calendar day written ``YYYY-MM-DD``."""
-    if not isinstance(value, str):
-        return False
-    match = _CALENDAR_DAY.fullmatch(value)
-    if match is None:
-        return False
-    year, month, day = (int(g) for g in match.groups())
-    if year < 1:
-        return False
-    try:
-        datetime(year, month, day)
-    except ValueError:
-        return False
-    return True
-
-
-def _list_words(items: Sequence[str]) -> str:
-    if len(items) <= 1:
-        return "".join(items)
-    return f"{', '.join(items[:-1])} and {items[-1]}"
-
-
-def _repeat_words(repeat: str, days: Sequence[int], starts_on: str) -> str:
-    """How a repeat repeats, in words: ``every day``, ``on weekdays``, ``on Mon and
-    Sat`` (``days`` count from Sunday)."""
-    if repeat == "daily":
-        return "every day"
-    if repeat == "weekly":
-        weekday = datetime.fromisoformat(starts_on[:10]).weekday()
-        return f"every week on {_WEEKDAY_LONG[weekday]}"
-    if repeat == "weekdays":
-        return "on weekdays"
-    return "on " + _list_words(
-        [_SUNDAY_FIRST[d] for d in sorted(days, key=lambda d: (d + 6) % 7)]
-    )
-
-
-def _repeat_text(repeat: Any, days: Any, day: Any) -> str | None:
-    listed: list[Any] = cast("list[Any]", days) if isinstance(days, list) else []
-    picked = [
-        int(d)
-        for d in listed
-        if isinstance(d, int | float)
-        and not isinstance(d, bool)
-        and float(d).is_integer()
-        and 0 <= d <= 6
-    ]
-    if repeat in ("daily", "weekdays"):
-        return _repeat_words(str(repeat), [], "")
-    if repeat == "weekly":
-        return (
-            _repeat_words("weekly", [], day)
-            if isinstance(day, str) and _is_calendar_day(day)
-            else "every week"
-        )
-    if repeat == "days":
-        return (
-            _repeat_words("days", list(dict.fromkeys(picked)), "") if picked else None
-        )
-    return None
-
-
 def event_sentence(row: NotificationRow, actor_name: str) -> str:
     """``eventSentence``: names frozen in the payload, the actor's read now."""
     p = row.payload
     if row.kind == "recipe_changes":
         return f"{actor_name} removed {_text(p.get('recipeName')) or 'a recipe'}."
-    if row.kind == "week_plan_changes":
-        recipe = _text(p.get("recipeName")) or "a recipe"
-        place = _place_text(p.get("slot"), p.get("date"))
-        change = p.get("change")
-        if change == "unplanned":
-            series = " and every one after" if p.get("scope") == "series" else ""
-            return f"{actor_name} took {recipe} off {place or 'the plan'}{series}."
-        if change == "moved":
-            source = _place_text(p.get("fromSlot"), p.get("fromDate"))
-            return (
-                f"{actor_name} moved {recipe}{f' from {source}' if source else ''} "
-                f"to {place or 'another day'}."
-            )
-        repeats = _repeat_text(p.get("repeat"), p.get("days"), p.get("date"))
-        return (
-            f"{actor_name} planned {recipe}{f' for {place}' if place else ''}"
-            f"{f', repeating {repeats}' if repeats else ''}."
-        )
     if row.kind == "new_usuals":
         food = _text(p.get("foodName")) or "a food"
         product = _text(p.get("productName"))
@@ -1440,7 +1310,7 @@ def open_path(row: NotificationRow) -> str:
             if row.subject_kind == "food":
                 return f"/foods/{sid}" if sid else "/kitchen/groceries"
             return "/kitchen/groceries"
-        case "recipe_changes" | "week_plan_changes":
+        case "recipe_changes":
             return "/recipes"
         case _:
             return "/kitchen/usuals"
@@ -1713,8 +1583,6 @@ _SNOOZE_AT = (
 def resolve_snooze_until(choice: str | None, now: datetime, timezone: str) -> float:
     """``resolveSnoozeUntil`` as ms: tomorrow 9:00 household time, a week from now, or
     an exact time within the next year."""
-    import re
-
     if choice is None:
         raise NotificationActionError(
             "invalid", "Snooze until tomorrow, next week, or an exact time."

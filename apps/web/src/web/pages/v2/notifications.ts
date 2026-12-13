@@ -140,7 +140,6 @@ function shortTitle(
     }
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MONTHS = [
     "Jan",
     "Feb",
@@ -156,18 +155,6 @@ const MONTHS = [
     "Dec",
 ] as const;
 
-/** A short date in the design's words, from `today` in the household's zone:
- * "today", "tomorrow", a weekday for the days after, else "Mon 30 Nov". */
-function dayText(date: string, today: string): string {
-    const ahead = daysBetween(today, date);
-    if (ahead === 0) return "today";
-    if (ahead === 1) return "tomorrow";
-    const at = new Date(`${date}T00:00:00Z`);
-    const weekday = WEEKDAYS[at.getUTCDay()]!;
-    if (ahead >= 2 && ahead <= 6) return weekday;
-    return `${weekday} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
-}
-
 const text = (value: unknown): string | null =>
     typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 
@@ -175,11 +162,7 @@ const text = (value: unknown): string | null =>
  * needs (the caller then shows the kind's name). */
 function eventTitle(
     row: NotificationRow,
-    ctx: {
-        now: Date;
-        timezone: string;
-        memberNames?: ReadonlyMap<string, string>;
-    },
+    ctx: { memberNames?: ReadonlyMap<string, string> },
 ): string | null {
     const p = row.payload;
     const who =
@@ -192,23 +175,6 @@ function eventTitle(
             return recipe
                 ? NOTIFICATION_EVENT_TITLES.recipeRemoved(who, recipe)
                 : null;
-        }
-        case "week_plan_changes": {
-            const recipe = text(p.recipeName);
-            if (!recipe) return null;
-            if (p.change === "unplanned") {
-                return NOTIFICATION_EVENT_TITLES.unplanned(who, recipe);
-            }
-            const date = p.date;
-            if (typeof date !== "string" || !LOCAL_DATE.test(date)) return null;
-            const day = dayText(date, dateInTz(ctx.now, ctx.timezone));
-            if (p.change === "planned") {
-                return NOTIFICATION_EVENT_TITLES.planned(who, recipe, day);
-            }
-            if (p.change === "moved") {
-                return NOTIFICATION_EVENT_TITLES.moved(who, recipe, day);
-            }
-            return null;
         }
         case "new_usuals": {
             const food = text(p.foodName);
@@ -272,7 +238,6 @@ export function notificationOpenHref(row: NotificationRow): string {
         case "weigh_in_due":
             return APP_PATHS.nutrition;
         case "recipe_changes":
-        case "week_plan_changes":
             return APP_PATHS.recipes;
         case "new_usuals":
             return APP_PATHS.kitchenUsuals;
