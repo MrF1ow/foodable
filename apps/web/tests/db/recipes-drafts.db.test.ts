@@ -1,6 +1,6 @@
 // An imported draft in the app, through the web in front of the real api:
 // the leave guard on the importer's landing, the draft card and Save, what a
-// draft cannot do (cook, plan, star), Discard, and drafts in the list.
+// draft cannot do (cook, log, star), Discard, and drafts in the list.
 import { beforeEach, expect, test } from "bun:test";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import {

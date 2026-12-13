@@ -151,7 +151,7 @@ export function savedRecipesOf(set: RecipeSet): Recipe[] {
 }
 
 /**
- * What the recipe suggestions read ("use soon", Today's slot ideas): the saved
+ * What the recipe suggestions read ("use soon"): the saved
  * recipes, every ingredient, the fridge's items and the ingredients' foods, as
  * the household's notices read used to hand them over.
  */
