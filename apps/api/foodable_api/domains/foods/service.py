@@ -629,7 +629,8 @@ def new_food(household_id: str, kind: FoodKind, name: str, **fields: Any) -> Foo
 
 
 # ---------------------------------------------------------------------------
-# Additives (``domain/additive-risk.ts``, generated from OFF's taxonomy)
+# Additives: the api's copy of ``apps/web/src/view/lib/additive-risk.ts``, which is
+# generated from OFF's taxonomy.
 
 _ADDITIVE_HIGH = (
     "155 200 202 210 211 212 213 220 221 222 223 224 226 227 228 250 251 252 338 "
