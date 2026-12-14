@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
-from foodable_api.core import clock, off_sync
+from foodable_api.core import clock, food_source, off_sync
 from foodable_api.core.off_sync import SyncError
 from foodable_api.main import create_app
 from tests.core.conftest import HOUSEHOLD_ID, RealDb, seed_household
@@ -460,10 +460,10 @@ async def test_cancel_at_the_limit_records_the_timeout(
 
 
 def test_off_key_matches_open_food_facts_zero_normalisation() -> None:
-    assert off_sync.off_key("012345678905") == "0012345678905"
-    assert off_sync.off_key("12345670") == "12345670"
-    assert off_sync.off_key("00000000") == "00000000"
-    assert off_sync.off_key("12345678901234") == "12345678901234"
+    assert food_source.off_key("012345678905") == "0012345678905"
+    assert food_source.off_key("12345670") == "12345670"
+    assert food_source.off_key("00000000") == "00000000"
+    assert food_source.off_key("12345678901234") == "12345678901234"
 
 
 async def test_only_a_production_api_schedules_the_job() -> None:

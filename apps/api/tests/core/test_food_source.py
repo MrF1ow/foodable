@@ -629,3 +629,210 @@ def test_a_millilitre_serving_makes_the_basis_per_100_ml_unless_told_otherwise(
     assert food["nutrition_basis"] == basis
     if not over:
         assert (food["calories"], food["per_100"]["calories"]) == (150, 62.5)
+
+
+# The local copy. These read a throwaway Postgres; the HTTP tests above do not.
+
+
+def _macros(name: str, **extra: object) -> dict[str, object]:
+    return {
+        "product_name": name,
+        "nutriments": {
+            "energy-kcal_100g": 10,
+            "proteins_100g": 1,
+            "carbohydrates_100g": 2,
+            "fat_100g": 3,
+        },
+        **extra,
+    }
+
+
+def test_off_key_on_8_12_13_and_14_digits() -> None:
+    assert food_source.off_key("12345670") == "12345670"
+    assert food_source.off_key("012345678905") == "0012345678905"
+    assert food_source.off_key("5449000000996") == "5449000000996"
+    assert food_source.off_key("0000012345678") == "12345678"
+    assert food_source.off_key("12345678901234") == "12345678901234"
+    assert food_source.off_key("00000000") == "00000000"
+
+
+def test_an_aggregated_set_builds_flat_nutriments_and_the_english_name() -> None:
+    food = food_source.food_from_off_row(
+        {
+            "code": "1111111111111",
+            "product_name": "  ",
+            "product_name_en": "English Cola",
+            "serving_size": "330 ml",
+            "serving_quantity": "330",
+            "serving_quantity_unit": "ml",
+            "nutrition": {
+                "aggregated_set": {
+                    "per": "100ml",
+                    "nutrients": {
+                        "energy-kcal": {"value": 42, "unit": "kcal"},
+                        "proteins": {"value": 0, "unit": "g"},
+                        "carbohydrates": {"value": 10.6, "unit": "g"},
+                        "fat": {"value": 0, "unit": "g"},
+                        "alcohol": {"value": 5, "unit": "% vol"},
+                    },
+                }
+            },
+        },
+        "1111111111111",
+    )
+    assert food is not None
+    assert food["name"] == "English Cola"
+    assert food["calories"] == 42 * 330 / 100
+    assert food["per_100"]["calories"] == 42
+    assert food["nutrition_basis"] == "100ml"
+    assert food["alcohol_g"] is not None
+
+
+def test_a_mismatched_serving_unit_keeps_the_per_100_values() -> None:
+    food = food_source.food_from_off_row(
+        {
+            "code": "1111111111111",
+            "product_name": "Cola",
+            "serving_size": "330 ml",
+            "serving_quantity": 330,
+            "serving_quantity_unit": "ml",
+            "nutrition": {
+                "aggregated_set": {
+                    "per": "100g",
+                    "nutrients": {
+                        "energy-kcal": {"value": 42},
+                        "proteins": {"value": 1},
+                        "carbohydrates": {"value": 2},
+                        "fat": {"value": 3},
+                    },
+                }
+            },
+        },
+        "1111111111111",
+    )
+    assert food is not None
+    assert food["calories"] == 42
+    assert food["serving"] == "100 g"
+
+
+def test_a_legacy_row_uses_its_nutriments() -> None:
+    food = food_source.food_from_off_row(
+        _macros("Sparkling Cola", brands="Parity Beverages", code="5449000000996"),
+        "5449000000996",
+    )
+    assert food is not None
+    assert food["calories"] == 10
+    assert food["brand"] == "Parity Beverages"
+    assert food["source"] == "off:5449000000996"
+
+
+async def test_a_copy_that_is_not_ready_refuses_lookups(real_db: Any) -> None:
+    source = food_source.LocalOffFoodSource()
+    assert await source.product("abc") is None
+    assert await source.search("co") == []
+    with pytest.raises(food_source.OffCopyNotReadyError, match="still loading"):
+        await source.product("5449000000996")
+    with pytest.raises(food_source.OffCopyNotReadyError, match="still loading"):
+        await source.search("cola")
+    assert (
+        real_db.scalar("select ready from public.off_sync_state where id = 1") is False
+    )
+
+
+async def test_search_ranks_by_similarity_and_skips_a_short_or_odd_query(
+    real_db: Any,
+) -> None:
+    from tests.support.off_fixtures import seed_off_products
+
+    seed_off_products(
+        real_db,
+        [
+            _macros("Cola", code="11111111", brands="A"),
+            _macros("Sparkling Cola", code="22222222", brands="B"),
+            _macros("Mineral Water", code="33333333"),
+            _macros("100% Juice", code="44444444"),
+            _macros("Cola", code="1234567"),
+        ],
+    )
+    source = food_source.LocalOffFoodSource()
+    hits = await source.search("cola")
+    assert [hit["barcode"] for hit in hits] == ["11111111", "22222222"]
+    assert await source.search("  co  ") == []
+    assert await source.search("cola\x00") == []
+    assert await source.search("cola\ud800") == []
+    juice = await source.search("100%")
+    assert [hit["barcode"] for hit in juice] == ["44444444"]
+    found = await source.product("11111111")
+    assert found is not None
+    assert found["name"] == "Cola"
+
+
+async def test_load_canned_off_reads_fixture_files_and_leaves_a_real_import(
+    real_db: Any, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from foodable_api.core import off_sync
+
+    folder = tmp_path / "off"
+    folder.mkdir()
+    (folder / "notes.txt").write_text("ignore", encoding="utf-8")
+    (folder / "nested").mkdir()
+    body = {
+        "product": _macros("From File"),
+    }
+    (folder / "product-12345670.json").write_text(json.dumps(body), encoding="utf-8")
+    (folder / "product-88888888.json").symlink_to(folder / "product-12345670.json")
+    (folder / "search.json").write_text(
+        json.dumps(
+            {
+                "products": [
+                    _macros("Spread", code="3017620422003"),
+                    {"product_name": "No code"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    off_sync.configure("europe", None)
+    await food_source.load_canned_off(folder)
+    source = food_source.LocalOffFoodSource()
+    found = await source.product("12345670")
+    assert found is not None
+    assert found["name"] == "From File"
+    assert found["barcode"] == "12345670"
+    spread = await source.product("3017620422003")
+    assert spread is not None
+    assert await source.product("88888888") is None
+    assert real_db.scalar("select region from public.off_sync_state where id = 1") == (
+        "europe"
+    )
+    assert (
+        real_db.scalar("select last_full_at from public.off_sync_state where id = 1")
+        is None
+    )
+    real_db.execute(
+        "update public.off_products set product = product || %s::jsonb "
+        "where code = '12345670'",
+        ('{"product_name": "Changed"}',),
+    )
+    real_db.execute(
+        "update public.off_sync_state set last_full_at = now() where id = 1"
+    )
+    with caplog.at_level("WARNING"):
+        await food_source.load_canned_off(folder)
+    assert "load_canned_off skipped: last_full_at is set" in caplog.text
+    assert (
+        real_db.scalar(
+            "select product->>'product_name' from public.off_products "
+            "where code = '12345670'"
+        )
+        == "Changed"
+    )
+    off_sync.configure("us", None)
+    real_db.execute("update public.off_sync_state set last_full_at = null where id = 1")
+    with pytest.raises(RuntimeError, match="missing"):
+        await food_source.load_canned_off(tmp_path / "absent")
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    (bad / "product-12345670.json").write_text("{", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="Expecting"):
+        await food_source.load_canned_off(bad)

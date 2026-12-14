@@ -14,6 +14,7 @@ and the caller falls back to estimating.
 
 import asyncio
 import json
+import logging
 import math
 import os
 import re
@@ -42,6 +43,25 @@ from foodable_api.core.js_text import (
 )
 
 type FoodResult = dict[str, Any]
+
+log = logging.getLogger("foodable.food_source")
+MIN_OFF_QUERY_CHARS = 3
+MAX_OFF_QUERY_CHARS = 100
+LOOKUP_TIMEOUT_MS = 2000
+STILL_LOADING = (
+    "The product database is still loading. Try again later, or add the food by name."
+)
+_NUTRIENT_IDS = (
+    "energy-kcal",
+    "proteins",
+    "carbohydrates",
+    "fat",
+    "saturated-fat",
+    "fiber",
+    "sugars",
+    "alcohol",
+)
+_CANNED_FILE = re.compile(r"product-([0-9]+)\.json\Z")
 
 OFF_PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product"
 OFF_SEARCH_URL = "https://world.openfoodfacts.org/cgi/search.pl"
@@ -83,6 +103,18 @@ def normalize_barcode(raw: str | None) -> str | None:
     """The digits of a barcode, when there are 8 to 14 of them."""
     digits = "".join(ch for ch in (raw or "") if "0" <= ch <= "9")
     return digits if 8 <= len(digits) <= 14 else None
+
+
+def off_key(barcode: str) -> str:
+    """OFF's stored code for a household barcode of digits (``normalize_code_zeroes``)."""
+    stripped = barcode.lstrip("0")
+    if not stripped:
+        return "00000000"
+    if len(stripped) < 13:
+        stripped = stripped.zfill(13)
+    if len(stripped) == 13 and stripped.startswith("00000"):
+        return stripped[-8:]
+    return stripped
 
 
 _FLOAT_PREFIX = re.compile(
@@ -302,6 +334,252 @@ class OffLookupError(RuntimeError):
     """An Open Food Facts lookup failed: unreachable, a non-2xx answer, or a body
     that is not JSON. The web shows the lookup as failed; a route answers it as
     ``lookup_failed``."""
+
+
+class OffCopyNotReadyError(OffLookupError):
+    """The local copy has not finished a full import for the configured region."""
+
+    def __init__(self) -> None:
+        super().__init__(STILL_LOADING)
+
+
+def _serving_unit_matches(per: str, unit: object) -> bool:
+    text = js_trim(_text(unit)).lower()
+    if per == "100g":
+        return text in ("", "g")
+    if per == "100ml":
+        return text == "ml"
+    return False
+
+
+def _mapping(value: object) -> dict[str, Any] | None:
+    if isinstance(value, dict):
+        return cast("dict[str, Any]", value)
+    return None
+
+
+def _adapt_off_product(product: Mapping[str, Any]) -> dict[str, Any]:
+    """Flat nutriments for ``normalize_off_product``. A row without an aggregated
+    set keeps the nutriments it already has."""
+    copied = dict(product)
+    name = copied.get("product_name")
+    if not isinstance(name, str) or not js_trim(name):
+        english = copied.get("product_name_en")
+        if isinstance(english, str) and js_trim(english):
+            copied["product_name"] = english
+    nutrition = _mapping(copied.get("nutrition"))
+    aggregated = (
+        _mapping(nutrition.get("aggregated_set")) if nutrition is not None else None
+    )
+    if aggregated is None:
+        return copied
+    blocks = _mapping(aggregated.get("nutrients")) or {}
+    per = aggregated.get("per")
+    per_text = js_trim(per).lower() if isinstance(per, str) else ""
+    if per_text in ("100g", "100ml"):
+        copied["nutrition_data_per"] = per_text
+    quantity = num(copied.get("serving_quantity"))
+    factor: float | None = None
+    if (
+        quantity is not None
+        and quantity > 0
+        and _serving_unit_matches(per_text, copied.get("serving_quantity_unit"))
+    ):
+        factor = quantity / 100
+    nutriments: dict[str, Any] = {}
+    for nutrient_id in _NUTRIENT_IDS:
+        block = _mapping(blocks.get(nutrient_id))
+        if block is None:
+            continue
+        unit = block.get("unit")
+        if nutrient_id == "alcohol" and isinstance(unit, str):
+            nutriments["alcohol_unit"] = unit
+        value = num(block.get("value"))
+        if value is None:
+            continue
+        nutriments[f"{nutrient_id}_100g"] = value
+        if factor is not None:
+            nutriments[f"{nutrient_id}_serving"] = value * factor
+    copied["nutriments"] = nutriments
+    return copied
+
+
+def food_from_off_row(product: Mapping[str, Any], barcode: str) -> FoodResult | None:
+    """One stored OFF document, through the adapter and ``normalize_off_product``."""
+    return usable_food(
+        normalize_off_product(_adapt_off_product(product), barcode, now_iso())
+    )
+
+
+def _like_needle(text: str) -> str:
+    return text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+
+
+def _search_text(query: str) -> str | None:
+    text = js_trim(query)[:MAX_OFF_QUERY_CHARS]
+    if len(text) < MIN_OFF_QUERY_CHARS or "\x00" in text:
+        return None
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    if not any(ch.isalnum() for ch in text):
+        return None
+    return text
+
+
+def _product_dict(value: object) -> Mapping[str, Any] | None:
+    if isinstance(value, str):
+        parsed: object = json.loads(value)
+        value = parsed
+    if isinstance(value, dict):
+        return cast("Mapping[str, Any]", value)
+    return None
+
+
+class LocalOffFoodSource:
+    """Products from the local Open Food Facts copy. No HTTP and no cache."""
+
+    async def product(self, barcode: str) -> FoodResult | None:
+        digits = normalize_barcode(barcode)
+        if digits is None:
+            return None
+        async with run(SystemActor(), timeout_ms=LOOKUP_TIMEOUT_MS) as tx:
+            await _require_ready(tx)
+            found = await tx.fetch(
+                "select product from public.off_products where code = %s",
+                (off_key(digits),),
+            )
+        if not found:
+            return None
+        document = _product_dict(found[0]["product"])
+        if document is None:
+            return None
+        return food_from_off_row(document, digits)
+
+    async def search(self, query: str) -> list[FoodResult]:
+        needle = _search_text(query)
+        if needle is None:
+            return []
+        async with run(SystemActor(), timeout_ms=LOOKUP_TIMEOUT_MS) as tx:
+            await _require_ready(tx)
+            found = await tx.fetch(
+                "select code, product from public.off_products "
+                "where code ~ '^[0-9]{8,14}$' and ("
+                "search_text %% lower(%s) "
+                "or search_text like '%%' || lower(%s) || '%%' escape '!'"
+                ") order by similarity(search_text, lower(%s)) desc, code "
+                "limit 20",
+                (needle, _like_needle(needle), needle),
+            )
+        hits: list[FoodResult] = []
+        for row in found:
+            code = row["code"]
+            barcode = normalize_barcode(code if isinstance(code, str) else None)
+            document = _product_dict(row["product"])
+            if barcode is None or document is None:
+                continue
+            food = food_from_off_row(document, barcode)
+            if food is not None:
+                hits.append(food)
+        return hits
+
+
+async def _require_ready(tx: Tx) -> None:
+    found = await tx.fetch("select ready from public.off_sync_state where id = 1")
+    if not found or not found[0]["ready"]:
+        raise OffCopyNotReadyError()
+
+
+def _canned_products(path: Path) -> list[dict[str, Any]]:
+    try:
+        parsed: object = json.loads(path.read_text("utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeError) as err:
+        raise RuntimeError(f"{path}: {err}") from err
+    document = _mapping(parsed)
+    if path.name == "search.json":
+        products = document.get("products") if document is not None else None
+        if not isinstance(products, list):
+            raise RuntimeError(f"{path}: no products list")
+        kept: list[dict[str, Any]] = []
+        for item in cast("list[object]", products):
+            row = _mapping(item)
+            code = row.get("code") if row is not None else None
+            if row is not None and isinstance(code, str) and code:
+                kept.append(row)
+        return kept
+    match = _CANNED_FILE.fullmatch(path.name)
+    product = _mapping(document.get("product")) if document is not None else None
+    if match is None or product is None:
+        raise RuntimeError(f"{path}: no product")
+    code = product.get("code")
+    if not isinstance(code, str) or not code:
+        product["code"] = match.group(1)
+    return [product]
+
+
+def _canned_rows(folder: Path) -> list[tuple[str, str, int]]:
+    if not folder.is_dir():
+        raise RuntimeError(f"FOODABLE_PARITY_OFF_DIR {folder} is missing")
+    rows: list[tuple[str, str, int]] = []
+    for path in sorted(folder.iterdir()):
+        if path.is_symlink() or not path.is_file():
+            continue
+        if path.name != "search.json" and _CANNED_FILE.fullmatch(path.name) is None:
+            continue
+        for product in _canned_products(path):
+            code = product.get("code")
+            if not isinstance(code, str) or not code:
+                continue
+            rows.append(
+                (
+                    code,
+                    json.dumps(product),
+                    _modified_or_zero(product.get("last_modified_t")),
+                )
+            )
+    return rows
+
+
+def _modified_or_zero(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 0
+    return value
+
+
+async def load_canned_off(folder: Path) -> None:
+    """Load fixture products into the copy. A real import (``last_full_at`` set)
+    is left alone. Not called until a parity run asks for it."""
+    from foodable_api.core import off_sync
+
+    async with run(SystemActor()) as tx:
+        state = await tx.fetch(
+            "select last_full_at from public.off_sync_state where id = 1"
+        )
+        if state and state[0]["last_full_at"] is not None:
+            log.warning("load_canned_off skipped: last_full_at is set")
+            return
+    rows = _canned_rows(folder)
+    region = off_sync.current_region()
+    async with run(SystemActor()) as tx:
+        for code, body, modified in rows:
+            try:
+                await tx.execute(
+                    "insert into public.off_products (code, product, last_modified_t) "
+                    "values (%s, %s::jsonb, %s) on conflict (code) do update set "
+                    "product = excluded.product, last_modified_t = excluded.last_modified_t",
+                    (code, body, modified),
+                )
+            except Exception as err:
+                raise RuntimeError(f"{folder}: {err}") from err
+        counted = await tx.fetch(
+            "select count(*)::bigint as n from public.off_products"
+        )
+        await tx.execute(
+            "update public.off_sync_state set region = %s, ready = true, "
+            "last_full_at = null, last_error = null, row_count = %s where id = 1",
+            (region, int(counted[0]["n"])),
+        )
 
 
 class OffUnreachableError(OffLookupError):

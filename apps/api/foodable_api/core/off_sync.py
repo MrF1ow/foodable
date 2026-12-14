@@ -25,7 +25,7 @@ import httpx
 from foodable_api.core import clock
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import run
-from foodable_api.core.food_source import normalize_barcode
+from foodable_api.core.food_source import normalize_barcode, off_key
 from foodable_api.core.jobs import Job, JobLockLostError
 
 log = logging.getLogger("foodable.off_sync")
@@ -205,6 +205,11 @@ def configure(region: Region, user_agent: str | None) -> None:
     _user_agent = user_agent
 
 
+def current_region() -> Region:
+    """The region ``configure`` set. Lookups and the canned load read it."""
+    return _region
+
+
 def in_region(product: Mapping[str, object], region: Region) -> bool:
     """Whether ``product`` belongs in ``region``. ``all`` keeps every product."""
     if region == "all":
@@ -216,18 +221,6 @@ def in_region(product: Mapping[str, object], region: Region) -> bool:
     if region == "us":
         return _US_TAG in tags
     return any(isinstance(tag, str) and tag in _EUROPE_TAGS for tag in tags)
-
-
-def off_key(barcode: str) -> str:
-    """OFF's stored code for a household barcode of digits (``normalize_code_zeroes``)."""
-    stripped = barcode.lstrip("0")
-    if not stripped:
-        return "00000000"
-    if len(stripped) < 13:
-        stripped = stripped.zfill(13)
-    if len(stripped) == 13 and stripped.startswith("00000"):
-        return stripped[-8:]
-    return stripped
 
 
 async def sync_tick(*, transport: httpx.BaseTransport | None = None) -> None:
