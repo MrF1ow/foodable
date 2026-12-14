@@ -58,9 +58,12 @@ def create_app(
     # A frozen clock or repeatable ids in the running service is refused, not ignored.
     assert_parity_seams_allowed({**os.environ, "APP_ENV": settings.app_env})
     domains = DOMAINS if domains is None else domains
-    # Open Food Facts asks every client for a User-Agent that names it.
-    food_source.configure(settings.off_user_agent)
     off_sync.configure(settings.off_region, settings.off_user_agent)
+    folder = os.environ.get(food_source.PARITY_OFF_DIR_ENV)
+    if folder and not parity_run():
+        food_source.log.warning(
+            "FOODABLE_PARITY_OFF_DIR is ignored outside a parity run"
+        )
     if settings.app_env == "production" and not settings.jobs_enabled:
         off_sync.log.warning(
             "off-sync: jobs are off, so the Open Food Facts copy will not fill"
@@ -92,7 +95,9 @@ def create_app(
             ]
         )
         if parity_run():
-            food_source.install_parity_source(settings.off_user_agent)
+            canned = os.environ.get(food_source.PARITY_OFF_DIR_ENV)
+            if canned:
+                await food_source.load_canned_off(Path(canned))
         scheduler = Scheduler(jobs, settings.database_url)
         app.state.scheduler = scheduler
         scheduler.start()

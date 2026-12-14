@@ -1,8 +1,7 @@
-"""Open Food Facts from canned JSON: no test reaches the network.
+"""Canned Open Food Facts products for the local copy. No test reaches the network.
 
-The same files the TypeScript recording served (``apps/server/tests/parity/network.ts``),
-through the transport a parity run's api uses (``food_source.canned_transport``).
-``seed_off_products`` loads those products into the local copy instead.
+The same files the TypeScript recording served (``apps/server/tests/parity/network.ts``).
+``seed_off_products`` loads them into the copy.
 """
 
 import json
@@ -10,28 +9,35 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-import httpx
-
-from foodable_api.core.food_source import (
-    OFF_HOST,
-    NetworkOffError,
-    OffFoodSource,
-    canned_transport,
-)
-
 OFF_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "off"
 
-__all__ = ["OFF_DIR", "OFF_HOST", "NetworkOffError", "fixture_source", "requests"]
-
-# Every request the fixture source answered, for the test that shows no call left.
-requests: list[httpx.Request] = []
+__all__ = ["OFF_DIR", "canned_products", "seed_off_products"]
 
 
-def fixture_source(user_agent: str | None = "Foodable tests") -> OffFoodSource:
-    """The real client over a transport that serves the fixtures."""
-    return OffFoodSource(
-        user_agent, transport=canned_transport(OFF_DIR, requests.append)
-    )
+def canned_products() -> list[dict[str, Any]]:
+    """The fixture products, ready to insert into ``off_products``."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(product: object) -> None:
+        if not isinstance(product, dict):
+            return
+        code = product.get("code")
+        if not isinstance(code, str) or not code or code in seen:
+            return
+        seen.add(code)
+        out.append(product)
+
+    for path in sorted(OFF_DIR.iterdir()):
+        if not path.is_file():
+            continue
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if path.name == "search.json":
+            for item in raw.get("products", []):
+                add(item)
+        elif path.name.startswith("product-") and path.suffix == ".json":
+            add(raw.get("product"))
+    return out
 
 
 class _Exec(Protocol):

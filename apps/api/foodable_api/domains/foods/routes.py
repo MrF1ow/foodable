@@ -334,11 +334,9 @@ async def list_matches(
     household_id = _household(found)
     off_hits: list[dict[str, Any]] = []
     try:
-        # No household names, as the web's ``/api/foods/search`` passes none: the
-        # hits keep Open Food Facts' order (only the search_food tool re-ranks them).
-        off_hits = await food_source.search_foods_by_name(
-            query, [], household_id, food_source.Notice()
-        )
+        # No household names, as the web's search passes none: the copy ranks the
+        # hits, and the catalog puts the household's own foods first.
+        off_hits = await food_source.search_foods_by_name(query, [])
     except Exception:
         off_hits = []
     async with run(found.actor) as tx:

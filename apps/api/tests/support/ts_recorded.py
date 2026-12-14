@@ -421,6 +421,9 @@ def moved(text: str, recorded: Run, replay: Run, held: dict[datetime, datetime])
 # Columns the api added after the TS server was recorded: the recording has no
 # value for them, so the frozen replays leave them out of every row they compare.
 _ADDED_COLUMNS = ("log_batch_id", "recipe_version")
+# Tables the recording never had. The Open Food Facts copy is seeded in every
+# test database and is not part of what those calls wrote.
+_ADDED_TABLES = ("off_products", "off_sync_state", "off_import_seen")
 
 
 def _snapshot(url: str) -> dict[str, list[str]]:
@@ -445,6 +448,7 @@ def _snapshot(url: str) -> dict[str, list[str]]:
                 ).fetchall()
             ]
             for (t,) in tables
+            if str(t) not in _ADDED_TABLES
         }
 
 

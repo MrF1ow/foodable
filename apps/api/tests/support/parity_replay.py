@@ -357,6 +357,18 @@ async def build_template(pg: TempPostgres, instant: str = INSTANT) -> str:
     with psycopg.connect(pg.url_for("postgres", name), autocommit=True) as conn:
         conn.execute(cast("LiteralString", _sql_file("clock.sql", instant)))
         conn.execute(cast("LiteralString", _sql_file("seed.sql", instant)))
+
+        class _Seed:
+            def execute(self, query: str, params: Any = None) -> None:
+                conn.execute(cast("LiteralString", query), params)
+
+            def scalar(self, query: str, params: Any = None) -> Any:
+                row = conn.execute(cast("LiteralString", query), params).fetchone()
+                return None if row is None else row[0]
+
+        from tests.support.off_fixtures import canned_products, seed_off_products
+
+        seed_off_products(_Seed(), canned_products())
     return name
 
 

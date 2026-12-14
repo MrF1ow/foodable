@@ -27,6 +27,7 @@ from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import run
 from foodable_api.core.food_source import normalize_barcode, off_key
 from foodable_api.core.jobs import Job, JobLockLostError
+from foodable_api.core.js_text import JS_WS_BODY
 
 log = logging.getLogger("foodable.off_sync")
 
@@ -125,8 +126,8 @@ _KEEP = (
     "last_modified_t",
     "schema_version",
 )
-_DELTA_NAME = re.compile(r"^openfoodfacts_products_(\d+)_(\d+)\.json\.gz\Z")
-_URL_RE = re.compile(r"https?://[^\s\"']+")
+_DELTA_NAME = re.compile(r"^openfoodfacts_products_([0-9]+)_([0-9]+)\.json\.gz\Z")
+_URL_RE = re.compile(rf"https?://[^{JS_WS_BODY}\"']+")
 _DONE = object()
 
 _region: Region = "us"

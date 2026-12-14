@@ -4,10 +4,9 @@ columns and Open Food Facts served only from the fixtures."""
 
 from typing import Any
 
-import httpx
 import pytest
 
-from foodable_api.core import food_source, recipe_follow
+from foodable_api.core import recipe_follow
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.guard import undo_agent_action
 from tests.core.conftest import (
@@ -30,8 +29,6 @@ from tests.domains.foods.conftest import (
     call_tool,
     text,
 )
-from tests.support import off_fixtures
-from tests.support.off_fixtures import NetworkOffError
 
 BOT = HouseholdActor(HOUSEHOLD_ID)
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
@@ -274,20 +271,20 @@ async def test_a_lookup_stores_the_quality_columns_with_empty_lists_kept(
     assert stored[2] == []
 
 
-# ---- Open Food Facts: never called; the fixtures answer
+# ---- The local copy answers; nothing calls Open Food Facts
 
 
-async def test_lookups_are_served_by_the_fixture_transport_only(seeded: RealDb) -> None:
-    source = food_source.current()
-    assert isinstance(source, food_source.OffFoodSource)
-    assert isinstance(source.transport, httpx.MockTransport)
-    off_fixtures.requests.clear()
-    await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
-    await call_tool(OWNER, "search_food", {"query": "cola"})
-    assert {r.url.host for r in off_fixtures.requests} == {off_fixtures.OFF_HOST}
-    async with httpx.AsyncClient(transport=source.transport) as client:
-        with pytest.raises(NetworkOffError):
-            await client.get("https://example.com/")
+async def test_lookups_read_the_local_copy(seeded: RealDb) -> None:
+    looked = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+    assert text(looked).startswith("Sparkling Cola (Parity Beverages)")
+    assert "Source: Open Food Facts (ODbL), barcode" in text(looked)
+    found = await call_tool(OWNER, "search_food", {"query": "cola"})
+    assert "Sparkling Cola" in text(found)
+    assert (
+        text(found)
+        .rstrip()
+        .endswith("Product data from Open Food Facts (ODbL), openfoodfacts.org")
+    )
 
 
 async def test_an_answer_with_an_infinite_number_fails_the_output_check_in_sdk_words(

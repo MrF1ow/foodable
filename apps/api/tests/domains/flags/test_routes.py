@@ -43,7 +43,6 @@ async def test_the_owner_lists_every_flag_on_its_fallback(
     assert res.status_code == 200
     flags = {f["name"]: f for f in res.json()["flags"]}
     assert list(flags) == [
-        "off-lookups",
         "recipe-link-reader",
         "barcode-camera",
         "restock-runner",
@@ -71,7 +70,7 @@ async def test_me_carries_each_api_scope_switch_for_the_webs_ts_areas(
     """The web's own paths (log search, link import) read the
     owner's api-scope switches from ``/me``, on and off."""
     token = await create_session(OWNER_ID, None, None)
-    names = ("off-lookups", "recipe-link-reader", "restock-runner")
+    names = ("recipe-link-reader", "restock-runner")
     async with served(app, real_db) as client:
         client.cookies.set("nm_session", token)
         for value in (False, True):
@@ -107,7 +106,9 @@ async def test_nobody_but_the_owner_may_read_or_switch_flags(
     real_db: RealDb, app: Any, user_id: str
 ) -> None:
     for method, body in (("GET", None), ("PUT", {"value": True})):
-        path = "/api/v1/flags" if method == "GET" else "/api/v1/flags/off-lookups"
+        path = (
+            "/api/v1/flags" if method == "GET" else "/api/v1/flags/recipe-link-reader"
+        )
         res = await call(real_db, app, user_id, method, path, body)
         assert (res.status_code, res.json()["code"]) == (403, "forbidden")
         assert res.json()["detail"] == "Only the household owner can do that."
@@ -136,14 +137,14 @@ async def test_an_unknown_flag_or_a_non_boolean_is_refused(
     assert (unknown.status_code, unknown.json()["code"]) == (404, "unknown_flag")
     for bad in ({"value": "true"}, {"value": 1}, {}):
         res = await call(
-            real_db, app, OWNER_ID, "PUT", "/api/v1/flags/off-lookups", bad
+            real_db, app, OWNER_ID, "PUT", "/api/v1/flags/recipe-link-reader", bad
         )
         assert (res.status_code, res.json()["code"]) == (422, "invalid_input")
     token = await create_session(OWNER_ID, None, None)
     async with served(app, real_db) as client:
         client.cookies.set("nm_session", token)
         deep = await client.put(
-            "/api/v1/flags/off-lookups",
+            "/api/v1/flags/recipe-link-reader",
             content="[" * 200_000 + "]" * 200_000,
             headers={"content-type": "application/json"},
         )
@@ -184,11 +185,11 @@ async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
     seed_household(real_db)
     real_db.execute(
         "insert into public.feature_flag_values (household_id, name, value) "
-        "values (%s, 'off-lookups', 'false')",
+        "values (%s, 'recipe-link-reader', 'false')",
         (HOUSEHOLD_ID,),
     )
     app: Any = auth_app(
-        real_db, FOODABLE_FLAGS="off-lookups:all,mcp-share-links:internal"
+        real_db, FOODABLE_FLAGS="recipe-link-reader:all,mcp-share-links:internal"
     )
     try:
         res = await call(real_db, app, OWNER_ID, "GET", "/api/v1/flags")
@@ -201,10 +202,9 @@ async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
     }
     assert seen == {
         # the overlay's all beats the owner's Off, whose row stays
-        "off-lookups": (True, True, True),
+        "recipe-link-reader": (True, True, True),
         # internal is on for the owner
         "mcp-share-links": (True, False, True),
-        "recipe-link-reader": (True, False, False),
         "barcode-camera": (True, False, False),
         "restock-runner": (True, False, False),
     }
@@ -212,4 +212,4 @@ async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
         "select name, value from public.feature_flag_values where household_id = %s",
         (HOUSEHOLD_ID,),
     )
-    assert rows == [("off-lookups", False)]
+    assert rows == [("recipe-link-reader", False)]

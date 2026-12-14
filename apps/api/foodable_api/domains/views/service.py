@@ -311,7 +311,7 @@ async def log_search_off(
     """Open Food Facts' products for the words (a failed lookup is none), and the
     household food each of their barcodes is filed under."""
     try:
-        hits = await food_source.search_foods_by_name(js_trim(query), [], household_id)
+        hits = await food_source.search_foods_by_name(js_trim(query), [])
     except Exception:
         hits = []
     barcodes = [str(h["barcode"]) for h in hits if h.get("barcode")]

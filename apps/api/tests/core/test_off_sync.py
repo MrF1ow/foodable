@@ -29,6 +29,18 @@ def _configured() -> None:
     off_sync.configure("us", AGENT)
 
 
+@pytest.fixture(autouse=True)
+def _empty_copy(real_db: RealDb) -> None:
+    """The template starts with the canned products. These tests start empty."""
+    real_db.execute("truncate public.off_products, public.off_import_seen")
+    real_db.execute(
+        "update public.off_sync_state set region = null, ready = false, "
+        "delta_cursor = null, last_full_at = null, last_checked_at = null, "
+        "row_count = null, last_run_at = null, last_error = null, retry_at = null "
+        "where id = 1"
+    )
+
+
 def _product(
     code: str,
     *tags: str,

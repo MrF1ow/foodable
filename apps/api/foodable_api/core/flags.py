@@ -60,16 +60,10 @@ class Flag:
     why: str
 
 
-# Today's five flags (apps/server/src/flags.ts), with the scope each one has.
+# Today's flags, with the scope each one has. A stored ``off-lookups`` row is
+# ignored: the name is no longer in this map.
 FLAGS: Mapping[str, Flag] = MappingProxyType(
     {
-        "off-lookups": Flag(
-            frozenset({"api"}),
-            "kill-switch",
-            "household",
-            True,
-            "Open Food Facts lookups in barcode lookup and food search.",
-        ),
         "recipe-link-reader": Flag(
             frozenset({"api"}),
             "kill-switch",

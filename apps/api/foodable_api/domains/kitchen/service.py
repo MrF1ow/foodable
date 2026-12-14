@@ -6263,9 +6263,7 @@ async def allergen_preview(
             allergens = eff.food.allergens if eff else None
     if not food_id and barcode:
         try:
-            hit = await lookup_barcode(
-                normalize_barcode(barcode) or barcode, household_id
-            )
+            hit = await lookup_barcode(normalize_barcode(barcode) or barcode)
             if hit is not None and hit.get("name") is not None:
                 preview = str(hit["name"])
         except Exception:

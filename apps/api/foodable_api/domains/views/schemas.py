@@ -504,9 +504,9 @@ class LogSearchView(BaseModel):
 
 
 class LogSearchOff(BaseModel):
-    """Open Food Facts' products for the words (cache first; none when lookups are
-    paused or fail) and, for those that carry a barcode the household filed, the
-    household food each barcode names."""
+    """Products from the local copy for the words (none while it is not ready)
+    and, for those that carry a barcode the household filed, the household food
+    each barcode names."""
 
     hits: list[dict[str, Any]]
     barcode_food_ids: dict[str, str]
