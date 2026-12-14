@@ -17,7 +17,7 @@ from foodable_api.core.off_sync import SyncError
 from foodable_api.main import create_app
 from tests.core.conftest import HOUSEHOLD_ID, RealDb, seed_household
 from tests.support.app import make_settings, serving
-from tests.support.off_fixtures import seed_off_products
+from tests.support.off_fixtures import copy_locked, seed_off_products
 
 AGENT = "Foodable-test"
 US = "en:united-states"
@@ -449,26 +449,179 @@ async def test_cancel_before_the_limit_writes_nothing(real_db: RealDb) -> None:
     assert _field(real_db, "ready") is False
 
 
-async def test_cancel_at_the_limit_records_the_timeout(
+async def test_the_run_stops_itself_at_its_limit_and_records_it(
     real_db: RealDb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(off_sync, "_TIME_LIMIT", timedelta(0))
+    # The run's own limit, inside a longer outer one like the scheduler's.
+    monkeypatch.setattr(off_sync, "_TIME_LIMIT", timedelta(seconds=0.3))
     hold = _Spin()
-    task = asyncio.create_task(off_sync.full_import("us", transport=hold))
+    asyncio.get_running_loop().call_later(1.0, hold.release.set)
     try:
-        await _until(hold.started)
-        task.cancel()
-        await asyncio.sleep(0)
-        hold.release.set()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        async with asyncio.timeout(30):
+            with pytest.raises(SyncError, match="timed out after 6 h"):
+                await off_sync.full_import("us", transport=hold)
     finally:
         hold.release.set()
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
     assert _field(real_db, "last_error") == "timed out after 6 h"
     assert _field(real_db, "retry_at") is not None
+    assert _field(real_db, "ready") is False
+
+
+async def test_an_outside_timeout_before_the_limit_writes_nothing(
+    real_db: RealDb,
+) -> None:
+    # A shorter outer timeout stands for a lost lock or a shutdown: not the run's.
+    hold = _Spin()
+    asyncio.get_running_loop().call_later(0.6, hold.release.set)
+    try:
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.3):
+                await off_sync.full_import("us", transport=hold)
+    finally:
+        hold.release.set()
+    assert _field(real_db, "last_error") is None
+    assert _field(real_db, "retry_at") is None
+
+
+def test_the_scheduler_limit_leaves_the_run_time_to_record_its_own() -> None:
+    assert off_sync.OFF_SYNC_JOB.time_limit is not None
+    assert off_sync.OFF_SYNC_JOB.time_limit > off_sync._TIME_LIMIT  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_a_network_error_on_the_delta_index_waits_six_hours(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    seed_off_products(real_db, [_product("1111111111111", US)])
+    real_db.execute(
+        "update public.off_sync_state set last_full_at = %s, last_checked_at = %s, "
+        "delta_cursor = 1 where id = 1",
+        (fixed - timedelta(days=1), fixed - timedelta(hours=7)),
+    )
+    calls = {"n": 0}
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        raise httpx.ConnectError("connection refused", request=request)
+
+    await off_sync.sync_tick(transport=httpx.MockTransport(refuse))
+    assert calls["n"] == 1
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    assert _field(real_db, "last_error") == "ConnectError: connection refused"
+    await off_sync.sync_tick(transport=httpx.MockTransport(refuse))
+    assert calls["n"] == 1
+    # apply_deltas, called on its own, records it the same way.
+    real_db.execute("update public.off_sync_state set retry_at = null where id = 1")
+    with pytest.raises(SyncError, match="ConnectError"):
+        await off_sync.apply_deltas("us", transport=httpx.MockTransport(refuse))
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+
+
+async def test_a_database_error_in_an_import_waits_six_hours(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    monkeypatch.setattr(off_sync, "_WRITE_TIMEOUT_MS", 300)
+    downloads = {"n": 0}
+    body = _gzip([_product("1111111111111", US)])
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        downloads["n"] += 1
+        return _response(body)
+
+    # The upsert waits on the lock until its statement times out.
+    with copy_locked(real_db.owner_url):
+        await off_sync.sync_tick(transport=httpx.MockTransport(answer))
+    assert downloads["n"] == 1
+    assert _field(real_db, "ready") is False
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    assert _field(real_db, "last_error").startswith("QueryCanceled: ")
+    # The copy is still empty, but the next tick waits instead of downloading again.
+    await off_sync.sync_tick(transport=httpx.MockTransport(answer))
+    assert downloads["n"] == 1
+
+
+async def test_a_gzip_file_of_several_members_is_read_to_the_end(
+    real_db: RealDb,
+) -> None:
+    first = _gzip([_product("1111111111111", US)])
+    second = _gzip([_product("2222222222222", US), _product("3333333333333", US)])
+    summary = await off_sync.full_import(
+        "us",
+        transport=_files(**{"openfoodfacts-products.jsonl.gz": first + second}),
+    )
+    assert summary.kept == 3
+    assert _codes(real_db) == {"1111111111111", "2222222222222", "3333333333333"}
+
+
+async def test_bytes_after_the_last_gzip_member_fail_the_run(
+    real_db: RealDb,
+) -> None:
+    seed_off_products(real_db, [_product("9999999999999", US)])
+    body = _gzip([_product("1111111111111", US)]) + b"not gzip at all"
+    with pytest.raises(SyncError, match=r"zlib\.error"):
+        await off_sync.full_import(
+            "us", transport=_files(**{"openfoodfacts-products.jsonl.gz": body})
+        )
+    assert "9999999999999" in _codes(real_db)
+    assert _field(real_db, "retry_at") is not None
+
+
+async def test_kept_counts_each_code_once_across_batches(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ``kept`` comes from the seen-codes table, not from a set held in memory.
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 2)
+    docs = [
+        _product("1111111111111", US, modified=1),
+        _product("2222222222222", US),
+        _product("1111111111111", US, modified=2),
+        _product("3333333333333", US),
+        _product("2222222222222", US, modified=5),
+    ]
+    summary = await off_sync.full_import(
+        "us", transport=_files(**{"openfoodfacts-products.jsonl.gz": _gzip(docs)})
+    )
+    assert summary.kept == 3
+    assert real_db.scalar("select count(*) from public.off_import_seen") == 0
+
+
+async def test_unreadable_lines_are_skipped_and_counted(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    good = json.dumps(_product("1111111111111", US)).encode()
+    lines = [
+        good,
+        b'{"code": "2222222222222", "countries_tags": ["en:united-states"], ',
+        b'{"code": "3333333333333", "countries_tags": ["en:united-states"], '
+        b'"product_name": "a\\u0000b"}',
+        b'{"countries_tags": ["en:united-states"]}',
+    ]
+    body = gzip.compress(b"\n".join(lines) + b"\n")
+    with caplog.at_level(logging.WARNING, logger="foodable.off_sync"):
+        summary = await off_sync.full_import(
+            "us", transport=_files(**{"openfoodfacts-products.jsonl.gz": body})
+        )
+    assert summary.kept == 1
+    assert "off-sync: skipped 3 unreadable lines" in caplog.text
+
+
+async def test_a_synced_copy_answers_barcode_and_name_lookups(
+    real_db: RealDb,
+) -> None:
+    upc = _product("0012345678905", US, name="Peanut Butter")
+    body = _gzip([upc, _product("2222222222222", FR, name="Pain")])
+    await off_sync.sync_tick(
+        transport=_files(**{"openfoodfacts-products.jsonl.gz": body})
+    )
+    found = await food_source.lookup_barcode("012345678905")
+    assert found is not None
+    assert (found["name"], found["calories"]) == ("Peanut Butter", 42)
+    assert await food_source.lookup_barcode("2222222222222") is None
+    hits = await food_source.search_foods_by_name("peanut", [])
+    assert [hit["barcode"] for hit in hits] == ["0012345678905"]
 
 
 def test_off_key_matches_open_food_facts_zero_normalisation() -> None:
