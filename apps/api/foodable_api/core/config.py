@@ -20,6 +20,8 @@ The client-IP variables (``core/client_ip.py``):
 ``FOODABLE_JOBS``: ``on`` (default) or ``off``. Off, the process serves requests and
 runs no background job: for a deploy that runs beside another server still running
 its own (a cutover's first stage).
+
+``OFF_REGION``: ``us`` (default), ``europe`` or ``all``. Anything else stops the boot.
 """
 
 import os
@@ -41,6 +43,8 @@ APP_ENVS: dict[str, AppEnv] = {
     "local": "local",
     "test": "test",
 }
+Region = Literal["us", "europe", "all"]
+_REGIONS: dict[str, Region] = {"us": "us", "europe": "europe", "all": "all"}
 
 
 class ConfigError(Exception):
@@ -83,6 +87,7 @@ class Settings:
     cloudflare_origin_secret: str | None = field(repr=False)
     trusted_proxy_cidrs: str | None
     off_user_agent: str | None
+    off_region: Region
     signup_policy: str | None
     # The local flag overlay (core/flags.py).
     foodable_flags: str | None = None
@@ -124,6 +129,7 @@ class Settings:
             cloudflare_origin_secret=_text(env, "CLOUDFLARE_ORIGIN_SECRET"),
             trusted_proxy_cidrs=_text(env, "TRUSTED_PROXY_CIDRS"),
             off_user_agent=_text(env, "OFF_USER_AGENT"),
+            off_region=_off_region(env),
             signup_policy=_text(env, "FOODABLE_SIGNUP_POLICY"),
             foodable_flags=_text(env, "FOODABLE_FLAGS"),
             jobs_enabled=_jobs_enabled(env),
@@ -173,6 +179,16 @@ def _jobs_enabled(env: Mapping[str, str]) -> bool:
     if raw == "off":
         return False
     raise ConfigError("FOODABLE_JOBS must be on or off")
+
+
+def _off_region(env: Mapping[str, str]) -> Region:
+    raw = _text(env, "OFF_REGION")
+    if raw is None:
+        return "us"
+    region = _REGIONS.get(raw)
+    if region is None:
+        raise ConfigError("OFF_REGION must be us, europe or all")
+    return region
 
 
 def _app_env(env: Mapping[str, str]) -> AppEnv:

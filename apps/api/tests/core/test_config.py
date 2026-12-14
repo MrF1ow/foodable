@@ -123,6 +123,16 @@ def test_production_refuses_to_boot_without_an_explicit_client_ip_source() -> No
     assert Settings.from_env(env(APP_ENV="test")).client_ip_source is None
 
 
+def test_off_region_defaults_to_us_and_refuses_anything_else() -> None:
+    assert Settings.from_env(env()).off_region == "us"
+    assert Settings.from_env(env(OFF_REGION="  ")).off_region == "us"
+    assert Settings.from_env(env(OFF_REGION=" europe ")).off_region == "europe"
+    for value in ("us", "europe", "all"):
+        assert Settings.from_env(env(OFF_REGION=value)).off_region == value
+    with pytest.raises(ConfigError, match="OFF_REGION must be us, europe or all"):
+        Settings.from_env(env(OFF_REGION="US"))
+
+
 def test_the_background_jobs_run_unless_foodable_jobs_is_off() -> None:
     assert Settings.from_env(env()).jobs_enabled is True
     assert Settings.from_env(env(FOODABLE_JOBS="on")).jobs_enabled is True
