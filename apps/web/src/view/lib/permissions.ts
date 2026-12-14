@@ -2,7 +2,7 @@
  * and the MCP go through `can()` rather than reading a role by hand.
  * Pure: no store, no clock, no imports from the rest of the app. */
 
-/** The household roles. Same values as `MemberRole` in `src/household.ts`
+/** The household roles. Same values as `MemberRole` in `src/view/lib/household.ts`
  * (which imports this module, so the union is spelled out here). */
 export type PermissionRole = "member" | "admin" | "owner";
 
@@ -189,8 +189,8 @@ export function can(
 }
 
 /** The action a guarded MCP tool takes, keyed by the name its handler passes
- * to `ctx.runDestructive`. Every guarded tool is here; a test scans
- * `src/mcp/tools/` for any that is not. */
+ * to `run_destructive` in the api. A copy of `TOOL_ACTIONS` in the api's
+ * `core/permissions.py`. */
 export const TOOL_ACTIONS = {
     clear_checked_grocery_lines: "grocery.edit",
     clear_grocery_list: "grocery.edit",

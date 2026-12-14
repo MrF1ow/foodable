@@ -215,9 +215,7 @@ function actionTuple(source: string, name: string): string[] {
 }
 
 /** What `actions_for` grants each role, in the api's order. */
-export function apiRoleActions(
-    source: string,
-): Record<PermissionRole, string[]> {
+function apiRoleActions(source: string): Record<PermissionRole, string[]> {
     const everyday = actionTuple(source, "EVERYDAY");
     const manager = actionTuple(source, "MANAGER_ONLY");
     const owner = actionTuple(source, "OWNER_ONLY");
@@ -247,7 +245,7 @@ describe("one role table", () => {
         ).toEqual([]);
     });
 
-    test("a missing action is reported", () => {
+    test("apiRoleActions reads the api tuples in order, owner last", () => {
         const source = `
 EVERYDAY: tuple[str, ...] = (
     "fridge.edit",
