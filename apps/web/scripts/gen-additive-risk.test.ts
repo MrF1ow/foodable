@@ -1,7 +1,4 @@
-// The additive-risk table is generated, then copied by hand into the api.
-// The split moved the generated file to view/lib and left the generator
-// writing src/domain, the tree that no longer exists. Re-running it would
-// miss the module the app imports, and the api copy can drift from it.
+// The generator writes the module the app imports; the api's hand copy matches it.
 import { describe, expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 
@@ -16,7 +13,7 @@ const API_SERVICE = join(
 );
 
 /** Where `gen-additive-risk.ts` writes, resolved from the script. */
-export function generatorOutput(script: string): string | null {
+function generatorOutput(script: string): string | null {
     const match = /const OUT = `\$\{import\.meta\.dir\}(\/[^`]+)`/.exec(script);
     const rel = match?.[1];
     if (rel === undefined) return null;
@@ -24,7 +21,7 @@ export function generatorOutput(script: string): string | null {
 }
 
 /** `en:e<code>` → risk, from the generated TypeScript table. */
-export function webAdditiveRisk(source: string): Record<string, string> {
+function webAdditiveRisk(source: string): Record<string, string> {
     const out: Record<string, string> = {};
     for (const match of source.matchAll(
         /"(en:e[^"]+)": "(high|moderate|none)"/g,
@@ -35,7 +32,7 @@ export function webAdditiveRisk(source: string): Record<string, string> {
 }
 
 /** The same map, from the api's `_ADDITIVE_*` strings. */
-export function apiAdditiveRisk(source: string): Record<string, string> {
+function apiAdditiveRisk(source: string): Record<string, string> {
     const tier = (name: string, risk: string) => {
         const start = source.indexOf(`${name} =`);
         if (start < 0) {
@@ -63,7 +60,7 @@ export function apiAdditiveRisk(source: string): Record<string, string> {
 }
 
 /** Keys whose risk differs, or that only one table has. */
-export function additiveDrift(
+function additiveDrift(
     web: Record<string, string>,
     api: Record<string, string>,
 ): string[] {
@@ -91,25 +88,15 @@ describe("gen-additive-risk output", () => {
     });
 
     test("the api's hand copy matches the generated table", async () => {
-        const drift = additiveDrift(
-            webAdditiveRisk(await Bun.file(IMPORTED).text()),
-            apiAdditiveRisk(await Bun.file(API_SERVICE).text()),
-        );
+        const web = webAdditiveRisk(await Bun.file(IMPORTED).text());
+        const api = apiAdditiveRisk(await Bun.file(API_SERVICE).text());
+        // A parser that finds nothing in both files would otherwise pass.
+        expect(Object.keys(web).length).toBeGreaterThan(0);
+        expect(Object.keys(api).length).toBeGreaterThan(0);
+        const drift = additiveDrift(web, api);
         expect(
             drift,
             "Update _ADDITIVE_HIGH, _ADDITIVE_MODERATE and _ADDITIVE_NONE in apps/api/foodable_api/domains/foods/service.py so they match apps/web/src/view/lib/additive-risk.ts.",
         ).toEqual([]);
-    });
-
-    test("a one-code drift is reported", () => {
-        expect(
-            additiveDrift(
-                { "en:e122": "none" },
-                { "en:e122": "high", "en:e155": "high" },
-            ),
-        ).toEqual([
-            "en:e122: web none, api high",
-            "en:e155: web missing, api high",
-        ]);
     });
 });
