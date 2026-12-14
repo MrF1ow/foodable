@@ -913,6 +913,32 @@ describe("changedChecks: lint rules", () => {
     });
 });
 
+describe("changedChecks: the role table", () => {
+    test("the api's permission module runs the web role-table test", () => {
+        const checks = changedChecks(
+            ["apps/api/foodable_api/core/permissions.py"],
+            { files: ["apps/web/src/view/lib/permissions.test.ts"] },
+        );
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/src/view/lib/permissions.test.ts",
+        );
+    });
+});
+
+describe("changedChecks: additive risk tables", () => {
+    test("the api's hand copy runs the generator-path test", () => {
+        const checks = changedChecks(
+            ["apps/api/foodable_api/domains/foods/service.py"],
+            {
+                files: ["apps/web/scripts/gen-additive-risk.test.ts"],
+            },
+        );
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/scripts/gen-additive-risk.test.ts",
+        );
+    });
+});
+
 describe("changedChecks: tests that scan or read the web layer", () => {
     const WEB_TESTS = [
         "apps/web/src/web/components/field.test.ts",

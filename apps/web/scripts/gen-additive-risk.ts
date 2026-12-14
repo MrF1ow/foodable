@@ -1,4 +1,4 @@
-// Writes src/domain/additive-risk.ts (in apps/web) from the Open Food Facts
+// Writes src/view/lib/additive-risk.ts (in apps/web) from the Open Food Facts
 // additives taxonomy.
 //
 //   bun apps/web/scripts/gen-additive-risk.ts [--from <path>]
@@ -9,7 +9,7 @@
 const SOURCE_URL =
     "https://static.openfoodfacts.org/data/taxonomies/additives.json";
 // Beside this script's app, wherever the script is run from.
-const OUT = `${import.meta.dir}/../src/domain/additive-risk.ts`;
+const OUT = `${import.meta.dir}/../src/view/lib/additive-risk.ts`;
 
 type Taxonomy = Record<
     string,
