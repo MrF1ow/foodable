@@ -287,7 +287,7 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 
 Barcode and name lookups read a local copy of Open Food Facts in the same Postgres. They do not call Open Food Facts. The production api (`APP_ENV=production`, jobs on) downloads the export for `OFF_REGION` and then the deltas. A local stack and the tests stay empty unless a parity run loads fixtures from `FOODABLE_PARITY_OFF_DIR`.
 
-`us` is about 1 to 1.5 GB, `europe` about 3 to 4.5 GB, and `all` about 5 to 7 GB. A Railway Hobby volume is 5 GB, so `all` does not fit and `europe` needs the volume to have at least 3 GB free before the first import. Change the region in one deploy. The next run replaces the copy. Clear `ready` or empty `off_products` only when the log shows no `off-sync` run in progress.
+A real `us` import (2026-12-14) kept 1.01 M products in 1.7 GB, indexes included, and took 28 minutes; every region streams the whole 14 GB dump. At about 1.65 KB a product, `europe` (2.5 to 3.5 M products) needs about 4 to 6 GB and `all` (4.85 M) about 8 GB. A Railway Hobby volume is 5 GB, so `all` does not fit and `europe` may not: check the volume's free space before you change the region. Change the region in one deploy. The next run replaces the copy. Clear `ready` or empty `off_products` only when the log shows no `off-sync` run in progress.
 
 A run stops itself after 6 hours and starts over from the beginning at its next try: there is no checkpoint. An `all` import that takes longer than 6 hours therefore never finishes, and restarts every time. If the log shows `failed …: timed out after 6 h` for a region, set `OFF_REGION` back to a smaller one.
 
