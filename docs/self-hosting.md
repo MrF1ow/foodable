@@ -289,7 +289,19 @@ Barcode and name lookups read a local copy of Open Food Facts in the same Postgr
 
 `us` is about 1 to 1.5 GB, `europe` about 3 to 4.5 GB, and `all` about 5 to 7 GB. A Railway Hobby volume is 5 GB, so `all` does not fit and `europe` needs the volume to have at least 3 GB free before the first import. Change the region in one deploy. The next run replaces the copy. Clear `ready` or empty `off_products` only when the log shows no `off-sync` run in progress.
 
-The api logs `off-sync: full import kept N` when the copy first becomes ready, `off-sync: checked, nothing new` when a delta check finds nothing, and `off-sync: retry in 6 h` after a failed download.
+A run stops itself after 6 hours and starts over from the beginning at its next try: there is no checkpoint. An `all` import that takes longer than 6 hours therefore never finishes, and restarts every time. If the log shows `failed …: timed out after 6 h` for a region, set `OFF_REGION` back to a smaller one.
+
+The copy's state shows only in the api log (logger `foodable.off_sync`). An hourly check with nothing due logs nothing. The lines:
+
+| Line                                                                                             | When                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `off-sync: full import region=<r> kept=<n> deleted=<n> unknown_schema=<n> size=<bytes> took=<s>` | A full import finished. `kept` is the region's products in the dump, `size` the table's size on disk                                             |
+| `off-sync: deltas files=<n> upserted=<n> deleted=<n> unknown_schema=<n>`                         | A delta check finished (`files=0` when nothing was new)                                                                                          |
+| `off-sync: <found> of <total> household barcodes in the copy; missing: <codes>`                  | After the first full import, and after a region change                                                                                           |
+| `off-sync: failed <stage>: <error>`                                                              | A run stopped (stage `index`, `download`, `parse`, `write` or `delete`). The next try waits 6 hours, or longer when OFF asked with `Retry-After` |
+| `off-sync: delete skipped: saw <n> of <row_count>`                                               | The dump held fewer than 80% of the copy's rows, so nothing was deleted                                                                          |
+| `off-sync: skipped <n> unreadable lines`                                                         | Lines of a dump or delta file that were not usable JSON products                                                                                 |
+| `off-sync: jobs are off, so the Open Food Facts copy will not fill`                              | At boot, on a production api with `FOODABLE_JOBS=off`                                                                                            |
 
 ## Feature flags
 
