@@ -7,7 +7,7 @@ The same files the TypeScript recording served (``apps/server/tests/parity/netwo
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 OFF_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "off"
 
@@ -22,11 +22,12 @@ def canned_products() -> list[dict[str, Any]]:
     def add(product: object) -> None:
         if not isinstance(product, dict):
             return
-        code = product.get("code")
+        row = cast("dict[str, Any]", product)
+        code = row.get("code")
         if not isinstance(code, str) or not code or code in seen:
             return
         seen.add(code)
-        out.append(product)
+        out.append(row)
 
     for path in sorted(OFF_DIR.iterdir()):
         if not path.is_file():

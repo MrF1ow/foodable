@@ -4,13 +4,11 @@ adapter against the shapes ``apps/server/src/foods.ts`` used to read.
 No test reaches Open Food Facts.
 """
 
-import asyncio
 import json
-import random
 import socket
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
@@ -112,172 +110,6 @@ def test_typescript_buckets_each_failure_as_the_table_does() -> None:
         [expected for _, _, expected, _ in FAILURES],
     )
     assert got == [category for _, _, _, category in FAILURES]
-
-
-# ---------------------------------------------------------------------------
-# Odd product bodies (bun-differential)
-
-ODD: list[Any] = [
-    None, True, False, 0, 1, 2.5, -3, 1e21, "", " ", "abc", "12.5abc", " 3 ", "0",
-    "a", " B ", "100g", "100ml", "ml", " ML ", "% vol", "a+", "unknown", [], [1],
-    ["a", " B ", "a", 3], {}, {"a": 1}, {"fat": "high", "salt": " Low ", "x": 3},
-]  # fmt: skip
-PRODUCT_FIELDS = [
-    "product_name", "brands", "serving_size", "serving_quantity",
-    "serving_quantity_unit", "nutrition_data_per", "nutriscore_grade", "nova_group",
-    "ecoscore_grade", "environmental_score_grade", "additives_tags", "allergens_tags",
-    "traces_tags", "ingredients_analysis_tags", "labels_tags", "nutrient_levels",
-]  # fmt: skip
-NUTRIMENTS = [
-    "energy-kcal_100g", "energy-kcal_serving", "proteins_100g", "proteins_serving",
-    "carbohydrates_100g", "carbohydrates_serving", "fat_100g", "fat_serving",
-    "fiber_100g", "fiber_serving", "sugars_100g", "sugars_serving",
-    "saturated-fat_100g", "saturated-fat_serving", "alcohol_unit",
-    "alcohol_serving", "alcohol_100g", "alcohol",
-]  # fmt: skip
-NUMBERS: list[Any] = [None, 0, 12, 12.34, -1, "7.25", "7,5", "abc", " 9 ", 1e21, True]
-# Fields TS reads with a string method (``.trim()``, ``.split()``) and so throws on
-# when they hold another type; the api reads them leniently instead.
-STRING_METHOD_FIELDS = ("product_name", "brands", "serving_size")
-
-
-def _bodies() -> list[Any]:
-    rng = random.Random(20261202)  # noqa: S311 - a repeatable corpus, not a secret
-    odd_products: list[Any] = [[1], "abc", 5, 0, True, False, None, [], {}, ["x"], 2.5]
-    bodies: list[Any] = [{"status": 1, "product": p} for p in odd_products]
-    bodies += [None, [], "x", 3, {"status": 0, "product": {"product_name": "X"}}]
-    bodies += [{"status": "0", "product": {"nutriments": {"fat_100g": 1}}}]
-    bodies += [{"product": {"nutriments": nutriments}} for nutriments in ODD]
-    for _ in range(600):
-        product: dict[str, Any] = {}
-        for field in PRODUCT_FIELDS:
-            if rng.random() < 0.35:
-                product[field] = rng.choice(ODD)
-        nutriments: Any = {
-            key: rng.choice(NUMBERS) if key != "alcohol_unit" else rng.choice(ODD)
-            for key in NUTRIMENTS
-            if rng.random() < 0.5
-        }
-        if rng.random() < 0.1:
-            nutriments = rng.choice(ODD)
-        if rng.random() < 0.9:
-            product["nutriments"] = nutriments
-        body: dict[str, Any] = {"product": product}
-        if rng.random() < 0.8:
-            body["status"] = rng.choice([1, 0, "1", None, False])
-        bodies.append(body)
-    return bodies
-
-
-def _plain(result: Any) -> Any:
-    """A product without its fetch time, through JSON as both servers send it."""
-    if isinstance(result, dict):
-        food = cast("dict[str, Any]", result)
-        if isinstance(food.get("quality"), dict):
-            food = {**food, "quality": {**food["quality"], "fetched_at": None}}
-        result = food
-    return json.loads(json.dumps(result))
-
-
-# A 200 whose body is not JSON (a busy page, an empty or cut-off answer): Bun's
-# ``res.json()`` throws a SyntaxError in JavaScriptCore's words, which TS shows and
-# buckets. One body for each way the first token can be wrong, plus a whole value
-# with more after it.
-NOT_JSON: list[bytes] = [
-    b"<html>busy</html>",
-    b"\n<!DOCTYPE html>",
-    b"",
-    b"   ",
-    b"\r\n\t",
-    b"busy",
-    b"Service Unavailable",
-    b"$x_1 y",
-    b"TRUE",
-    b"fals",
-    b"nul\xc3\xa9",
-    b"}",
-    b"]",
-    b",",
-    b":",
-    b".5",
-    b"(",
-    b"=",
-    b";",
-    b"'a'",
-    b"-",
-    b"-Infinity",
-    b"NaN",
-    b"Infinity",
-    b"+1",
-    b"#",
-    b"\\",
-    b"\xef\xbb\xbf{}",
-    b"\xc3\xa9t\xc3\xa9",
-    "\U0001f600".encode(),
-    b"\xff{}",
-    b"\x00",
-    b"\x0b{}",
-    b"\xc2\xa0{}",
-    b"{} x",
-    b"01",
-    b"null x",
-    b"trueabc",
-    b"nulll",
-    b"true false",
-    b'"a"b',
-    b"-9x",
-]  # fmt: skip
-
-
-# ---------------------------------------------------------------------------
-# One deadline for the whole request, and redirects, as Bun's ``fetch`` has them
-
-PRODUCT_BODY = json.dumps(
-    {
-        "status": 1,
-        "product": {
-            "product_name": "Slow Cola",
-            "nutriments": {
-                "energy-kcal_100g": 42,
-                "proteins_100g": 0,
-                "carbohydrates_100g": 10.6,
-                "fat_100g": 0,
-            },
-        },
-    }
-).encode()
-
-
-async def _trickling_server(pad: int, gap_s: float) -> asyncio.Server:
-    """Answers at once with the headers, then sends ``pad`` spaces (valid JSON
-    whitespace) one every ``gap_s`` seconds before the body: OFF slow but sending."""
-
-    async def handle(
-        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-    ) -> None:
-        body = b" " * pad + PRODUCT_BODY
-        try:
-            await reader.readuntil(b"\r\n\r\n")
-            writer.write(
-                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
-                b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
-            )
-            for i in range(pad):
-                writer.write(body[i : i + 1])
-                await writer.drain()
-                await asyncio.sleep(gap_s)
-            writer.write(body[pad:])
-            await writer.drain()
-        except ConnectionError, asyncio.IncompleteReadError:
-            pass
-        finally:
-            writer.close()
-
-    return await asyncio.start_server(handle, "127.0.0.1", 0)
-
-
-_CANNED = Path(__file__).resolve().parents[1] / "fixtures" / "off"
-_CANNED_SEARCH = json.loads((_CANNED / "search.json").read_text("utf-8"))
 
 
 # ---- d3bb0311's foods-serving.test.ts: the per-100 basis and the pack serving
