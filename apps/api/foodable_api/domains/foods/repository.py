@@ -389,12 +389,9 @@ class FoodsStore:
         household_id: str,
         food_id: str,
         fields: Mapping[str, Any],
-        *,
-        only_if_unset: bool = False,
     ) -> dict[str, Any] | None:
         """The only writer of the OFF quality columns. Applies to a live row whose
-        stored ``off_quality_fetched_at`` is null or older (only null with
-        ``only_if_unset``)."""
+        stored ``off_quality_fetched_at`` is null or older."""
         fetched_at = fields["off_quality_fetched_at"]
         with failing_as("set food quality"):
             return await self.tx.maybe_one(
@@ -404,8 +401,8 @@ class FoodsStore:
                 "ingredients_analysis_tags = %s::text[], labels_tags = %s::text[], "
                 "off_quality_fetched_at = %s::timestamptz, updated_at = now() "
                 "where household_id = %s and id = %s and archived_at is null and ("
-                "off_quality_fetched_at is null or (not %s::boolean and "
-                f"off_quality_fetched_at < %s::timestamptz)) returning {FOOD_COLS}",
+                "off_quality_fetched_at is null or "
+                f"off_quality_fetched_at < %s::timestamptz) returning {FOOD_COLS}",
                 (
                     fields["nutriscore_grade"],
                     fields["nova_group"],
@@ -418,7 +415,6 @@ class FoodsStore:
                     fetched_at,
                     household_id,
                     food_id,
-                    only_if_unset,
                     fetched_at,
                 ),
                 "set food quality",

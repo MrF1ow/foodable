@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from foodable_api.core import recipe_follow
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.guard import undo_agent_action
 from tests.core.conftest import (
@@ -29,6 +29,7 @@ from tests.domains.foods.conftest import (
     call_tool,
     text,
 )
+from tests.support.off_fixtures import copy_locked
 
 BOT = HouseholdActor(HOUSEHOLD_ID)
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
@@ -285,6 +286,63 @@ async def test_lookups_read_the_local_copy(seeded: RealDb) -> None:
         .rstrip()
         .endswith("Product data from Open Food Facts (ODbL), openfoodfacts.org")
     )
+
+
+def _not_ready(real: RealDb) -> None:
+    real.execute("update public.off_sync_state set ready = false where id = 1")
+
+
+async def test_lookup_barcode_while_not_ready_answers_the_household_food(
+    seeded: RealDb,
+) -> None:
+    seeded.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, %s, %s)",
+        (HOUSEHOLD_ID, COLA, MILK),
+    )
+    _not_ready(seeded)
+    found = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+    assert found.get("isError") is not True, text(found)
+    assert text(found).startswith("Milk")
+    assert f"[food_id: {MILK}]" in text(found)
+    assert "still loading" not in text(found)
+    assert "Open Food Facts (ODbL)" not in text(found)
+
+
+async def test_lookup_barcode_while_not_ready_says_still_loading(
+    seeded: RealDb,
+) -> None:
+    _not_ready(seeded)
+    found = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+    assert text(found) == food_source.STILL_LOADING
+
+
+async def test_search_food_while_not_ready_lists_household_foods_only(
+    seeded: RealDb,
+) -> None:
+    _not_ready(seeded)
+    found = await call_tool(OWNER, "search_food", {"query": "eggs"})
+    lines = text(found).splitlines()
+    assert lines[0].startswith("Eggs")
+    assert lines[-1] == (
+        "The product database is still loading; these are household foods only."
+    )
+    assert "ODbL" not in text(found)
+
+
+async def test_a_copy_that_cannot_be_read_does_not_say_still_loading(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(food_source, "LOOKUP_TIMEOUT_MS", 200)
+    with copy_locked(seeded.owner_url):
+        looked = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+        searched = await call_tool(OWNER, "search_food", {"query": "eggs"})
+    assert text(looked) == food_source.READ_FAILED
+    assert text(searched).splitlines()[-1] == (
+        "The product database could not be read just now; these are household "
+        "foods only."
+    )
+    assert "still loading" not in text(looked) + text(searched)
 
 
 async def test_an_answer_with_an_infinite_number_fails_the_output_check_in_sdk_words(

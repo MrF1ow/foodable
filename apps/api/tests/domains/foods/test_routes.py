@@ -577,6 +577,28 @@ async def test_a_copy_that_is_not_ready_is_a_declared_lookup_failure(
     assert score.status_code == 200, score.text
 
 
+async def test_a_copy_that_cannot_be_read_is_a_lookup_failure_with_its_own_words(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.support.off_fixtures import copy_locked
+
+    monkeypatch.setattr(food_source, "LOOKUP_TIMEOUT_MS", 200)
+    with copy_locked(seeded.owner_url):
+        res = await call(
+            seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}/score"
+        )
+        opened = await call(
+            seeded, MEMBER_ID, "POST", "/api/v1/foods/barcode-opens", {"barcode": COLA}
+        )
+    assert res.status_code == 502, res.text
+    assert (res.json()["code"], res.json()["detail"]) == (
+        "lookup_failed",
+        food_source.READ_FAILED,
+    )
+    assert opened.json()["outcome"] == "lookup_failed"
+    assert opened.json()["error"] == food_source.READ_FAILED
+
+
 @pytest.mark.parametrize("food", [EGGS, KIRKLAND, COLA_FOOD], ids=["plain", "usual-product", "quality"])  # fmt: skip
 async def test_a_food_reads_through_its_typed_model_with_nothing_dropped(
     seeded: RealDb, food: str

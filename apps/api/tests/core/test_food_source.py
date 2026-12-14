@@ -346,6 +346,24 @@ async def test_a_copy_that_is_not_ready_refuses_lookups(real_db: Any) -> None:
     )
 
 
+async def test_a_read_that_times_out_is_a_read_error_not_still_loading(
+    real_db: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.support.off_fixtures import copy_locked
+
+    monkeypatch.setattr(food_source, "LOOKUP_TIMEOUT_MS", 200)
+    source = food_source.LocalOffFoodSource()
+    with copy_locked(real_db.owner_url):
+        with pytest.raises(food_source.OffReadError) as product_err:
+            await source.product("5449000000996")
+        with pytest.raises(food_source.OffReadError):
+            await source.search("cola")
+    assert str(product_err.value) == food_source.READ_FAILED
+    assert "still loading" not in food_source.READ_FAILED
+    assert food_source.lookup_failure_text(product_err.value) == food_source.READ_FAILED
+    assert food_source.lookup_failure_text(RuntimeError("x")) == food_source.READ_FAILED
+
+
 async def test_search_ranks_by_similarity_and_skips_a_short_or_odd_query(
     real_db: Any,
 ) -> None:

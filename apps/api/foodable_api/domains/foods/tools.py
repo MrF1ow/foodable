@@ -113,7 +113,7 @@ async def search_food(args: SearchFoodArgs) -> object:
             off_hits = await food_source.search_foods_by_name(args.query, names)
         except food_source.OffCopyNotReadyError:
             not_ready = True
-        except Exception:
+        except Exception:  # a timeout or database error: household foods only
             failed = True
         async with run(ctx.actor) as tx:
             foods = await service.search_food_catalog(
@@ -130,7 +130,10 @@ async def search_food(args: SearchFoodArgs) -> object:
                 "household foods only."
             )
         elif failed:
-            text += f"\n{food_source.STILL_LOADING}"
+            text += (
+                "\nThe product database could not be read just now; these are "
+                "household foods only."
+            )
         if any(str(hit.get("source") or "").startswith("off:") for hit in foods):
             text += "\nProduct data from Open Food Facts (ODbL), openfoodfacts.org"
         return _text(text, {"foods": foods})
@@ -609,7 +612,7 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
             off_failure.append(
                 "external_api_error" if category == "unknown" else category
             )
-            return _text(food_source.STILL_LOADING)
+            return _text(food_source.lookup_failure_text(err))
         if food is None and not_ready:
             try:
                 async with run(ctx.actor) as tx:

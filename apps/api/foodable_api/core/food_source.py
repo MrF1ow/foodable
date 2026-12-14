@@ -1,8 +1,9 @@
 """Open Food Facts from the local copy (``off_products``).
 
 A barcode lookup or a name search reads that copy. Until a full import has
-finished, both raise ``OffCopyNotReadyError``. A miss is ``None``. The kitchen
-and nutrition domains look barcodes up too, so this lives in ``core``.
+finished, both raise ``OffCopyNotReadyError``; a read that fails (a timeout, a
+database error) raises ``OffReadError``. A miss is ``None``. The kitchen and
+nutrition domains look barcodes up too, so this lives in ``core``.
 """
 
 import json
@@ -11,7 +12,9 @@ import math
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, cast
+
+import psycopg
 
 from foodable_api.core import clock
 from foodable_api.core.actor import SystemActor
@@ -29,6 +32,10 @@ LOOKUP_TIMEOUT_MS = 2000
 STILL_LOADING = (
     "The product database is still loading. Try again later, or add the food by name."
 )
+READ_FAILED = (
+    "The product database could not be read just now. Try again in a moment, or "
+    "add the food by name."
+)
 _NUTRIENT_IDS = (
     "energy-kcal",
     "proteins",
@@ -42,14 +49,6 @@ _NUTRIENT_IDS = (
 _CANNED_FILE = re.compile(r"product-([0-9]+)\.json\Z")
 PARITY_OFF_DIR_ENV = "FOODABLE_PARITY_OFF_DIR"
 SOURCE_OFF = "openfoodfacts"
-
-
-class FoodSource(Protocol):
-    """Where products come from: a barcode's product, or a name's products."""
-
-    async def product(self, barcode: str) -> FoodResult | None: ...
-
-    async def search(self, query: str) -> list[FoodResult]: ...
 
 
 def now_iso() -> str:
@@ -293,9 +292,8 @@ def usable_food(food: FoodResult) -> FoodResult | None:
 
 
 class OffLookupError(RuntimeError):
-    """An Open Food Facts lookup failed: unreachable, a non-2xx answer, or a body
-    that is not JSON. The web shows the lookup as failed; a route answers it as
-    ``lookup_failed``."""
+    """A lookup in the local copy could not answer. Its message is the words a
+    caller shows; a route answers it as ``lookup_failed``."""
 
 
 class OffCopyNotReadyError(OffLookupError):
@@ -303,6 +301,19 @@ class OffCopyNotReadyError(OffLookupError):
 
     def __init__(self) -> None:
         super().__init__(STILL_LOADING)
+
+
+class OffReadError(OffLookupError):
+    """Reading the copy failed (a timeout, a database error) after it was ready."""
+
+    def __init__(self) -> None:
+        super().__init__(READ_FAILED)
+
+
+def lookup_failure_text(err: BaseException) -> str:
+    """What a caller shows for a failed lookup: the copy's own words, else
+    ``READ_FAILED``."""
+    return str(err) if isinstance(err, OffLookupError) else READ_FAILED
 
 
 def _serving_unit_matches(per: str, unit: object) -> bool:
@@ -406,12 +417,15 @@ class LocalOffFoodSource:
         digits = normalize_barcode(barcode)
         if digits is None:
             return None
-        async with run(SystemActor(), timeout_ms=LOOKUP_TIMEOUT_MS) as tx:
-            await _require_ready(tx)
-            found = await tx.fetch(
-                "select product from public.off_products where code = %s",
-                (off_key(digits),),
-            )
+        try:
+            async with run(SystemActor(), timeout_ms=LOOKUP_TIMEOUT_MS) as tx:
+                await _require_ready(tx)
+                found = await tx.fetch(
+                    "select product from public.off_products where code = %s",
+                    (off_key(digits),),
+                )
+        except psycopg.Error as err:
+            raise OffReadError() from err
         if not found:
             return None
         document = _product_dict(found[0]["product"])
@@ -423,17 +437,20 @@ class LocalOffFoodSource:
         needle = _search_text(query)
         if needle is None:
             return []
-        async with run(SystemActor(), timeout_ms=LOOKUP_TIMEOUT_MS) as tx:
-            await _require_ready(tx)
-            found = await tx.fetch(
-                "select code, product from public.off_products "
-                "where code ~ '^[0-9]{8,14}$' and ("
-                "search_text %% lower(%s) "
-                "or search_text like '%%' || lower(%s) || '%%' escape '!'"
-                ") order by similarity(search_text, lower(%s)) desc, code "
-                "limit 20",
-                (needle, _like_needle(needle), needle),
-            )
+        try:
+            async with run(SystemActor(), timeout_ms=LOOKUP_TIMEOUT_MS) as tx:
+                await _require_ready(tx)
+                found = await tx.fetch(
+                    "select code, product from public.off_products "
+                    "where code ~ '^[0-9]{8,14}$' and ("
+                    "search_text %% lower(%s) "
+                    "or search_text like '%%' || lower(%s) || '%%' escape '!'"
+                    ") order by similarity(search_text, lower(%s)) desc, code "
+                    "limit 20",
+                    (needle, _like_needle(needle), needle),
+                )
+        except psycopg.Error as err:
+            raise OffReadError() from err
         hits: list[FoodResult] = []
         for row in found:
             code = row["code"]
@@ -480,27 +497,30 @@ def _canned_products(path: Path) -> list[dict[str, Any]]:
     return [product]
 
 
-def _canned_rows(folder: Path) -> list[tuple[str, str, int]]:
+def read_canned_products(folder: Path) -> list[dict[str, Any]]:
+    """The products in a folder of OFF v2 answers: ``product-<digits>.json`` and
+    ``search.json``, regular files only. A code in both keeps the product file's
+    document, which is the whole product (a search hit is a summary)."""
     if not folder.is_dir():
         raise RuntimeError(f"FOODABLE_PARITY_OFF_DIR {folder} is missing")
-    rows: list[tuple[str, str, int]] = []
+    by_code: dict[str, dict[str, Any]] = {}
+    from_file: set[str] = set()
     for path in sorted(folder.iterdir()):
         if path.is_symlink() or not path.is_file():
             continue
-        if path.name != "search.json" and _CANNED_FILE.fullmatch(path.name) is None:
+        is_search = path.name == "search.json"
+        if not is_search and _CANNED_FILE.fullmatch(path.name) is None:
             continue
         for product in _canned_products(path):
             code = product.get("code")
             if not isinstance(code, str) or not code:
                 continue
-            rows.append(
-                (
-                    code,
-                    json.dumps(product),
-                    _modified_or_zero(product.get("last_modified_t")),
-                )
-            )
-    return rows
+            if is_search and code in from_file:
+                continue
+            by_code[code] = product
+            if not is_search:
+                from_file.add(code)
+    return list(by_code.values())
 
 
 def _modified_or_zero(value: object) -> int:
@@ -521,16 +541,20 @@ async def load_canned_off(folder: Path) -> None:
         if state and state[0]["last_full_at"] is not None:
             log.warning("load_canned_off skipped: last_full_at is set")
             return
-    rows = _canned_rows(folder)
+    products = read_canned_products(folder)
     region = off_sync.current_region()
     async with run(SystemActor()) as tx:
-        for code, body, modified in rows:
+        for product in products:
             try:
                 await tx.execute(
                     "insert into public.off_products (code, product, last_modified_t) "
                     "values (%s, %s::jsonb, %s) on conflict (code) do update set "
                     "product = excluded.product, last_modified_t = excluded.last_modified_t",
-                    (code, body, modified),
+                    (
+                        product["code"],
+                        json.dumps(product),
+                        _modified_or_zero(product.get("last_modified_t")),
+                    ),
                 )
             except Exception as err:
                 raise RuntimeError(f"{folder}: {err}") from err

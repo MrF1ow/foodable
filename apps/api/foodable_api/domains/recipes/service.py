@@ -6042,8 +6042,8 @@ async def import_recipe_from_text(
         if normalized and normalized not in hits:
             try:
                 hit = await food_source.lookup_barcode(normalized)
-            except food_source.OffCopyNotReadyError as err:
-                raise RecipeInputError(food_source.STILL_LOADING) from err
+            except food_source.OffLookupError as err:
+                raise RecipeInputError(str(err)) from err
             if hit is None:
                 raise RecipeInputError("Unknown barcode.")
             hits[normalized] = hit

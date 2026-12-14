@@ -145,9 +145,10 @@ export interface paths {
         };
         /**
          * Score a barcode: the household food filed under it, else Open Food Facts
-         * @description A barcode no household food holds asks Open Food Facts; when that lookup
-         *     fails (down, busy, a non-2xx answer) the answer is 502 ``lookup_failed`` with the
-         *     failure's words in ``detail``, which the web's barcode page shows.
+         * @description A barcode no household food holds is looked up in the local copy; when that
+         *     lookup fails (the copy is still loading, or could not be read) the answer is 502
+         *     ``lookup_failed`` with the failure's words in ``detail``, which the web's barcode
+         *     page shows.
          */
         get: operations["foods_get_barcode_score"];
         put?: never;

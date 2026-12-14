@@ -2769,8 +2769,6 @@ async def set_food_quality(
     household_id: str,
     food_id: str,
     quality: FoodQuality,
-    *,
-    only_if_unset: bool = False,
 ) -> Food | None:
     """The only way the OFF quality columns are written (``[]`` is OFF listing
     none, ``None`` OFF saying nothing)."""
@@ -2778,7 +2776,6 @@ async def set_food_quality(
         household_id,
         food_id,
         off_quality_row_fields(quality),
-        only_if_unset=only_if_unset,
     )
     return None if row is None else food_from_row(row)
 
@@ -2946,24 +2943,6 @@ def grams_per_each_from_off(hit: Mapping[str, Any]) -> float | None:
     return math_round((labeled / count) * 10) / 10
 
 
-def off_quality_miss_stamp(fetched_at: str) -> FoodQuality:
-    """``offQualityMissStamp``: OFF was asked and had no product."""
-    return FoodQuality(fetched_at=fetched_at)
-
-
-def off_quality_is_empty_miss(q: FoodQuality) -> bool:
-    return (
-        q.nutriscore_grade is None
-        and q.nova_group is None
-        and q.ecoscore_grade is None
-        and q.additives is None
-        and q.allergens_tags is None
-        and q.traces_tags is None
-        and q.ingredients_analysis_tags is None
-        and q.labels_tags is None
-    )
-
-
 type BarcodeLookup = Callable[[str], Awaitable[Mapping[str, Any] | None]]
 
 
@@ -3060,7 +3039,7 @@ async def find_or_create_food_by_barcode(
     try:
         hit = await look(normalized)
     except Exception as err:
-        raise FoodsInputError(food_source.STILL_LOADING) from err
+        raise FoodsInputError(food_source.lookup_failure_text(err)) from err
     if hit is None:
         raise FoodsInputError("Unknown barcode.")
     food, _created = await find_or_create_food_by_barcode_from_hit(
@@ -5396,7 +5375,7 @@ async def open_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeOpen
         return BarcodeOpened(
             "lookup_failed",
             normalized,
-            error=str(err) or "Could not look up this barcode.",
+            error=food_source.lookup_failure_text(err),
         )
     if hit is None:
         return BarcodeOpened("unknown", normalized)
