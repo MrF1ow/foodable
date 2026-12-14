@@ -5,7 +5,6 @@ import asyncio
 import contextvars
 import json
 from collections.abc import Awaitable, Callable
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -49,12 +48,8 @@ from tests.domains.kitchen.conftest import (
     kitchen,
 )
 from tests.domains.kitchen.conftest import MILK as K_MILK
-from tests.support.ts_server import run_ts, user_actor
 
 __all__ = ["kitchen"]
-
-API_DIR = Path(__file__).resolve().parents[3]
-OFF_FIXTURES = API_DIR / "tests" / "fixtures" / "off"
 
 
 async def call(
@@ -491,13 +486,15 @@ async def test_two_saved_foods_merge_into_the_one_kept(seeded: RealDb) -> None:
 
 async def test_matches_and_usuals_read_like_their_tools(seeded: RealDb) -> None:
     matches = await call(seeded, OWNER_ID, "GET", "/api/v1/foods/matches?q=eggs")
-    # The household's own foods first, best match first, then Open Food Facts hits.
+    # The household's own foods. "eggs" is not a product in the canned copy.
     assert [(f["name"], f.get("food_id")) for f in matches.json()["foods"]] == [
         ("Eggs", EGGS),
         ("Large Eggs", LARGE_EGGS),
         ("Kirkland Large Eggs", KIRKLAND),
-        ("Sparkling Cola", None),
-        ("Hazelnut Spread", None),
+    ]
+    cola = await call(seeded, OWNER_ID, "GET", "/api/v1/foods/matches?q=cola")
+    assert ("Sparkling Cola", None) in [
+        (f["name"], f.get("food_id")) for f in cola.json()["foods"]
     ]
     empty = await call(seeded, OWNER_ID, "GET", "/api/v1/foods/matches?q=%20")
     assert empty.json() == {"foods": []}
@@ -505,73 +502,19 @@ async def test_matches_and_usuals_read_like_their_tools(seeded: RealDb) -> None:
     assert [u["name"] for u in usuals.json()["usuals"]] == ["Eggs"]
 
 
-# TS ``/api/foods/search`` (web/routes/foods.ts): Open Food Facts hits in OFF's own
-# order (no household names to rank by), then the catalog search over them, with
-# fetch answering from the same fixtures the api reads.
-_TS_WEB_SEARCH = """
-process.env.OFF_USER_AGENT = "Foodable tests";
-const fs = await import("node:fs");
-globalThis.fetch = async (url) => {
-    const u = new URL(String(url));
-    if (u.host !== "world.openfoodfacts.org") throw new Error("network off " + u.host);
-    if (u.pathname === "/cgi/search.pl") {
-        return new Response(fs.readFileSync(input.api + "/" + input.off + "/search.json", "utf8"), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-        });
-    }
-    return new Response(JSON.stringify({ status: 0 }), { status: 200 });
-};
-const { searchFoodsByName } = await import(src + "/food-search.ts");
-const { searchFoodCatalog } = await import(src + "/domain/foods.ts");
-const { liveFoodsStore } = await import(src + "/db/foods.ts");
-const off = await searchFoodsByName(input.q, [], { householdId: input.householdId });
-return await searchFoodCatalog(liveFoodsStore(), input.householdId, input.q, off);
-"""
-
-
-async def test_matches_keep_open_food_facts_order_as_the_web_search_does(
-    seeded: RealDb, tmp_path: Path
+async def test_matches_rank_the_copy_and_keep_the_household_food_first(
+    seeded: RealDb,
 ) -> None:
-    """A household food in the fridge whose name an OFF hit holds does not move that
-    hit up: the web's search passes no household names (only search_food does)."""
+    """A household food stays ahead of a copy hit. The copy ranks by the words,
+    so a product whose name does not match is left out."""
     seeded.execute(
         "insert into public.foods (household_id, kind, name, normalized_name) "
         "values (%s, 'food', 'Hazelnut', 'hazelnut')",
         (HOUSEHOLD_ID,),
     )
-    seeded.execute(
-        "insert into public.fridge_locations (id, household_id, name) "
-        "values ('00000000-0000-4000-8000-0f00000000aa', %s, 'Fridge')",
-        (HOUSEHOLD_ID,),
-    )
-    seeded.execute(
-        "insert into public.fridge_items (household_id, location_id, kind, "
-        "display_name, amount, unit, food_id) select %s, "
-        "'00000000-0000-4000-8000-0f00000000aa', 'food', 'Hazelnut', 1, 'each', id "
-        "from public.foods where name = 'Hazelnut'",
-        (HOUSEHOLD_ID,),
-    )
     res = await call(seeded, OWNER_ID, "GET", "/api/v1/foods/matches?q=hazelnut")
     assert res.status_code == 200, res.text
-    api = [(f["source"], f["name"]) for f in res.json()["foods"]]
-    seeded.execute("delete from public.food_cache")
-    ts: Any = run_ts(
-        seeded.owner_url,
-        seeded.app_url,
-        tmp_path,
-        _TS_WEB_SEARCH,
-        actor=user_actor(OWNER_ID, HOUSEHOLD_ID),
-        householdId=HOUSEHOLD_ID,
-        q="hazelnut",
-        off=str(OFF_FIXTURES.relative_to(API_DIR)),
-    )
-    assert api == [(f["source"], f["name"]) for f in ts]
-    assert [name for _, name in api] == [
-        "Hazelnut",
-        "Sparkling Cola",
-        "Hazelnut Spread",
-    ]
+    assert [f["name"] for f in res.json()["foods"]] == ["Hazelnut", "Hazelnut Spread"]
 
 
 async def test_a_product_id_that_is_not_a_uuid_is_invalid_input(
@@ -611,49 +554,18 @@ async def test_a_food_that_is_not_the_household_s_live_food_is_not_found_everywh
         )
 
 
-def _refused(request: httpx.Request) -> httpx.Response:
-    error = httpx.ConnectError("All connection attempts failed", request=request)
-    error.__cause__ = ConnectionRefusedError(111, "Connect call failed")
-    raise error
-
-
-# Open Food Facts down, busy (an HTML page) and failing, as the web's barcode page
-# meets them (web/routes/foods.ts catches the lookup and shows "lookup failed" with
-# the error's message).
-OUTAGES: list[tuple[str, Callable[[httpx.Request], httpx.Response], str]] = [
-    (
-        "down",
-        _refused,
-        "ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
-    ),
-    (
-        "busy",
-        lambda _: httpx.Response(200, content=b"<html>busy</html>"),
-        "JSON Parse error: Unrecognized token '<'",
-    ),
-    (
-        "503",
-        lambda _: httpx.Response(503, content=b"busy"),
-        "Open Food Facts request failed: 503",
-    ),
-]
-
-
-@pytest.mark.parametrize(("answer", "message"), [(a, m) for _, a, m in OUTAGES], ids=[n for n, *_ in OUTAGES])  # fmt: skip
-async def test_an_open_food_facts_outage_is_a_declared_lookup_failure(
+async def test_a_copy_that_is_not_ready_is_a_declared_lookup_failure(
     seeded: RealDb,
-    answer: Callable[[httpx.Request], httpx.Response],
-    message: str,
 ) -> None:
-    food_source.install(
-        food_source.OffFoodSource("Foodable tests", httpx.MockTransport(answer))
-    )
-    seeded.execute("delete from public.food_cache")
+    seeded.execute("update public.off_sync_state set ready = false where id = 1")
     res = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}/score")
     assert res.status_code == 502, res.text
     assert res.headers["content-type"] == "application/problem+json"
-    assert (res.json()["code"], res.json()["detail"]) == ("lookup_failed", message)
-    # The other routes that ask Open Food Facts answer without it.
+    assert (res.json()["code"], res.json()["detail"]) == (
+        "lookup_failed",
+        food_source.STILL_LOADING,
+    )
+    # Name search and a household food's score answer without the copy.
     matches = await call(seeded, MEMBER_ID, "GET", "/api/v1/foods/matches?q=eggs")
     assert matches.status_code == 200, matches.text
     assert [f["name"] for f in matches.json()["foods"]] == [
@@ -665,46 +577,26 @@ async def test_an_open_food_facts_outage_is_a_declared_lookup_failure(
     assert score.status_code == 200, score.text
 
 
-@pytest.mark.parametrize("encoding", ["gzip", "deflate"])
-async def test_a_body_that_does_not_decompress_is_a_lookup_failure(
-    seeded: RealDb, encoding: str
+async def test_a_copy_that_cannot_be_read_is_a_lookup_failure_with_its_own_words(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Bun's fetch throws ZlibError and the web shows the lookup as failed.
-    food_source.install(
-        food_source.OffFoodSource(
-            "Foodable tests",
-            httpx.MockTransport(
-                lambda _: httpx.Response(
-                    200, headers={"content-encoding": encoding}, content=b"plain"
-                )
-            ),
-        )
-    )
-    seeded.execute("delete from public.food_cache")
-    res = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}/score")
-    assert res.status_code == 502, res.text
-    assert res.json()["code"] == "lookup_failed"
-    assert res.json()["detail"] == (
-        'ZlibError fetching "https://world.openfoodfacts.org/api/v2/product/'
-        f'{COLA}.json". For more information, pass `verbose: true` in the second '
-        "argument to fetch()"
-    )
+    from tests.support.off_fixtures import copy_locked
 
-
-async def test_a_body_nested_past_python_s_depth_is_a_lookup_failure(
-    seeded: RealDb,
-) -> None:
-    deep = b"[" * 200_000 + b"]" * 200_000
-    food_source.install(
-        food_source.OffFoodSource(
-            "Foodable tests",
-            httpx.MockTransport(lambda _: httpx.Response(200, content=deep)),
+    monkeypatch.setattr(food_source, "LOOKUP_TIMEOUT_MS", 200)
+    with copy_locked(seeded.owner_url):
+        res = await call(
+            seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}/score"
         )
-    )
-    seeded.execute("delete from public.food_cache")
-    res = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}/score")
+        opened = await call(
+            seeded, MEMBER_ID, "POST", "/api/v1/foods/barcode-opens", {"barcode": COLA}
+        )
     assert res.status_code == 502, res.text
-    assert res.json()["code"] == "lookup_failed"
+    assert (res.json()["code"], res.json()["detail"]) == (
+        "lookup_failed",
+        food_source.READ_FAILED,
+    )
+    assert opened.json()["outcome"] == "lookup_failed"
+    assert opened.json()["error"] == food_source.READ_FAILED
 
 
 @pytest.mark.parametrize("food", [EGGS, KIRKLAND, COLA_FOOD], ids=["plain", "usual-product", "quality"])  # fmt: skip
@@ -876,18 +768,13 @@ async def test_opening_a_barcode_makes_its_food_once(seeded: RealDb) -> None:
 
 
 async def test_a_barcode_lookup_that_fails_says_so(seeded: RealDb) -> None:
-    food_source.install(
-        food_source.OffFoodSource(
-            "Foodable tests", httpx.MockTransport(lambda _r: httpx.Response(503))
-        )
-    )
-    seeded.execute("delete from public.food_cache")
+    seeded.execute("update public.off_sync_state set ready = false where id = 1")
     res = await call(
         seeded, MEMBER_ID, "POST", "/api/v1/foods/barcode-opens", {"barcode": COLA}
     )
     assert res.status_code == 200, res.text
     assert res.json()["outcome"] == "lookup_failed"
-    assert res.json()["error"]
+    assert res.json()["error"] == food_source.STILL_LOADING
     assert seeded.rows("select count(*) from public.food_barcodes") == [(0,)]
 
 

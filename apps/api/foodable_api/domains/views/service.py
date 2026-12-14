@@ -308,10 +308,10 @@ async def log_history(found: Viewer, query: str, limit: int) -> tuple[bool, list
 async def log_search_off(
     found: Viewer, household_id: str, query: str
 ) -> tuple[list[food_source.FoodResult], dict[str, str]]:
-    """Open Food Facts' products for the words (a failed lookup is none), and the
-    household food each of their barcodes is filed under."""
+    """The local copy's products for the words (none while it is not ready or a
+    read fails), and the household food each of their barcodes is filed under."""
     try:
-        hits = await food_source.search_foods_by_name(js_trim(query), [], household_id)
+        hits = await food_source.search_foods_by_name(js_trim(query), [])
     except Exception:
         hits = []
     barcodes = [str(h["barcode"]) for h in hits if h.get("barcode")]

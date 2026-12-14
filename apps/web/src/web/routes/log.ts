@@ -73,7 +73,6 @@ import {
     type WeighInPrefill,
 } from "../pages/v2/log-sheet.js";
 import { safeReturnPath } from "../usual-products-path.js";
-import { viewerFlagsFor } from "../attention.js";
 import { apiProfile } from "../settings-api.js";
 import { requireMember, siteMember } from "../middleware.js";
 import { rowId } from "../kitchen-api.js";
@@ -442,9 +441,6 @@ logRoutes.get("/api/log/search", requireMember, async (c) => {
     c.header("X-RateLimit-Limit", String(page.rate_limit));
     c.header("X-RateLimit-Remaining", String(page.rate_remaining));
 
-    const flags = await viewerFlagsFor(member);
-    const offLookups = flags.offLookups === true;
-
     const built = await logSearchSourcesOf({
         page,
         householdId: member.householdId,
@@ -456,7 +452,7 @@ logRoutes.get("/api/log/search", requireMember, async (c) => {
 
     let offHits: FoodResult[] = [];
     let barcodeFoodIds: Record<string, string> = {};
-    if (offLookups && q.trim()) {
+    if (q.trim()) {
         const householdHits = countHouseholdHits(sources, q);
         if (online || householdHits < 5) {
             try {

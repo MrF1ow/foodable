@@ -954,7 +954,6 @@ export type UsualAddRequest = {
               kind: "miss";
               code: string;
               lookupFailed: boolean;
-              paused?: boolean;
           }
         | { kind: "invalid"; code: string };
     type?: { values: Record<string, string> };

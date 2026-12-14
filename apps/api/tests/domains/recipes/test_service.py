@@ -31,7 +31,7 @@ from typing import Any, cast
 import psycopg
 import pytest
 
-from foodable_api.core import safe_fetch
+from foodable_api.core import food_source, safe_fetch
 from foodable_api.core.js_number import number_to_string
 from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import EffectiveFood, Food, normalize_food_name
@@ -3362,6 +3362,19 @@ async def _imported(steps: str, *lines: service.ImportLine) -> str:
         lines=lines or (service.ImportLine("rice", 200, "g"),),
     )
     return made.recipe.id
+
+
+async def test_an_import_line_by_barcode_is_refused_while_the_copy_loads(
+    mentions: RealDb,
+) -> None:
+    mentions.execute("update public.off_sync_state set ready = false where id = 1")
+    with pytest.raises(service.RecipeInputError) as refused:
+        await _imported(
+            "Pour the cola.",
+            service.ImportLine("cola", 330, "ml", barcode="5449000000996"),
+        )
+    assert str(refused.value) == food_source.STILL_LOADING
+    assert mentions.scalar("select count(*) from public.recipes") == 0
 
 
 async def _hand_made() -> str:

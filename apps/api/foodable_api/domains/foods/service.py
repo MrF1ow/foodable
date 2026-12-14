@@ -2770,8 +2770,6 @@ async def set_food_quality(
     household_id: str,
     food_id: str,
     quality: FoodQuality,
-    *,
-    only_if_unset: bool = False,
 ) -> Food | None:
     """The only way the OFF quality columns are written (``[]`` is OFF listing
     none, ``None`` OFF saying nothing)."""
@@ -2779,7 +2777,6 @@ async def set_food_quality(
         household_id,
         food_id,
         off_quality_row_fields(quality),
-        only_if_unset=only_if_unset,
     )
     return None if row is None else food_from_row(row)
 
@@ -2947,24 +2944,6 @@ def grams_per_each_from_off(hit: Mapping[str, Any]) -> float | None:
     return math_round((labeled / count) * 10) / 10
 
 
-def off_quality_miss_stamp(fetched_at: str) -> FoodQuality:
-    """``offQualityMissStamp``: OFF was asked and had no product."""
-    return FoodQuality(fetched_at=fetched_at)
-
-
-def off_quality_is_empty_miss(q: FoodQuality) -> bool:
-    return (
-        q.nutriscore_grade is None
-        and q.nova_group is None
-        and q.ecoscore_grade is None
-        and q.additives is None
-        and q.allergens_tags is None
-        and q.traces_tags is None
-        and q.ingredients_analysis_tags is None
-        and q.labels_tags is None
-    )
-
-
 type BarcodeLookup = Callable[[str], Awaitable[Mapping[str, Any] | None]]
 
 
@@ -3045,7 +3024,7 @@ async def find_or_create_food_by_barcode(
     that read it follow once the caller's write has committed."""
 
     async def default_lookup(code: str) -> Mapping[str, Any] | None:
-        return await food_source.lookup_barcode(code, household_id)
+        return await food_source.lookup_barcode(code)
 
     look = lookup or default_lookup
     normalized = food_source.normalize_barcode(barcode)
@@ -3061,10 +3040,7 @@ async def find_or_create_food_by_barcode(
     try:
         hit = await look(normalized)
     except Exception as err:
-        raise FoodsInputError(
-            "Couldn't reach Open Food Facts. Try again in a moment, or add the "
-            "food by name."
-        ) from err
+        raise FoodsInputError(food_source.lookup_failure_text(err)) from err
     if hit is None:
         raise FoodsInputError("Unknown barcode.")
     food, _created = await find_or_create_food_by_barcode_from_hit(
@@ -3086,28 +3062,12 @@ async def _refresh_known_barcode(
         or existing.saturated_fat_g is None
         or (existing.nutrition_basis is None and basis_adoptable(existing))
     )
-    needs_lookup = existing.off_quality is None or (
-        needs_fill and not off_quality_is_empty_miss(existing.off_quality)
-    )
-    if not needs_lookup:
+    if existing.off_quality is not None and not needs_fill:
         return existing
     try:
         hit = await look(normalized)
         if hit is not None:
             return await apply_hit_quality(store, existing, hit, filled)
-        if existing.off_quality is None:
-            stamped = await set_food_quality(
-                store,
-                existing.household_id,
-                existing.id,
-                off_quality_miss_stamp(iso_now()),
-                only_if_unset=True,
-            )
-            return (
-                stamped
-                or await get_food(store, existing.household_id, existing.id)
-                or existing
-            )
         return existing
     except Exception:
         return await get_food(store, existing.household_id, existing.id) or existing
@@ -3971,7 +3931,7 @@ async def household_barcode_hit(
     store: FoodsStore, household_id: str, barcode: str
 ) -> tuple[Food, str] | None:
     """The household food filed under a barcode, as it reads (its usual product's
-    nutrition), with its id; for lookup_barcode while online lookups are paused."""
+    nutrition), with its id. lookup_barcode uses it while the copy is not ready."""
     food_id = await store.get_barcode_food_id(household_id, barcode)
     if not food_id:
         return None
@@ -4767,9 +4727,7 @@ async def _food_rating(
     normalized = food_source.normalize_barcode(barcode) if barcode else None
     if lacks_serving_nutrition(check) and normalized:
         try:
-            hit = await food_source.lookup_barcode(
-                normalized, household_id, food_source.Notice()
-            )
+            hit = await food_source.lookup_barcode(normalized)
         except Exception:
             hit = None
         if hit is not None:
@@ -4853,9 +4811,7 @@ async def rate_product(
         food = await _live_food(store, household_id, linked) if linked else None
     if food is not None:
         return await output(await _food_rating(household_id, food, normalized))
-    hit = await food_source.lookup_barcode(
-        normalized, household_id, food_source.Notice()
-    )
+    hit = await food_source.lookup_barcode(normalized)
     if hit is None:
         return rate_product_not_found(
             {"food_id": None, "barcode": normalized, "name": "", "brand": None},
@@ -4958,15 +4914,14 @@ async def find_plain_food_by_name(
 
 @dataclass(frozen=True, slots=True)
 class Scan:
-    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open
-    Food Facts was unreachable, ``paused`` when lookups are off); or ``found``, the
-    product row the household now has for it."""
+    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the
+    product database could not be read); or ``found``, the product row the
+    household now has for it."""
 
     kind: Literal["invalid", "miss", "found"]
     code: str
     product_id: str | None = None
     lookup_failed: bool = False
-    paused: bool = False
 
 
 async def resolve_scan(store: FoodsStore, household_id: str, raw: str) -> Scan:
@@ -4980,13 +4935,12 @@ async def resolve_scan(store: FoodsStore, household_id: str, raw: str) -> Scan:
     known = await get_food(store, household_id, known_id) if known_id else None
     if known is not None and not known.archived_at:
         return Scan("found", code, product_id=known.id)
-    notice = food_source.Notice()
     try:
-        hit = await food_source.lookup_barcode(code, household_id, notice)
+        hit = await food_source.lookup_barcode(code)
     except Exception:
         return Scan("miss", code, lookup_failed=True)
     if hit is None:
-        return Scan("miss", code, paused=notice.message is not None)
+        return Scan("miss", code)
     food, _created = await find_or_create_food_by_barcode_from_hit(
         store, household_id, code, hit, name_match=False
     )
@@ -5324,7 +5278,6 @@ def scan_out(scan: Scan) -> Mapping[str, Any]:
         "code": scan.code,
         "product_id": scan.product_id,
         "lookup_failed": scan.lookup_failed,
-        "paused": scan.paused,
     }
 
 
@@ -5414,17 +5367,16 @@ class BarcodeOpened:
 
 
 async def open_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeOpened:
-    """``GET /foods/by-barcode/:code``: Open Food Facts first (cache first, behind
-    ``off-lookups``); a hit opens the household's food for the barcode, made from
-    the hit when there is none."""
+    """``GET /foods/by-barcode/:code``: the local copy first; a hit opens the
+    household's food for the barcode, made from the hit when there is none."""
     normalized = _barcode_or_refuse(raw)
     try:
-        hit = await food_source.lookup_barcode(normalized, household_id)
+        hit = await food_source.lookup_barcode(normalized)
     except Exception as err:
         return BarcodeOpened(
             "lookup_failed",
             normalized,
-            error=str(err) or "Could not look up this barcode.",
+            error=food_source.lookup_failure_text(err),
         )
     if hit is None:
         return BarcodeOpened("unknown", normalized)

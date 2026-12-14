@@ -116,6 +116,10 @@ export const OPERATIONAL_TABLES: readonly string[] = [
     "flag_snapshot",
     // Open Food Facts answers, a cache.
     "food_cache",
+    // The product copy and its sync. A job fills them; they are not household data.
+    "off_import_seen",
+    "off_products",
+    "off_sync_state",
     // Generated from the household's state, and swept after 30 days.
     "notifications",
     // Per-tool call counters.

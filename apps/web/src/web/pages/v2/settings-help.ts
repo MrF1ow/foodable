@@ -18,6 +18,8 @@ import { searchField } from "../../components/v2/search-field.js";
 import { APP_PATHS } from "../../route-map.js";
 import { renderSettingsV2Page } from "./settings-shared.js";
 
+const OFF_CREDIT = `<p class="muted">Contains data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License</a>. Product data may contain errors; not medical advice.</p>`;
+
 type GlossaryCopy = {
     id: string;
     title: string;
@@ -272,6 +274,6 @@ export function renderSettingsHelpV2Page(view: SettingsHelpV2View): string {
         title: "Help",
         headerExtra: searchForm(query.slice(0, HELP_QUERY_MAX)),
         className: "fd-settings--help fd-settings--flat",
-        body: renderSettingsHelpV2Body(query),
+        body: `${renderSettingsHelpV2Body(query)}${OFF_CREDIT}`,
     });
 }

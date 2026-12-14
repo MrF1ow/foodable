@@ -197,6 +197,19 @@ def _meal(real: RealDb, meal_id: str, description: str, at: str) -> None:
     )
 
 
+async def test_the_copy_search_answers_products_and_none_while_not_ready(
+    seeded: RealDb,
+) -> None:
+    path = "/api/v1/views/log-pages/search/off?q=cola"
+    (ready,) = await get_all(seeded, OWNER_ID, path)
+    assert ready.status_code == 200, ready.text
+    assert [h["barcode"] for h in ready.json()["hits"]] == ["5449000000996"]
+    seeded.execute("update public.off_sync_state set ready = false where id = 1")
+    (loading,) = await get_all(seeded, OWNER_ID, path)
+    assert loading.status_code == 200, loading.text
+    assert loading.json() == {"hits": [], "barcode_food_ids": {}}
+
+
 SOUP = "00000000-0000-4000-8000-0e0000000001"
 BREAD = "00000000-0000-4000-8000-0e0000000002"
 OLD = "00000000-0000-4000-8000-0e0000000003"

@@ -503,7 +503,7 @@ describe("renderLogSheets", () => {
             previewQuery: "chick",
         });
         expect(html).toMatch(/<button[^>]*data-fd-log-online(?![^>]*hidden)/);
-        expect(html).toContain("Search online");
+        expect(html).toContain("Search all products");
     });
 
     test("preview results mode renders filter chips and search rows", () => {

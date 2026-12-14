@@ -106,15 +106,15 @@ async def search_food(args: SearchFoodArgs) -> object:
                 *await kitchen.fridge_item_names(tx, household_id),
                 *await recipes.saved_ingredient_names(tx, household_id),
             ]
-        notice = food_source.Notice()
         off_hits: list[dict[str, Any]] = []
-        off_error: str | None = None
+        not_ready = False
+        failed = False
         try:
-            off_hits = await food_source.search_foods_by_name(
-                args.query, names, household_id, notice
-            )
-        except Exception as err:
-            off_error = str(err)
+            off_hits = await food_source.search_foods_by_name(args.query, names)
+        except food_source.OffCopyNotReadyError:
+            not_ready = True
+        except Exception:  # a timeout or database error: household foods only
+            failed = True
         async with run(ctx.actor) as tx:
             foods = await service.search_food_catalog(
                 FoodsStore(tx), household_id, args.query, off_hits
@@ -124,13 +124,18 @@ async def search_food(args: SearchFoodArgs) -> object:
             if not foods
             else "\n".join(service.format_search_hit(hit) for hit in foods)
         )
-        if notice.message:
-            text += f"\n{notice.message}"
-        if off_error:
+        if not_ready:
             text += (
-                f"\nOpen Food Facts is unavailable ({off_error}); these are "
+                "\nThe product database is still loading; these are "
                 "household foods only."
             )
+        elif failed:
+            text += (
+                "\nThe product database could not be read just now; these are "
+                "household foods only."
+            )
+        if any(str(hit.get("source") or "").startswith("off:") for hit in foods):
+            text += "\nProduct data from Open Food Facts (ODbL), openfoodfacts.org"
         return _text(text, {"foods": foods})
 
     return await ctx.analytics("search_food", handle)
@@ -596,20 +601,19 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
             )
         household_id = await ctx.caller_household_id()
         unit = await _alcohol_unit(ctx)
-        notice = food_source.Notice()
+        not_ready = False
         try:
-            food = await food_source.lookup_barcode(barcode, household_id, notice)
+            food = await food_source.lookup_barcode(barcode)
+        except food_source.OffCopyNotReadyError:
+            not_ready = True
+            food = None
         except Exception as err:
             category = categorize_error(err)
             off_failure.append(
                 "external_api_error" if category == "unknown" else category
             )
-            return _text(
-                f"Couldn't reach Open Food Facts right now ({err}). Estimate the macros "
-                "from the product description or ask the user, then log the meal."
-            )
-        paused = notice.message
-        if food is None and paused:
+            return _text(food_source.lookup_failure_text(err))
+        if food is None and not_ready:
             try:
                 async with run(ctx.actor) as tx:
                     hit = await service.household_barcode_hit(
@@ -620,11 +624,11 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
                     body = service.format_household_barcode_hit(
                         eff, barcode, _alcohol_line(eff.alcohol_g, unit)
                     )
-                    return _text(
-                        f"{paused}\n\n{body}{service.id_tag(food_id, 'food_id')}"
-                    )
+                    return _text(f"{body}{service.id_tag(food_id, 'food_id')}")
             except Exception:  # noqa: S110 - never blocks a soft answer
                 pass
+            off_failure.append("external_api_error")
+            return _text(food_source.STILL_LOADING)
 
         async def household_tag() -> str:
             try:
@@ -638,15 +642,11 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
 
         if food is None:
             miss = (
-                f"No saved food found for barcode {barcode} in your household catalog. "
-                if paused
-                else f"No product found in Open Food Facts for barcode {barcode}. "
-            ) + (
+                f"No product found in Open Food Facts for barcode {barcode}. "
                 "Ask the user what the product is, or estimate the macros, then log "
                 "the meal."
             )
-            head = f"{paused}\n\n{miss}" if paused else miss
-            return _text(f"{head}{await household_tag()}")
+            return _text(f"{miss}{await household_tag()}")
         # Refresh the cached OFF facts on a household row filed under this barcode;
         # never creates a food or changes what a person entered.
         try:
@@ -664,8 +664,7 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
         body = food_source.format_food_result(
             food, _alcohol_line(food.get("alcohol_g"), unit)
         )
-        head = f"{paused}\n\n{body}" if paused else body
-        return _text(f"{head}{await household_tag()}")
+        return _text(f"{body}{await household_tag()}")
 
     def outcome(_: object) -> tuple[bool, str | None]:
         return (False, off_failure[0]) if off_failure else (True, None)

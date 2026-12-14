@@ -145,9 +145,10 @@ export interface paths {
         };
         /**
          * Score a barcode: the household food filed under it, else Open Food Facts
-         * @description A barcode no household food holds asks Open Food Facts; when that lookup
-         *     fails (down, busy, a non-2xx answer) the answer is 502 ``lookup_failed`` with the
-         *     failure's words in ``detail``, which the web's barcode page shows.
+         * @description A barcode no household food holds is looked up in the local copy; when that
+         *     lookup fails (the copy is still loading, or could not be read) the answer is 502
+         *     ``lookup_failed`` with the failure's words in ``detail``, which the web's barcode
+         *     page shows.
          */
         get: operations["foods_get_barcode_score"];
         put?: never;
@@ -4828,9 +4829,9 @@ export interface components {
         LineChange: "amount" | "food" | "add";
         /**
          * LogSearchOff
-         * @description Open Food Facts' products for the words (cache first; none when lookups are
-         *     paused or fail) and, for those that carry a barcode the household filed, the
-         *     household food each barcode names.
+         * @description Products from the local copy for the words (none while it is not ready)
+         *     and, for those that carry a barcode the household filed, the household food
+         *     each barcode names.
          */
         LogSearchOff: {
             /** Barcode Food Ids */
@@ -7627,9 +7628,9 @@ export interface components {
         };
         /**
          * UsualScan
-         * @description What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open
-         *     Food Facts was unreachable, ``paused`` when lookups are off); or ``found``, the
-         *     product row the household has for it now.
+         * @description What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the
+         *     product database could not be read); or ``found``, the product row the
+         *     household has for it now.
          */
         UsualScan: {
             /** Code */
@@ -7641,8 +7642,6 @@ export interface components {
             kind: "invalid" | "miss" | "found";
             /** Lookup Failed */
             lookup_failed: boolean;
-            /** Paused */
-            paused: boolean;
             /** Product Id */
             product_id: string | null;
         };

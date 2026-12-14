@@ -96,7 +96,6 @@ describeDb(
             });
             fridgeId = await seedFridgeLocation(sql, householdId, "Fridge");
             leek = await seedFood(sql, householdId, { name: "Leek" });
-            await sql`insert into public.feature_flag_values (household_id, name, value) values (${householdId}, 'off-lookups', 'false'::jsonb)`;
             cookies.clear();
         });
 

@@ -5971,7 +5971,7 @@
                 "type": "string"
             },
             "LogSearchOff": {
-                "description": "Open Food Facts' products for the words (cache first; none when lookups are\npaused or fail) and, for those that carry a barcode the household filed, the\nhousehold food each barcode names.",
+                "description": "Products from the local copy for the words (none while it is not ready)\nand, for those that carry a barcode the household filed, the household food\neach barcode names.",
                 "properties": {
                     "barcode_food_ids": {
                         "additionalProperties": {
@@ -14379,7 +14379,7 @@
                 "type": "object"
             },
             "UsualScan": {
-                "description": "What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open\nFood Facts was unreachable, ``paused`` when lookups are off); or ``found``, the\nproduct row the household has for it now.",
+                "description": "What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the\nproduct database could not be read); or ``found``, the product row the\nhousehold has for it now.",
                 "properties": {
                     "code": {
                         "title": "Code",
@@ -14394,10 +14394,6 @@
                         "title": "Lookup Failed",
                         "type": "boolean"
                     },
-                    "paused": {
-                        "title": "Paused",
-                        "type": "boolean"
-                    },
                     "product_id": {
                         "anyOf": [
                             {
@@ -14410,13 +14406,7 @@
                         "title": "Product Id"
                     }
                 },
-                "required": [
-                    "kind",
-                    "code",
-                    "product_id",
-                    "lookup_failed",
-                    "paused"
-                ],
+                "required": ["kind", "code", "product_id", "lookup_failed"],
                 "title": "UsualScan",
                 "type": "object"
             },
@@ -15620,7 +15610,7 @@
         },
         "/api/v1/foods/barcodes/{barcode}/score": {
             "get": {
-                "description": "A barcode no household food holds asks Open Food Facts; when that lookup\nfails (down, busy, a non-2xx answer) the answer is 502 ``lookup_failed`` with the\nfailure's words in ``detail``, which the web's barcode page shows.",
+                "description": "A barcode no household food holds is looked up in the local copy; when that\nlookup fails (the copy is still loading, or could not be read) the answer is 502\n``lookup_failed`` with the failure's words in ``detail``, which the web's barcode\npage shows.",
                 "operationId": "foods_get_barcode_score",
                 "parameters": [
                     {

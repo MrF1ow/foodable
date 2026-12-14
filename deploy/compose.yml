@@ -15,6 +15,7 @@
 # Variables come from the shell or from deploy/.env (beside this file; the repo's
 # own .env is never read). Set DATABASE_PASSWORD, OAUTH_CLIENT_ID,
 # OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
+# OFF_REGION is optional (us, europe or all; unset means us).
 # FOODABLE_PORT is where the one origin listens on this machine (default 8080).
 #
 # The web reads everything from the api (API_URL) and opens no database,
@@ -47,6 +48,8 @@ x-secrets: &secrets
     OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:?set OAUTH_CLIENT_SECRET}
     SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET to 32 or more characters}
     OFF_USER_AGENT: ${OFF_USER_AGENT:?set OFF_USER_AGENT to "Foodable (you@example.com)"}
+    # Which Open Food Facts export the copy keeps: us (default), europe or all.
+    OFF_REGION: ${OFF_REGION:-us}
     # Optional flag overrides, read by the api at boot (name:all|off|internal,...);
     # the owner's Settings > Flags value rules every flag it does not list.
     FOODABLE_FLAGS: ${FOODABLE_FLAGS:-}
