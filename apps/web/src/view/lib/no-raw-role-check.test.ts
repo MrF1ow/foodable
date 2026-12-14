@@ -1,10 +1,7 @@
-// Guards the one-permission-check rule: outside `src/domain/permissions.ts`
-// and `src/household.ts`, no non-test source compares a role to "owner",
-// "admin" or "member" by hand unless the line before it carries the inline
-// marker (`// oxlint-disable-next-line foodable/no-raw-role-check -- <why>`).
-// The same rule runs in `bun run lint`; this test is the second net and needs
-// no oxlint binary. It is a line scan: it sees `role ===` written on one line,
-// the way this codebase writes it.
+// Second net for the `foodable/no-raw-role-check` lint rule: outside the two
+// exempt modules below, no non-test source compares a role by hand unless the
+// line before it carries the rule's disable marker. A line scan, so it needs no
+// oxlint binary and only sees `role ===` written on one line.
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { join } from "node:path";
@@ -84,5 +81,21 @@ describe("no raw role check", () => {
             }
         }
         expect(offenders.sort()).toEqual([]);
+    });
+
+    test("the lint names a permissions module that exists", async () => {
+        const rule = await Bun.file(
+            join(ROOT, "../../scripts/lint-rules/rules/no-raw-role-check.js"),
+        ).text();
+        const named = /Ask can\(\) from (\S+\.ts)\./.exec(rule);
+        expect(
+            named,
+            'The message must say "Ask can() from <path>."',
+        ).not.toBeNull();
+        const path = named![1]!;
+        expect(
+            await Bun.file(join(ROOT, path)).exists(),
+            `Ask can() from a file under apps/web. ${path} is not one. The module is src/view/lib/permissions.ts.`,
+        ).toBe(true);
     });
 });
