@@ -1,0 +1,1075 @@
+"""The Open Food Facts copy: one hourly job, production only.
+
+The job streams OFF's dump and delta files, keeps the region's products, and
+writes them unchanged into ``off_products``. Lookups never call OFF. A local
+or test api does not register the job, so it never downloads those files.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import threading
+import time
+import zlib
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal, LiteralString, cast
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+from foodable_api.core import clock
+from foodable_api.core.actor import SystemActor
+from foodable_api.core.db import run
+from foodable_api.core.food_source import normalize_barcode
+from foodable_api.core.jobs import Job, JobLockLostError
+
+log = logging.getLogger("foodable.off_sync")
+
+type Region = Literal["us", "europe", "all"]
+type OffSyncStage = Literal["index", "download", "parse", "write", "delete"]
+
+DUMP_URL = "https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz"
+DELTA_BASE = "https://static.openfoodfacts.org/data/delta/"
+UPSERT_BATCH = 1000
+DELETE_BATCH = 5000
+MAX_LINE_BYTES = 4 * 1024 * 1024
+QUEUE_BATCHES = 8
+READ_CHUNK = 1024 * 1024
+HTTP_TIMEOUT = httpx.Timeout(connect=30, read=120, write=30, pool=30)
+MAX_REDIRECTS = 5
+MAX_CODE_CHARS = 64
+MAX_RETRY_AFTER = timedelta(hours=24)
+FULL_EVERY = timedelta(days=7)
+FULL_MIN_GAP = timedelta(hours=24)
+FULL_RETRY_AFTER = timedelta(hours=6)
+MAX_INDEX_BYTES = 1024 * 1024
+DELTA_EVERY = timedelta(hours=6)
+NIGHT_HOURS = frozenset({7, 8, 9, 10})
+SEEN_RATIO = 0.8
+MISSING_LIST_MAX = 200
+_TIME_LIMIT = timedelta(hours=6)
+_BIGINT_MAX = 2**63 - 1
+_BIGINT_MIN = -(2**63)
+_LAST_ERROR_CHARS = 500
+_WRITE_TIMEOUT_MS = 60_000
+_US_TAG = "en:united-states"
+_EUROPE_TAGS = frozenset(
+    {
+        "en:austria",
+        "en:belgium",
+        "en:bulgaria",
+        "en:croatia",
+        "en:cyprus",
+        "en:czech-republic",
+        "en:denmark",
+        "en:estonia",
+        "en:finland",
+        "en:france",
+        "en:germany",
+        "en:greece",
+        "en:hungary",
+        "en:ireland",
+        "en:italy",
+        "en:latvia",
+        "en:lithuania",
+        "en:luxembourg",
+        "en:malta",
+        "en:netherlands",
+        "en:poland",
+        "en:portugal",
+        "en:romania",
+        "en:slovakia",
+        "en:slovenia",
+        "en:spain",
+        "en:sweden",
+        "en:united-kingdom",
+        "en:switzerland",
+        "en:norway",
+        "en:iceland",
+        "en:liechtenstein",
+    }
+)
+REGION_TAGS: Mapping[Region, frozenset[str]] = {
+    "us": frozenset({_US_TAG}),
+    "europe": _EUROPE_TAGS,
+    "all": frozenset(),
+}
+_KEEP = (
+    "code",
+    "product_name",
+    "product_name_en",
+    "brands",
+    "quantity",
+    "serving_size",
+    "serving_quantity",
+    "serving_quantity_unit",
+    "nutrition_data_per",
+    "nutriments",
+    "nutrient_levels",
+    "nutriscore_grade",
+    "nova_group",
+    "environmental_score_grade",
+    "ecoscore_grade",
+    "additives_tags",
+    "allergens_tags",
+    "traces_tags",
+    "ingredients_analysis_tags",
+    "labels_tags",
+    "countries_tags",
+    "obsolete",
+    "last_modified_t",
+    "schema_version",
+)
+_DELTA_NAME = re.compile(r"^openfoodfacts_products_(\d+)_(\d+)\.json\.gz\Z")
+_URL_RE = re.compile(r"https?://[^\s\"']+")
+_DONE = object()
+
+_region: Region = "us"
+_user_agent: str | None = None
+
+
+class SyncError(Exception):
+    """A sync run stopped. ``stage`` is the log stage; ``retry_after`` is seconds."""
+
+    def __init__(
+        self,
+        stage: OffSyncStage,
+        message: str,
+        *,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.stage: OffSyncStage = stage
+        self.retry_after = retry_after
+
+
+@dataclass(frozen=True, slots=True)
+class ImportSummary:
+    region: Region
+    kept: int
+    deleted: int
+    unknown_schema: int
+    size_bytes: int
+    took_s: float
+
+
+@dataclass(frozen=True, slots=True)
+class DeltaSummary:
+    files: int
+    upserted: int
+    deleted: int
+    unknown_schema: int
+
+
+@dataclass(frozen=True, slots=True)
+class _State:
+    region: str | None
+    ready: bool
+    delta_cursor: int | None
+    last_full_at: datetime | None
+    last_checked_at: datetime | None
+    row_count: int | None
+    retry_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class _DeltaFile:
+    start: int
+    end: int
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Row:
+    code: str
+    product: dict[str, object]
+    modified: int
+
+
+@dataclass
+class _ParseStats:
+    unknown_schema: int = 0
+    max_modified: int = 0
+    saw: int = 0
+
+
+def configure(region: Region, user_agent: str | None) -> None:
+    """The region's copy and the User-Agent sent to OFF's static files."""
+    global _region, _user_agent
+    _region = region
+    _user_agent = user_agent
+
+
+def in_region(product: Mapping[str, object], region: Region) -> bool:
+    """Whether ``product`` belongs in ``region``. ``all`` keeps every product."""
+    if region == "all":
+        return True
+    raw = product.get("countries_tags")
+    if not isinstance(raw, list):
+        return False
+    tags = cast("list[object]", raw)
+    if region == "us":
+        return _US_TAG in tags
+    return any(isinstance(tag, str) and tag in _EUROPE_TAGS for tag in tags)
+
+
+def off_key(barcode: str) -> str:
+    """OFF's stored code for a household barcode of digits (``normalize_code_zeroes``)."""
+    stripped = barcode.lstrip("0")
+    if not stripped:
+        return "00000000"
+    if len(stripped) < 13:
+        stripped = stripped.zfill(13)
+    if len(stripped) == 13 and stripped.startswith("00000"):
+        return stripped[-8:]
+    return stripped
+
+
+async def sync_tick(*, transport: httpx.BaseTransport | None = None) -> None:
+    """One hourly wake-up. Makes no request unless a full import or a delta check is due."""
+    async with _CancelWindow():
+        try:
+            await _tick(transport)
+        except SyncError:
+            return
+
+
+async def full_import(
+    region: Region, *, transport: httpx.BaseTransport | None = None
+) -> ImportSummary:
+    """Stream the dump, keep ``region``, then delete codes the dump no longer has."""
+    async with _CancelWindow():
+        try:
+            return await _full_import(region, transport)
+        except SyncError as err:
+            await _fail(err)
+            raise
+
+
+async def apply_deltas(
+    region: Region, *, transport: httpx.BaseTransport | None = None
+) -> DeltaSummary:
+    """Apply delta files whose window ends after the cursor, oldest first."""
+    async with _CancelWindow():
+        try:
+            listed = await asyncio.to_thread(_fetch_index, transport)
+            return await _apply_files(region, listed, transport)
+        except SyncError as err:
+            await _fail(err)
+            raise
+
+
+OFF_SYNC_JOB = Job(
+    "off-sync",
+    every=timedelta(hours=1),
+    first_after=timedelta(minutes=2),
+    run=sync_tick,
+    time_limit=_TIME_LIMIT,
+)
+
+
+class _CancelWindow:
+    """On a cancel past the run limit, record the timeout. A sooner cancel writes nothing."""
+
+    def __init__(self) -> None:
+        self._started = 0.0
+
+    async def __aenter__(self) -> None:
+        self._started = time.monotonic()
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: object,
+    ) -> None:
+        if exc_type is not asyncio.CancelledError:
+            return
+        if time.monotonic() - self._started < _TIME_LIMIT.total_seconds():
+            return
+        await asyncio.shield(_write_timeout())
+
+
+async def _tick(transport: httpx.BaseTransport | None) -> None:
+    try:
+        state = await _load_state()
+    except Exception as err:
+        log.warning("off-sync: state read failed: %s", err)
+        return
+    now = clock.wall()
+    if state.retry_at is not None and state.retry_at > now:
+        return
+    if not state.ready or state.region != _region or _weekly_due(state, now):
+        await full_import(_region, transport=transport)
+        return
+    if not _deltas_due(state, now):
+        return
+    try:
+        listed = await asyncio.to_thread(_fetch_index, transport)
+    except SyncError as err:
+        await _fail(err)
+        raise
+    if _cursor_stale(listed, state.delta_cursor) and _gap_open(state, now):
+        await full_import(_region, transport=transport)
+        return
+    try:
+        await _apply_files(_region, listed, transport)
+    except SyncError as err:
+        await _fail(err)
+        raise
+
+
+def _weekly_due(state: _State, now: datetime) -> bool:
+    if now.hour not in NIGHT_HOURS:
+        return False
+    if state.last_full_at is None:
+        return True
+    age = now - state.last_full_at
+    return age >= FULL_EVERY and age >= FULL_MIN_GAP
+
+
+def _deltas_due(state: _State, now: datetime) -> bool:
+    if state.last_checked_at is None:
+        return True
+    return now - state.last_checked_at >= DELTA_EVERY
+
+
+def _gap_open(state: _State, now: datetime) -> bool:
+    if state.last_full_at is None:
+        return True
+    return now - state.last_full_at >= FULL_MIN_GAP
+
+
+def _cursor_stale(files: list[_DeltaFile], cursor: int | None) -> bool:
+    if not files:
+        return False
+    oldest = min(item.start for item in files)
+    return cursor is None or cursor < oldest
+
+
+async def _full_import(
+    region: Region, transport: httpx.BaseTransport | None
+) -> ImportSummary:
+    started = time.monotonic()
+    state = await _load_state()
+    first_ready = not state.ready
+    region_changed = state.region != region
+    baseline = state.row_count or 0
+    same_region = state.region == region
+    await _execute("truncate public.off_import_seen")
+    stats = _ParseStats()
+    stop = threading.Event()
+    await _stream(
+        DUMP_URL,
+        "download",
+        transport,
+        stop,
+        stats,
+        region,
+        seen=True,
+    )
+    if stats.saw == 0:
+        raise SyncError("write", "full import kept no rows")
+    deleted = 0
+    skip: str | None = None
+    if same_region and baseline > 0 and stats.saw < SEEN_RATIO * baseline:
+        skip = f"delete skipped: saw {stats.saw} of {baseline}"
+        log.warning("off-sync: %s", skip)
+    else:
+        deleted = await _delete_unseen()
+    await _execute("truncate public.off_import_seen")
+    now = clock.wall()
+    row_count = await _count_rows()
+    async with run(SystemActor(), timeout_ms=_WRITE_TIMEOUT_MS) as tx:
+        await tx.execute(
+            "update public.off_sync_state set ready = true, region = %s, "
+            "row_count = %s, last_full_at = %s, last_checked_at = null, "
+            "delta_cursor = %s, last_run_at = %s, last_error = %s, retry_at = null "
+            "where id = 1",
+            (
+                region,
+                row_count,
+                now,
+                stats.max_modified,
+                now,
+                skip,
+            ),
+        )
+    size = await _table_size()
+    took = time.monotonic() - started
+    log.info(
+        "off-sync: full import region=%s kept=%s deleted=%s unknown_schema=%s "
+        "size=%s took=%s",
+        region,
+        stats.saw,
+        deleted,
+        stats.unknown_schema,
+        size,
+        f"{took:.3f}",
+    )
+    if first_ready or region_changed:
+        await _report_missing()
+    return ImportSummary(
+        region=region,
+        kept=stats.saw,
+        deleted=deleted,
+        unknown_schema=stats.unknown_schema,
+        size_bytes=size,
+        took_s=took,
+    )
+
+
+async def _apply_files(
+    region: Region,
+    listed: list[_DeltaFile],
+    transport: httpx.BaseTransport | None,
+) -> DeltaSummary:
+    state = await _load_state()
+    cursor = -1 if state.delta_cursor is None else state.delta_cursor
+    files = sorted(
+        (item for item in listed if item.end > cursor),
+        key=lambda item: (item.start, item.end),
+    )
+    upserted = 0
+    deleted = 0
+    unknown = 0
+    for item in files:
+        stats = _ParseStats()
+        out_of_region: list[str] = []
+        stop = threading.Event()
+        await _stream(
+            DELTA_BASE + item.name,
+            "download",
+            transport,
+            stop,
+            stats,
+            region,
+            seen=False,
+            out_of_region=out_of_region,
+        )
+        deleted += await _delete_codes(out_of_region)
+        await _execute(
+            "update public.off_sync_state set delta_cursor = %s where id = 1",
+            (item.end,),
+        )
+        upserted += stats.saw
+        unknown += stats.unknown_schema
+    now = clock.wall()
+    row_count = await _count_rows()
+    async with run(SystemActor(), timeout_ms=_WRITE_TIMEOUT_MS) as tx:
+        await tx.execute(
+            "update public.off_sync_state set row_count = %s, last_checked_at = %s, "
+            "last_run_at = %s, last_error = null, retry_at = null where id = 1",
+            (row_count, now, now),
+        )
+    log.info(
+        "off-sync: deltas files=%s upserted=%s deleted=%s unknown_schema=%s",
+        len(files),
+        upserted,
+        deleted,
+        unknown,
+    )
+    return DeltaSummary(
+        files=len(files), upserted=upserted, deleted=deleted, unknown_schema=unknown
+    )
+
+
+async def _stream(
+    url: str,
+    stage: OffSyncStage,
+    transport: httpx.BaseTransport | None,
+    stop: threading.Event,
+    stats: _ParseStats,
+    region: Region,
+    *,
+    seen: bool,
+    out_of_region: list[str] | None = None,
+) -> None:
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[object] = asyncio.Queue(QUEUE_BATCHES)
+    holder: list[BaseException] = []
+
+    def worker() -> None:
+        try:
+            _download(
+                url, stage, transport, stop, loop, queue, stats, region, out_of_region
+            )
+            _handoff(loop, queue, stop, _DONE)
+        except BaseException as err:
+            holder.append(err)
+            _handoff(loop, queue, stop, err)
+
+    thread = threading.Thread(target=worker, name="off-sync", daemon=True)
+    thread.start()
+    try:
+        while True:
+            item = await queue.get()
+            if item is _DONE or isinstance(item, BaseException):
+                break
+            if isinstance(item, list):
+                await _upsert(cast("list[_Row]", item), seen=seen)
+    finally:
+        stop.set()
+        await asyncio.to_thread(thread.join, 30)
+    if holder:
+        err = holder[0]
+        if isinstance(err, SyncError):
+            raise err
+        raise SyncError(stage, f"{type(err).__name__}: {err}") from err
+
+
+def _download(
+    url: str,
+    stage: OffSyncStage,
+    transport: httpx.BaseTransport | None,
+    stop: threading.Event,
+    loop: asyncio.AbstractEventLoop,
+    queue: asyncio.Queue[object],
+    stats: _ParseStats,
+    region: Region,
+    out_of_region: list[str] | None,
+) -> None:
+    batch: list[_Row] = []
+    seen: set[str] = set()
+
+    def emit(row: _Row | None, code_out: str | None = None) -> None:
+        if code_out is not None and out_of_region is not None:
+            out_of_region.append(code_out)
+        if row is None:
+            return
+        batch.append(row)
+        if len(batch) >= UPSERT_BATCH:
+            _flush()
+
+    def _flush() -> None:
+        if not batch:
+            return
+        rows = _dedupe(batch)
+        batch.clear()
+        if not _handoff(loop, queue, stop, rows):
+            raise SyncError(stage, "stopped")
+
+    with httpx.Client(
+        transport=transport, timeout=HTTP_TIMEOUT, follow_redirects=False
+    ) as client:
+        response = _open(client, url, stage)
+        try:
+            for line in _gunzip_lines(response, stop, stage):
+                if stop.is_set():
+                    return
+                row, out_code = _read_line(
+                    line, region, stats, prefilter=out_of_region is None
+                )
+                if out_code is not None:
+                    emit(None, out_code)
+                elif row is not None:
+                    if row.code not in seen:
+                        stats.saw += 1
+                        seen.add(row.code)
+                    emit(row)
+            _flush()
+        finally:
+            response.close()
+
+
+def _read_line(
+    line: bytes, region: Region, stats: _ParseStats, *, prefilter: bool
+) -> tuple[_Row | None, str | None]:
+    """``(row, out_of_region_code)``. A skipped line is ``(None, None)``."""
+    if line.endswith(b"\r"):
+        line = line[:-1]
+    if not line:
+        return None, None
+    # A full import can drop a line that cannot be in the region. A delta
+    # has to parse it: a product that left the region is deleted by its code.
+    if prefilter and region != "all" and not _prefilter(line, region):
+        return None, None
+    if b"\x00" in line or b"\\u0000" in line:
+        return None, None
+    try:
+        text = line.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, None
+    try:
+        parsed = cast("object", json.loads(text))
+    except json.JSONDecodeError, RecursionError, ValueError:
+        return None, None
+    if not isinstance(parsed, dict):
+        return None, None
+    raw = cast("dict[object, object]", parsed)
+    if _has_surrogate(raw):
+        return None, None
+    document = {key: item for key, item in raw.items() if isinstance(key, str)}
+    modified = _modified(document.get("last_modified_t"))
+    if modified > stats.max_modified:
+        stats.max_modified = modified
+    version = document.get("schema_version")
+    if isinstance(version, int) and not isinstance(version, bool) and version > 1004:
+        stats.unknown_schema += 1
+    code = _code(document.get("code"))
+    if code is None:
+        return None, None
+    if not in_region(document, region):
+        return None, code
+    return _Row(code, _cut(document), modified), None
+
+
+def _prefilter(line: bytes, region: Region) -> bool:
+    if region == "us":
+        return b'"en:united-states"' in line
+    return any(f'"{tag}"'.encode() in line for tag in _EUROPE_TAGS)
+
+
+def _cut(document: Mapping[str, object]) -> dict[str, object]:
+    kept = {key: document[key] for key in _KEEP if key in document}
+    nutrition = document.get("nutrition")
+    if isinstance(nutrition, dict) and "aggregated_set" in nutrition:
+        kept["nutrition"] = {"aggregated_set": nutrition["aggregated_set"]}
+    return kept
+
+
+def _modified(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 0
+    if value < _BIGINT_MIN or value > _BIGINT_MAX:
+        return 0
+    return value
+
+
+def _code(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    if len(value) > MAX_CODE_CHARS:
+        return None
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return value
+
+
+def _has_surrogate(value: object) -> bool:
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return True
+        return False
+    if isinstance(value, dict):
+        pairs = cast("dict[object, object]", value)
+        return any(
+            _has_surrogate(key) or _has_surrogate(item) for key, item in pairs.items()
+        )
+    if isinstance(value, list):
+        items = cast("list[object]", value)
+        return any(_has_surrogate(item) for item in items)
+    return False
+
+
+def _dedupe(rows: list[_Row]) -> list[_Row]:
+    by_code: dict[str, _Row] = {}
+    for row in rows:
+        previous = by_code.get(row.code)
+        if previous is None or row.modified >= previous.modified:
+            by_code[row.code] = row
+    return list(by_code.values())
+
+
+def _gunzip_lines(
+    response: httpx.Response, stop: threading.Event, stage: OffSyncStage
+) -> Iterator[bytes]:
+    expected = _content_length(response, stage)
+    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    got = 0
+    buf = bytearray()
+    skipping = False
+
+    def take(data: bytes) -> Iterator[bytes]:
+        nonlocal skipping
+        view = data
+        while view:
+            if stop.is_set():
+                return
+            if skipping:
+                nl = view.find(b"\n")
+                if nl < 0:
+                    return
+                skipping = False
+                view = view[nl + 1 :]
+                continue
+            nl = view.find(b"\n")
+            piece = view if nl < 0 else view[:nl]
+            if len(buf) + len(piece) > MAX_LINE_BYTES:
+                buf.clear()
+                if nl < 0:
+                    skipping = True
+                    return
+                view = view[nl + 1 :]
+                continue
+            buf.extend(piece)
+            if nl < 0:
+                return
+            line = bytes(buf)
+            buf.clear()
+            view = view[nl + 1 :]
+            yield line
+
+    for chunk in response.iter_raw(READ_CHUNK):
+        if stop.is_set():
+            return
+        got += len(chunk)
+        try:
+            inflated = decomp.decompress(chunk)
+        except zlib.error as err:
+            raise SyncError("download", f"zlib.error: {err}") from err
+        yield from take(inflated)
+    if stop.is_set():
+        return
+    try:
+        tail = decomp.flush()
+    except zlib.error as err:
+        raise SyncError("download", f"zlib.error: {err}") from err
+    yield from take(tail)
+    if buf and not skipping:
+        yield bytes(buf)
+    if not decomp.eof:
+        raise SyncError("download", "gzip trailer missing or bad")
+    if got != expected:
+        raise SyncError("download", f"stream ended short: {got} of {expected}")
+
+
+def _content_length(response: httpx.Response, stage: OffSyncStage) -> int:
+    raw = response.headers.get("content-length")
+    if raw is None or not raw.isascii() or not raw.isdigit():
+        raise SyncError(stage, "response has no numeric Content-Length")
+    return int(raw)
+
+
+def _open(client: httpx.Client, url: str, stage: OffSyncStage) -> httpx.Response:
+    if not _user_agent:
+        raise SyncError(stage, "OFF_USER_AGENT is unset")
+    current = url
+    hops = 0
+    while True:
+        parts = urlsplit(current)
+        if parts.scheme != "https":
+            raise SyncError(
+                stage,
+                f"redirect is not https: {parts.scheme}://{parts.netloc}{parts.path}",
+            )
+        request = client.build_request(
+            "GET", current, headers={"User-Agent": _user_agent}
+        )
+        response = client.send(request, stream=True)
+        if response.status_code in {301, 302, 303, 307, 308}:
+            hops += 1
+            location = response.headers.get("location")
+            response.close()
+            if hops > MAX_REDIRECTS or not location:
+                raise SyncError(stage, "too many redirects")
+            current = urljoin(current, location)
+            continue
+        if response.status_code == 429:
+            retry_after = _retry_after(response.headers.get("retry-after"))
+            response.close()
+            raise SyncError(stage, "HTTP 429", retry_after=retry_after)
+        if not 200 <= response.status_code < 300:
+            status = response.status_code
+            response.close()
+            raise SyncError(stage, f"HTTP {status}")
+        return response
+
+
+def _retry_after(raw: str | None) -> float | None:
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text.isascii() or not text.isdigit():
+        return None
+    seconds = int(text)
+    cap = int(MAX_RETRY_AFTER.total_seconds())
+    return float(min(seconds, cap))
+
+
+def _fetch_index(transport: httpx.BaseTransport | None) -> list[_DeltaFile]:
+    with httpx.Client(
+        transport=transport, timeout=HTTP_TIMEOUT, follow_redirects=False
+    ) as client:
+        response = _open(client, DELTA_BASE + "index.txt", "index")
+        try:
+            length = _content_length(response, "index")
+            if length > MAX_INDEX_BYTES:
+                raise SyncError("index", "delta/index.txt is over 1 MiB")
+            body = response.read()
+        finally:
+            response.close()
+    if len(body) > MAX_INDEX_BYTES:
+        raise SyncError("index", "delta/index.txt is over 1 MiB")
+    if len(body) != length:
+        raise SyncError("index", f"stream ended short: {len(body)} of {length}")
+    files: list[_DeltaFile] = []
+    skipped = 0
+    text = body.decode("utf-8", "replace")
+    for raw_line in text.splitlines():
+        parsed = _delta_line(raw_line)
+        if parsed is None:
+            continue
+        if parsed == "skip":
+            skipped += 1
+            continue
+        files.append(parsed)
+    if skipped:
+        log.warning("off-sync: skipped %s delta index lines", skipped)
+    if not files:
+        raise SyncError("index", "delta/index.txt is empty")
+    return files
+
+
+def _delta_line(raw: str) -> _DeltaFile | Literal["skip"] | None:
+    text = raw.strip()
+    if not text:
+        return None
+    match = _DELTA_NAME.match(text)
+    if match is None:
+        return "skip"
+    start = int(match.group(1))
+    end = int(match.group(2))
+    if start > _BIGINT_MAX or end > _BIGINT_MAX or start >= end:
+        return "skip"
+    return _DeltaFile(start, end, text)
+
+
+def _handoff(
+    loop: asyncio.AbstractEventLoop,
+    queue: asyncio.Queue[object],
+    stop: threading.Event,
+    item: object,
+) -> bool:
+    if stop.is_set():
+        return False
+    future = asyncio.run_coroutine_threadsafe(queue.put(item), loop)
+    while True:
+        if stop.is_set():
+            future.cancel()
+            return False
+        try:
+            future.result(timeout=0.2)
+            return True
+        except TimeoutError:
+            continue
+        except asyncio.CancelledError:
+            return False
+
+
+async def _upsert(rows: list[_Row], *, seen: bool) -> None:
+    rows = _dedupe(rows)
+    if not rows:
+        return
+    codes = [row.code for row in rows]
+    products = [json.dumps(row.product, ensure_ascii=True) for row in rows]
+    modified = [row.modified for row in rows]
+    async with run(SystemActor(), timeout_ms=_WRITE_TIMEOUT_MS) as tx:
+        await tx.execute(
+            "insert into public.off_products (code, product, last_modified_t) "
+            "select u.code, u.product::jsonb, u.modified "
+            "from unnest(%s::text[], %s::text[], %s::bigint[]) "
+            "as u(code, product, modified) "
+            "on conflict (code) do update set product = excluded.product, "
+            "last_modified_t = excluded.last_modified_t "
+            "where public.off_products.last_modified_t < excluded.last_modified_t",
+            (codes, products, modified),
+        )
+        if seen:
+            await tx.execute(
+                "insert into public.off_import_seen (code) "
+                "select unnest(%s::text[]) on conflict do nothing",
+                (codes,),
+            )
+
+
+async def _delete_unseen() -> int:
+    deleted = 0
+    last = ""
+    while True:
+        async with run(SystemActor()) as tx:
+            found = await tx.fetch(
+                "select code from public.off_products where code > %s "
+                "order by code limit %s",
+                (last, DELETE_BATCH),
+            )
+            if not found:
+                return deleted
+            codes = [str(row["code"]) for row in found]
+            last = codes[-1]
+            gone = await tx.fetch(
+                "with removed as ("
+                "  delete from public.off_products p "
+                "  where p.code = any(%s) and not exists ("
+                "    select 1 from public.off_import_seen s where s.code = p.code"
+                "  ) returning 1"
+                ") select count(*)::bigint as n from removed",
+                (codes,),
+            )
+            deleted += int(gone[0]["n"])
+        if len(codes) < DELETE_BATCH:
+            return deleted
+
+
+async def _delete_codes(codes: list[str]) -> int:
+    deleted = 0
+    for start in range(0, len(codes), DELETE_BATCH):
+        chunk = codes[start : start + DELETE_BATCH]
+        async with run(SystemActor()) as tx:
+            gone = await tx.fetch(
+                "with removed as ("
+                "  delete from public.off_products where code = any(%s) returning 1"
+                ") select count(*)::bigint as n from removed",
+                (chunk,),
+            )
+            deleted += int(gone[0]["n"])
+    return deleted
+
+
+async def _count_rows() -> int:
+    async with run(SystemActor(), timeout_ms=_WRITE_TIMEOUT_MS) as tx:
+        found = await tx.fetch("select count(*)::bigint as n from public.off_products")
+    return int(found[0]["n"])
+
+
+async def _table_size() -> int:
+    async with run(SystemActor(), timeout_ms=_WRITE_TIMEOUT_MS) as tx:
+        found = await tx.fetch(
+            "select pg_total_relation_size('public.off_products')::bigint as n"
+        )
+    return int(found[0]["n"])
+
+
+async def _execute(query: LiteralString, params: tuple[object, ...] = ()) -> None:
+    async with run(SystemActor()) as tx:
+        await tx.execute(query, params)
+
+
+async def _load_state() -> _State:
+    async with run(SystemActor()) as tx:
+        await tx.execute(
+            "insert into public.off_sync_state (id) values (1) on conflict do nothing"
+        )
+        found = await tx.fetch(
+            "select region, ready, delta_cursor, last_full_at, last_checked_at, "
+            "row_count, retry_at from public.off_sync_state where id = 1"
+        )
+    if not found:
+        return _State(None, False, None, None, None, None, None)
+    row = found[0]
+    return _State(
+        region=None if row["region"] is None else str(row["region"]),
+        ready=bool(row["ready"]),
+        delta_cursor=None if row["delta_cursor"] is None else int(row["delta_cursor"]),
+        last_full_at=_at(row["last_full_at"]),
+        last_checked_at=_at(row["last_checked_at"]),
+        row_count=None if row["row_count"] is None else int(row["row_count"]),
+        retry_at=_at(row["retry_at"]),
+    )
+
+
+def _at(value: object) -> datetime | None:
+    if isinstance(value, datetime):
+        return value
+    return None
+
+
+async def _report_missing() -> None:
+    try:
+        async with run(SystemActor(), timeout_ms=_WRITE_TIMEOUT_MS) as tx:
+            barcodes = await tx.fetch(
+                "select distinct barcode from public.food_barcodes"
+            )
+            keys: list[str] = []
+            for row in barcodes:
+                normalized = normalize_barcode(str(row["barcode"]))
+                if normalized is None:
+                    continue
+                keys.append(off_key(normalized))
+            held: set[str] = set()
+            if keys:
+                found = await tx.fetch(
+                    "select code from public.off_products where code = any(%s)",
+                    (keys,),
+                )
+                held = {str(row["code"]) for row in found}
+    except Exception as err:
+        log.warning("off-sync: missing-barcode query failed: %s", err)
+        return
+    missing = [key for key in keys if key not in held]
+    shown = missing[:MISSING_LIST_MAX]
+    extra = len(missing) - len(shown)
+    tail = ", ".join(shown)
+    if extra > 0:
+        tail = f"{tail}, +{extra} more" if tail else f"+{extra} more"
+    log.info(
+        "off-sync: %s of %s household barcodes in the copy; missing: %s",
+        len(keys) - len(missing),
+        len(keys),
+        tail,
+    )
+
+
+async def _fail(err: SyncError) -> None:
+    """Record the failure unless the scheduler has already taken the lock away."""
+    if isinstance(err.__cause__, JobLockLostError):
+        raise err.__cause__
+    await _record_failure(err)
+
+
+async def _record_failure(err: SyncError) -> None:
+    message = _scrub(err)
+    now = clock.wall()
+    wait = FULL_RETRY_AFTER
+    if err.retry_after is not None:
+        wait = max(wait, timedelta(seconds=err.retry_after))
+    try:
+        async with run(SystemActor()) as tx:
+            await tx.execute(
+                "update public.off_sync_state set last_error = %s, last_run_at = %s, "
+                "retry_at = %s where id = 1",
+                (message, now, now + wait),
+            )
+    except JobLockLostError:
+        return
+    except Exception:
+        log.warning("off-sync: could not record the failure", exc_info=True)
+        return
+    log.warning("off-sync: failed %s: %s", err.stage, message)
+
+
+async def _write_timeout() -> None:
+    now = clock.wall()
+    try:
+        async with run(SystemActor()) as tx:
+            await tx.execute(
+                "update public.off_sync_state set last_error = %s, last_run_at = %s, "
+                "retry_at = %s where id = 1",
+                ("timed out after 6 h", now, now + FULL_RETRY_AFTER),
+            )
+    except Exception:
+        log.warning("off-sync: could not record the timeout", exc_info=True)
+        return
+    log.warning("off-sync: failed download: timed out after 6 h")
+
+
+def _scrub(err: SyncError) -> str:
+    text = f"{type(err).__name__}: {err}"
+
+    def host_path(match: re.Match[str]) -> str:
+        parts = urlsplit(match.group(0))
+        return f"{parts.scheme}://{parts.netloc}{parts.path}"
+
+    text = _URL_RE.sub(host_path, text)
+    if _user_agent:
+        text = text.replace(_user_agent, "")
+    return text[:_LAST_ERROR_CHARS]

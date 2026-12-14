@@ -19,7 +19,7 @@ from fastmcp.server.http import RequestContextMiddleware
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.middleware import Middleware
 
-from foodable_api.core import db, flags, food_source, person_removal
+from foodable_api.core import db, flags, food_source, off_sync, person_removal
 from foodable_api.core.auth.bearer import McpAuthGate, bearer_viewer
 from foodable_api.core.auth.routes import FORM_BODY_MODELS
 from foodable_api.core.auth.routes import router as auth_router
@@ -35,6 +35,7 @@ from foodable_api.core.http import (
 )
 from foodable_api.core.jobs import CORE_JOBS, Scheduler
 from foodable_api.core.mcp import ViewerResolver, build_mcp
+from foodable_api.core.off_sync import OFF_SYNC_JOB
 from foodable_api.domains.views.routes import router as views_router
 from foodable_api.registry import DOMAINS, Domain
 from foodable_api.version import repo_root
@@ -59,6 +60,11 @@ def create_app(
     domains = DOMAINS if domains is None else domains
     # Open Food Facts asks every client for a User-Agent that names it.
     food_source.configure(settings.off_user_agent)
+    off_sync.configure(settings.off_region, settings.off_user_agent)
+    if settings.app_env == "production" and not settings.jobs_enabled:
+        off_sync.log.warning(
+            "off-sync: jobs are off, so the Open Food Facts copy will not fill"
+        )
     # FOODABLE_FLAGS overlays flag values on a local stack, as on the Bun app.
     flags.configure_overlay(flags.env_overlay(settings.foodable_flags))
     # A person leaves through every domain the app was built with, in their order.
@@ -79,7 +85,11 @@ def create_app(
         jobs = (
             []
             if parity_run() or not settings.jobs_enabled
-            else [*CORE_JOBS, *(job for domain in domains for job in domain.jobs)]
+            else [
+                *CORE_JOBS,
+                *(job for domain in domains for job in domain.jobs),
+                *([OFF_SYNC_JOB] if settings.app_env == "production" else []),
+            ]
         )
         if parity_run():
             food_source.install_parity_source(settings.off_user_agent)
