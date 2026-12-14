@@ -21,7 +21,7 @@ Follow [`deploy/railway/cutover.md`](../deploy/railway/cutover.md) ("Deploy"), o
 - [ ] **Bots.** A bot with the household token (`Authorization: Bearer nt_hh_…`) still answers, passing `user_id` for the person it acts for.
 - [ ] **Sign-in edge cases.** A username member signs in with just the username; a second sign-up attempt at `/` gets "Wrong email, username or password." under the `closed` policy.
 - [ ] **Roles.** As a member (not the owner), adding a person and rotating the token in Settings › Household are both refused. An admin can add a person but cannot rotate the token.
-- [ ] **Barcode.** `lookup_barcode` on a real product returns data, which proves `OFF_USER_AGENT` reached the api.
+- [ ] **Barcode.** `lookup_barcode` on a real product returns data, which proves the copy is ready. The volume had at least 3 GB free before the first import, and the log shows `off-sync: full import kept`.
 
 ### Walk
 

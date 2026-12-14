@@ -70,6 +70,8 @@ For row level security, give `foodable_app` a throwaway password (`psql`) and pa
 
 Both bind `0.0.0.0`/`::` (LAN): keep runs short. The first sign-up is the owner (`docs/self-hosting.md`).
 
+A local stack has no Open Food Facts rows. Barcode and name lookups say the product database is still loading until a production api (`APP_ENV=production`, jobs on) has filled the copy. A parity run is the exception: set `FOODABLE_PARITY_RUN=1` and `FOODABLE_PARITY_OFF_DIR` to a folder of fixture `product-<digits>.json` and `search.json` files, and the api loads those into the copy at startup. Do not download a real Open Food Facts dump for a test or a local stack.
+
 **The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the Caddy-fronted end-to-end and latency check. Throwaway project, free port, env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, the env holding `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT`, `FOODABLE_PORT` and `FOODABLE_VERSION=test-<unique>` (builds take that tag; `latest` would replace a pulled release). After: `… down -v`, then `docker image rm` those three tags. Never prune.
 
 Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files: only in a fresh worktree or after login/token changes) and `--watch`; its inner `bun` loads `.env`.

@@ -262,7 +262,8 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 | `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect          |
 | `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                                   |
 | `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export download links (min 32 chars; `generate-oauth-creds`); unset, `OAUTH_CLIENT_SECRET` is used. A new value voids the links already handed out. |
-| `OFF_USER_AGENT`           | for barcodes                  | Open Food Facts User-Agent, `Foodable (you@example.com)`                                                                                                  |
+| `OFF_USER_AGENT`           | for the copy                  | Open Food Facts User-Agent, `Foodable (you@example.com)`. The production api sends it on every download                                                   |
+| `OFF_REGION`               | no                            | Which export the copy keeps: `us` (default), `europe` or `all`. Unset or blank means `us`. Anything else stops the api from starting                      |
 | `PUBLIC_ORIGIN`            | production                    | Canonical public origin, `https://foodable.example.com`                                                                                                   |
 | `APP_ENV`                  | set by the image              | `production` in a deploy (the images set it), else `local` (default) or `test`. Production turns the dev-only routes and test seams off.                  |
 | `CLIENT_IP_SOURCE`         | production                    | Where the visitor's address comes from: `socket`, `x-real-ip` (behind Caddy) or `x-forwarded-for` (see [Client address](#client-address-rate-limits))     |
@@ -281,6 +282,14 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 **Caddy** reads `API_UPSTREAM` and `WEB_UPSTREAM` (host:port of the api and the web), `PORT`, and `TRUSTED_PROXIES`: the ranges of the proxy in front of it whose `X-Real-IP` or `X-Forwarded-For` Caddy believes, **space separated** (for example `private_ranges` or `10.0.0.0/8 fd00::/8`, never commas). Unset, it trusts nobody and the visitor is the connecting address.
 
 `PUBLIC_ORIGIN` is how a deploy stays host-agnostic. When it is set on the api, the origin it advertises (OAuth metadata at `/.well-known/oauth-authorization-server`, the `/authorize` URLs inside it, the 401 `resource_metadata` challenge, the MCP icons) is that origin, and `X-Forwarded-Host` / `X-Forwarded-Proto` are ignored, so a client that sends a different forwarded host cannot steer them. Leave it unset on a laptop: then the request `Host` and `X-Forwarded-*` win, which is what local development needs.
+
+## The Open Food Facts copy
+
+Barcode and name lookups read a local copy of Open Food Facts in the same Postgres. They do not call Open Food Facts. The production api (`APP_ENV=production`, jobs on) downloads the export for `OFF_REGION` and then the deltas. A local stack and the tests stay empty unless a parity run loads fixtures from `FOODABLE_PARITY_OFF_DIR`.
+
+`us` is about 1 to 1.5 GB, `europe` about 3 to 4.5 GB, and `all` about 5 to 7 GB. A Railway Hobby volume is 5 GB, so `all` does not fit and `europe` needs the volume to have at least 3 GB free before the first import. Change the region in one deploy. The next run replaces the copy. Clear `ready` or empty `off_products` only when the log shows no `off-sync` run in progress.
+
+The api logs `off-sync: full import kept N` when the copy first becomes ready, `off-sync: checked, nothing new` when a delta check finds nothing, and `off-sync: retry in 6 h` after a failed download.
 
 ## Feature flags
 
@@ -368,7 +377,7 @@ Each release publishes `ghcr.io/mrf1ow/foodable-api`, `-web` and `-caddy` for am
 
 A rebuilt older release moves only its exact tag.
 
-Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` (letters and digits only: it goes into a URL), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The api and the web start only after `migrate` succeeds, and each service gets only the variables it reads.
+Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` (letters and digits only: it goes into a URL), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `OFF_REGION` defaults to `us`. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The api and the web start only after `migrate` succeeds, and each service gets only the variables it reads.
 
 ### Updating
 
@@ -416,11 +425,11 @@ Read every plan before its apply: a plan that deletes a service, a database or a
 
 **Variables.** The file manages none: set them on each service in Railway, and give each service only the names it reads (the header of `railway.ts` lists them, and `scripts/conventions/railway-iac.test.ts` checks the list):
 
-| Service | Variables                                                                                                                                                                                                                                                                                                                  |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| api     | `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`, the private URL), `DATABASE_APP_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_ORIGIN`, `ALLOWED_REDIRECT_URIS`, `OFF_USER_AGENT`, `CLIENT_IP_SOURCE=x-real-ip`; optional `FOODABLE_SIGNUP_POLICY`, `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` |
-| web     | `API_URL=http://api.railway.internal:8080`, `PUBLIC_ORIGIN`, `CLIENT_IP_SOURCE=x-real-ip`; optional `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` (as on the api)                                                                                                                                                          |
-| caddy   | `API_UPSTREAM=api.railway.internal:8080`, `WEB_UPSTREAM=web.railway.internal:8080`, `TRUSTED_PROXIES=private_ranges 100.64.0.0/10` (Railway's edge reaches caddy from `100.64.0.0/10`; several ranges space separated)                                                                                                     |
+| Service | Variables                                                                                                                                                                                                                                                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| api     | `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`, the private URL), `DATABASE_APP_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_ORIGIN`, `ALLOWED_REDIRECT_URIS`, `OFF_USER_AGENT`, `CLIENT_IP_SOURCE=x-real-ip`; optional `OFF_REGION` (`us`, `europe` or `all`), `FOODABLE_SIGNUP_POLICY`, `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` |
+| web     | `API_URL=http://api.railway.internal:8080`, `PUBLIC_ORIGIN`, `CLIENT_IP_SOURCE=x-real-ip`; optional `ALLOWED_ORIGINS`, `CLOUDFLARE_ORIGIN_SECRET` (as on the api)                                                                                                                                                                                                  |
+| caddy   | `API_UPSTREAM=api.railway.internal:8080`, `WEB_UPSTREAM=web.railway.internal:8080`, `TRUSTED_PROXIES=private_ranges 100.64.0.0/10` (Railway's edge reaches caddy from `100.64.0.0/10`; several ranges space separated)                                                                                                                                             |
 
 `APP_ENV=production` and `PORT` come from the images; do not set `PORT`, Railway injects it. Set `FOODABLE_FLAGS` on the api only if you mean to override the owner's switches.
 

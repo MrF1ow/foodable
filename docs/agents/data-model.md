@@ -19,6 +19,10 @@ The same row also stores OFF product-quality columns: Nutri-Score, NOVA, Green-S
 - Additive risk tiers are derived on read from the generated table in `apps/web/src/view/lib/additive-risk.ts` (`apps/web/scripts/gen-additive-risk.ts`) and its api twin in the foods domain.
 - Quality writes go through `set_food_quality`, which updates only those columns.
 
+## The Open Food Facts copy
+
+`off_products` holds unmodified Open Food Facts documents, one row per code, for the deploy's `OFF_REGION`. `off_sync_state` is the single sync row (`id = 1`): region, whether the copy is ready, the delta cursor and the last run. `off_import_seen` is unlogged and holds the codes of the import in progress. None of the three carries `household_id`. The api reads them as the system actor. A barcode or a name search reads `off_products` and does not call Open Food Facts. `food_cache` remains until a later migration drops it; lookups do not write it.
+
 ## `food_id` is the identity
 
 `food_id` is `not null` on fridge items, grocery lines and recipe ingredients since the identity contract (`20261031180000_phase8_contract.sql`). There is no identity JSON and no per-ingredient nutrition: "already have" matching (`same_food` in `domains/foods/service.py`) compares `food_id` alone, and recipe macros read the food row.

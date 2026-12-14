@@ -43,7 +43,7 @@ PORT=8000 uv run --frozen --directory apps/api --env-file ../../.env python -m f
 bun run start                  # the web, http://localhost:8080
 ```
 
-`bun run generate-oauth-creds` prints `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` (signs export links). Open Food Facts barcode lookup needs `OFF_USER_AGENT` in the form `Foodable (you@example.com)`.
+`bun run generate-oauth-creds` prints `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` (signs export links). A production api downloads the Open Food Facts copy with `OFF_USER_AGENT` in the form `Foodable (you@example.com)`. `OFF_REGION` chooses `us` (the default), `europe` or `all`.
 
 The deploy runs on [Railway](docs/self-hosting.md#railway) as three services (caddy, api, web) beside Railway Postgres, declared in `deploy/railway/railway.ts` and deployed by hand with `railway up` (`deploy/railway/cutover.md`); the api runs `python -m foodable_api.migrate` as its pre-deploy command. What to check around a deploy is [docs/deploy-checklist.md](docs/deploy-checklist.md).
 
