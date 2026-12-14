@@ -114,8 +114,8 @@ async function invalidBarcodePage(c: Context, raw: string, backHref: string) {
     return c.html(renderProductBarcodeInvalidPage({ ...page, backHref }), 400);
 }
 
-// A scanned code: its food (made from Open Food Facts when new), else the
-// Unknown barcode page (the api; Open Food Facts behind `off-lookups`).
+// A scanned code: its food (made from the product copy when new), else the
+// Unknown barcode page.
 foodsRoutes.get("/foods/by-barcode/:code", requireMember, async (c) => {
     const raw = c.req.param("code");
     const backHref = productBackHref(c);

@@ -123,7 +123,6 @@ type Scan =
           kind: "miss";
           code: string;
           lookupFailed: boolean;
-          paused: boolean;
       }
     | { kind: "found"; code: string; productId: string };
 
@@ -144,7 +143,6 @@ async function resolveScan(c: Context, raw: string): Promise<Scan> {
         kind: "miss",
         code: scan.code,
         lookupFailed: scan.lookup_failed,
-        paused: scan.paused,
     };
 }
 

@@ -838,13 +838,24 @@ describeDb(
         );
         const web = useRealApi(getCtx, {
             env: {
-                FOODABLE_FLAGS: "off-lookups:on",
                 FOODABLE_PARITY_RUN: "1",
                 FOODABLE_PARITY_OFF_DIR: offDir,
                 OFF_USER_AGENT: "Foodable (test@example.invalid)",
             },
         });
         const s = setup(getCtx, web);
+        beforeEach(async () => {
+            await getCtx().sql`
+                insert into public.off_products (code, product, last_modified_t)
+                values (${BARCODE}, ${JSON.stringify(product)}::jsonb, 0)
+                on conflict (code) do update set product = excluded.product
+            `;
+            await getCtx().sql`
+                insert into public.off_sync_state (id, region, ready)
+                values (1, 'us', true)
+                on conflict (id) do update set ready = true, region = excluded.region
+            `;
+        });
         const off = offSearchCalls();
         process.on("exit", () =>
             rmSync(offDir, { recursive: true, force: true }),
@@ -909,7 +920,7 @@ describeDb(
             expect(group(await s.search("bean"), "off")).toBeUndefined();
             expect(off.calls).toBe(0);
             expect(
-                group(await s.search("bean", "&online=1"), "off"),
+                group(await s.search("cookie", "&online=1"), "off"),
             ).toBeDefined();
             expect(off.calls).toBe(1);
             await s.search("");
@@ -933,7 +944,9 @@ describeDb(
             where household_id = ${s.householdId} and barcode = ${BARCODE}
         `;
             expect(filed.food_id).toBe(item!.food_id);
-            expect((await s.meals())[0]!.calories).toBe(500);
+            // The copy holds one document for the code, the search one, which
+            // lists the serving and not per 100 g, so the logged meal has no calories.
+            expect((await s.meals())[0]!.calories).toBeNull();
         });
     },
 );

@@ -47,8 +47,7 @@ export function useRealApi(
     beforeAll(async () => {
         api = await startRealApi({
             databaseUrl: getCtx().pg.url,
-            // No web test may reach Open Food Facts.
-            env: { FOODABLE_FLAGS: "off-lookups:off", ...opts.env },
+            env: { ...opts.env },
             ...(opts.module ? { module: opts.module } : {}),
         });
     }, 120_000);

@@ -97,10 +97,8 @@ describeDb(
         const cookies = new Map<string, string>();
 
         beforeAll(async () => {
-            // No test here may reach Open Food Facts: the kill switch is off.
             api = await startRealApi({
                 databaseUrl: getCtx().pg.url,
-                env: { FOODABLE_FLAGS: "off-lookups:off" },
             });
         }, 120_000);
 

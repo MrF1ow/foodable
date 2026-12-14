@@ -1047,7 +1047,7 @@ describe("Add a usual sheet", () => {
         expect(sheet).toContain("data-sheet-open-on-load");
     });
 
-    test("a failed lookup says it could not look the code up, a paused one says it did not", () => {
+    test("a failed lookup says it could not look the code up", () => {
         const failed = addSheetHtml({
             add: {
                 tab: "type",
@@ -1059,19 +1059,7 @@ describe("Add a usual sheet", () => {
             },
         });
         expect(failed).toContain("Could not look this barcode up");
-        const paused = addSheetHtml({
-            add: {
-                tab: "type",
-                scan: {
-                    kind: "miss",
-                    code: "1",
-                    lookupFailed: false,
-                    paused: true,
-                },
-            },
-        });
-        expect(paused).toContain("Online food lookups are paused");
-        expect(paused).not.toContain("No product found");
+        expect(failed).not.toContain("No product found");
     });
 
     test("an invalid code is said in the sheet", () => {

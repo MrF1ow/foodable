@@ -1729,10 +1729,10 @@ describeDb(
                 );
             }
 
-            /** Open Food Facts off for this household: no test reaches it. */
-            async function offlineLookups(): Promise<void> {
+            /** An empty copy that is ready, so a missing barcode is a miss. */
+            async function readyCopy(): Promise<void> {
                 await getCtx()
-                    .sql`insert into public.feature_flag_values (household_id, name, value) values (${householdId}, 'off-lookups', 'false'::jsonb)`;
+                    .sql`insert into public.off_sync_state (id, region, ready) values (1, 'us', true) on conflict (id) do update set ready = true, region = excluded.region`;
             }
 
             test("the product page shows the stock and the score, and 404s what it cannot open", async () => {
@@ -1752,14 +1752,14 @@ describeDb(
             });
 
             test("a code nobody knows offers to name it; a code that is not one is refused", async () => {
-                await offlineLookups();
+                await readyCopy();
                 const before = await rows("select id from public.foods");
                 const unknown = await get(
                     member,
                     "/foods/by-barcode/0000-0000-00000",
                 );
                 expect(unknown.status).toBe(200);
-                expect(unknown.html).toContain("Not in Open Food Facts yet");
+                expect(unknown.html).toContain("Not in the product database");
                 expect(unknown.html).toContain(
                     'action="/foods/by-barcode/0000000000000"',
                 );
@@ -1777,7 +1777,7 @@ describeDb(
                 });
                 expect(blank.status).toBe(400);
                 expect(blank.html).toContain("Enter a food name.");
-                expect(blank.html).toContain("Not in Open Food Facts yet");
+                expect(blank.html).toContain("Not in the product database");
                 const named = await post(member, "/foods/by-barcode/00000012", {
                     name: "eggs",
                 });

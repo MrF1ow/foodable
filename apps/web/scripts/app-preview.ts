@@ -494,6 +494,7 @@ function previewProductFull(
         sugarG: 4,
         saturatedFatG: 2,
         gramsPerEach: 170,
+        offSourceId: "5201054017463",
         offQuality: {
             nutriscoreGrade: "a",
             novaGroup: 1,

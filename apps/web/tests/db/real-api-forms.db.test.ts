@@ -793,7 +793,7 @@ describeDb(
                 ]);
             }
 
-            test("off-lookups: switched off, the log search asks Open Food Facts nothing; on, it asks the api's OFF search", async () => {
+            test("a search of all products asks the api, never Open Food Facts", async () => {
                 const real = globalThis.fetch;
                 const asked: string[] = [];
                 globalThis.fetch = (async (
@@ -803,9 +803,6 @@ describeDb(
                     const url = String(
                         input instanceof Request ? input.url : input,
                     );
-                    // The api asks Open Food Facts; the web asks the api's
-                    // OFF search only while the switch is on. Answered here, so
-                    // no test reaches Open Food Facts.
                     const host = URL.canParse(url) ? new URL(url).hostname : "";
                     if (
                         host === "openfoodfacts.org" ||
@@ -824,17 +821,7 @@ describeDb(
                     }
                     return real(input, init);
                 }) as typeof fetch;
-                const agent = process.env.OFF_USER_AGENT;
-                process.env.OFF_USER_AGENT = "Foodable (test@example.invalid)";
                 try {
-                    await flag("off-lookups", "0");
-                    const off = await get(
-                        owner,
-                        "/api/log/search?q=zzoffswitchoff&online=1",
-                    );
-                    expect(off.status).toBe(200);
-                    expect(asked).toEqual([]);
-                    await flag("off-lookups", "1");
                     const on = await get(
                         owner,
                         "/api/log/search?q=zzoffswitchon&online=1",
@@ -843,8 +830,6 @@ describeDb(
                     expect(asked.length).toBeGreaterThan(0);
                 } finally {
                     globalThis.fetch = real;
-                    if (agent === undefined) delete process.env.OFF_USER_AGENT;
-                    else process.env.OFF_USER_AGENT = agent;
                 }
             });
 

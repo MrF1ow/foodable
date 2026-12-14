@@ -749,7 +749,7 @@ function logSearchSheet(opts: RenderLogSheetsOpts): string {
         variant: "link",
         size: "md",
         icon: "search",
-        label: "Search online",
+        label: "Search all products",
         attrs: {
             "data-fd-log-online": "",
             ...(showResults ? {} : { hidden: "" }),
