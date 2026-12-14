@@ -17,6 +17,8 @@ process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 const { app } = await import("../../src/index.js");
 
 const BARCODE = "1111111111111";
+/** A second product, with per-100 g figures, that the log tests file by barcode. */
+const BARCODE_100G = "2222222222222";
 const ZONE = "America/Los_Angeles";
 
 type Item = Record<string, unknown>;
@@ -800,8 +802,8 @@ describeDb(
     realApiAvailable,
     "the log sheet's Open Food Facts group",
     (getCtx) => {
-        // A canned Open Food Facts: one search hit with per-serving figures only
-        // (no per-100 g), and the same product by barcode.
+        // The copy holds one document per code: a cookie with per-serving figures
+        // only (no per-100 g), and a bar with per-100 g figures to log by barcode.
         const offDir = mkdtempSync(join(tmpdir(), "foodable-off-"));
         const product = {
             code: BARCODE,
@@ -816,25 +818,24 @@ describeDb(
                 fat_serving: 6,
             },
         };
+        const bar = {
+            code: BARCODE_100G,
+            product_name: "Oat bar",
+            brands: "OE",
+            nutriments: {
+                "energy-kcal_100g": 500,
+                proteins_100g: 10,
+                carbohydrates_100g: 66,
+                fat_100g: 20,
+            },
+        };
         writeFileSync(
             join(offDir, "search.json"),
             JSON.stringify({ count: 1, products: [product] }),
         );
         writeFileSync(
-            join(offDir, `product-${BARCODE}.json`),
-            JSON.stringify({
-                code: BARCODE,
-                status: 1,
-                product: {
-                    ...product,
-                    nutriments: {
-                        "energy-kcal_100g": 500,
-                        proteins_100g: 10,
-                        carbohydrates_100g: 66,
-                        fat_100g: 20,
-                    },
-                },
-            }),
+            join(offDir, `product-${BARCODE_100G}.json`),
+            JSON.stringify({ code: BARCODE_100G, status: 1, product: bar }),
         );
         const web = useRealApi(getCtx, {
             env: {
@@ -845,11 +846,15 @@ describeDb(
         });
         const s = setup(getCtx, web);
         beforeEach(async () => {
-            await getCtx().sql`
-                insert into public.off_products (code, product, last_modified_t)
-                values (${BARCODE}, ${JSON.stringify(product)}::jsonb, 0)
-                on conflict (code) do update set product = excluded.product
-            `;
+            // Each test starts from an emptied database, so the copy is put
+            // back here; the api loaded the same products at boot.
+            for (const doc of [product, bar]) {
+                await getCtx().sql`
+                    insert into public.off_products (code, product, last_modified_t)
+                    values (${doc.code}, ${JSON.stringify(doc)}::jsonb, 0)
+                    on conflict (code) do update set product = excluded.product
+                `;
+            }
             await getCtx().sql`
                 insert into public.off_sync_state (id, region, ready)
                 values (1, 'us', true)
@@ -929,7 +934,7 @@ describeDb(
 
         test("logging a barcode files the product as a household food and logs it", async () => {
             const res = await s.post("/log", {
-                barcode: BARCODE,
+                barcode: BARCODE_100G,
                 amount: "100",
                 unit: "g",
                 meal_type: "snack",
@@ -941,12 +946,10 @@ describeDb(
             expect(item?.food_id).toBeTruthy();
             const [filed] = await s.sql()`
             select food_id::text as food_id from public.food_barcodes
-            where household_id = ${s.householdId} and barcode = ${BARCODE}
+            where household_id = ${s.householdId} and barcode = ${BARCODE_100G}
         `;
             expect(filed.food_id).toBe(item!.food_id);
-            // The copy holds one document for the code, the search one, which
-            // lists the serving and not per 100 g, so the logged meal has no calories.
-            expect((await s.meals())[0]!.calories).toBeNull();
+            expect((await s.meals())[0]!.calories).toBe(500);
         });
     },
 );

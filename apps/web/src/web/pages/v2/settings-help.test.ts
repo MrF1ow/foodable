@@ -69,7 +69,7 @@ describe("settings help v2", () => {
         ).toHaveLength(rows.length);
         expect(html).not.toContain("Glossary");
         expect(html).toContain(
-            '<p class="muted">Contains data from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. Product data may contain errors; not medical advice.</p>',
+            '<p class="muted">Contains data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License</a>. Product data may contain errors; not medical advice.</p>',
         );
         // The agent prompt and its copy button survive inside their row, built
         // from the Field and Button components.
