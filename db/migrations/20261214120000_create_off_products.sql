@@ -50,4 +50,4 @@ grant select, insert, update, delete on table public.off_products to service_rol
 grant select, insert, update, delete on table public.off_sync_state to service_role;
 grant select, insert, update, delete on table public.off_import_seen to service_role;
 
-insert into public.off_sync_state (id) values (1) on conflict do nothing;
+-- The first sync inserts the single row. A migrated database stays empty until then.

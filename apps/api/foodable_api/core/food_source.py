@@ -538,8 +538,10 @@ async def load_canned_off(folder: Path) -> None:
             "select count(*)::bigint as n from public.off_products"
         )
         await tx.execute(
-            "update public.off_sync_state set region = %s, ready = true, "
-            "last_full_at = null, last_error = null, row_count = %s where id = 1",
+            "insert into public.off_sync_state (id, region, ready, row_count) "
+            "values (1, %s, true, %s) on conflict (id) do update set "
+            "region = excluded.region, ready = true, last_full_at = null, "
+            "last_error = null, row_count = excluded.row_count",
             (region, int(counted[0]["n"])),
         )
 

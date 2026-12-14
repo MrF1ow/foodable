@@ -69,9 +69,10 @@ def seed_off_products(
         )
     count = db.scalar("select count(*) from public.off_products")
     db.execute(
-        "update public.off_sync_state set region = %s, ready = true, "
-        "delta_cursor = null, last_full_at = null, last_checked_at = null, "
-        "row_count = %s, last_run_at = null, last_error = null, retry_at = null "
-        "where id = 1",
+        "insert into public.off_sync_state (id, region, ready, row_count) "
+        "values (1, %s, true, %s) on conflict (id) do update set "
+        "region = excluded.region, ready = true, delta_cursor = null, "
+        "last_full_at = null, last_checked_at = null, row_count = excluded.row_count, "
+        "last_run_at = null, last_error = null, retry_at = null",
         (region, count),
     )
