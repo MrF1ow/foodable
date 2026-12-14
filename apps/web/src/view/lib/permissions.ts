@@ -28,6 +28,7 @@ export type Action =
     | "agents.household_switch"
     | "agents.undo_any" // undo an agent change someone else's agent made
     | "flags.view_owner_only"
+    | "flags.manage" // the owner's switches in Settings > Flags
     // Rules and notifications
     | "rules.edit_person" // someone's allergens, dislikes and rules
     | "notification.act" // dismiss, snooze or read a notification of your own
@@ -80,6 +81,7 @@ const OWNER_ONLY: readonly Action[] = [
     "agents.household_switch",
     "agents.undo_any",
     "flags.view_owner_only",
+    "flags.manage",
     "recipe.delete_any",
 ];
 

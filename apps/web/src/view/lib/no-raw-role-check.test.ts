@@ -1,5 +1,5 @@
-// Guards the one-permission-check rule: outside `src/domain/permissions.ts`
-// and `src/household.ts`, no non-test source compares a role to "owner",
+// Guards the one-permission-check rule: outside `src/view/lib/permissions.ts`
+// and `src/view/lib/household.ts`, no non-test source compares a role to "owner",
 // "admin" or "member" by hand unless the line before it carries the inline
 // marker (`// oxlint-disable-next-line foodable/no-raw-role-check -- <why>`).
 // The same rule runs in `bun run lint`; this test is the second net and needs
@@ -9,7 +9,9 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { join } from "node:path";
 
-const ROOT = join(import.meta.dir, "../../..");
+const WEB = join(import.meta.dir, "../../..");
+
+const ROOT = WEB;
 const EXEMPT = new Set([
     "src/view/lib/permissions.ts",
     "src/view/lib/household.ts",
@@ -84,5 +86,21 @@ describe("no raw role check", () => {
             }
         }
         expect(offenders.sort()).toEqual([]);
+    });
+
+    test("the lint names a permissions module that exists", async () => {
+        const rule = await Bun.file(
+            join(WEB, "../../scripts/lint-rules/rules/no-raw-role-check.js"),
+        ).text();
+        const named = /Ask can\(\) from (\S+\.ts)\./.exec(rule);
+        expect(
+            named,
+            'The message must say "Ask can() from <path>."',
+        ).not.toBeNull();
+        const path = named![1]!;
+        expect(
+            await Bun.file(join(WEB, path)).exists(),
+            `Ask can() from a file under apps/web. ${path} is not one. The module is src/view/lib/permissions.ts.`,
+        ).toBe(true);
     });
 });

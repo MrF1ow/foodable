@@ -913,6 +913,18 @@ describe("changedChecks: lint rules", () => {
     });
 });
 
+describe("changedChecks: the role table", () => {
+    test("the api's permission module runs the web role-table test", () => {
+        const checks = changedChecks(
+            ["apps/api/foodable_api/core/permissions.py"],
+            { files: ["apps/web/src/view/lib/permissions.test.ts"] },
+        );
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/src/view/lib/permissions.test.ts",
+        );
+    });
+});
+
 describe("changedChecks: tests that scan or read the web layer", () => {
     const WEB_TESTS = [
         "apps/web/src/web/components/field.test.ts",
