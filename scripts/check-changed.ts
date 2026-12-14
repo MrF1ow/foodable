@@ -243,6 +243,12 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^apps\/api\/foodable_api\/core\/log_paths\.py$/,
             tests: /^apps\/web\/src\/web\/api-failure-log\.test\.ts$/,
         },
+        // gen-additive-risk.test.ts reads the generator's OUT path, the table
+        // the app imports, and the api's hand copy in foods/service.py.
+        {
+            when: /^(apps\/web\/scripts\/gen-additive-risk\.ts|apps\/web\/src\/view\/lib\/additive-risk\.ts|apps\/api\/foodable_api\/domains\/foods\/service\.py)$/,
+            tests: /^apps\/web\/scripts\/gen-additive-risk\.test\.ts$/,
+        },
         // ---- scanners that read every source file
         {
             when: /^(apps\/web\/(src|scripts)|scripts)\/.+\.(ts|js)$/,
