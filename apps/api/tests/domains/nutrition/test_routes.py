@@ -415,7 +415,7 @@ async def test_the_export_spends_the_person_s_rate_limit_as_typescript_does(
     assert 1 <= ts_retry <= 60
 
 
-# ---- Again, copy yesterday and the edit sheet
+# ---- Again and the edit sheet
 #
 # The Today page's meal writes on ``/api/v1/nutrition``: Again, copy
 # yesterday, the edit sheet, and a log-sheet meal whose description comes from its
@@ -541,46 +541,6 @@ async def test_no_one_logs_another_person_s_meal_again(
     assert (await call(seeded, OWNER_ID, "POST", bad, {})).status_code == 404
 
 
-async def test_copy_yesterday_merges_the_slot_of_the_local_yesterday(
-    seeded: RealDb, at_now: None
-) -> None:
-    _in_new_york(seeded)
-    # Monday evening in New York (Tuesday in UTC): yesterday to a Tuesday-evening
-    # viewer in New York, though not to UTC's Wednesday.
-    await _meal(
-        seeded, description="Soup", calories=300,
-        logged_at="2026-12-01T01:00:00.000Z",
-    )  # fmt: skip
-    await _meal(
-        seeded, description="Bread", calories=100,
-        logged_at="2026-12-01T02:00:00.000Z",
-    )  # fmt: skip
-    res = await call(
-        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
-        {"slot": "lunch"},
-    )  # fmt: skip
-    assert res.status_code == 201, res.text
-    copied = res.json()["meal"]
-    assert (copied["description"], copied["calories"]) == ("Soup + Bread", 400)
-    assert copied["meal_type"] == "lunch"
-    again = await call(
-        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
-        {"slot": "lunch"},
-    )  # fmt: skip
-    assert again.status_code == 200
-    assert again.json()["meal"]["id"] == copied["id"]
-
-
-async def test_copy_yesterday_with_nothing_in_the_slot_is_not_found(
-    seeded: RealDb, at_now: None
-) -> None:
-    res = await call(
-        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
-        {"slot": "dinner"},
-    )  # fmt: skip
-    assert res.status_code == 404
-
-
 async def test_the_edit_sheet_recomputes_an_item_whose_amount_changed(
     seeded: RealDb, at_now: None
 ) -> None:
@@ -642,26 +602,6 @@ async def test_an_item_amount_of_zero_is_refused(seeded: RealDb, at_now: None) -
     )  # fmt: skip
     assert res.status_code == 422
     assert res.json()["detail"] == "Enter an amount greater than zero."
-
-
-async def test_copy_yesterday_copies_only_the_slot_asked_for(
-    seeded: RealDb, at_now: None
-) -> None:
-    await _meal(
-        seeded, meal_type="breakfast", description="Oats", calories=200,
-        logged_at="2026-12-01T12:00:00.000Z",
-    )  # fmt: skip
-    await _meal(
-        seeded, description="Soup", calories=300,
-        logged_at="2026-12-01T13:00:00.000Z",
-    )  # fmt: skip
-    res = await call(
-        seeded, OWNER_ID, "POST", "/api/v1/nutrition/meals/copy-yesterday",
-        {"slot": "lunch"},
-    )  # fmt: skip
-    assert res.status_code == 201, res.text
-    copied = res.json()["meal"]
-    assert (copied["description"], copied["calories"]) == ("Soup", 300)
 
 
 async def test_again_keeps_the_meal_s_notes(seeded: RealDb, at_now: None) -> None:

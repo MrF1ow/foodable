@@ -19,13 +19,11 @@ import {
     weekDates,
     weekDayTotalsFromBucket,
     weekDots,
-    yesterdayCopyHints,
     type MealTypeGroup,
     type MealTypeSlot,
     type TodayDayTotals,
     type WeekDot,
     type WeekStripLayout,
-    type YesterdayCopyHint,
 } from "../view/lib/today.js";
 import { dateInTz, validateTz } from "../view/lib/tz.js";
 import type { Notice } from "../view/lib/notices.js";
@@ -52,8 +50,6 @@ export type TodayView = {
     streak: number;
     /** The household's open notices: the shell's chrome reuses them instead of reading them again. */
     notices: Notice[];
-    /** Per-slot copy-yesterday hints when today's slot is empty (today view only). */
-    yesterdayCopy: Partial<Record<MealTypeSlot, YesterdayCopyHint>>;
 };
 
 function tzFromProfile(profile: ApiProfile): string {
@@ -83,14 +79,12 @@ function mealOf(row: TodayRows["meals"][number], withItems: boolean): Meal {
 
 /**
  * Today for the member and day the api read: the day's totals and meals, the
- * week strip, the streak and the copy-yesterday hints. `readOnly` is a peer's
- * day: no hints.
+ * week strip and the streak.
  */
 export function todayViewOf(
     rows: TodayRows,
     input: {
         notices: readonly Notice[];
-        readOnly: boolean;
     },
 ): TodayView {
     const profile = rows.subject_profile;
@@ -101,14 +95,7 @@ export function todayViewOf(
     const weekEnd = weekDates(weekStart)[6]!;
     const householdDate = rows.household_today;
 
-    const viewingToday = targetDate === today;
-    // A peer's day is read-only: no copy hint.
-    const wantsCopyHint = viewingToday && input.readOnly !== true;
-
     const dayMeals = rows.meals.map((m) => mealOf(m, true));
-    const yesterdayMeals = wantsCopyHint
-        ? rows.yesterday_meals.map((m) => mealOf(m, true))
-        : [];
     const weekMeals = rows.week_meals.map((m) => mealOf(m, false));
     const weekWater = rows.week_water as WaterEntry[];
     const defaults: NutritionGoals | null = goalsOf(
@@ -142,12 +129,6 @@ export function todayViewOf(
 
     const streak = loggingStreakFromDates(new Set(rows.logged_dates), today);
 
-    const yesterdayCopy = yesterdayCopyHints(
-        wantsCopyHint,
-        dayMeals,
-        yesterdayMeals,
-    );
-
     return {
         date: targetDate,
         householdDate,
@@ -161,6 +142,5 @@ export function todayViewOf(
         week,
         streak,
         notices: [...input.notices],
-        yesterdayCopy,
     };
 }

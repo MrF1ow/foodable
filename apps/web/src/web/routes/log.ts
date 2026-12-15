@@ -61,7 +61,6 @@ import {
     formText,
     waterAmountOf,
 } from "../form.js";
-import { redirectWithToast } from "../components/toast.js";
 import { renderDashboardPage } from "../loaders.js";
 import {
     FD_LOG_POST,
@@ -76,7 +75,6 @@ import { safeReturnPath } from "../usual-products-path.js";
 import { apiProfile } from "../settings-api.js";
 import { requireMember, siteMember } from "../middleware.js";
 import { rowId } from "../kitchen-api.js";
-import { copyYesterdaySlot } from "./log-relog.js";
 import { catalogOf, fridgeOf, scoreSettingsOf } from "../../view/kitchen.js";
 import {
     foodsReader,
@@ -1106,39 +1104,5 @@ logRoutes.post(FD_LOG_WEIGHT_POST, requireMember, async (c) => {
             weighInError: logRefusal(err, "Could not log weight."),
             weighIn: prefill,
         });
-    }
-});
-
-logRoutes.post("/log/copy-yesterday", requireMember, async (c) => {
-    const body = await c.req.parseBody();
-    const slot = formText(body, "slot");
-    const returnTo = safeReturnPath(formText(body, "return_to"), "/");
-    let meal_type: string;
-    try {
-        meal_type = parseMealType(slot);
-    } catch {
-        return c.text("Choose a meal type.", 400);
-    }
-    try {
-        // The key names today and the slot: a repeat is the same 303.
-        await copyYesterdaySlot(c, meal_type);
-        // toast: none (the meal shows in its slot)
-        return c.redirect(returnTo, 303);
-    } catch (err) {
-        // A stale hint (yesterday's slot changed since the page loaded) goes
-        // back to the page with a toast rather than a bare error response.
-        if (err instanceof ApiCallError && err.status === 404) {
-            return redirectWithToast(
-                c,
-                returnTo,
-                "nutrition.meal.copy-yesterday.none",
-            );
-        }
-        // Every other refusal of the write is the plain 400 it always was;
-        // an ended session (401) still goes to the app's sign-in handling.
-        if (err instanceof ApiCallError && err.status !== 401) {
-            return c.text("Could not copy yesterday's meal.", 400);
-        }
-        throw err;
     }
 });

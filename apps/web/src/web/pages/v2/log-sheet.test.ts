@@ -606,42 +606,14 @@ describe("renderLogSheets", () => {
         });
     });
 
-    describe("Copy yesterday tile", () => {
-        const withHints = (
-            slots: string[],
-            over: Record<string, unknown> = {},
-        ) =>
-            renderLogSheets({
-                timezone: "UTC",
-                previewSearch: "empty",
-                barcodeCamera: true,
-                copyYesterday: { slots, returnTo: "/" },
-                ...over,
-            });
-
-        test("a Quick grid with no yesterday data has no such tile", () => {
-            const html = renderLogSheets({ timezone: "UTC" });
-            expect(html).not.toContain("Copy yesterday");
-            expect(html).not.toContain("/log/copy-yesterday");
+    describe("Quick grid", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            previewSearch: "empty",
+            barcodeCamera: true,
         });
 
-        test("posts the slot to the same route as the Today prompt", () => {
-            const html = withHints(["breakfast", "dinner"]);
-            const form = html.match(
-                /<form[^>]*data-fd-copy-yesterday[^>]*>[\s\S]*?<\/form>/,
-            )![0];
-            expect(form).toContain('method="post"');
-            expect(form).toContain('action="/log/copy-yesterday"');
-            expect(form).toContain('name="return_to" value="/"');
-            expect(form).toContain('name="slot"');
-            expect(form).toContain("Copy yesterday");
-            expect(form).toContain(
-                'data-fd-copy-yesterday-slots="breakfast dinner"',
-            );
-        });
-
-        test("follows the design order: Scan, Quick calories, Water, Weigh in, Cook, Copy yesterday, Add to groceries", () => {
-            const html = withHints(["breakfast"]);
+        test("follows the design order: Scan, Quick calories, Water, Weigh in, Cook, Add to groceries", () => {
             const grid = html.slice(html.indexOf(">Quick</h3>"));
             const order = [
                 "Scan barcode",
@@ -649,45 +621,21 @@ describe("renderLogSheets", () => {
                 "Water +250 ml",
                 "Weigh in",
                 "Cook a recipe",
-                "Copy yesterday",
                 "Add to groceries",
             ].map((label) => grid.indexOf(label));
             expect(order.every((i) => i >= 0)).toBe(true);
             expect(order).toEqual([...order].sort((a, b) => a - b));
             expect(html.match(/\bclass="fd-quick-action"/g) ?? []).toHaveLength(
-                7,
-            );
-        });
-
-        test("starts enabled when the guessed meal has a hint, disabled when not", () => {
-            // 12:00 UTC guesses lunch.
-            setSystemTime(new Date("2026-11-12T12:00:00Z"));
-            try {
-                const enabled = withHints(["lunch"]);
-                const disabled = withHints(["breakfast"]);
-                const tile = (html: string) =>
-                    html.match(
-                        /<button[^>]*data-fd-copy-yesterday-button[^>]*>/,
-                    )![0];
-                expect(tile(enabled)).not.toContain("disabled");
-                expect(enabled).toContain('name="slot" value="lunch"');
-                expect(tile(disabled)).toContain("disabled");
-            } finally {
-                setSystemTime();
-            }
-        });
-
-        test("with nothing to copy in any meal there is no tile, as in the design's no-yesterday frame", () => {
-            const html = withHints([]);
-            expect(html).not.toContain("Copy yesterday");
-            expect(html).not.toContain("/log/copy-yesterday");
-            expect(html.match(/\bclass="fd-quick-action"/g) ?? []).toHaveLength(
                 6,
             );
         });
 
+        test("has no Copy yesterday tile and posts nothing to /log/copy-yesterday", () => {
+            expect(html).not.toContain("Copy yesterday");
+            expect(html).not.toContain("copy-yesterday");
+        });
+
         test("never adds the frame's Photo of meal tile: no feature is behind it", () => {
-            const html = withHints(["breakfast"]);
             expect(html).not.toContain("Photo of meal");
         });
     });

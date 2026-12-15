@@ -11,10 +11,6 @@ export const TOASTS = {
         kind: "info",
         text: "Already on the grocery list",
     },
-    "nutrition.meal.copy-yesterday.none": {
-        kind: "info",
-        text: "Nothing to copy from yesterday",
-    },
     "recipes.cooked.short": {
         kind: "warning",
         text: "Recipe cooked, but some ingredients were short or not counted: {names}",

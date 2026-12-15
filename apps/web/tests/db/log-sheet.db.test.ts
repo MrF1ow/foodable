@@ -1,7 +1,7 @@
 // The log sheet through the web in front of the real api: how the search
 // shapes its groups (units, servings, scores, where a row opens), the Open
 // Food Facts group (from a canned Open Food Facts, never the network), and
-// what each log form writes. The forms' refusals, copy yesterday, Again and
+// what each log form writes. The forms' refusals, Again and
 // meal edits are in real-api-log.db.test.ts.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

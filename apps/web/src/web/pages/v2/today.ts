@@ -34,7 +34,6 @@ import { goalName } from "./settings-goals-label.js";
 import { FD_LOG_HREF } from "../../shell-v2.js";
 import {
     FD_LOG_SEARCH_SHEET_ID,
-    type CopyYesterdayOpts,
     type RenderLogSheetsOpts,
 } from "./log-sheet.js";
 import type { TodayView } from "../../loaders-today.js";
@@ -414,40 +413,12 @@ function groupForType(
     return groups.find((g) => g.mealType === mealType) ?? null;
 }
 
-/** Rows that stand in for an empty slot: the copy of yesterday, or Nothing yet. */
+/**
+ * The row that stands in for an empty slot: Nothing yet, with a plus to log
+ * into it. That is all it offers: a slot that was just emptied by a delete
+ * must not prompt to put its meal back.
+ */
 function emptySlotRows(mealType: MealTypeSlot, data: TodayPageData): Html[] {
-    const rows: Html[] = [];
-    const returnTo = todayHref({
-        date: data.view.date,
-        member: data.memberQuery,
-    });
-    // A peer's day is read-only: nothing to copy.
-    const hint = isReadOnlyPeer(data)
-        ? undefined
-        : data.view.yesterdayCopy?.[mealType];
-    if (hint) {
-        const kcal =
-            hint.kcal != null && Number.isFinite(hint.kcal)
-                ? ` · ${fmtKcal(hint.kcal)} kcal`
-                : "";
-        rows.push(
-            itemRow({
-                title: "Same as yesterday",
-                subtitle: `${hint.label}${kcal}`,
-                lead: { kind: "icon", name: "repeat" },
-                trailing: {
-                    kind: "add",
-                    label: `Copy yesterday's ${MEAL_SECTION_LABEL[mealType].toLowerCase()}`,
-                    form: {
-                        action: "/log/copy-yesterday",
-                        fields: { slot: mealType, return_to: returnTo },
-                    },
-                },
-                className: "fd-today-yesterday",
-            }),
-        );
-    }
-    if (rows.length > 0) return rows;
     const nothing = "Nothing yet";
     return [
         isReadOnlyPeer(data)
@@ -515,24 +486,6 @@ export function renderTodayBody(data: TodayPageData): Html {
     );
 }
 
-/**
- * The log sheet's Copy yesterday tile, on the days the Today prompt can show
- * (the member's own today): the slots with a hint, and back to this page.
- */
-function yesterdaySheetOpts(
-    data: TodayPageData,
-): CopyYesterdayOpts | undefined {
-    const hints = data.view.yesterdayCopy;
-    const viewingToday = data.view.week.days.some(
-        (day) => day.isToday && day.isSelected,
-    );
-    if (!hints || !viewingToday || isReadOnlyPeer(data)) return undefined;
-    return {
-        slots: Object.keys(hints),
-        returnTo: todayHref({ date: data.view.date, member: data.memberQuery }),
-    };
-}
-
 export function renderTodayV2Page(data: TodayPageData): string {
     return renderAppShell({
         ...data.chrome,
@@ -543,7 +496,6 @@ export function renderTodayV2Page(data: TodayPageData): string {
         v2LogSheet: {
             ...data.logSheet,
             day: data.view.date,
-            copyYesterday: yesterdaySheetOpts(data),
         },
         body: renderTodayBody(data),
     });
@@ -772,21 +724,15 @@ export function buildPreviewTodayView(today: string): TodayView {
         week,
         streak: 4,
         notices: [],
-        yesterdayCopy: {},
     };
 }
 
-/** Preview: dinner empty with a copy-yesterday hint (FigCraft 19573). */
-export function buildPreviewTodayViewWithYesterdayHint(
-    today: string,
-): TodayView {
+/** Preview: the dinner slot empty, so it reads Nothing yet. */
+export function buildPreviewTodayViewWithEmptyDinner(today: string): TodayView {
     const view = buildPreviewTodayView(today);
     const meals = view.meals.filter((g) => g.mealType !== "dinner");
     view.meals = meals;
     view.editMeals = view.editMeals.filter((m) => m.meal_type !== "dinner");
-    view.yesterdayCopy = {
-        dinner: { label: "Eggs & toast", kcal: 432 },
-    };
     return view;
 }
 
